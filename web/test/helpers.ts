@@ -90,7 +90,7 @@ export class FakePublisher implements Publisher {
 }
 
 export const testConfig = (root: string): Config => ({
-  root, dataDir: root + "/web-data", port: 0,
+  root, dataDir: root + "/web-data", port: 0, localJobs: true,
   meta: { token: "", igUserId: "", pageId: "", version: "v21.0" },
   gemini: { apiKey: "", textModels: ["m"], limits: {} },
   trends: { accountPage: 25, hashtagPage: 10, accountEveryHours: 0, hashtagEveryHours: 0, accountPriority: 2 },

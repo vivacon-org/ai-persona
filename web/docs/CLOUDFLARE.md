@@ -18,9 +18,17 @@ Commands run in `~/ai-persona/web`. Each step can be run again safely.
 
 ## 3. Create the storage (once)
 
-    npx wrangler d1 create ai-persona            # copy the database_id it prints into wrangler.jsonc
-    npx wrangler r2 bucket create ai-persona-media
+    npx wrangler d1 create ai-persona                       # copy the database_id it prints into wrangler.jsonc
+    npx wrangler kv namespace create ai-persona-media       # copy the id into wrangler.jsonc → kv_namespaces (MEDIA_KV)
     npx wrangler queues create ai-persona-fetch
+
+Flow images go to **one** store, chosen in `wrangler.jsonc`:
+- **KV** (the default now; no card needed): 1 GB, 1,000 writes a day, 25 MB per image. Every image is deleted after
+  5 days (`KV_MAX_AGE_DAYS`, hourly cleanup), unless a post that is not published yet uses it. Published posts keep their
+  copy on Instagram/Facebook. A new image can take up to about a minute to reach every Cloudflare location, so a publish
+  in the same minute as the upload may fail once; the retry works.
+- **R2**: 10 GB, images kept. Turn R2 on in the dashboard (it may ask for a card), `npx wrangler r2 bucket create ai-persona-media`,
+  then in `wrangler.jsonc` comment out `kv_namespaces` and turn on `r2_buckets`, deploy, and run `cf:migrate` again for the images.
 
 ## 4. Secrets and first deploy
 
@@ -34,7 +42,7 @@ Then:
 
 ## 5. Data and login
 
-    npm run cf:migrate -- --remote   # Mac database → D1, Flow images → R2, then it compares the row counts
+    npm run cf:migrate -- --remote   # local database → D1, Flow images → KV or R2, then it compares the row counts
     npm run account -- --remote      # the login (typed in the terminal, hashed on the Mac)
 
 `cf:migrate` does not copy the login, the log, or the lockout and Meta usage state. Keep APP_SECRET the same on both sides:
@@ -57,7 +65,8 @@ the password hash depends on it.
 | 5 cron triggers | 2 (hourly, every minute) | |
 | Queues 10,000 operations / day | about 1,000 (3 per message) | |
 | D1: 5 GB, 5 M rows read, 100,000 rows written / day | a few thousand writes (posts, counts, logs) | old trend posts and logs are pruned every hour |
-| R2: 10 GB | about 1 MB per Flow image | discarded images are deleted after 7 days |
+| KV: 1 GB, 1,000 writes and 1,000 deletes / day | up to 15 images a day of 10 MB at most: 150 MB a day | every image is deleted after 5 days, so at most about 750 MB |
+| R2 (if used instead): 10 GB | the same | discarded images are deleted after 7 days; the rest are kept |
 | Workers Logs: 200,000 lines / day, kept 7 days | about 3,000 | |
 | Static files | free and unlimited | |
 

@@ -41,14 +41,37 @@ export class D1Sql implements Sql {
 export const contentType = (key: string) =>
   key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : "image/jpeg";
 
-/** Cloudflare R2: only your Flow images (Instagram images are never stored). Only Flow results get a public URL (served by the Worker at /pub/), so Meta can fetch them. */
-export class R2MediaStore implements MediaStore {
-  constructor(private bucket: R2Bucket, private publicBase: string | null) {}
+export interface KVNamespace {
+  get(key: string, type: "arrayBuffer"): Promise<ArrayBuffer | null>;
+  put(key: string, value: ArrayBuffer | Uint8Array): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+
+/**
+ * What the Cloudflare stores share: only your Flow images are kept (Instagram images are never stored), and only Flow results
+ * get a public URL (served by the Worker at /pub/), so Meta can fetch them.
+ */
+abstract class CloudMediaStore implements MediaStore {
+  constructor(private publicBase: string | null) {}
+
+  abstract put(key: string, bytes: Uint8Array): Promise<string>;
+  abstract read(key: string): Promise<Uint8Array>;
+  abstract remove(key: string): Promise<void>;
 
   async fetchRemote(url: string) {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Download failed: HTTP ${res.status}`);
     return new Uint8Array(await res.arrayBuffer());
+  }
+  publicUrl(key: string) {
+    return this.publicBase && key.startsWith("results/") ? `${this.publicBase.replace(/\/$/, "")}/${key}` : null;
+  }
+}
+
+/** Cloudflare R2 (10 GB free; needs R2 turned on in the dashboard). */
+export class R2MediaStore extends CloudMediaStore {
+  constructor(private bucket: R2Bucket, publicBase: string | null) {
+    super(publicBase);
   }
   async put(key: string, bytes: Uint8Array) {
     await this.bucket.put(key, bytes, { httpMetadata: { contentType: contentType(key) } });
@@ -59,10 +82,35 @@ export class R2MediaStore implements MediaStore {
     if (!obj) throw new Error("File not found");
     return new Uint8Array(await obj.arrayBuffer());
   }
-  publicUrl(key: string) {
-    return this.publicBase && key.startsWith("results/") ? `${this.publicBase.replace(/\/$/, "")}/${key}` : null;
-  }
   async remove(key: string) {
     await this.bucket.delete(key);
   }
 }
+
+/**
+ * Cloudflare Workers KV (free plan: 1 GB, 1,000 writes and 1,000 deletes a day, 25 MB per value; no card needed).
+ * Small, so images live KV_MAX_AGE_DAYS (CleanupService.staleImages). A new key can take up to ~60 s to reach other
+ * Cloudflare locations: publishing in the same minute as the upload may fail once and work on retry.
+ */
+export class KvMediaStore extends CloudMediaStore {
+  static MAX_BYTES = 25 * 1024 * 1024;
+  constructor(private kv: KVNamespace, publicBase: string | null) {
+    super(publicBase);
+  }
+  async put(key: string, bytes: Uint8Array) {
+    if (bytes.byteLength > KvMediaStore.MAX_BYTES) throw new Error("Image too large for KV storage (25 MB at most)");
+    await this.kv.put(key, bytes);
+    return key;
+  }
+  async read(key: string) {
+    const buf = await this.kv.get(key, "arrayBuffer");
+    if (!buf) throw new Error("File not found");
+    return new Uint8Array(buf);
+  }
+  async remove(key: string) {
+    await this.kv.delete(key);
+  }
+}
+
+/** Days a Flow image is kept when it lives in KV (1 GB): 15 images a day of 10 MB at most stay under 1 GB. */
+export const KV_MAX_AGE_DAYS = 5;

@@ -11,8 +11,12 @@
     "run_worker_first": ["/api/*", "/media/*", "/pub/*"]
   },
   // Tables: migrations/*.sql, applied by "wrangler d1 migrations apply" (npm run cf:deploy and cf:dev do it).
-  "d1_databases": [{ "binding": "DB", "database_name": "ai-persona", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "ai-persona-media" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "ai-persona", "database_id": "8f6cf20f-e0cf-4fac-88c6-a3173fa4fc24", "migrations_dir": "migrations" }],
+  // Flow images: ONE of these two. KV (no card needed, 1 GB): images are deleted after 5 days (KV_MAX_AGE_DAYS).
+  // To move to R2 (10 GB, images kept): turn R2 on in the dashboard, "npx wrangler r2 bucket create ai-persona-media",
+  // then swap the comment to the r2_buckets line and copy the images across.
+  "kv_namespaces": [{ "binding": "MEDIA_KV", "id": "23dba9a261f742d4880ea3762f93f55c" }],
+  // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "ai-persona-media" }],
   "queues": {
     "producers": [{ "binding": "FETCH_QUEUE", "queue": "ai-persona-fetch" }],
     "consumers": [{ "queue": "ai-persona-fetch", "max_batch_size": 1, "max_retries": 2 }]
@@ -25,7 +29,7 @@
     "META_PAGE_ID": "1484542688077300",
     "META_GRAPH_VERSION": "v21.0",
     // After the first deploy: the app's address, e.g. https://ai-persona.<you>.workers.dev (crons need it to publish).
-    "PUBLIC_BASE_URL": ""
+    "PUBLIC_BASE_URL": "https://ai-persona.celinestudio.workers.dev"
   }
   // Secrets (never in this file): npm run cf:secrets (APP_SECRET, META_ACCESS_TOKEN, GEMINI_API_KEY from ~/ai-persona/.env)
 }

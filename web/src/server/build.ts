@@ -86,11 +86,12 @@ export function buildContainer(config: Config, rt: Runtime) {
     posts: new PostsService(publications, results, candidates, posts, ai, persona, clock, lookup),
     publishing: new PublishingService(publications, results, files, publishers, clock, lookup),
     insights: new InsightsService(publications, new MetaInsights(meta), new SqliteMetricsRepo(db), clock),
-    /** Hourly on both runtimes: old trend posts, discarded Flow images, and rows past RETENTION_DAYS. */
+    /** Hourly on both runtimes: old trend posts, discarded Flow images (all images past mediaMaxAgeDays on KV), rows past RETENTION_DAYS. */
     housekeeping: async () => {
       const ago = (days: number) => clock.now() - days * DAY;
       await trendFetch.prune();
       await cleanup.discardedImages(log);
+      if (rt.mediaMaxAgeDays !== null) await cleanup.staleImages(rt.mediaMaxAgeDays, log);
       await logs.prune(ago(RETENTION_DAYS.logs));
       await callLog.prune(ago(RETENTION_DAYS.apiCalls));
       await sourceStats.prune(ago(RETENTION_DAYS.sourceStats));

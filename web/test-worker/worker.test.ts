@@ -5,16 +5,19 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { D1Sql, type D1Database } from "../src/infra/cloudflare";
 import { loadMigrations } from "../src/infra/node-db";
 import { PASSWORD_ROUNDS } from "../src/infra/secrets";
-import { SqliteSettings } from "../src/infra/sqlite";
+import { SqliteCandidateRepo, SqliteSettings } from "../src/infra/sqlite";
+import type { Candidate } from "../src/domain/model";
 import { Auth } from "../src/server/auth";
 
-// The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, R2 and a queue.
-// This checks what the Node tests cannot: D1's SQL, R2, the cron and queue handlers, and the migration files on D1.
+// The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, KV and a queue.
+// This checks what the Node tests cannot: D1's SQL, KV, the cron and queue handlers, and the migration files on D1.
 // Nothing leaves this machine: every outside request (Meta, Gemini) is recorded and answered with 599.
 
 const WEB = join(import.meta.dirname, "..");
 const SECRET = "worker-test-secret";
 const outbound: string[] = [];
+/** The Worker's console lines (Workers Logs in production), parsed when they are JSON. */
+const consoleLines: Record<string, unknown>[] = [];
 let mf: Miniflare;
 let db: D1Database;
 let cookie = "";
@@ -26,6 +29,13 @@ const logs = async () => ((await db.prepare("SELECT level, msg FROM logs ORDER B
 beforeAll(async () => {
   const text = (value: string) => ({ type: "text" as const, value });
   mf = new Miniflare({
+    handleStructuredLogs: (log) => {
+      try {
+        consoleLines.push(JSON.parse(log.message));
+      } catch {
+        // not one of our JSON lines
+      }
+    },
     workers: [{
       config: {
         name: "ai-persona",
@@ -35,7 +45,7 @@ beforeAll(async () => {
         assets: { directory: join(WEB, "dist"), notFoundHandling: "single-page-application", hasUserWorker: true, runWorkerFirst: ["/api/*", "/media/*", "/pub/*"] },
         env: {
           DB: { type: "d1", id: "test-db" },
-          MEDIA: { type: "r2", name: "test-media" },
+          MEDIA_KV: { type: "kv", id: "test-media" }, // as deployed (wrangler.jsonc); R2 (MEDIA) works the same way
           FETCH_QUEUE: { type: "queue", name: "ai-persona-fetch" }, // no consumer: the test hands messages to the queue handler itself
           ASSETS: { type: "assets" },
           APP_SECRET: text(SECRET), META_ACCESS_TOKEN: text("test-token"), GEMINI_API_KEY: text("test-key"),
@@ -66,7 +76,7 @@ beforeAll(async () => {
 afterAll(() => mf?.dispose());
 beforeEach(() => void (outbound.length = 0));
 
-describe("Cloudflare Worker (workerd, local D1/R2/queue)", () => {
+describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   it("health needs no login; the API does; the client comes from the assets", async () => {
     expect(await (await mf.dispatchFetch("https://app.test/api/health")).json()).toEqual({ ok: true, runtime: "cloudflare" });
     expect((await mf.dispatchFetch("https://app.test/api/sources")).status).toBe(401);
@@ -86,17 +96,17 @@ describe("Cloudflare Worker (workerd, local D1/R2/queue)", () => {
     expect(((await (await call("/api/settings")).json()) as { items: { key: string; value: string }[] }).items.find((i) => i.key === "accountPage")!.value).toBe("12");
   });
 
-  it("/pub/results serves Flow images from R2 without login (for Meta), nothing else", async () => {
-    const bucket = await mf.getR2Bucket("MEDIA");
-    await bucket.put("results/a.jpg", new Uint8Array([1, 2, 3]));
-    await bucket.put("refs/private.jpg", new Uint8Array([9]));
+  it("/pub/results serves Flow images from KV without login (for Meta), nothing else", async () => {
+    const bucket = await mf.getKVNamespace("MEDIA_KV");
+    await bucket.put("results/a.jpg", new Uint8Array([1, 2, 3]).buffer);
+    await bucket.put("refs/private.jpg", new Uint8Array([9]).buffer);
     const res = await mf.dispatchFetch("https://app.test/pub/results/a.jpg");
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/jpeg");
     expect(res.headers.get("cache-control")).toMatch(/max-age/);
     expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([1, 2, 3]);
     expect((await mf.dispatchFetch("https://app.test/pub/results/missing.jpg")).status).toBe(404);
-    const other = await mf.dispatchFetch("https://app.test/pub/refs/private.jpg"); // not a Flow result: never read from R2
+    const other = await mf.dispatchFetch("https://app.test/pub/refs/private.jpg"); // not a Flow result: never read from the store
     expect(other.headers.get("content-type")).not.toBe("image/jpeg");
     expect([...new Uint8Array(await other.arrayBuffer())]).not.toEqual([9]);
   });
@@ -112,6 +122,41 @@ describe("Cloudflare Worker (workerd, local D1/R2/queue)", () => {
     const r = await (await mf.getWorker()).scheduled({ cron: "* * * * *" });
     expect(r.outcome).toBe("ok");
     expect(outbound).toEqual([]);
+  });
+
+  it("timing: one JSON line per request (route pattern, status), cron run and queue message", async () => {
+    consoleLines.length = 0;
+    await call("/api/sources");
+    await mf.dispatchFetch("https://app.test/pub/results/nothing.jpg");
+    await (await mf.getWorker()).scheduled({ cron: "* * * * *" });
+    await new Promise((r) => setTimeout(r, 300)); // console lines arrive a moment later
+    const timing = consoleLines.filter((l) => l.msg === "timing");
+    expect(timing).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "request", method: "GET", route: "/api/sources", status: 200, cold: false }),
+      expect.objectContaining({ kind: "request", route: "/pub/results/:file", status: 404 }),
+      expect.objectContaining({ kind: "cron", cron: "* * * * *" }),
+    ]));
+    expect(timing.every((l) => typeof l.ms === "number")).toBe(true);
+  });
+
+  it("raw-byte upload goes to KV, is timed with its size, and Meta can download it", async () => {
+    await new SqliteCandidateRepo(new D1Sql(db)).save({
+      id: "idea-w", postId: "p", mediaIndex: 0, media: [], ideas: [], status: "done", error: null, createdAt: Date.now(),
+    } as unknown as Candidate);
+    consoleLines.length = 0;
+    const image = new Uint8Array(200_000).fill(7);
+    const res = await call("/api/candidates/idea-w/results?w=1080&h=1350", { method: "POST", body: image, headers: { "Content-Type": "image/jpeg" } });
+    expect(res.status).toBe(200);
+    const r = (await res.json()) as { file: string; width: number; bytes: number };
+    expect(r).toMatchObject({ width: 1080, bytes: image.length });
+    const kv = await mf.getKVNamespace("MEDIA_KV");
+    expect((await kv.get(r.file, "arrayBuffer"))?.byteLength).toBe(image.length);
+    const pub = await mf.dispatchFetch("https://app.test/pub/" + r.file);
+    expect((await pub.arrayBuffer()).byteLength).toBe(image.length);
+    await new Promise((ok) => setTimeout(ok, 300));
+    expect(consoleLines).toEqual(expect.arrayContaining([
+      expect.objectContaining({ msg: "timing", route: "/api/candidates/:id/results", method: "POST", status: 200, bytesIn: image.length }),
+    ]));
   });
 
   it("queue: one source per message; a Meta failure is logged and the message acked, never a crash", async () => {

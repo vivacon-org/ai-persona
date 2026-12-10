@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import type { SettingsStore } from "../domain/ports";
 
 // Mac-side tools that talk to Cloudflare through the wrangler command (it uses your wrangler login or CLOUDFLARE_API_TOKEN).
@@ -8,13 +10,38 @@ export type D1Target = "local" | "remote";
 export const WEB_DIR = join(import.meta.dirname, "../..");
 export const D1_NAME = "ai-persona";
 export const R2_BUCKET = "ai-persona-media";
+export const KV_BINDING = "MEDIA_KV";
+
+/** Which image store wrangler.jsonc turns on: KV ("kv_namespaces") or R2 ("r2_buckets"). Commented-out lines do not count. */
+export function mediaStoreKind(): "kv" | "r2" {
+  const live = readFileSync(join(WEB_DIR, "wrangler.jsonc"), "utf8").split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
+  return live.includes('"kv_namespaces"') ? "kv" : "r2";
+}
+
+/** Copies one image file to the store the Worker uses. */
+export function putImage(key: string, path: string, contentType: string, target: D1Target) {
+  if (mediaStoreKind() === "kv") wrangler(["kv", "key", "put", key, "--binding", KV_BINDING, "--path", path, `--${target}`]);
+  else wrangler(["r2", "object", "put", `${R2_BUCKET}/${key}`, "--file", path, "--content-type", contentType, `--${target}`]);
+}
 /** The target from the command line: --remote (Cloudflare) or --local (wrangler dev on this Mac). */
 export function targetFromArgs(args = process.argv): D1Target | null {
   return args.includes("--remote") ? "remote" : args.includes("--local") ? "local" : null;
 }
 
+/**
+ * wrangler's own script, found the way Node finds any package (its package.json "bin"), and run with this same Node.
+ * Works on Mac, Linux and Windows: no npx (Windows cannot exec npx.cmd without a shell) and no shell (it would mangle
+ * the SQL and secrets passed as arguments), and no fixed node_modules layout.
+ */
+function wranglerScript(): string {
+  const require = createRequire(join(WEB_DIR, "package.json"));
+  const pkgFile = require.resolve("wrangler/package.json");
+  const { bin } = require(pkgFile) as { bin: string | Record<string, string> };
+  return join(dirname(pkgFile), typeof bin === "string" ? bin : bin.wrangler);
+}
+
 export function wrangler(args: string[], input?: string): string {
-  return execFileSync("npx", ["wrangler", ...args], {
+  return execFileSync(process.execPath, [wranglerScript(), ...args], {
     cwd: WEB_DIR, encoding: "utf8", input, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024,
   });
 }

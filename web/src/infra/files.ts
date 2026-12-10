@@ -1,14 +1,16 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join, normalize } from "node:path";
+import { dirname, isAbsolute, join, normalize, relative } from "node:path";
 import type { MediaStore } from "../domain/ports";
 
 /** Files under ~/ai-persona/web-data/media. Not public, so auto-publishing is off until R2. */
 export class LocalMediaStore implements MediaStore {
   constructor(private dir: string, private publicBase: string | null = null, private http: typeof fetch = ((input, init) => fetch(input, init)) as typeof fetch) {}
 
+  /** The file for a key, refused when it would leave the media folder (e.g. "../.env"). Works with / and \ separators. */
   path(key: string) {
     const p = normalize(join(this.dir, key));
-    if (!p.startsWith(normalize(this.dir) + "/")) throw new Error("Bad file key");
+    const rel = relative(this.dir, p);
+    if (!rel || rel.startsWith("..") || isAbsolute(rel)) throw new Error("Bad file key");
     return p;
   }
 

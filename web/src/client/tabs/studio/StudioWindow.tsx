@@ -73,15 +73,16 @@ export function StudioWindow({ c, stage, inPost, notify, autoPublish, position, 
   };
   const upload = (files: FileList | File[]) =>
     run("upload", async () => {
-      const form = new FormData();
-      for (const f of Array.from(files)) {
+      // One request per image, raw bytes, in parallel: the server stores them without parsing a form.
+      const sent = await Promise.allSettled(Array.from(files).map(async (f) => {
         const j = await toJpeg(f).catch(() => ({ file: f, width: 0, height: 0 }));
-        form.append("files", j.file);
-        form.append("sizes", `${j.width}x${j.height}`);
-      }
-      const res = await fetch(`/api/candidates/${c.id}/results`, { method: "POST", body: form });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "Upload failed");
+        await api<FlowResult>(`/api/candidates/${c.id}/results?w=${j.width}&h=${j.height}`, {
+          method: "POST", body: j.file, headers: { "Content-Type": j.file.type || "image/jpeg" },
+        });
+      }));
+      const failed = sent.filter((s): s is PromiseRejectedResult => s.status === "rejected");
       await onChanged();
+      if (failed.length) throw new Error(`${failed.length} of ${sent.length} image(s) failed: ${(failed[0].reason as Error).message}`);
       notify("Images added (saved as JPEG)");
     }, err);
   const setStatus = (rid: string, s: string) =>

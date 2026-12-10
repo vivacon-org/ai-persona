@@ -77,13 +77,16 @@ describe("meta client", () => {
   it("instagram carousel: children, wait until FINISHED, publish", async () => {
     const calls: string[] = [];
     let n = 0;
+    const asked = new Set<string>();
     const http = (async (url: string, init?: RequestInit) => {
       calls.push(`${init?.method} ${url.replace(/.*v21.0\//, "")} ${init?.body ?? ""}`);
       let body: unknown = {};
       if (init?.method === "POST" && url.endsWith("/media")) body = { id: "c" + ++n };
       else if (url.includes("fields=status_code")) {
-        const ids = decodeURIComponent(new URL(url).searchParams.get("ids") ?? "").split(",");
-        body = Object.fromEntries(ids.map((id) => [id, { status_code: "FINISHED" }]));
+        // one container per request; c1 is still processing the first time it is asked
+        const id = new URL(url).pathname.split("/").at(-1)!;
+        body = { status_code: id === "c1" && !asked.has(id) ? "IN_PROGRESS" : "FINISHED" };
+        asked.add(id);
       }
       else if (url.endsWith("media_publish")) body = { id: "post1" };
       else if (url.includes("fields=permalink")) body = { permalink: "https://instagram.com/p/z" };
@@ -98,8 +101,9 @@ describe("meta client", () => {
     expect(posts[2]).toContain("children=c1%2Cc2");
     expect(posts[2]).toContain("collaborators=%5B%22a%22%5D");
     expect(posts[3]).toContain("creation_id=c3");
-    // one readiness call for both children (fewer Worker subrequests), one for the carousel
-    expect(calls.filter((c) => c.includes("status_code"))).toHaveLength(2);
+    // one readiness call per container still processing: c1 and c2, then only c1 again, then the carousel; never the removed ?ids=
+    expect(calls.filter((c) => c.includes("status_code")).map((c) => c.split("?")[0])).toEqual(["GET c1", "GET c2", "GET c1", "GET c3"]);
+    expect(calls.some((c) => c.includes("ids="))).toBe(false);
   });
 
   it("the rate-limit pause ends one hour after the last reading", async () => {
