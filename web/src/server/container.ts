@@ -21,6 +21,7 @@ export async function macRuntime(config: Config, dbPath?: string): Promise<Runti
     media: new LocalMediaStore(join(config.dataDir, "media"), config.publicMediaBaseUrl),
     logSinks: [new ConsoleSink(false), new FileSink(join(config.root, "logs"))],
     passwordRounds: PASSWORD_ROUNDS.mac,
+    mediaMaxAgeDays: null, // the disk is big: keep images
   };
 }
 

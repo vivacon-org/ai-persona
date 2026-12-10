@@ -239,15 +239,19 @@ export class InstagramPublisher implements Publisher {
     return { platform: "instagram", ok: true, id: published.id, permalink: info.permalink };
   }
 
-  /** Waits until Instagram has processed the containers. One request checks all of them (?ids=a,b,c). */
+  /**
+   * Waits until Instagram has processed the containers. One GET per container still processing, in parallel; finished ones are
+   * not asked again (fewer Worker subrequests). Meta removed the batch form (?ids=a,b,c) in Graph API v26.
+   */
   private async ready(...ids: string[]) {
+    let pending = [...ids];
     for (let i = 0; i < 10; i++) {
       if (i) await this.wait(4000);
-      const res = await this.meta.get("", { ids: ids.join(","), fields: "status_code" });
-      const codes = ids.map((id) => res[id]?.status_code as string | undefined);
+      const codes = await Promise.all(pending.map(async (id) => (await this.meta.get(id, { fields: "status_code" })).status_code as string | undefined));
       const bad = codes.find((c) => c === "ERROR" || c === "EXPIRED");
       if (bad) throw new MetaError(`Instagram could not process an image (${bad}). Use a JPEG between 4:5 and 1.91:1.`);
-      if (codes.every((c) => c === "FINISHED")) return;
+      pending = pending.filter((_, k) => codes[k] !== "FINISHED");
+      if (!pending.length) return;
     }
     throw new MetaError("Instagram took too long to process the images");
   }

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CleanupService } from "../src/domain/services";
 import type { Candidate, Publication } from "../src/domain/model";
+import { KV_MAX_AGE_DAYS, KvMediaStore, R2MediaStore } from "../src/infra/cloudflare";
 import { AppLogger, DbSink, type LogEntry } from "../src/infra/log";
 import { FileSink } from "../src/infra/log-node";
 import { openNodeSql } from "../src/infra/node-db";
@@ -13,6 +14,7 @@ import { makeApp } from "../src/server/app";
 import { buildContainer } from "../src/server/build";
 import { makeContainer } from "../src/server/container";
 import type { Runtime } from "../src/server/runtime";
+import { cloudflareMedia } from "../src/worker/runtime";
 import { FakeClock, MemoryStore, testConfig } from "./helpers";
 
 const DAY = 86_400_000;
@@ -20,7 +22,7 @@ const root = () => mkdtempSync(join(tmpdir(), "aip-rt-"));
 /** Two copies of the app on one database, like Cloudflare running several Workers. */
 async function twoCopies() {
   const sql = await openNodeSql(":memory:");
-  const rt = (): Runtime => ({ name: "cloudflare", sql, media: new MemoryStore(), logSinks: [], passwordRounds: PASSWORD_ROUNDS.cloudflare });
+  const rt = (): Runtime => ({ name: "cloudflare", sql, media: new MemoryStore(), logSinks: [], passwordRounds: PASSWORD_ROUNDS.cloudflare, mediaMaxAgeDays: null });
   const a = buildContainer(testConfig(root()), rt());
   const b = buildContainer(testConfig(root()), rt());
   await Promise.all([a.tuning.load(), b.tuning.load()]);
@@ -57,7 +59,7 @@ describe("runtime: several copies of the app (Cloudflare)", () => {
     await a.auth.setAccount("me@example.com", "right password");
     const settings = new SqliteSettings(sql);
     expect((await settings.get("auth.password"))!.split("$")[1]).toBe(String(PASSWORD_ROUNDS.cloudflare));
-    const mac = buildContainer(testConfig(root()), { name: "mac", sql, media: new MemoryStore(), logSinks: [], passwordRounds: PASSWORD_ROUNDS.mac });
+    const mac = buildContainer(testConfig(root()), { name: "mac", sql, media: new MemoryStore(), logSinks: [], passwordRounds: PASSWORD_ROUNDS.mac, mediaMaxAgeDays: null });
     await mac.auth.login("me@example.com", "right password");
     expect((await settings.get("auth.password"))!.split("$")[1]).toBe(String(PASSWORD_ROUNDS.mac));
   });
@@ -132,5 +134,94 @@ describe("cleanup of discarded Flow images", () => {
     expect(n).toBe(2);
     expect((await results.list()).map((r) => r.id).sort()).toEqual(["good", "new-discarded", "used"]);
     expect([...store.files.keys()].sort()).toEqual(["results/good.jpg", "results/new-discarded.jpg", "results/used.jpg"]);
+  });
+});
+
+describe("stale images (KV: images live a few days)", () => {
+  it("deletes every image older than the limit, file and row, unless an unpublished post needs it", async () => {
+    const sql: Sql = await openNodeSql(":memory:");
+    const clock = new FakeClock();
+    const results = new SqliteResultRepo(sql), ideas = new SqliteCandidateRepo(sql), pubs = new SqlitePublicationRepo(sql);
+    const store = new MemoryStore();
+    const old = clock.now() - 6 * DAY, recent = clock.now() - 4 * DAY;
+    const add = async (id: string, createdAt: number, status: "good" | "discarded" | "pending" = "good") => {
+      await store.put(`results/${id}.jpg`, new Uint8Array([1]));
+      await results.save({ id, candidateId: "idea", file: `results/${id}.jpg`, status, createdAt, mediaIndex: null, statusAt: createdAt });
+    };
+    await add("old-good", old);
+    await add("old-pending", old, "pending");
+    await add("recent", recent);
+    await add("in-published", old);
+    await add("in-draft", old);
+    await add("in-scheduled", old);
+    await add("in-failed", old);
+    const pub = (id: string, resultIds: string[], status: Publication["status"]) =>
+      pubs.save({ id, resultIds, status, createdAt: old } as unknown as Publication);
+    await pub("p1", ["in-published"], "published");
+    await pub("p2", ["in-draft"], "draft");
+    await pub("p3", ["in-scheduled"], "scheduled");
+    await pub("p4", ["in-failed"], "failed");
+    const n = await new CleanupService(results, ideas, pubs, store, clock).staleImages(5);
+    expect(n).toBe(3);
+    const kept = ["in-draft", "in-failed", "in-scheduled", "recent"];
+    expect((await results.list()).map((r) => r.id).sort()).toEqual(kept);
+    expect([...store.files.keys()].sort()).toEqual(kept.map((id) => `results/${id}.jpg`));
+  });
+
+  it("runs hourly only when the runtime says images expire", async () => {
+    const sql = await openNodeSql(":memory:");
+    const results = new SqliteResultRepo(sql);
+    await results.save({ id: "old", candidateId: "idea", file: "results/old.jpg", status: "good", createdAt: Date.now() - 30 * DAY, mediaIndex: null });
+    const rt = (mediaMaxAgeDays: number | null): Runtime =>
+      ({ name: "cloudflare", sql, media: new MemoryStore(), logSinks: [], passwordRounds: PASSWORD_ROUNDS.cloudflare, mediaMaxAgeDays });
+    await buildContainer(testConfig(root()), rt(null)).housekeeping();
+    expect(await results.find("old")).not.toBeNull();
+    await buildContainer(testConfig(root()), rt(5)).housekeeping();
+    expect(await results.find("old")).toBeNull();
+  });
+});
+
+describe("Cloudflare image stores", () => {
+  /** A KV namespace in memory, with the calls the Worker makes. */
+  const memoryKv = () => {
+    const data = new Map<string, Uint8Array>();
+    return {
+      data,
+      async get(key: string) {
+        const v = data.get(key);
+        return v ? (v.slice().buffer as ArrayBuffer) : null;
+      },
+      async put(key: string, value: ArrayBuffer | Uint8Array) {
+        data.set(key, new Uint8Array(value));
+      },
+      async delete(key: string) {
+        data.delete(key);
+      },
+    };
+  };
+
+  it("KV stores, reads and deletes images; public links only for Flow results", async () => {
+    const kv = memoryKv();
+    const store = new KvMediaStore(kv, "https://app.test/pub/");
+    expect(await store.put("results/a.jpg", new Uint8Array([1, 2, 3]))).toBe("results/a.jpg");
+    expect([...(await store.read("results/a.jpg"))]).toEqual([1, 2, 3]);
+    expect(store.publicUrl("results/a.jpg")).toBe("https://app.test/pub/results/a.jpg");
+    expect(store.publicUrl("refs/x.jpg")).toBeNull();
+    await store.remove("results/a.jpg");
+    await expect(store.read("results/a.jpg")).rejects.toThrow("File not found");
+    await store.remove("results/a.jpg"); // already gone: no error
+  });
+
+  it("KV refuses an image over 25 MB instead of failing later", async () => {
+    const store = new KvMediaStore(memoryKv(), null);
+    await expect(store.put("results/big.jpg", new Uint8Array(KvMediaStore.MAX_BYTES + 1))).rejects.toThrow(/25 MB/);
+  });
+
+  it("the Worker uses the store wrangler.jsonc gives it: R2 keeps images, KV keeps them KV_MAX_AGE_DAYS", () => {
+    const r2 = { get: async () => null, put: async () => undefined, delete: async () => undefined };
+    expect(cloudflareMedia({ MEDIA: r2 }, null)).toMatchObject({ media: expect.any(R2MediaStore), maxAgeDays: null });
+    expect(cloudflareMedia({ MEDIA_KV: memoryKv() }, null)).toMatchObject({ media: expect.any(KvMediaStore), maxAgeDays: KV_MAX_AGE_DAYS });
+    expect(KV_MAX_AGE_DAYS).toBe(5);
+    expect(() => cloudflareMedia({}, null)).toThrow(/No image store/);
   });
 });

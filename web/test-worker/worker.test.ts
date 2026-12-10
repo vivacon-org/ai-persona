@@ -8,8 +8,8 @@ import { PASSWORD_ROUNDS } from "../src/infra/secrets";
 import { SqliteSettings } from "../src/infra/sqlite";
 import { Auth } from "../src/server/auth";
 
-// The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, R2 and a queue.
-// This checks what the Node tests cannot: D1's SQL, R2, the cron and queue handlers, and the migration files on D1.
+// The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, KV and a queue.
+// This checks what the Node tests cannot: D1's SQL, KV, the cron and queue handlers, and the migration files on D1.
 // Nothing leaves this machine: every outside request (Meta, Gemini) is recorded and answered with 599.
 
 const WEB = join(import.meta.dirname, "..");
@@ -35,7 +35,7 @@ beforeAll(async () => {
         assets: { directory: join(WEB, "dist"), notFoundHandling: "single-page-application", hasUserWorker: true, runWorkerFirst: ["/api/*", "/media/*", "/pub/*"] },
         env: {
           DB: { type: "d1", id: "test-db" },
-          MEDIA: { type: "r2", name: "test-media" },
+          MEDIA_KV: { type: "kv", id: "test-media" }, // as deployed (wrangler.jsonc); R2 (MEDIA) works the same way
           FETCH_QUEUE: { type: "queue", name: "ai-persona-fetch" }, // no consumer: the test hands messages to the queue handler itself
           ASSETS: { type: "assets" },
           APP_SECRET: text(SECRET), META_ACCESS_TOKEN: text("test-token"), GEMINI_API_KEY: text("test-key"),
@@ -66,7 +66,7 @@ beforeAll(async () => {
 afterAll(() => mf?.dispose());
 beforeEach(() => void (outbound.length = 0));
 
-describe("Cloudflare Worker (workerd, local D1/R2/queue)", () => {
+describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   it("health needs no login; the API does; the client comes from the assets", async () => {
     expect(await (await mf.dispatchFetch("https://app.test/api/health")).json()).toEqual({ ok: true, runtime: "cloudflare" });
     expect((await mf.dispatchFetch("https://app.test/api/sources")).status).toBe(401);
@@ -86,17 +86,17 @@ describe("Cloudflare Worker (workerd, local D1/R2/queue)", () => {
     expect(((await (await call("/api/settings")).json()) as { items: { key: string; value: string }[] }).items.find((i) => i.key === "accountPage")!.value).toBe("12");
   });
 
-  it("/pub/results serves Flow images from R2 without login (for Meta), nothing else", async () => {
-    const bucket = await mf.getR2Bucket("MEDIA");
-    await bucket.put("results/a.jpg", new Uint8Array([1, 2, 3]));
-    await bucket.put("refs/private.jpg", new Uint8Array([9]));
+  it("/pub/results serves Flow images from KV without login (for Meta), nothing else", async () => {
+    const bucket = await mf.getKVNamespace("MEDIA_KV");
+    await bucket.put("results/a.jpg", new Uint8Array([1, 2, 3]).buffer);
+    await bucket.put("refs/private.jpg", new Uint8Array([9]).buffer);
     const res = await mf.dispatchFetch("https://app.test/pub/results/a.jpg");
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/jpeg");
     expect(res.headers.get("cache-control")).toMatch(/max-age/);
     expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([1, 2, 3]);
     expect((await mf.dispatchFetch("https://app.test/pub/results/missing.jpg")).status).toBe(404);
-    const other = await mf.dispatchFetch("https://app.test/pub/refs/private.jpg"); // not a Flow result: never read from R2
+    const other = await mf.dispatchFetch("https://app.test/pub/refs/private.jpg"); // not a Flow result: never read from the store
     expect(other.headers.get("content-type")).not.toBe("image/jpeg");
     expect([...new Uint8Array(await other.arrayBuffer())]).not.toEqual([9]);
   });

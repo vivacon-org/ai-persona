@@ -50,7 +50,12 @@ if (existsSync(dist)) {
 serve({ fetch: app.fetch, port: c.config.port, hostname: "127.0.0.1" }, () =>
   log.info(`AI Persona web: http://localhost:${c.config.port}`));
 
-{
+// LOCAL_JOBS=off in .env: this server only answers the page (and its buttons). Use it when Cloudflare is the live copy,
+// so the two never both publish a scheduled post, fetch trends or spend Meta/Gemini quota on their own.
+if (!c.config.localJobs) log.warn("Background jobs are OFF (LOCAL_JOBS=off): no auto-fetch, no scheduled publishing, no insights or cleanup");
+else startJobs();
+
+function startJobs() {
   // Every 10 minutes: fetch the sources that are due (timing from Settings; "Off" kinds are never due).
   const due = async () => {
     if (fetching) return;
@@ -61,12 +66,12 @@ serve({ fetch: app.fetch, port: c.config.port, hostname: "127.0.0.1" }, () =>
   };
   setTimeout(due, 5_000);
   setInterval(due, 10 * 60_000);
+  // Hourly: insights of her posts (1 h, 1 day, 3 days, 7 days after posting), then housekeeping (old posts, discarded images, old logs).
+  const hourly = async () => {
+    await c.insights.collectMetrics(log).catch((e) => log.error(`Insights: ${e.message}`));
+    await c.housekeeping().catch((e) => log.error(`Housekeeping: ${e.message}`));
+  };
+  setTimeout(hourly, 60_000);
+  setInterval(hourly, 60 * 60_000);
+  setInterval(() => c.publishing.publishDue(log).catch((e) => log.error(`Scheduler: ${e.message}`)), 60_000);
 }
-// Hourly: insights of her posts (1 h, 1 day, 3 days, 7 days after posting), then housekeeping (old posts, discarded images, old logs).
-const hourly = async () => {
-  await c.insights.collectMetrics(log).catch((e) => log.error(`Insights: ${e.message}`));
-  await c.housekeeping().catch((e) => log.error(`Housekeeping: ${e.message}`));
-};
-setTimeout(hourly, 60_000);
-setInterval(hourly, 60 * 60_000);
-setInterval(() => c.publishing.publishDue(log).catch((e) => log.error(`Scheduler: ${e.message}`)), 60_000);

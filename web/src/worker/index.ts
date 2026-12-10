@@ -1,16 +1,15 @@
 import { makeApp } from "../server/app";
 import { buildContainer, type Container } from "../server/build";
 import { configFrom } from "../infra/config";
-import { contentType, type D1Database, type R2Bucket } from "../infra/cloudflare";
-import { cloudflareRuntime } from "./runtime";
+import { contentType, type D1Database } from "../infra/cloudflare";
+import { cloudflareMedia, cloudflareRuntime, type MediaBindings } from "./runtime";
 
 // Cloudflare Worker: same API and web client as the Mac; only the runtime (worker/runtime.ts) differs.
 // Cron "0 * * * *": one queue message per due source, insights, housekeeping. Cron "* * * * *": publish scheduled posts.
 // Free plan: 10 ms CPU per call, 50 outside requests per call. Each source is its own queue message, so a fetch never adds up.
 
-interface Env {
+interface Env extends MediaBindings {
   DB: D1Database;
-  MEDIA: R2Bucket;
   FETCH_QUEUE: { sendBatch(messages: { body: unknown }[]): Promise<void> };
   ASSETS: { fetch(req: Request): Promise<Response> };
   [key: string]: unknown;
@@ -49,10 +48,13 @@ export default {
     // Public, no login: only finished Flow images, so Meta can download them when publishing.
     if (url.pathname.startsWith("/pub/results/")) {
       const key = decodeURIComponent(url.pathname.slice("/pub/".length));
-      const obj = await env.MEDIA.get(key);
-      return obj
-        ? new Response(obj.body, { headers: { "Content-Type": contentType(key), "Cache-Control": "public, max-age=86400" } })
-        : new Response("Not found", { status: 404 });
+      let bytes: Uint8Array<ArrayBuffer>;
+      try {
+        bytes = new Uint8Array(await cloudflareMedia(env, null).media.read(key));
+      } catch {
+        return new Response("Not found", { status: 404 });
+      }
+      return new Response(bytes, { headers: { "Content-Type": contentType(key), "Cache-Control": "public, max-age=86400" } });
     }
     if (!url.pathname.startsWith("/api/") && !url.pathname.startsWith("/media/")) return env.ASSETS.fetch(req);
     const c = await container(env, url.origin);

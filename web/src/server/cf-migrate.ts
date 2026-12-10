@@ -4,9 +4,10 @@ import { DatabaseSync } from "node:sqlite";
 import { contentType } from "../infra/cloudflare";
 import { loadConfig } from "../infra/config-node";
 import { loadMigrations } from "../infra/node-db";
-import { d1, D1_NAME, lit, R2_BUCKET, schemaReady, targetFromArgs, wrangler } from "./wrangler";
+import { d1, D1_NAME, lit, mediaStoreKind, putImage, schemaReady, targetFromArgs, wrangler } from "./wrangler";
 
-// npm run cf:migrate -- --remote   copies the Mac's data to Cloudflare: database rows to D1, Flow images to R2.
+// npm run cf:migrate -- --remote   copies the local data to Cloudflare: database rows to D1, Flow images to KV or R2
+// (whichever wrangler.jsonc turns on). With KV, images older than 5 days go at the next hourly cleanup unless a post waits for them.
 // (--local: to wrangler dev on this Mac, for a test.) Safe to run again: rows are replaced, not doubled.
 // Not copied: the login (run npm run account -- --remote), lockout and Meta usage state, and the log.
 
@@ -54,7 +55,7 @@ for (const key of keys) {
     missing.push(key);
     continue;
   }
-  wrangler(["r2", "object", "put", `${R2_BUCKET}/${key}`, "--file", path, "--content-type", contentType(key), `--${target}`]);
+  putImage(key, path, contentType(key), target);
   copied++;
 }
 
@@ -66,6 +67,6 @@ for (const t of tables) {
   if (there < counts[t]) ok = false;
   console.log(`${t.padEnd(16)} ${String(counts[t]).padStart(5)} ${String(there).padStart(11)}${there < counts[t] ? "  MISSING" : ""}`);
 }
-console.log(`\nImages: ${copied} copied${missing.length ? `, ${missing.length} missing on the Mac: ${missing.join(", ")}` : ""}`);
+console.log(`\nImages: ${copied} copied to ${mediaStoreKind().toUpperCase()}${missing.length ? `, ${missing.length} missing on the Mac: ${missing.join(", ")}` : ""}`);
 console.log(ok ? "Done. Next: npm run account -- --" + target : "Some rows did not arrive. Run it again.");
 process.exit(ok ? 0 : 1);

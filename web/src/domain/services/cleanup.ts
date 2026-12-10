@@ -31,4 +31,24 @@ export class CleanupService {
     if (n) log.info(`Cleanup: deleted ${n} discarded Flow image(s)`);
     return n;
   }
+
+  /**
+   * For a small store (KV, 1 GB): every Flow image older than maxAgeDays, file and row, whatever its status, unless a post that
+   * is not published yet (draft, scheduled, publishing, failed) still needs it. Published posts lose their copy: Instagram and
+   * Facebook keep their own, and the app already shows a post whose image row is gone.
+   */
+  async staleImages(maxAgeDays: number, log: Log = quietLog): Promise<number> {
+    const before = this.clock.now() - maxAgeDays * DAY;
+    const [all, pubs] = await Promise.all([this.results.list(), this.publications.list()]);
+    const waiting = new Set(pubs.filter((p) => p.status !== "published").flatMap((p) => p.resultIds));
+    let n = 0;
+    for (const r of all) {
+      if (r.createdAt > before || waiting.has(r.id)) continue;
+      await this.files.remove(r.file);
+      await this.results.remove(r.id);
+      n++;
+    }
+    if (n) log.info(`Cleanup: deleted ${n} Flow image(s) older than ${maxAgeDays} days`);
+    return n;
+  }
 }

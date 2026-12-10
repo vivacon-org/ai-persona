@@ -11,8 +11,10 @@ export interface Runtime {
   name: "mac" | "cloudflare";
   /** node:sqlite file on the Mac, D1 on Cloudflare (same SQL). */
   sql: Sql;
-  /** Folder on the Mac, R2 bucket on Cloudflare. */
+  /** Folder on the Mac; R2 bucket or KV namespace on Cloudflare. */
   media: MediaStore;
+  /** Days a Flow image is kept before CleanupService.staleImages deletes it; null keeps images (folder, R2). */
+  mediaMaxAgeDays: number | null;
   /** Where log lines go besides the database: console + daily file on the Mac, Workers Logs (console JSON) on Cloudflare. */
   logSinks: LogSink[];
   /** PBKDF2 rounds for password hashes (lighter on Cloudflare's free plan: 10 ms CPU per request). */

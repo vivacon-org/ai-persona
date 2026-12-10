@@ -17,6 +17,8 @@ export interface Config {
   root: string;
   dataDir: string;
   port: number;
+  /** Local server only: run the background jobs (fetch, publish scheduled posts, insights, cleanup). LOCAL_JOBS=off when Cloudflare runs them. */
+  localJobs: boolean;
   meta: { token: string; igUserId: string; pageId: string; version: string };
   gemini: { apiKey: string; textModels: string[]; limits: Record<string, { rpm: number; rpd: number }> };
   trends: {
@@ -45,6 +47,7 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
     root,
     dataDir: root ? root + "/web-data" : "",
     port: v("WEB_PORT") ? Number(v("WEB_PORT")) : 8787,
+    localJobs: v("LOCAL_JOBS").toLowerCase() !== "off",
     meta: { token: v("META_ACCESS_TOKEN"), igUserId: v("META_IG_USER_ID"), pageId: v("META_PAGE_ID"), version: v("META_GRAPH_VERSION") || "v21.0" },
     // Order tried. flash-lite first: measured about 2 s per call, flash took 11-20 s on the free tier.
     gemini: { apiKey: v("GEMINI_API_KEY"), textModels: [...DEFAULT_MODELS], limits: structuredClone(DEFAULT_LIMITS) },
