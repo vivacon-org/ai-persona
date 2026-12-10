@@ -225,3 +225,16 @@ describe("Cloudflare image stores", () => {
     expect(() => cloudflareMedia({}, null)).toThrow(/No image store/);
   });
 });
+
+describe("request timing (Cloudflare Workers Logs)", () => {
+  it("the app tells the matched route pattern, so timings group by route and not by id", async () => {
+    const sql = await openNodeSql(":memory:");
+    const c = buildContainer(testConfig(root()),
+      { name: "cloudflare", sql, media: new MemoryStore(), logSinks: [], passwordRounds: PASSWORD_ROUNDS.cloudflare, mediaMaxAgeDays: null });
+    const routes: string[] = [];
+    const app = makeApp(c, { onRoute: (r) => routes.push(r) });
+    expect((await app.request("/api/health")).status).toBe(200);
+    expect((await app.request("/api/publications/abc-123/check")).status).toBe(401); // refused by the login guard: still timed
+    expect(routes).toEqual(["/api/health", "/api/publications/:id/check"]);
+  });
+});

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { matchedRoutes, routePath } from "hono/route";
 import { DomainError, QuotaExhausted } from "../domain/model";
 import { MetaError } from "../infra/meta";
 import type { Container } from "./build";
@@ -13,11 +14,22 @@ export interface AppOptions {
   /** Starts a trend fetch in the background (Node: in process; Cloudflare: a queue). */
   onFetch?: (ids: string[]) => Promise<unknown>;
   fetchProgress?: () => unknown;
+  /** Told the matched route pattern of each request (e.g. /api/candidates/:id/results), for request timing logs. */
+  onRoute?: (route: string) => void;
 }
 
 /** JSON API used by the web client. The same app runs on Node and on Cloudflare Workers. Routes live in routes/, one file per screen. */
 export function makeApp(c: Container, opts: AppOptions = {}) {
   const app = new Hono();
+  if (opts.onRoute) {
+    const tell = opts.onRoute;
+    app.use("*", async (ctx, next) => {
+      await next();
+      // The endpoint, not a middleware ("/api/*", registered with use: method ALL), e.g. /api/publications/:id/check
+      const endpoint = matchedRoutes(ctx).filter((r) => r.method !== "ALL").at(-1);
+      tell(endpoint?.path ?? routePath(ctx, -1));
+    });
+  }
   app.onError((err, ctx) => {
     if (err instanceof DomainError) {
       const status = { not_found: 404, invalid: 400, conflict: 409, unavailable: 503 }[err.code] as 404 | 400 | 409 | 503;

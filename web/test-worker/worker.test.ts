@@ -5,7 +5,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { D1Sql, type D1Database } from "../src/infra/cloudflare";
 import { loadMigrations } from "../src/infra/node-db";
 import { PASSWORD_ROUNDS } from "../src/infra/secrets";
-import { SqliteSettings } from "../src/infra/sqlite";
+import { SqliteCandidateRepo, SqliteSettings } from "../src/infra/sqlite";
+import type { Candidate } from "../src/domain/model";
 import { Auth } from "../src/server/auth";
 
 // The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, KV and a queue.
@@ -15,6 +16,8 @@ import { Auth } from "../src/server/auth";
 const WEB = join(import.meta.dirname, "..");
 const SECRET = "worker-test-secret";
 const outbound: string[] = [];
+/** The Worker's console lines (Workers Logs in production), parsed when they are JSON. */
+const consoleLines: Record<string, unknown>[] = [];
 let mf: Miniflare;
 let db: D1Database;
 let cookie = "";
@@ -26,6 +29,13 @@ const logs = async () => ((await db.prepare("SELECT level, msg FROM logs ORDER B
 beforeAll(async () => {
   const text = (value: string) => ({ type: "text" as const, value });
   mf = new Miniflare({
+    handleStructuredLogs: (log) => {
+      try {
+        consoleLines.push(JSON.parse(log.message));
+      } catch {
+        // not one of our JSON lines
+      }
+    },
     workers: [{
       config: {
         name: "ai-persona",
@@ -112,6 +122,41 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     const r = await (await mf.getWorker()).scheduled({ cron: "* * * * *" });
     expect(r.outcome).toBe("ok");
     expect(outbound).toEqual([]);
+  });
+
+  it("timing: one JSON line per request (route pattern, status), cron run and queue message", async () => {
+    consoleLines.length = 0;
+    await call("/api/sources");
+    await mf.dispatchFetch("https://app.test/pub/results/nothing.jpg");
+    await (await mf.getWorker()).scheduled({ cron: "* * * * *" });
+    await new Promise((r) => setTimeout(r, 300)); // console lines arrive a moment later
+    const timing = consoleLines.filter((l) => l.msg === "timing");
+    expect(timing).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "request", method: "GET", route: "/api/sources", status: 200, cold: false }),
+      expect.objectContaining({ kind: "request", route: "/pub/results/:file", status: 404 }),
+      expect.objectContaining({ kind: "cron", cron: "* * * * *" }),
+    ]));
+    expect(timing.every((l) => typeof l.ms === "number")).toBe(true);
+  });
+
+  it("raw-byte upload goes to KV, is timed with its size, and Meta can download it", async () => {
+    await new SqliteCandidateRepo(new D1Sql(db)).save({
+      id: "idea-w", postId: "p", mediaIndex: 0, media: [], ideas: [], status: "done", error: null, createdAt: Date.now(),
+    } as unknown as Candidate);
+    consoleLines.length = 0;
+    const image = new Uint8Array(200_000).fill(7);
+    const res = await call("/api/candidates/idea-w/results?w=1080&h=1350", { method: "POST", body: image, headers: { "Content-Type": "image/jpeg" } });
+    expect(res.status).toBe(200);
+    const r = (await res.json()) as { file: string; width: number; bytes: number };
+    expect(r).toMatchObject({ width: 1080, bytes: image.length });
+    const kv = await mf.getKVNamespace("MEDIA_KV");
+    expect((await kv.get(r.file, "arrayBuffer"))?.byteLength).toBe(image.length);
+    const pub = await mf.dispatchFetch("https://app.test/pub/" + r.file);
+    expect((await pub.arrayBuffer()).byteLength).toBe(image.length);
+    await new Promise((ok) => setTimeout(ok, 300));
+    expect(consoleLines).toEqual(expect.arrayContaining([
+      expect.objectContaining({ msg: "timing", route: "/api/candidates/:id/results", method: "POST", status: 200, bytesIn: image.length }),
+    ]));
   });
 
   it("queue: one source per message; a Meta failure is logged and the message acked, never a crash", async () => {

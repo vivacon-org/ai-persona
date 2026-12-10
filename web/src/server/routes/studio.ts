@@ -3,6 +3,8 @@ import type { Container } from "../build";
 import { DomainError } from "../../domain/model";
 import { body } from "./http";
 
+const RAW_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+
 /** Studio: post ideas, prompts, Flow image uploads and review, and the media files. */
 export function studioRoutes(app: Hono, c: Container) {
   // Candidates and Flow results
@@ -16,6 +18,19 @@ export function studioRoutes(app: Hono, c: Container) {
     await c.candidates.discard(ctx.req.param("id"));
     return ctx.json({ ok: true });
   });
+  // One image per request, sent as raw bytes: Content-Type image/jpeg|png|webp, ?w=&h= measured by the browser.
+  // No form to parse, so the Worker spends almost no CPU whatever the image size (free plan: 10 ms per request).
+  app.post("/api/candidates/:id/results", async (ctx, next) => {
+    const type = (ctx.req.header("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    if (type.startsWith("multipart/")) return next(); // the old form upload, for a page still open from before
+    const ext = RAW_TYPES[type];
+    if (!ext) throw new DomainError("Send the image as image/jpeg, image/png or image/webp");
+    const bytes = new Uint8Array(await ctx.req.arrayBuffer());
+    if (!bytes.length) throw new DomainError("No image in the upload");
+    const [w, h] = [Number(ctx.req.query("w")), Number(ctx.req.query("h"))];
+    return ctx.json(await c.candidates.addResult(ctx.req.param("id"), bytes, ext, w > 0 && h > 0 ? { width: w, height: h } : {}));
+  });
+  // Old form upload (several files in one multipart request). Kept so a page loaded before the change still works.
   app.post("/api/candidates/:id/results", async (ctx) => {
     const form = await ctx.req.formData();
     const saved = [];
