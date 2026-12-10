@@ -1,4 +1,5 @@
-import { compact, fullCaption, mediaUrl, type MetricsRow, type Publication } from "../../api";
+import { compact, fullCaption, type MetricsRow, type Publication } from "../../api";
+import { ResultMedia } from "../../components";
 
 /** Published posts with their latest insights, plus the best ones. */
 export function Published({ list, fileOf, latest, metrics, busy, onCollect }: {
@@ -35,7 +36,7 @@ export function Published({ list, fileOf, latest, metrics, busy, onCollect }: {
             const ig = p.results.find((r) => r.platform === "instagram");
             return (
               <div key={p.id} className="list-row static">
-                <div className="mini">{p.resultIds.slice(0, 4).map((id) => fileOf(id) && <img key={id} src={mediaUrl(fileOf(id)!)} alt="" />)}</div>
+                <div className="mini">{p.resultIds.slice(0, 4).map((id) => fileOf(id) && <ResultMedia key={id} file={fileOf(id)!} />)}</div>
                 <div className="grow">
                   <div className="small muted">{p.publishedAt && new Date(p.publishedAt).toLocaleString()} · {p.mode === "manual" ? "posted by hand" : "auto"}</div>
                   <pre className="preview small">{fullCaption(p).slice(0, 300)}</pre>

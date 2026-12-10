@@ -1,3 +1,4 @@
+import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "../domain/model";
 import type {
   Candidate, FlowResult, Platform, Post, Publication, PublishMode, RankedPost, Source,
 } from "../domain/model";
@@ -94,6 +95,35 @@ export const typing = (e: KeyboardEvent) => {
   const t = e.target as HTMLElement | null;
   return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
 };
+
+/**
+ * Prepares one Flow file for upload: images are converted to JPEG (toJpeg), videos (MP4, MOV) are only measured.
+ * Throws with a clear message for other types and for files over 25 MB, so nothing too big is sent.
+ */
+export async function prepareUpload(picked: File): Promise<{ file: File; width: number; height: number }> {
+  // Some systems give no type for a video file: take it from the name, so it is never stored as a JPEG.
+  const byName = /\.mp4$/i.test(picked.name) ? "video/mp4" : /\.mov$/i.test(picked.name) ? "video/quicktime" : "";
+  const file = picked.type || !byName ? picked : new File([picked], picked.name, { type: byName });
+  const video = file.type.startsWith("video/");
+  if (video && !UPLOAD_TYPES[file.type]) throw new Error(`${file.name}: use an MP4 or MOV video`);
+  const ready = video ? { file, ...(await videoSize(file).catch(() => ({ width: 0, height: 0 }))) }
+    : await toJpeg(file).catch(() => ({ file, width: 0, height: 0 }));
+  if (ready.file.size > MAX_UPLOAD_BYTES) throw new Error(`${file.name} is ${(ready.file.size / 1024 / 1024).toFixed(1)} MB: 25 MB at most`);
+  return ready;
+}
+
+/** Width and height of a video file, read from its metadata in the browser. */
+function videoSize(file: File): Promise<{ width: number; height: number }> {
+  return new Promise((ok, bad) => {
+    const v = document.createElement("video");
+    const url = URL.createObjectURL(file);
+    const done = () => URL.revokeObjectURL(url);
+    v.preload = "metadata";
+    v.onloadedmetadata = () => (done(), ok({ width: v.videoWidth, height: v.videoHeight }));
+    v.onerror = () => (done(), bad(new Error("Cannot read the video")));
+    v.src = url;
+  });
+}
 
 /**
  * Prepares a Flow image for Instagram: converts PNG / WEBP to JPEG (auto-publishing accepts JPEG only)

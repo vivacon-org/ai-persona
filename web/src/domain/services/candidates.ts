@@ -1,4 +1,4 @@
-import { DomainError, QuotaExhausted, imageUrlOf, type Candidate, type FlowResult, type Post } from "../model";
+import { DomainError, MAX_UPLOAD_BYTES, QuotaExhausted, imageUrlOf, promptKindOf, type Candidate, type FlowResult, type Post } from "../model";
 import type { AiWriter, CandidateRepo, Clock, MediaStore, PersonaInfo, PostRepo, ResultRepo } from "../ports";
 import { flowPrompt } from "../prompt";
 import { cleanDraft } from "./post-rules";
@@ -38,6 +38,7 @@ export class CandidatesService {
   async writePrompt(id: string, note = ""): Promise<Candidate> {
     let c = await this.require(id);
     const index = c.mediaIndex;
+    const kind = promptKindOf(c.media[index]); // a Reel gets a video prompt
     const post = await this.posts.find(c.postId);
     try {
       const { image, candidate } = await this.imageOf(c, index);
@@ -47,9 +48,9 @@ export class CandidatesService {
         note,
         post ? `Original caption: ${post.caption.slice(0, 300)}` : "",
         recent.length ? `Recent posts already used these, so choose a clearly different outfit and setting:\n${recent.join("\n")}` : "",
-      ].filter(Boolean).join("\n"), await this.persona.profile());
+      ].filter(Boolean).join("\n"), await this.persona.profile(), kind);
       const ideas = [...c.ideas];
-      ideas[index] = { brief, prompt: flowPrompt(brief, await this.persona.characterName()), draft: cleanDraft(draft), at: this.clock.now() };
+      ideas[index] = { brief, kind, prompt: flowPrompt(brief, await this.persona.characterName(), kind), draft: cleanDraft(draft), at: this.clock.now() };
       const updated: Candidate = { ...c, ideas, status: c.status === "done" ? "done" : "prompted", error: null };
       await this.candidates.save(updated);
       return updated;
@@ -115,7 +116,8 @@ export class CandidatesService {
   /** Saves an image made in Flow. */
   async addResult(candidateId: string, bytes: Uint8Array, ext: string, size: { width?: number; height?: number } = {}): Promise<FlowResult> {
     const c = await this.require(candidateId);
-    if (!["png", "jpg", "jpeg", "webp"].includes(ext)) throw new DomainError("Use PNG, JPG or WEBP");
+    if (!["png", "jpg", "jpeg", "webp", "mp4", "mov"].includes(ext)) throw new DomainError("Use PNG, JPG or WEBP images, or MP4 or MOV videos");
+    if (bytes.length > MAX_UPLOAD_BYTES) throw new DomainError(`The file is ${(bytes.length / 1024 / 1024).toFixed(1)} MB: 25 MB at most`);
     const id = newId();
     const file = await this.files.put(`results/${id}.${ext === "jpeg" ? "jpg" : ext}`, bytes);
     const r: FlowResult = {

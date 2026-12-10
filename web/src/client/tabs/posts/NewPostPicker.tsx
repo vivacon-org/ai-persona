@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { mediaUrl, type FlowResult } from "../../api";
-import { Modal } from "../../components";
+import type { FlowResult } from "../../api";
+import { Modal, ResultMedia } from "../../components";
 
 /** Picks good images (from any post idea) in order, for a new post or carousel. */
 export function NewPostPicker({ ready, onClose, onCreate }: { ready: FlowResult[]; onClose: () => void; onCreate: (ids: string[]) => void }) {
@@ -19,7 +19,7 @@ export function NewPostPicker({ ready, onClose, onCreate }: { ready: FlowResult[
           return (
             <button type="button" key={r.id} className={"pick " + (n >= 0 ? "selected" : "")} aria-pressed={n >= 0}
               onClick={() => setChosen(n >= 0 ? chosen.filter((x) => x !== r.id) : [...chosen, r.id].slice(0, 10))}>
-              <img src={mediaUrl(r.file)} alt={`Good image${n >= 0 ? `, number ${n + 1} in the post` : ""}`} />
+              <ResultMedia file={r.file} alt={`Good Flow result${n >= 0 ? `, number ${n + 1} in the post` : ""}`} />
               {n >= 0 && <span className="order">{n + 1}</span>}
             </button>
           );

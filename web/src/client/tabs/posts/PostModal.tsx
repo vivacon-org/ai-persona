@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, fullCaption, mediaUrl, type Check, type FlowResult, type Platform, type Publication, type PublishMode } from "../../api";
-import { Modal, Working, copy, useBusy } from "../../components";
+import { Modal, ResultMedia, Working, copy, useBusy } from "../../components";
+import { isVideoFile } from "../../../domain/model";
 import type { Notify } from "../../App";
 
 export const PLATFORMS: [Platform, string][] = [["instagram", "Instagram"], ["facebook", "Facebook Page"]];
@@ -88,7 +89,7 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
             <label>Images ({p.resultIds.length}/10){p.resultIds.length > 1 ? " · carousel" : ""}</label>
             {p.resultIds.map((id, i) => (
               <div key={id} className="img-row">
-                {fileOf(id) && <img src={mediaUrl(fileOf(id)!)} />}
+                {fileOf(id) && <ResultMedia file={fileOf(id)!} />}
                 {!locked && (
                   <div className="col">
                     <button disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
@@ -199,7 +200,7 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
             <label>Preview</label>
             <div className="phone">
               <div className="phone-head"><span className="avatar" /> <b>melitaceline.mt</b></div>
-              {first ? <img src={mediaUrl(first)} alt="First image" /> : <div className="expired">No image</div>}
+              {first ? <ResultMedia file={first} alt="First image" /> : <div className="expired">No image</div>}
               {p.resultIds.length > 1 && <div className="dots">{p.resultIds.map((id, i) => <span key={id} className={i === 0 ? "on" : ""} />)}</div>}
               <p className="phone-caption"><b>melitaceline.mt</b> {full ? (full.length > 125 ? full.slice(0, 125) + "… more" : full) : <span className="muted">(empty caption)</span>}</p>
             </div>
@@ -221,7 +222,7 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
           ) : mode === "manual" ? (
             <>
               <button onClick={() => copy(full).then(() => notify("Caption copied"))}>Copy caption</button>
-              {p.resultIds.map((id, i) => fileOf(id) && <a key={id} className="button" href={mediaUrl(fileOf(id)!)} download={`post-${i + 1}`}>Image {i + 1}</a>)}
+              {p.resultIds.map((id, i) => fileOf(id) && <a key={id} className="button" href={mediaUrl(fileOf(id)!)} download={`post-${i + 1}`}>{isVideoFile(fileOf(id)!) ? "Video" : "Image"} {i + 1}</a>)}
               <input placeholder="Instagram post link (for insights)" value={permalink} onChange={(e) => setPermalink(e.target.value)} />
               <button disabled={!!busy} onClick={() => run("save", async () => { await save(); notify("Saved"); }, err)}>Save draft</button>
               <button className="primary" disabled={!!busy} onClick={() => run("posted", async () => {

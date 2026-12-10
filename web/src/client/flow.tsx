@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { mediaUrl, typing, type CandidateView, type FlowResult } from "./api";
-import { IgImage, Modal } from "./components";
+import { typing, type CandidateView, type FlowResult } from "./api";
+import { IgImage, Modal, ResultMedia } from "./components";
 
 /** Instagram accepts shapes from 4:5 (tall) to 1.91:1 (wide). */
 export const shapeOk = (r: FlowResult) => !r.width || !r.height || (r.width / r.height >= 0.79 && r.width / r.height <= 1.92);
@@ -60,7 +60,7 @@ export function Compare({ c, rid, busy, onMove, onClose, onStatus }: {
       <div className="compare">
         <figure><IgImage item={ref} title="Reference (trend post)" /><figcaption className="small muted">Reference</figcaption></figure>
         <figure className={"result " + r.status}>
-          <img src={mediaUrl(r.file)} alt="Flow result" />
+          <ResultMedia file={r.file} alt="Flow result" />
           <figcaption className="row">
             <span className="small muted grow">Flow{r.width ? ` · ${r.width}×${r.height}` : ""}{!shapeOk(r) ? " · shape not allowed on Instagram" : ""}</span>
             <ResultButtons r={r} busy={busy} onStatus={(s) => onStatus(r.id, s)} />
@@ -80,8 +80,8 @@ export function DropZone({ busy, onFiles }: { busy: boolean; onFiles: (f: FileLi
       onDragOver={(e) => { e.preventDefault(); setOver(true); }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) onFiles(e.dataTransfer.files); }}>
-      {busy ? "Converting and uploading…" : "Drop Flow images here, or click to choose (PNG, JPG, WEBP; saved as JPEG)"}
-      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden
+      {busy ? "Converting and uploading…" : "Drop Flow images or videos here, or click to choose (PNG, JPG, WEBP saved as JPEG; MP4, MOV; 25 MB max)"}
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime" multiple hidden
         onChange={(e) => e.target.files?.length && onFiles(e.target.files)} />
     </div>
   );

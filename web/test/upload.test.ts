@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { Candidate, FlowResult } from "../src/domain/model";
+import { MAX_UPLOAD_BYTES, type Candidate, type FlowResult } from "../src/domain/model";
 import { LocalMediaStore } from "../src/infra/files";
 import { SqliteCandidateRepo } from "../src/infra/sqlite";
 import { makeApp } from "../src/server/app";
@@ -70,5 +70,59 @@ describe("local media folder", () => {
     await store.put("results/a.jpg", new Uint8Array([7]));
     expect([...(await store.read("results/a.jpg"))]).toEqual([7]);
     for (const bad of ["../.env", "results/../../.env", "", "."]) expect(() => store.path(bad)).toThrow("Bad file key");
+  });
+});
+
+describe("upload Flow videos (25 MB at most)", () => {
+  let app: ReturnType<typeof makeApp>;
+  let cont: Awaited<ReturnType<typeof makeContainer>>;
+  let cookie = "";
+  const send = (path: string, init: RequestInit) => app.request(path, { ...init, headers: { ...(init.headers as Record<string, string>), cookie } });
+  const mp4 = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]); // "ftyp" box start
+
+  beforeAll(async () => {
+    cont = await makeContainer(testConfig(mkdtempSync(join(tmpdir(), "aip-vid-"))), ":memory:");
+    app = makeApp(cont);
+    await cont.auth.setAccount("owner@example.com", "correct horse");
+    const res = await app.request("/api/auth/login", {
+      method: "POST", body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }), headers: { "Content-Type": "application/json" },
+    });
+    cookie = res.headers.get("set-cookie")!.split(";")[0];
+    await new SqliteCandidateRepo(cont.db).save({
+      id: "reel", postId: "p", mediaIndex: 0, media: [], ideas: [], status: "done", error: null, createdAt: Date.now(),
+    } as unknown as Candidate);
+  });
+
+  it("MP4 and MOV are stored as videos with their size, and served back as video", async () => {
+    const r = (await (await send("/api/candidates/reel/results?w=1080&h=1920", { method: "POST", body: mp4, headers: { "Content-Type": "video/mp4" } })).json()) as FlowResult;
+    expect(r).toMatchObject({ width: 1080, height: 1920, bytes: mp4.length });
+    expect(r.file).toBe(`results/${r.id}.mp4`);
+    const served = await send("/media/" + r.file, { method: "GET" });
+    expect(served.headers.get("content-type")).toBe("video/mp4");
+    expect([...new Uint8Array(await served.arrayBuffer())]).toEqual([...mp4]);
+    const mov = (await (await send("/api/candidates/reel/results", { method: "POST", body: mp4, headers: { "Content-Type": "video/quicktime" } })).json()) as FlowResult;
+    expect(mov.file).toMatch(/\.mov$/);
+  });
+
+  it("other video types are refused", async () => {
+    const res = await send("/api/candidates/reel/results", { method: "POST", body: mp4, headers: { "Content-Type": "video/webm" } });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain("MP4 or MOV");
+  });
+
+  it("over 25 MB is refused before the body is read; exactly 25 MB is accepted", async () => {
+    const big = await send("/api/candidates/reel/results", {
+      method: "POST", body: new Uint8Array(MAX_UPLOAD_BYTES + 1), headers: { "Content-Type": "video/mp4", "Content-Length": String(MAX_UPLOAD_BYTES + 1) }, // as a browser sends
+    });
+    expect(big.status).toBe(413);
+    const before = (await cont.candidates.listResults()).length;
+    const max = await send("/api/candidates/reel/results", { method: "POST", body: new Uint8Array(MAX_UPLOAD_BYTES), headers: { "Content-Type": "video/mp4" } });
+    expect(max.status).toBe(200);
+    expect((await cont.candidates.listResults()).length).toBe(before + 1);
+  });
+
+  it("the service refuses over 25 MB too (a request without a length header, or the old form upload)", async () => {
+    await expect(cont.candidates.addResult("reel", new Uint8Array(MAX_UPLOAD_BYTES + 1), "mp4")).rejects.toThrow("25 MB at most");
+    await expect(cont.candidates.addResult("reel", mp4, "avi")).rejects.toThrow("MP4 or MOV");
   });
 });

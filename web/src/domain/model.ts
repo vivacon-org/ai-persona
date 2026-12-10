@@ -63,7 +63,15 @@ export interface Brief {
   mood: string;
   shot?: string; // who took it: selfie, a friend's phone, mirror, phone on a timer (older briefs have none)
   moment?: string; // the candid action she is in the middle of
+  // Video prompts only (the reference is a Reel):
+  action?: string; // what she does from start to end of the clip
+  cameraMove?: string; // how the phone moves while filming
+  sound?: string; // natural sound of the place
 }
+
+/** What Flow should make for a media item: a photo, or a short video when the reference is a Reel. */
+export type PromptKind = "image" | "video";
+export const promptKindOf = (m: MediaItem | undefined): PromptKind => (m?.type === "VIDEO" ? "video" : "image");
 
 /** Caption, hashtags and alt text for the post, written by the same AI call as the brief. */
 export interface PostDraft {
@@ -77,6 +85,7 @@ export type CandidateStatus = "waiting" | "prompted" | "done" | "discarded";
 /** The prompt for one image of a picked post, with the post draft from the same AI call. */
 export interface Idea {
   brief: Brief;
+  kind?: PromptKind; // older ideas have none: image
   prompt: string;
   draft: PostDraft | null;
   at: number;
@@ -163,4 +172,16 @@ export function normalizeName(kind: SourceKind, raw: string): string {
 }
 
 /** The picture to show or send to AI for a media item (videos: their cover image). */
+/** Largest Flow upload, image or video (Workers KV keeps 25 MB per value). */
+export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+/** Upload types and the file extension each is saved with. Flow videos are MP4; MOV is what phones export. */
+export const UPLOAD_TYPES: Record<string, string> = {
+  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/mp4": "mp4", "video/quicktime": "mov",
+};
+export const isVideoFile = (key: string) => /\.(mp4|mov)$/i.test(key);
+/** Content-Type of a stored media file, from its extension. */
+export const contentTypeOf = (key: string) =>
+  key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : key.endsWith(".mp4") ? "video/mp4"
+    : key.endsWith(".mov") ? "video/quicktime" : "image/jpeg";
+
 export const imageUrlOf = (m: MediaItem | undefined) => (m ? (m.type === "VIDEO" ? m.thumbnailUrl : m.url ?? m.thumbnailUrl) : null);

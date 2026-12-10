@@ -1,5 +1,5 @@
 import type {
-  Brief, Candidate, FlowResult, PostDraft, MediaItem, Platform, PlatformResult, Post, Publication, Snapshot, Source,
+  Brief, Candidate, FlowResult, PostDraft, MediaItem, Platform, PlatformResult, Post, PromptKind, Publication, Snapshot, Source,
 } from "./model";
 
 // Ports: what the domain needs. Local (Node + SQLite + files) and later Cloudflare (D1 + R2) implement them.
@@ -89,8 +89,8 @@ export interface MediaStore {
 }
 
 export interface AiWriter {
-  /** One call: the Flow brief and the post draft. */
-  brief(image: Uint8Array | null, note: string, persona: string): Promise<{ brief: Brief; draft: PostDraft }>;
+  /** One call: the Flow brief and the post draft. kind "video": the image is the Reel's cover and the brief is for a short video. */
+  brief(image: Uint8Array | null, note: string, persona: string, kind?: PromptKind): Promise<{ brief: Brief; draft: PostDraft }>;
   /** Only when you ask for a new caption. */
   caption(brief: Brief | null, note: string, persona: string): Promise<PostDraft>;
 }

@@ -1,4 +1,4 @@
-import { QuotaExhausted, type Brief } from "../domain/model";
+import { QuotaExhausted, type Brief, type PromptKind } from "../domain/model";
 import type { AiWriter } from "../domain/ports";
 import type { SqliteCallLog } from "./sqlite";
 
@@ -162,6 +162,8 @@ const POST_RULES = `- caption: 1-3 short lines, natural and warm, max 300 charac
 - hashtags: 8-15 relevant hashtags without the # sign, mix of popular and niche, no brand or real person names.
 - alt_text: one plain sentence describing the photo for people who cannot see it.`;
 
+const VIDEO_KEYS = ["action", "camera_move", "sound"];
+
 const toDraft = (json: Json) => ({
   caption: String(json.caption ?? ""),
   hashtags: (json.hashtags ?? []).map((h: string) => String(h).replace(/^#/, "")),
@@ -171,36 +173,47 @@ const toDraft = (json: Json) => ({
 export class GeminiWriter implements AiWriter {
   constructor(private client: GeminiClient, private models: string[]) {}
 
-  async brief(image: Uint8Array | null, note: string, persona: string) {
+  async brief(image: Uint8Array | null, note: string, persona: string, kind: PromptKind = "image") {
+    const video = kind === "video";
+    const media = video ? "video" : "photo";
     const system = `You are the creative director of an Instagram account for a fictional, adult, AI-generated woman (the persona).
-You get a reference post. Extract only the reusable idea, so a new and original photo of the persona can be made.
+${video
+  ? "You get a reference Reel (a short video); the attached picture is only its cover frame. Extract only the reusable idea, so a new and original short video (about 10 seconds, vertical 9:16, one continuous shot) of the persona can be made."
+  : "You get a reference post. Extract only the reusable idea, so a new and original photo of the persona can be made."}
 Rules:
 - Describe pose, outfit, setting, lighting, camera (angle, distance, framing) and mood.
 - outfit: write it like a fashion catalog line: garment type, cut, fit, length, neckline, fabric, color, and the place it is
   normally worn (for example "black ribbed square-neck mini dress, stretch knit, for a night out" or "white triangle bikini
   top and high-cut bottoms, at the pool"). No brand logos. Never use vague or loaded words such as "sexy", "hot",
   "seductive", "revealing", "skimpy" or "barely there": the cut and fit already show the look.
-- The new photo must look like a real person's phone photo, not an AI image or a professional shoot:
-  - shot: who took it (selfie at arm's length, a friend's phone, mirror selfie, phone on a timer).
+- The new ${media} must look like a real person's phone ${media}, not AI-made or a professional shoot:
+  - shot: who ${video ? "is filming" : "took it"} (selfie at arm's length, a friend's phone, mirror selfie, phone on a timer${video ? " or propped on a ledge" : ""}).
   - moment: a small candid action she is in the middle of (laughing at something off-camera, fixing her glasses,
     glancing back while walking, tucking hair behind her ear). Avoid a stiff smile straight into the lens.
   - setting: a real everyday place with lived-in details (Malta streets, cafes, her bedroom), not a staged showroom.
   - lighting: plain natural light with a direction (window light, late-afternoon sun, overcast), never studio light.
   - camera: phone framing (eye level, slightly high, a bit off-center). Never lens names, "bokeh", "cinematic",
-    "photorealistic", "8k", "perfect" or "stunning".
+    "photorealistic", "8k", "perfect" or "stunning".${video ? `
+  - action: what she does from the start to the end of the clip, one simple continuous action that fits in 10 seconds
+    (for example "walks toward the camera, stops, tucks her hair behind her ear and smiles"). No cuts or scene changes.
+  - camera_move: how the phone moves (handheld following her, slow turn, steady on a ledge). Never "drone", "dolly",
+    "crane", "cinematic" or "slow motion".
+  - sound: the natural sound of the place (waves, cafe chatter, street noise). No music. She does not speak.` : ""}
 - Never describe the face, identity, name, tattoos, birthmarks or anything that identifies the person in the reference.
-  The new photo must not look like that person.
+  The new ${media} must not look like that person.
 - Sexy, flattering and body-confident is welcome (fitted, low-cut, short, crop tops, swimwear) when the reference has that vibe.
   Stay within Instagram's rules: no nudity, no see-through private parts, no sexual acts.
-- IMPORTANT: No text, logos or watermarks anywhere in the photo (no signs, captions, brand names or prints with words).
-Also write the post for the new photo, in the persona's voice (do not copy the original caption):
+- IMPORTANT: No text, logos or watermarks anywhere in the ${media} (no signs, captions, brand names or prints with words).
+Also write the post for the new ${media}, in the persona's voice (do not copy the original caption):
 ${POST_RULES}`;
     const text = `Persona profile:\n${persona || "(not filled in)"}\n\nNotes:\n${note || "(none)"}\n${image ? "The reference image is attached." : "No image."}`;
-    const keys = ["shot", "moment", "pose", "outfit", "setting", "lighting", "camera", "mood"] as const;
+    const keys = ["shot", "moment", "pose", "outfit", "setting", "lighting", "camera", "mood", ...(video ? VIDEO_KEYS : [])];
     const json = await this.client.json(this.models, system, text, image ? [image] : [],
       object({ ...Object.fromEntries(keys.map((k) => [k, str])), caption: str, hashtags: list, alt_text: str }), 0.8);
     for (const k of keys) if (typeof json[k] !== "string" || !json[k]) throw new Error(`AI brief misses ${k}`);
-    return { brief: Object.fromEntries(keys.map((k) => [k, json[k]])) as unknown as Brief, draft: toDraft(json) };
+    // camera_move (the AI's name) is cameraMove in the brief
+    const brief = Object.fromEntries(keys.map((k) => [k === "camera_move" ? "cameraMove" : k, json[k]])) as unknown as Brief;
+    return { brief, draft: toDraft(json) };
   }
 
   async caption(brief: Brief | null, note: string, persona: string) {

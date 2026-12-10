@@ -29,6 +29,8 @@ export interface Config {
     accountPriority: number; // account posts rank this many times higher than hashtag posts
   };
   publicMediaBaseUrl: string | null;
+  /** The git commit this copy was deployed from (BUILD_COMMIT, set by the CI deploy); null when run by hand. */
+  buildCommit: string | null;
   /** Injected at runtime (.env / wrangler secret). Peppers the password hash and signs login cookies. */
   appSecret: string;
 }
@@ -53,6 +55,7 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
     gemini: { apiKey: v("GEMINI_API_KEY"), textModels: [...DEFAULT_MODELS], limits: structuredClone(DEFAULT_LIMITS) },
     trends: { accountPage: 12, hashtagPage: 8, accountEveryHours: 1, hashtagEveryHours: 3, accountPriority: 2 },
     publicMediaBaseUrl: v("PUBLIC_MEDIA_BASE_URL") || null,
+    buildCommit: v("BUILD_COMMIT") || null,
     appSecret: v("APP_SECRET"),
   };
 }

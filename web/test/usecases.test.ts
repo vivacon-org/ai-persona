@@ -219,12 +219,20 @@ describe("candidates and results", () => {
     expect(edited.ideas[1]?.prompt).toBe("my own prompt");
     expect(edited.ideas[0]?.draft?.caption).toBe("Golden hour");
     expect(edited.ideas[1]?.draft?.caption).toBe("Golden hour 2");
+    // The third item is a Reel: its prompt is a video prompt, and the AI is told so.
+    await t.candidates.update(c.id, { mediaIndex: 2 });
+    const v = await t.candidates.writePrompt(c.id);
+    expect(t.ai.kinds).toEqual(["image", "image", "video"]);
+    expect(v.ideas[2]).toMatchObject({ kind: "video" });
+    expect(v.ideas[2]?.prompt).toContain("Instagram Reel");
+    expect(v.ideas[0]?.kind).toBe("image");
+    await t.candidates.update(c.id, { mediaIndex: 1 });
     // A Flow image uploaded while image 2 is shown gets image 2's caption in Publish.
     const r = await t.candidates.addResult(c.id, new Uint8Array([1]), "jpg");
     expect(r.mediaIndex).toBe(1);
     await t.candidates.setResult(r.id, "good");
     expect((await t.posts.create([r.id])).caption).toBe("Golden hour 2");
-    expect(t.ai.calls).toHaveLength(2);
+    expect(t.ai.calls).toHaveLength(3); // the three prompts above; creating the post made no AI call
   });
 
   it("gets a fresh link from Meta when the Instagram link has expired", async () => {

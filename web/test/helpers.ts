@@ -67,8 +67,10 @@ export const brief: Brief = { pose: "p", outfit: "o", setting: "s", lighting: "l
 
 export class FakeAi implements AiWriter {
   calls: string[] = [];
-  async brief(_i: Uint8Array | null, note: string) {
+  kinds: string[] = [];
+  async brief(_i: Uint8Array | null, note: string, _persona = "", kind = "image") {
     this.calls.push("brief:" + note);
+    this.kinds.push(kind);
     const n = this.calls.filter((c) => c.startsWith("brief:")).length;
     return { brief, draft: { caption: n === 1 ? "Golden hour" : `Golden hour ${n}`, hashtags: ["#Sunset", "sunset", "ootd"], altText: "A woman at sunset" } };
   }
@@ -90,7 +92,7 @@ export class FakePublisher implements Publisher {
 }
 
 export const testConfig = (root: string): Config => ({
-  root, dataDir: root + "/web-data", port: 0, localJobs: true,
+  root, dataDir: root + "/web-data", port: 0, localJobs: true, buildCommit: null,
   meta: { token: "", igUserId: "", pageId: "", version: "v21.0" },
   gemini: { apiKey: "", textModels: ["m"], limits: {} },
   trends: { accountPage: 25, hashtagPage: 10, accountEveryHours: 0, hashtagEveryHours: 0, accountPriority: 2 },

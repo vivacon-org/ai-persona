@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, mediaUrl, type FlowResult, type MetricsRow, type Publication } from "../api";
-import { LinkButton, useBusy } from "../components";
+import { api, type FlowResult, type MetricsRow, type Publication } from "../api";
+import { LinkButton, ResultMedia, useBusy } from "../components";
 import type { TabProps } from "../App";
 import { PostModal } from "./posts/PostModal";
 import { bestHoursOf } from "../insights";
@@ -79,7 +79,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
         <div className="list">
           {list.map((p) => (
             <button type="button" key={p.id} className="list-row" onClick={() => setEditing(p)}>
-              <div className="mini">{p.resultIds.slice(0, 4).map((id) => fileOf(id) && <img key={id} src={mediaUrl(fileOf(id)!)} alt="" />)}</div>
+              <div className="mini">{p.resultIds.slice(0, 4).map((id) => fileOf(id) && <ResultMedia key={id} file={fileOf(id)!} />)}</div>
               <div className="grow">
                 <div>{p.caption.slice(0, 90) || <span className="muted">No caption yet</span>}</div>
                 <div className="small muted">{p.platforms.join(" + ")} · {p.resultIds.length} image(s)</div>

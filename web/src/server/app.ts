@@ -41,10 +41,11 @@ export function makeApp(c: Container, opts: AppOptions = {}) {
     c.log.error(`${ctx.req.method} ${ctx.req.path}: ${err.message}`, { stack: err.stack?.split("\n").slice(0, 4).join(" | ") });
     return ctx.json({ error: err.message || "Server error" }, 500);
   });
-  // No login: for uptime checks. Says only that the app and its database answer.
+  // No login: for uptime checks. Says that the app and its database answer, and which commit is live (CI deploys
+  // check it, so an old build can never pass as the new one).
   app.get("/api/health", async (ctx) => {
     await c.db.get("SELECT 1");
-    return ctx.json({ ok: true, runtime: c.runtime });
+    return ctx.json({ ok: true, runtime: c.runtime, ...(c.config.buildCommit ? { commit: c.config.buildCommit } : {}) });
   });
   authRoutes(app, c); // its guard protects everything registered after it
   // Settings and the Meta pause may have been changed by another copy of the app (Cloudflare runs several).

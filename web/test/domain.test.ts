@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { normalizeName, type Post } from "../src/domain/model";
+import { MAX_UPLOAD_BYTES, contentTypeOf, isVideoFile, normalizeName, type Post, type Publication } from "../src/domain/model";
+import { checkPost } from "../src/domain/services/post-rules";
 import { median, perHour, rank } from "../src/domain/scoring";
 import { flowPrompt, hashtagsIn } from "../src/domain/prompt";
 import { brief, HOUR } from "./helpers";
@@ -71,5 +72,55 @@ describe("names and prompts", () => {
 
   it("flow prompt ends with the no-watermark rule", () => {
     expect(flowPrompt(brief, "Celine").split("\n").at(-1)).toBe("IMPORTANT: never add a watermark, signature, logo or any text anywhere in the image.");
+  });
+});
+
+describe("flow prompt for a Reel", () => {
+  const video = { ...brief, action: "walks toward the camera, stops and smiles.", cameraMove: "handheld, following her", sound: "waves and wind" };
+  it("asks for a short vertical clip with action, camera movement and sound, and never a watermark", () => {
+    const p = flowPrompt(video, "Celine", "video");
+    expect(p).toMatch(/^Celine \(my saved character\) in a real, unedited vertical 9:16 iPhone video posted as an Instagram Reel/);
+    expect(p).toContain("Action: walks toward the camera, stops and smiles. One smooth");
+    expect(p).toContain("Camera movement: handheld, following her.");
+    expect(p).toContain("Sound: waves and wind. No music");
+    expect(p).toContain("morphing or warping");
+    expect(p.split("\n").at(-1)).toBe("IMPORTANT: never add a watermark, signature, logo or any text anywhere in the video.");
+  });
+  it("an image prompt stays a photo prompt", () => {
+    const p = flowPrompt(video, "Celine");
+    expect(p).toContain("iPhone photo posted on Instagram, vertical 4:5");
+    expect(p).not.toMatch(/9:16|Camera movement|Sound:/);
+  });
+  it("a video brief without the video fields still makes a usable clip prompt", () => {
+    const p = flowPrompt({ ...brief, moment: "laughing at something off-camera" }, null, "video");
+    expect(p).toContain("Action: laughing at something off-camera.");
+    expect(p).toContain("Camera movement: handheld, following her gently.");
+    expect(p).toContain("Sound: natural ambient sound of the place.");
+  });
+});
+
+describe("Flow results: images and videos", () => {
+  it("knows a video file and its content type", () => {
+    expect(isVideoFile("results/a.mp4")).toBe(true);
+    expect(isVideoFile("results/a.MOV")).toBe(true);
+    expect(isVideoFile("results/a.jpg")).toBe(false);
+    expect(contentTypeOf("results/a.mp4")).toBe("video/mp4");
+    expect(contentTypeOf("results/a.mov")).toBe("video/quicktime");
+    expect(contentTypeOf("results/a.png")).toBe("image/png");
+    expect(contentTypeOf("results/a.jpg")).toBe("image/jpeg");
+    expect(MAX_UPLOAD_BYTES).toBe(25 * 1024 * 1024);
+  });
+
+  it("a Reel prompt asks for about 10 seconds", () => {
+    expect(flowPrompt(brief, "Celine", "video")).toContain("about 10 seconds");
+    expect(flowPrompt(brief, "Celine", "video")).not.toContain("8 seconds");
+  });
+
+  it("a video in a post blocks auto-publishing with a clear reason; manual posting is the way", () => {
+    const p = { resultIds: ["v"], caption: "Hi #aigenerated", hashtags: [], platforms: ["instagram"] } as unknown as Publication;
+    const issues = checkPost(p, [{ file: "results/v.mp4", width: 1080, height: 1920, bytes: 5_000_000 }], new Set());
+    const errors = issues.filter((i) => i.level === "error").map((i) => i.text);
+    expect(errors.some((t) => t.includes("is a video") && t.includes("Manual"))).toBe(true);
+    expect(errors.some((t) => t.includes("not a JPEG"))).toBe(false); // one clear reason, not two
   });
 });

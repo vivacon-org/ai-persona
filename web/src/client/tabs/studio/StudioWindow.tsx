@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import {
-  api, mediaUrl, toJpeg, typing as isTyping, type CandidateView, type FlowResult, type MetricsRow, type Publication,
+  api, prepareUpload, typing as isTyping, type CandidateView, type FlowResult, type MetricsRow, type Publication,
 } from "../../api";
-import { IgImage, Modal, Working, copy, useBusy } from "../../components";
+import { IgImage, Modal, ResultMedia, Working, copy, useBusy } from "../../components";
 import { Compare, DropZone, ResultButtons, shapeOk } from "../../flow";
 import { type Stage } from "../../stage";
 import type { Notify } from "../../App";
@@ -24,6 +24,8 @@ export function StudioWindow({ c, stage, inPost, notify, autoPublish, position, 
   const [review, setReview] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ pub: Publication; results: FlowResult[]; bestHours: number[] } | null>(null);
   const idea = c.ideas[c.mediaIndex] ?? null;
+  // A Reel gets a video prompt (older ideas have no kind: they were written as image prompts)
+  const isVideo = idea ? idea.kind === "video" : c.media[c.mediaIndex]?.type === "VIDEO";
   const [prompt, setPrompt] = useState(idea?.prompt ?? "");
   useEffect(() => setPrompt(idea?.prompt ?? ""), [idea?.prompt, c.mediaIndex]);
   const err = (m: string) => notify(m, "error");
@@ -73,17 +75,17 @@ export function StudioWindow({ c, stage, inPost, notify, autoPublish, position, 
   };
   const upload = (files: FileList | File[]) =>
     run("upload", async () => {
-      // One request per image, raw bytes, in parallel: the server stores them without parsing a form.
+      // One request per file, raw bytes, in parallel: the server stores them without parsing a form.
       const sent = await Promise.allSettled(Array.from(files).map(async (f) => {
-        const j = await toJpeg(f).catch(() => ({ file: f, width: 0, height: 0 }));
+        const j = await prepareUpload(f); // JPEG for images; videos as they are; refuses over 25 MB
         await api<FlowResult>(`/api/candidates/${c.id}/results?w=${j.width}&h=${j.height}`, {
           method: "POST", body: j.file, headers: { "Content-Type": j.file.type || "image/jpeg" },
         });
       }));
       const failed = sent.filter((s): s is PromiseRejectedResult => s.status === "rejected");
       await onChanged();
-      if (failed.length) throw new Error(`${failed.length} of ${sent.length} image(s) failed: ${(failed[0].reason as Error).message}`);
-      notify("Images added (saved as JPEG)");
+      if (failed.length) throw new Error(`${failed.length} of ${sent.length} file(s) failed: ${(failed[0].reason as Error).message}`);
+      notify("Added (images saved as JPEG)");
     }, err);
   const setStatus = (rid: string, s: string) =>
     run(rid, async () => {
@@ -141,15 +143,21 @@ export function StudioWindow({ c, stage, inPost, notify, autoPublish, position, 
 
           {step === 1 && (
             <>
-              <h2>① Prompt for image {c.mediaIndex + 1}</h2>
+              <h2>① {isVideo ? "Video prompt" : "Prompt"} for {isVideo ? "video" : "image"} {c.mediaIndex + 1}</h2>
+              {isVideo && (
+                <p className="small muted">
+                  This reference is a Reel, so the prompt asks for a short vertical video (about 10 s, 9:16, one shot).
+                  In Google Flow, make a video, not an image, then drop the MP4 here (25 MB at most). Videos are posted by hand for now.
+                </p>
+              )}
               {working ? (
-                <Working hint="usually 2-10 s" steps={[[`Getting image ${c.mediaIndex + 1} from Instagram`, 1.5], ["Gemini is writing the prompt and the caption", 30]]} />
+                <Working hint="usually 2-10 s" steps={[[isVideo ? "Getting the Reel's cover frame from Instagram" : `Getting image ${c.mediaIndex + 1} from Instagram`, 1.5], ["Gemini is writing the prompt and the caption", 30]]} />
               ) : idea ? (
                 <>
-                  <textarea rows={12} value={prompt} aria-label="Flow prompt" onChange={(e) => setPrompt(e.target.value)}
+                  <textarea rows={12} value={prompt} aria-label={isVideo ? "Flow video prompt" : "Flow prompt"} onChange={(e) => setPrompt(e.target.value)}
                     onBlur={() => prompt !== idea.prompt && patch({ prompt })} />
                   <div className="row">
-                    <button className="primary" onClick={() => copy(prompt).then(() => notify("Prompt copied"))}>Copy prompt</button>
+                    <button className="primary" onClick={() => copy(prompt).then(() => notify(isVideo ? "Video prompt copied" : "Prompt copied"))}>Copy prompt</button>
                     <a className="button" href={FLOW_URL} target="_blank" rel="noreferrer">Open Google Flow</a>
                     <div className="grow" />
                     <button onClick={() => setStep(2)}>Next: Flow images →</button>
@@ -186,7 +194,7 @@ export function StudioWindow({ c, stage, inPost, notify, autoPublish, position, 
                     {c.results.map((r) => (
                       <figure key={r.id} className={"result " + r.status}>
                         <button type="button" className="img-button" onClick={() => setReview(r.id)} aria-label="Compare with the reference">
-                          <img src={mediaUrl(r.file)} alt="Flow result" />
+                          <ResultMedia file={r.file} alt="Flow result" />
                         </button>
                         {r.mediaIndex !== null && n > 1 && <span className="from">from image {r.mediaIndex + 1}</span>}
                         {!shapeOk(r) && <span className="shape" title="Instagram needs 4:5 to 1.91:1">{r.width}×{r.height}</span>}
@@ -211,7 +219,7 @@ export function StudioWindow({ c, stage, inPost, notify, autoPublish, position, 
                   <div className="results">
                     {good.map((r) => (
                       <figure key={r.id} className="result good">
-                        <img src={mediaUrl(r.file)} alt="Good Flow image" />
+                        <ResultMedia file={r.file} alt="Good Flow result" />
                         {inPost.has(r.id) && <span className="from in-post">in a post</span>}
                       </figure>
                     ))}

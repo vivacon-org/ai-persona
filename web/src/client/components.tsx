@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { imageUrlOf, type MediaItem } from "../domain/model";
+import { imageUrlOf, isVideoFile, type MediaItem } from "../domain/model";
+import { mediaUrl } from "./api";
+
+/** A stored Flow result: a video plays (muted, with controls), an image shows as an image. */
+export function ResultMedia({ file, alt = "" }: { file: string; alt?: string }) {
+  return isVideoFile(file)
+    ? <video src={mediaUrl(file)} controls muted playsInline loop preload="metadata" aria-label={alt || "Flow video"} />
+    : <img src={mediaUrl(file)} alt={alt} />;
+}
 
 /** Shows every image of a post; videos play when Meta gives the file, else the thumbnail links to Instagram. */
 export function MediaViewer({ media, permalink, index, onIndex }: {

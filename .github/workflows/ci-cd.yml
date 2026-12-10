@@ -42,34 +42,62 @@ jobs:
   deploy:
     name: deploy
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # A merged pull request or a push to main deploys; "Run workflow" on main redeploys main by hand.
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The "production" environment only lets main deploy; no approval step (repo Settings → Environments).
     environment:
       name: production
       url: https://ai-persona.celinestudio.workers.dev
-    # One deploy at a time; a newer push waits instead of racing a running deploy.
+    # One deploy at a time, in push order. A newer push waits for a running deploy; GitHub keeps only the newest waiting one.
     concurrency:
       group: deploy-production
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      # Only the newest commit on main may deploy. An older run (one that waited, or a re-run) stops here, so it can never
+      # put old code back over newer code; the newer commit's own run deploys it once its checks pass.
+      - name: Is this still the newest commit on main?
+        id: latest
+        working-directory: .
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          echo "This run: $GITHUB_SHA"
+          echo "main now: $head"
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main has moved on to ${head:0:7}; skipping this older commit (${GITHUB_SHA:0:7}). The newer run deploys."
+          fi
+      - if: steps.latest.outputs.deploy == 'true'
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci
+      - if: steps.latest.outputs.deploy == 'true'
+        run: npm ci
+      - name: Clean build output
+        if: steps.latest.outputs.deploy == 'true'
+        run: rm -rf dist .wrangler
+      # cf:deploy = vite build (fresh client), apply new D1 migrations, wrangler deploy. The extra arguments go to
+      # "wrangler deploy": BUILD_COMMIT is shown by /api/health; tag and message label the version in Cloudflare.
       - name: Build, apply D1 migrations, deploy
-        run: npm run cf:deploy
+        if: steps.latest.outputs.deploy == 'true'
+        run: npm run cf:deploy -- --var "BUILD_COMMIT:$GITHUB_SHA" --tag "${GITHUB_SHA:0:7}" --message "$(git log -1 --format=%s | cut -c1-100)"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      - name: Health check
+      # Passes only when the live app answers with this exact commit: proof the new build is the one serving.
+      - name: Live app runs this commit
+        if: steps.latest.outputs.deploy == 'true'
         run: |
-          for i in 1 2 3 4 5; do
-            if curl -fsS https://ai-persona.celinestudio.workers.dev/api/health | grep -q '"runtime":"cloudflare"'; then echo "healthy"; exit 0; fi
+          for i in $(seq 1 12); do
+            body=$(curl -fsS https://ai-persona.celinestudio.workers.dev/api/health || true)
+            echo "$body"
+            if echo "$body" | grep -q "\"commit\":\"$GITHUB_SHA\""; then echo "live: ${GITHUB_SHA:0:7}"; exit 0; fi
             sleep 5
           done
-          echo "health check failed"; exit 1
+          echo "::error::the live app does not report commit $GITHUB_SHA"; exit 1

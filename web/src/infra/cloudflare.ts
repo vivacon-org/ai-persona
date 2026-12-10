@@ -1,3 +1,4 @@
+import { contentTypeOf } from "../domain/model";
 import type { MediaStore } from "../domain/ports";
 import type { Sql } from "./sqlite";
 
@@ -38,8 +39,8 @@ export class D1Sql implements Sql {
   }
 }
 
-export const contentType = (key: string) =>
-  key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : "image/jpeg";
+/** Content-Type of a stored file (images and Flow videos). */
+export const contentType = contentTypeOf;
 
 export interface KVNamespace {
   get(key: string, type: "arrayBuffer"): Promise<ArrayBuffer | null>;
@@ -98,7 +99,7 @@ export class KvMediaStore extends CloudMediaStore {
     super(publicBase);
   }
   async put(key: string, bytes: Uint8Array) {
-    if (bytes.byteLength > KvMediaStore.MAX_BYTES) throw new Error("Image too large for KV storage (25 MB at most)");
+    if (bytes.byteLength > KvMediaStore.MAX_BYTES) throw new Error("File too large for KV storage (25 MB at most)");
     await this.kv.put(key, bytes);
     return key;
   }

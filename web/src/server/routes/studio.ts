@@ -1,9 +1,7 @@
 import type { Hono } from "hono";
 import type { Container } from "../build";
-import { DomainError } from "../../domain/model";
+import { DomainError, MAX_UPLOAD_BYTES, UPLOAD_TYPES, contentTypeOf } from "../../domain/model";
 import { body } from "./http";
-
-const RAW_TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 /** Studio: post ideas, prompts, Flow image uploads and review, and the media files. */
 export function studioRoutes(app: Hono, c: Container) {
@@ -18,15 +16,17 @@ export function studioRoutes(app: Hono, c: Container) {
     await c.candidates.discard(ctx.req.param("id"));
     return ctx.json({ ok: true });
   });
-  // One image per request, sent as raw bytes: Content-Type image/jpeg|png|webp, ?w=&h= measured by the browser.
-  // No form to parse, so the Worker spends almost no CPU whatever the image size (free plan: 10 ms per request).
+  // One image or video per request, sent as raw bytes: Content-Type image/jpeg|png|webp or video/mp4|quicktime,
+  // ?w=&h= measured by the browser. No form to parse, so the Worker spends almost no CPU whatever the size
+  // (free plan: 10 ms per request). Over 25 MB is refused from the header, before the body is read.
   app.post("/api/candidates/:id/results", async (ctx, next) => {
     const type = (ctx.req.header("content-type") ?? "").split(";")[0].trim().toLowerCase();
     if (type.startsWith("multipart/")) return next(); // the old form upload, for a page still open from before
-    const ext = RAW_TYPES[type];
-    if (!ext) throw new DomainError("Send the image as image/jpeg, image/png or image/webp");
+    const ext = UPLOAD_TYPES[type];
+    if (!ext) throw new DomainError("Send a JPEG, PNG or WEBP image, or an MP4 or MOV video");
+    if (Number(ctx.req.header("content-length")) > MAX_UPLOAD_BYTES) return ctx.json({ error: "The file is over 25 MB" }, 413);
     const bytes = new Uint8Array(await ctx.req.arrayBuffer());
-    if (!bytes.length) throw new DomainError("No image in the upload");
+    if (!bytes.length) throw new DomainError("No file in the upload");
     const [w, h] = [Number(ctx.req.query("w")), Number(ctx.req.query("h"))];
     return ctx.json(await c.candidates.addResult(ctx.req.param("id"), bytes, ext, w > 0 && h > 0 ? { width: w, height: h } : {}));
   });
@@ -57,8 +57,7 @@ export function studioRoutes(app: Hono, c: Container) {
     const key = decodeURIComponent(ctx.req.path.slice("/media/".length));
     try {
       const bytes = await c.files.read(key);
-      const type = key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : "image/jpeg";
-      return new Response(bytes as unknown as BodyInit, { headers: { "Content-Type": type, "Cache-Control": "private, max-age=31536000, immutable" } });
+      return new Response(bytes as unknown as BodyInit, { headers: { "Content-Type": contentTypeOf(key), "Cache-Control": "private, max-age=31536000, immutable" } });
     } catch {
       return ctx.notFound();
     }

@@ -111,6 +111,17 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     expect([...new Uint8Array(await other.arrayBuffer())]).not.toEqual([9]);
   });
 
+  it("Flow videos (MP4, MOV) stored in KV are served with a video type", async () => {
+    const bucket = await mf.getKVNamespace("MEDIA_KV");
+    await bucket.put("results/v.mp4", new Uint8Array([0, 0, 0, 0x18]).buffer);
+    await bucket.put("results/v.mov", new Uint8Array([1]).buffer);
+    const mp4 = await mf.dispatchFetch("https://app.test/pub/results/v.mp4");
+    expect(mp4.status).toBe(200);
+    expect(mp4.headers.get("content-type")).toBe("video/mp4");
+    expect([...new Uint8Array(await mp4.arrayBuffer())]).toEqual([0, 0, 0, 0x18]);
+    expect((await mf.dispatchFetch("https://app.test/pub/results/v.mov")).headers.get("content-type")).toBe("video/quicktime");
+  });
+
   it("hourly cron runs and logs its summary to D1", async () => {
     const worker = await mf.getWorker();
     const r = await worker.scheduled({ cron: "0 * * * *" });
