@@ -1,0 +1,3 @@
+ALTER TABLE results ADD COLUMN status_at INTEGER;
+CREATE TABLE logs (at INTEGER NOT NULL, level TEXT NOT NULL, msg TEXT NOT NULL, data TEXT);
+CREATE INDEX logs_at ON logs(at);

@@ -1,0 +1,106 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeAll, describe, expect, it } from "vitest";
+import { makeApp } from "../src/server/app";
+import { makeContainer } from "../src/server/container";
+import { testConfig } from "./helpers";
+
+describe("api", () => {
+  const root = mkdtempSync(join(tmpdir(), "aip-"));
+  let raw: ReturnType<typeof makeApp>;
+  let cont: Awaited<ReturnType<typeof makeContainer>>;
+  let cookie = "";
+  // Requests carry the login cookie made in beforeAll.
+  const app = { request: (path: string, init: RequestInit = {}) => raw.request(path, { ...init, headers: { ...(init.headers as Record<string, string>), cookie } }) };
+  beforeAll(async () => {
+    const c = await makeContainer(testConfig(root), ":memory:");
+    raw = makeApp(c);
+    cont = c;
+    const empty = await (await raw.request("/api/auth/status")).json();
+    expect(empty.needsSetup).toBe(true);
+    await c.auth.setAccount("Owner@Example.com", "correct horse"); // what npm run account does
+    const res = await raw.request("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }), headers: { "Content-Type": "application/json" } });
+    cookie = res.headers.get("set-cookie")!.split(";")[0];
+  });
+
+  it("needs a login for the API and media, not for auth status", async () => {
+    expect((await raw.request("/api/sources")).status).toBe(401);
+    expect((await raw.request("/media/x.jpg")).status).toBe(401);
+    expect((await raw.request("/api/sources", { headers: { cookie: "aip_session=9999999999999.abc.def" } })).status).toBe(401);
+    expect(await (await raw.request("/api/auth/status")).json()).toEqual({ needsSetup: false, loggedIn: false });
+    expect((await (await app.request("/api/auth/status")).json()).loggedIn).toBe(true);
+  });
+
+  it("login: no web route makes an account; wrong email or password refused; locked after 5 tries", async () => {
+    const post = (path: string, json: unknown) => raw.request(path, { method: "POST", body: JSON.stringify(json), headers: { "Content-Type": "application/json" } });
+    expect((await post("/api/auth/setup", { email: "x@y.z", password: "someone else" })).status).toBe(404);
+    expect((await post("/api/auth/register", { email: "x@y.z", password: "someone else" })).status).toBe(404);
+    expect((await post("/api/auth/login", { email: "other@example.com", password: "correct horse" })).status).toBe(401);
+    const ok = await post("/api/auth/login", { email: "owner@example.com ", password: "correct horse" });
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("set-cookie")).toMatch(/HttpOnly/i);
+    for (let i = 0; i < 5; i++) expect((await post("/api/auth/login", { email: "owner@example.com", password: "wrong" })).status).toBe(401);
+    expect((await post("/api/auth/login", { email: "owner@example.com", password: "correct horse" })).status).toBe(429);
+  });
+
+  it("app settings: only valid values, applied at once, saved in the database", async () => {
+    const put = (key: string, value: string) => app.request("/api/settings/" + key, { method: "PUT", body: JSON.stringify({ value }), headers: { "Content-Type": "application/json" } });
+    const s = await (await app.request("/api/settings")).json();
+    expect(s.items.find((i: { key: string }) => i.key === "accountPage").value).toBe("25"); // from testConfig
+    expect((await put("accountPage", "13")).status).toBe(400); // not a choice
+    expect((await put("model1Rpm", "0")).status).toBe(400);
+    expect((await put("model1Rpm", "2.5")).status).toBe(400);
+    expect((await put("model1", "gpt-4")).status).toBe(400); // no model list without a key
+    expect((await put("nope", "1")).status).toBe(400);
+    expect((await put("accountPage", "8")).status).toBe(200);
+    expect((await put("hashtagEveryHours", "0")).status).toBe(200);
+    expect((await put("model1Rpm", "30")).status).toBe(200);
+    expect(cont.config.trends.accountPage).toBe(8);
+    expect(cont.config.gemini.limits[cont.config.gemini.textModels[0]].rpm).toBe(30);
+    expect(await cont.db.get("SELECT value FROM settings WHERE key = 'tune.accountPage'")).toEqual({ value: "8" });
+  });
+
+  it("persona: empty at first, saved in the database, name read from the Name: line", async () => {
+    expect(await (await app.request("/api/persona")).json()).toEqual({ text: "", name: null });
+    const put = (text: unknown) => app.request("/api/persona", { method: "PUT", body: JSON.stringify({ text }), headers: { "Content-Type": "application/json" } });
+    const r = await (await put("- **Name:** Celine Melita\n- Style: soft")).json();
+    expect(r.name).toBe("Celine Melita");
+    expect(await cont.persona.profile()).toContain("Style: soft");
+    expect((await put("x".repeat(20_001))).status).toBe(400);
+    expect((await put(5)).status).toBe(400);
+  });
+
+  it("API keys: read-only, from the environment, hints only", async () => {
+    const list = await (await app.request("/api/keys")).json();
+    expect(list.map((k: { name: string; set: boolean }) => [k.name, k.set])).toEqual([
+      ["META_ACCESS_TOKEN", false], ["META_IG_USER_ID", false], ["META_PAGE_ID", false], ["GEMINI_API_KEY", false],
+    ]);
+    expect((await app.request("/api/keys/GEMINI_API_KEY", { method: "PUT", body: JSON.stringify({ value: "x" }), headers: { "Content-Type": "application/json" } })).status).toBe(404);
+  });
+
+  it("adds and lists sources; ids with ':' work in the path", async () => {
+    const add = await app.request("/api/sources", { method: "POST", body: JSON.stringify({ kind: "account", name: "@Tina" }), headers: { "Content-Type": "application/json" } });
+    expect(add.status).toBe(200);
+    const list = await (await app.request("/api/sources")).json();
+    expect(list.map((s: { id: string }) => s.id)).toEqual(["account:tina"]);
+    const patch = await app.request("/api/sources/" + encodeURIComponent("account:tina"), { method: "PATCH", body: JSON.stringify({ active: false }), headers: { "Content-Type": "application/json" } });
+    expect(patch.status).toBe(200);
+  });
+
+  it("maps domain errors to HTTP codes", async () => {
+    expect((await app.request("/api/trends/nope/pick", { method: "POST" })).status).toBe(404);
+    const bad = await app.request("/api/publications", { method: "POST", body: JSON.stringify({ resultIds: [] }), headers: { "Content-Type": "application/json" } });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toContain("1 to 10");
+  });
+
+  it("does not serve files outside the media folder", async () => {
+    expect((await app.request("/media/..%2F..%2F.env")).status).toBe(404);
+  });
+
+  it("status says auto-publish is off without a public media URL", async () => {
+    const s = await (await app.request("/api/status")).json();
+    expect(s.autoPublish).toBe(false);
+  });
+});

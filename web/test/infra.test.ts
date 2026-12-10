@@ -1,0 +1,261 @@
+import { describe, expect, it } from "vitest";
+import { parseEnv } from "../src/infra/config";
+import { pacificDayStart, RateLimiter } from "../src/infra/gemini";
+import { InstagramPublisher, MetaGraph, MetaTrendFeed, parsePost, MetaInsights } from "../src/infra/meta";
+import { parseName } from "../src/infra/persona";
+import { SqliteCallLog, SqliteHashtagCache, SqlitePostRepo, SqliteSourceStatsRepo, type Sql } from "../src/infra/sqlite";
+import { loadMigrations } from "../src/infra/node-db";
+import { perHour } from "../src/domain/scoring";
+import type { Post, Snapshot } from "../src/domain/model";
+import { openNodeSql } from "../src/infra/node-db";
+import { QuotaExhausted } from "../src/domain/model";
+
+describe("config", () => {
+  it("parses quotes, comments, export and values with spaces", () => {
+    expect(parseEnv("# c\nexport A=1\nB=\"x y\"\nC = a, b\n")).toEqual({ A: "1", B: "x y", C: "a, b" });
+  });
+  it("reads the persona name", () => {
+    expect(parseName("- **Name:** Celine Melita")).toBe("Celine Melita");
+    expect(parseName("Name: (fill in)")).toBeNull();
+  });
+});
+
+describe("meta parsing", () => {
+  it("expands carousels, keeps reels without media_url, and reads hidden likes as null", () => {
+    const carousel = parsePost({ id: 1, media_type: "CAROUSEL_ALBUM", timestamp: "2026-12-08T11:11:36+0000", comments_count: 8,
+      children: { data: [{ media_type: "IMAGE", media_url: "a" }, { media_type: "VIDEO", thumbnail_url: "t" }] } }, "cas");
+    expect(carousel.media).toEqual([{ type: "IMAGE", url: "a", thumbnailUrl: null }, { type: "VIDEO", url: null, thumbnailUrl: "t" }]);
+    expect(carousel.likes).toBeNull();
+    expect(carousel.postedAt).toBe(Date.UTC(2026, 11, 8, 11, 11, 36));
+    const reel = parsePost({ id: 2, media_type: "VIDEO", media_product_type: "REELS", thumbnail_url: "t", like_count: 5 }, "tina");
+    expect(reel.media).toEqual([{ type: "VIDEO", url: null, thumbnailUrl: "t" }]);
+  });
+});
+
+function fakeHttp(routes: [RegExp, unknown][], calls: string[] = []) {
+  return (async (url: string, init?: RequestInit) => {
+    calls.push(`${init?.method ?? "GET"} ${url} ${init?.body ?? ""}`);
+    const hit = routes.find(([re]) => re.test(url + " " + (init?.body ?? "")));
+    const body = hit ? hit[1] : { error: { message: "no route" } };
+    return new Response(JSON.stringify(body), { status: hit ? 200 : 400, headers: { "x-app-usage": '{"call_count":12}' } });
+  }) as unknown as typeof fetch;
+}
+
+describe("meta client", () => {
+  it("sends the token in a header, never in the URL, and tracks usage", async () => {
+    const calls: string[] = [];
+    let auth = "";
+    const http = (async (url: string, init?: RequestInit) => {
+      calls.push(url);
+      auth = (init?.headers as Record<string, string>).Authorization;
+      return new Response(JSON.stringify({ username: "x" }), { headers: { "x-app-usage": '{"call_count":91}' } });
+    }) as unknown as typeof fetch;
+    const meta = new MetaGraph("SECRET", "1", "v21.0", http);
+    await meta.get("1", { fields: "username" });
+    expect(calls[0]).not.toContain("SECRET");
+    expect(auth).toBe("Bearer SECRET");
+    await expect(meta.get("1")).rejects.toThrow("rate limit");
+  });
+
+  it("caches hashtag ids and enforces 30 per week", async () => {
+    const db = await openNodeSql(":memory:");
+    const cache = new SqliteHashtagCache(db);
+    const calls: string[] = [];
+    const meta = new MetaGraph("t", "1", "v21.0", fakeHttp([[/ig_hashtag_search/, { data: [{ id: "h1" }] }], [/top_media/, { data: [{ id: "p", media_type: "IMAGE", media_url: "u" }], paging: { cursors: { after: "c2" }, next: "https://x" } }]], calls));
+    const now = Date.now();
+    const feed = new MetaTrendFeed(meta, cache, () => now);
+    const first = await feed.hashtag("ootd", 5);
+    expect(first.posts).toHaveLength(1);
+    expect(first.next).toBe("c2");
+    await feed.hashtag("ootd", 5, "c2");
+    expect(calls.at(-1)).toContain("after=c2");
+    expect(calls.filter((c) => c.includes("ig_hashtag_search"))).toHaveLength(1);
+    for (let i = 0; i < 29; i++) await cache.save("t" + i, "x", now);
+    await expect(feed.hashtag("newtag", 5)).rejects.toThrow("30 different hashtags");
+  });
+
+  it("instagram carousel: children, wait until FINISHED, publish", async () => {
+    const calls: string[] = [];
+    let n = 0;
+    const http = (async (url: string, init?: RequestInit) => {
+      calls.push(`${init?.method} ${url.replace(/.*v21.0\//, "")} ${init?.body ?? ""}`);
+      let body: unknown = {};
+      if (init?.method === "POST" && url.endsWith("/media")) body = { id: "c" + ++n };
+      else if (url.includes("fields=status_code")) {
+        const ids = decodeURIComponent(new URL(url).searchParams.get("ids") ?? "").split(",");
+        body = Object.fromEntries(ids.map((id) => [id, { status_code: "FINISHED" }]));
+      }
+      else if (url.endsWith("media_publish")) body = { id: "post1" };
+      else if (url.includes("fields=permalink")) body = { permalink: "https://instagram.com/p/z" };
+      return new Response(JSON.stringify(body));
+    }) as unknown as typeof fetch;
+    const pub = new InstagramPublisher(new MetaGraph("t", "ig", "v21.0", http), async () => {});
+    const r = await pub.publish({ imageUrls: ["u1", "u2"], caption: "Hi", altText: "", locationId: null, collaborators: ["a"] });
+    expect(r).toEqual({ platform: "instagram", ok: true, id: "post1", permalink: "https://instagram.com/p/z" });
+    const posts = calls.filter((c) => c.startsWith("POST"));
+    expect(posts[0]).toContain("is_carousel_item=true");
+    expect(posts[2]).toContain("media_type=CAROUSEL");
+    expect(posts[2]).toContain("children=c1%2Cc2");
+    expect(posts[2]).toContain("collaborators=%5B%22a%22%5D");
+    expect(posts[3]).toContain("creation_id=c3");
+    // one readiness call for both children (fewer Worker subrequests), one for the carousel
+    expect(calls.filter((c) => c.includes("status_code"))).toHaveLength(2);
+  });
+
+  it("the rate-limit pause ends one hour after the last reading", async () => {
+    let now = 1_000_000;
+    const http = (async () => new Response("{}", { headers: { "x-app-usage": '{"call_count":95}' } })) as unknown as typeof fetch;
+    const meta = new MetaGraph("t", "1", "v21.0", http, () => now);
+    await meta.get("1");
+    await expect(meta.get("1")).rejects.toThrow("Paused until");
+    now += 61 * 60_000;
+    await expect(meta.get("1")).resolves.toEqual({});
+  });
+
+  it("counts a hashtag as used when its posts are read, and tells when the slot frees up", async () => {
+    const db = await openNodeSql(":memory:");
+    const cache = new SqliteHashtagCache(db);
+    const WEEK = 7 * 86_400_000;
+    const t0 = 10 * WEEK;
+    await cache.save("old", "x", t0 - 8 * 86_400_000); // searched 8 days ago
+    expect(await cache.usedSince(t0 - WEEK)).toBe(0);
+    await cache.markUsed("old", t0 - 86_400_000); // read again yesterday
+    expect(await cache.usedSince(t0 - WEEK)).toBe(1);
+    expect(await cache.window(t0 - WEEK, WEEK)).toEqual([{ name: "old", lastUsedAt: t0 - 86_400_000, freeAt: t0 - 86_400_000 + WEEK }]);
+  });
+
+  it("reads post insights and falls back when a metric is not offered", async () => {
+    const http = (async (url: string) => {
+      if (url.includes("/insights") && url.includes("views")) return new Response(JSON.stringify({ error: { message: "unsupported" } }), { status: 400 });
+      if (url.includes("/insights")) return new Response(JSON.stringify({ data: [{ name: "reach", values: [{ value: 120 }] }, { name: "saved", values: [{ value: 4 }] }] }));
+      if (url.includes("/media?")) return new Response(JSON.stringify({ data: [{ id: "m9", permalink: "https://www.instagram.com/p/abc/" }] }));
+      return new Response(JSON.stringify({ like_count: 30, comments_count: 2 }));
+    }) as unknown as typeof fetch;
+    const ins = new MetaInsights(new MetaGraph("t", "ig", "v21.0", http));
+    expect(await ins.metrics("m9")).toEqual({ reach: 120, likes: 30, comments: 2, saved: 4, shares: null, views: null });
+    expect(await ins.findMediaId("https://instagram.com/p/abc?igsh=1")).toBe("m9");
+  });
+});
+
+describe("rate limiter", () => {
+  it("day starts at midnight Pacific", () => {
+    const t = Date.UTC(2026, 11, 10, 12); // 04:00 PST
+    expect(pacificDayStart(t)).toBe(Date.UTC(2026, 11, 10, 8));
+  });
+
+  it("waits at the per-minute limit and throws at the daily limit", async () => {
+    const db = await openNodeSql(":memory:");
+    let now = Date.UTC(2026, 11, 10, 12);
+    const waits: number[] = [];
+    const limiter = new RateLimiter(new SqliteCallLog(db), { m: { rpm: 2, rpd: 3 } }, () => now, async (ms) => {
+      waits.push(ms);
+      now += ms;
+    });
+    await limiter.acquire("m");
+    await limiter.acquire("m");
+    await limiter.acquire("m");
+    expect(waits.length).toBe(1);
+    await expect(limiter.acquire("m")).rejects.toBeInstanceOf(QuotaExhausted);
+    await limiter.acquire("other"); // no limit set
+  });
+});
+
+describe("test safety", () => {
+  it("blocks real network calls, so tests never spend Gemini or Meta quota", async () => {
+    await expect(fetch("https://generativelanguage.googleapis.com/")).rejects.toThrow("must not use the network");
+  });
+});
+
+describe("secrets", async () => {
+  const { Signer, hashPassword, verifyPassword } = await import("../src/infra/secrets");
+  it("hashes passwords with a salt and the APP_SECRET pepper", async () => {
+    const h = await hashPassword("pass word 1", "pepper");
+    expect(h).not.toContain("pass word 1");
+    expect(h).not.toBe(await hashPassword("pass word 1", "pepper"));
+    expect(await verifyPassword("pass word 1", h, "pepper")).toEqual({ ok: true, rehash: false });
+    expect((await verifyPassword("pass word 2", h, "pepper")).ok).toBe(false);
+    expect((await verifyPassword("pass word 1", h, "other secret")).ok).toBe(false); // the database alone is not enough
+  });
+  it("still accepts an old hash made without the pepper, and asks to rehash it", async () => {
+    const { b64u } = await import("../src/infra/secrets");
+    const salt = new Uint8Array(16);
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("old pw 123"), "PBKDF2", false, ["deriveBits"]);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 1000 }, key, 256));
+    expect(await verifyPassword("old pw 123", `pbkdf2$1000$${b64u(salt)}$${b64u(bits)}`, "pepper")).toEqual({ ok: true, rehash: true });
+  });
+  it("signs cookies; another secret cannot", async () => {
+    const v = new Signer("one"), other = new Signer("two");
+    const sig = await v.sign("a.b");
+    expect(await v.verify("a.b", sig)).toBe(true);
+    expect(await v.verify("a.c", sig)).toBe(false);
+    expect(await other.verify("a.b", sig)).toBe(false);
+  });
+});
+
+describe("snapshots: only what the ranking needs is kept", () => {
+  const MIN = 60_000;
+  const post = (id: string): Post => ({ id, sourceId: "account:a", username: "a", permalink: "p", mediaType: "IMAGE", productType: null, caption: "",
+    postedAt: 0, media: [], likes: 0, comments: 0, firstSeenAt: 0, lastSeenAt: 0, status: "new" });
+  const kept = async (repo: SqlitePostRepo, id: string) => ((await repo.snapshotsSince(-1)).get(id) ?? []).map((s) => s.at / MIN);
+
+  it("keeps the last 30 minutes plus the newest older one", async () => {
+    const repo = new SqlitePostRepo(await openNodeSql(":memory:"));
+    await repo.save(post("p"));
+    for (const m of [0, 60, 120, 130, 140]) await repo.addSnapshot({ postId: "p", at: m * MIN, likes: m, comments: 0 });
+    expect(await kept(repo, "p")).toEqual([60, 120, 130, 140]);
+    await repo.addSnapshot({ postId: "p", at: 200 * MIN, likes: 1, comments: 0 });
+    expect(await kept(repo, "p")).toEqual([140, 200]);
+  });
+
+  it("ranks exactly as with the full history (random fetch times)", async () => {
+    const repo = new SqlitePostRepo(await openNodeSql(":memory:"));
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+    for (let k = 0; k < 30; k++) {
+      const id = "p" + k;
+      await repo.save(post(id));
+      const all: Snapshot[] = [];
+      let at = 0, likes = 0;
+      for (let i = 0; i < 40; i++) {
+        at += Math.floor(rnd() * 90 * MIN) + 1; // refresh clicks minutes apart, or hours between checks
+        likes += Math.floor(rnd() * 50);
+        const s = { postId: id, at, likes, comments: Math.floor(likes / 10) };
+        all.push(s);
+        await repo.addSnapshot(s);
+        const stored = (await repo.snapshotsSince(-1)).get(id)!;
+        expect(perHour(post(id), stored, at + MIN)).toBe(perHour(post(id), all, at + MIN));
+      }
+    }
+  });
+
+  it("migration 0007 trims old databases the same way", async () => {
+    const sql: Sql = await openNodeSql(":memory:");
+    for (const m of [0, 60, 120, 130, 140]) await sql.run("INSERT INTO snapshots VALUES (?,?,?,?)", "p", m * MIN, m, 0);
+    for (const stmt of loadMigrations().at(-1)!.split(";").map((s) => s.trim()).filter(Boolean)) await sql.exec(stmt);
+    expect((await sql.all("SELECT at FROM snapshots ORDER BY at")).map((r) => r.at / MIN)).toEqual([60, 120, 130, 140]);
+  });
+});
+
+describe("housekeeping: tables that grow are pruned", () => {
+  const DAY = 86_400_000;
+  it("api_calls: rows older than the cut go, the limiter's window stays", async () => {
+    const db = await openNodeSql(":memory:");
+    const calls = new SqliteCallLog(db);
+    for (const d of [5, 3, 1, 0]) await calls.add("m", 100 * DAY - d * DAY);
+    await calls.prune(100 * DAY - 2 * DAY);
+    expect(await calls.count("m", 0)).toBe(2);
+  });
+
+  it("source_stats: old readings go, the newest one before the cut stays as the 'before' value", async () => {
+    const db = await openNodeSql(":memory:");
+    const stats = new SqliteSourceStatsRepo(db);
+    const now = 100 * DAY;
+    for (const d of [30, 20, 10, 9, 2, 0]) await stats.add("account:a", now - d * DAY, 1000 - d);
+    await stats.add("account:b", now - 40 * DAY, 50); // only old readings: the newest stays
+    await stats.add("account:b", now - 30 * DAY, 60);
+    await stats.prune(now - 8 * DAY);
+    const left = (await db.all("SELECT source_id, at FROM source_stats ORDER BY source_id, at")).map((r) => `${r.source_id}@${(now - r.at) / DAY}`);
+    expect(left).toEqual(["account:a@9", "account:a@2", "account:a@0", "account:b@30"]);
+    expect((await stats.growth(now - 7 * DAY))[0]).toEqual({ sourceId: "account:a", followers: 1000, before: 998, beforeAt: now - 2 * DAY });
+  });
+});

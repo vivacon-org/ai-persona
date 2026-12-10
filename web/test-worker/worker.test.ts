@@ -1,0 +1,126 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Miniflare } from "miniflare";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { D1Sql, type D1Database } from "../src/infra/cloudflare";
+import { loadMigrations } from "../src/infra/node-db";
+import { PASSWORD_ROUNDS } from "../src/infra/secrets";
+import { SqliteSettings } from "../src/infra/sqlite";
+import { Auth } from "../src/server/auth";
+
+// The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, R2 and a queue.
+// This checks what the Node tests cannot: D1's SQL, R2, the cron and queue handlers, and the migration files on D1.
+// Nothing leaves this machine: every outside request (Meta, Gemini) is recorded and answered with 599.
+
+const WEB = join(import.meta.dirname, "..");
+const SECRET = "worker-test-secret";
+const outbound: string[] = [];
+let mf: Miniflare;
+let db: D1Database;
+let cookie = "";
+
+const call = (path: string, init: RequestInit = {}) =>
+  mf.dispatchFetch("https://app.test" + path, { ...init, headers: { cookie, "Content-Type": "application/json", ...(init.headers as Record<string, string>) } } as never);
+const logs = async () => ((await db.prepare("SELECT level, msg FROM logs ORDER BY at, msg").all()).results as { level: string; msg: string }[]);
+
+beforeAll(async () => {
+  const text = (value: string) => ({ type: "text" as const, value });
+  mf = new Miniflare({
+    workers: [{
+      config: {
+        name: "ai-persona",
+        compatibilityDate: "2026-12-01",
+        compatibilityFlags: ["nodejs_compat"],
+        manifest: { mainModule: "index.js", modules: { "index.js": { type: "esm", contents: readFileSync(join(WEB, ".wrangler/test-build/index.js"), "utf8") } } },
+        assets: { directory: join(WEB, "dist"), notFoundHandling: "single-page-application", hasUserWorker: true, runWorkerFirst: ["/api/*", "/media/*", "/pub/*"] },
+        env: {
+          DB: { type: "d1", id: "test-db" },
+          MEDIA: { type: "r2", name: "test-media" },
+          FETCH_QUEUE: { type: "queue", name: "ai-persona-fetch" }, // no consumer: the test hands messages to the queue handler itself
+          ASSETS: { type: "assets" },
+          APP_SECRET: text(SECRET), META_ACCESS_TOKEN: text("test-token"), GEMINI_API_KEY: text("test-key"),
+          META_IG_USER_ID: text("1"), META_PAGE_ID: text("2"), META_GRAPH_VERSION: text("v21.0"), PUBLIC_BASE_URL: text("https://app.test"),
+        },
+      },
+      dev: {
+        outboundService: {
+          type: "fetcher",
+          handler: (req) => {
+            outbound.push(req.url);
+            return new Response("tests have no network", { status: 599 }) as never;
+          },
+        },
+      },
+    }],
+  });
+  db = (await mf.getD1Database("DB")) as unknown as D1Database;
+  // What "wrangler d1 migrations apply" does: every file, in order.
+  for (const m of loadMigrations()) for (const stmt of m.split(";").map((s) => s.trim()).filter(Boolean)) await db.prepare(stmt).run();
+  // What "npm run account -- --local" does: the hash is made outside the Worker, with Cloudflare's rounds.
+  await new Auth(new SqliteSettings(new D1Sql(db)), SECRET, Date.now, PASSWORD_ROUNDS.cloudflare).setAccount("owner@example.com", "correct horse");
+  const res = await call("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }) });
+  if (res.status !== 200) throw new Error(`login: ${res.status} ${await res.text()}`);
+  cookie = res.headers.get("set-cookie")!.split(";")[0];
+});
+
+afterAll(() => mf?.dispose());
+beforeEach(() => void (outbound.length = 0));
+
+describe("Cloudflare Worker (workerd, local D1/R2/queue)", () => {
+  it("health needs no login; the API does; the client comes from the assets", async () => {
+    expect(await (await mf.dispatchFetch("https://app.test/api/health")).json()).toEqual({ ok: true, runtime: "cloudflare" });
+    expect((await mf.dispatchFetch("https://app.test/api/sources")).status).toBe(401);
+    expect(await (await mf.dispatchFetch("https://app.test/trends")).text()).toMatch(/<div id="root"|<!doctype html/i);
+  });
+
+  it("the migration files make every table on D1", async () => {
+    const tables = ((await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all()).results as { name: string }[]).map((t) => t.name);
+    for (const t of ["sources", "posts", "snapshots", "candidates", "results", "publications", "post_metrics", "settings", "logs"]) expect(tables).toContain(t);
+  });
+
+  it("sources and settings are saved in D1", async () => {
+    const added = await (await call("/api/sources", { method: "POST", body: JSON.stringify({ kind: "account", name: "someone" }) })).json() as { id: string };
+    const list = await (await call("/api/sources")).json() as { id: string }[];
+    expect(list.map((s) => s.id)).toContain(added.id);
+    expect((await call("/api/settings/accountPage", { method: "PUT", body: JSON.stringify({ value: "12" }) })).status).toBe(200);
+    expect(((await (await call("/api/settings")).json()) as { items: { key: string; value: string }[] }).items.find((i) => i.key === "accountPage")!.value).toBe("12");
+  });
+
+  it("/pub/results serves Flow images from R2 without login (for Meta), nothing else", async () => {
+    const bucket = await mf.getR2Bucket("MEDIA");
+    await bucket.put("results/a.jpg", new Uint8Array([1, 2, 3]));
+    await bucket.put("refs/private.jpg", new Uint8Array([9]));
+    const res = await mf.dispatchFetch("https://app.test/pub/results/a.jpg");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/jpeg");
+    expect(res.headers.get("cache-control")).toMatch(/max-age/);
+    expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([1, 2, 3]);
+    expect((await mf.dispatchFetch("https://app.test/pub/results/missing.jpg")).status).toBe(404);
+    const other = await mf.dispatchFetch("https://app.test/pub/refs/private.jpg"); // not a Flow result: never read from R2
+    expect(other.headers.get("content-type")).not.toBe("image/jpeg");
+    expect([...new Uint8Array(await other.arrayBuffer())]).not.toEqual([9]);
+  });
+
+  it("hourly cron runs and logs its summary to D1", async () => {
+    const worker = await mf.getWorker();
+    const r = await worker.scheduled({ cron: "0 * * * *" });
+    expect(r.outcome).toBe("ok");
+    expect((await logs()).some((l) => l.level === "info" && l.msg.startsWith("Hourly:"))).toBe(true);
+  });
+
+  it("every-minute cron (publish due posts) runs with nothing to publish", async () => {
+    const r = await (await mf.getWorker()).scheduled({ cron: "* * * * *" });
+    expect(r.outcome).toBe("ok");
+    expect(outbound).toEqual([]);
+  });
+
+  it("queue: one source per message; a Meta failure is logged and the message acked, never a crash", async () => {
+    const { id } = await (await call("/api/sources", { method: "POST", body: JSON.stringify({ kind: "account", name: "queue_test" }) })).json() as { id: string };
+    const r = await (await mf.getWorker()).queue("ai-persona-fetch", [{ id: "m1", timestamp: new Date(), attempts: 1, body: { sourceId: id } }]);
+    expect(r.outcome).toBe("ok");
+    expect(r.explicitAcks).toContain("m1");
+    expect(outbound.length).toBeGreaterThan(0);
+    expect(outbound.every((u) => !u.includes("test-token") || u.startsWith("https://graph."))).toBe(true);
+    expect((await logs()).some((l) => l.level === "warn" && l.msg.startsWith(id + ":"))).toBe(true);
+  });
+});

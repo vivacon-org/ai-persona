@@ -1,0 +1,116 @@
+import { DomainError, normalizeName, type Platform, type Publication } from "../model";
+import type { AiWriter, CandidateRepo, Clock, PersonaInfo, PostRepo, PublicationRepo, ResultRepo } from "../ports";
+import { hashtagsIn } from "../prompt";
+import { LIMITS, cleanDraft, type Issue } from "./post-rules";
+import type { PostLookup } from "./post-lookup";
+import { newId, stripUndefined } from "./shared";
+
+export interface PublicationPatch {
+  resultIds?: string[];
+  caption?: string;
+  hashtags?: string[];
+  altText?: string;
+  locationId?: string | null;
+  collaborators?: string[];
+  platforms?: Platform[];
+}
+
+/** Post drafts: make, edit, fill the caption, check, delete. Sending them is PublishingService. */
+export class PostsService {
+  constructor(
+    private publications: PublicationRepo,
+    private results: ResultRepo,
+    private candidates: CandidateRepo,
+    private posts: PostRepo,
+    private ai: AiWriter,
+    private persona: PersonaInfo,
+    private clock: Clock,
+    private lookup: PostLookup,
+  ) {}
+
+  list() {
+    return this.publications.list();
+  }
+
+  check(id: string): Promise<Issue[]> {
+    return this.lookup.check(id);
+  }
+
+  async create(resultIds: string[]): Promise<Publication> {
+    await this.checkImages(resultIds);
+    const now = this.clock.now();
+    const draft = (await this.sourceOf(resultIds))?.idea?.draft ?? null; // written with the prompt: no extra AI call
+    const p: Publication = {
+      id: newId(), resultIds, caption: draft?.caption ?? "", hashtags: draft?.hashtags ?? [], altText: draft?.altText ?? "",
+      locationId: null, collaborators: [],
+      platforms: ["instagram"], mode: "manual", scheduledAt: null, status: "draft", results: [], publishedAt: null,
+      createdAt: now, updatedAt: now,
+    };
+    await this.publications.save(p);
+    return p;
+  }
+
+  async update(id: string, patch: PublicationPatch): Promise<Publication> {
+    const p = await this.lookup.requireEditable(id);
+    if (patch.resultIds) await this.checkImages(patch.resultIds);
+    const hashtags = patch.hashtags?.map((h) => normalizeName("hashtag", h)).filter(Boolean);
+    const updated: Publication = {
+      ...p,
+      ...stripUndefined({ ...patch, hashtags: hashtags ? [...new Set(hashtags)] : undefined }),
+      collaborators: patch.collaborators?.map((c) => normalizeName("account", c)).filter(Boolean) ?? p.collaborators,
+      updatedAt: this.clock.now(),
+    };
+    if (updated.caption.length > LIMITS.caption) throw new DomainError(`Caption is over ${LIMITS.caption} characters`);
+    if (updated.hashtags.length > LIMITS.hashtags) throw new DomainError(`Max ${LIMITS.hashtags} hashtags`);
+    if (updated.collaborators.length > 3) throw new DomainError("Max 3 collaborators");
+    await this.publications.save(updated);
+    return updated;
+  }
+
+  /** A new AI draft of caption, hashtags and alt text (one Gemini call). Only when you ask for a new one. */
+  async draftCaption(id: string, note = ""): Promise<Publication> {
+    const p = await this.lookup.requireEditable(id);
+    const src = await this.sourceOf(p.resultIds);
+    const draft = cleanDraft(await this.ai.caption(src?.idea?.brief ?? null, note, await this.persona.profile()));
+    return this.update(id, draft);
+  }
+
+  /** Fills caption, hashtags and alt text without calling AI: "draft" = the one written with the prompt, "original" = the trend post's caption. */
+  async fill(id: string, from: "draft" | "original"): Promise<Publication> {
+    const p = await this.lookup.requireEditable(id);
+    const src = await this.sourceOf(p.resultIds);
+    if (from === "draft") {
+      if (!src?.idea?.draft) throw new DomainError("No AI draft yet: write the prompt first, or ask for a new AI caption");
+      return this.update(id, src.idea.draft);
+    }
+    const post = src ? await this.posts.find(src.candidate.postId) : null;
+    if (!post) throw new DomainError("The original post is gone (posts older than 30 days are removed)");
+    const hashtags = [...new Set(hashtagsIn(post.caption))].slice(0, LIMITS.hashtags);
+    const caption = post.caption.replace(/#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    return this.update(id, { caption: caption.slice(0, LIMITS.caption), hashtags });
+  }
+
+  /** The candidate and the prompt behind the first image of a post. */
+  private async sourceOf(resultIds: string[]) {
+    const first = resultIds[0] ? await this.results.find(resultIds[0]) : null;
+    const candidate = first ? await this.candidates.find(first.candidateId) : null;
+    if (!first || !candidate) return null;
+    const idea = candidate.ideas[first.mediaIndex ?? candidate.mediaIndex] ?? candidate.ideas.find((x) => x) ?? null;
+    return { candidate, idea };
+  }
+
+  async remove(id: string) {
+    const p = await this.lookup.require(id);
+    if (p.status === "published" || p.status === "publishing") throw new DomainError("Published posts stay in History", "conflict");
+    await this.publications.remove(id);
+  }
+
+  private async checkImages(ids: string[]) {
+    if (!ids.length || ids.length > LIMITS.images) throw new DomainError(`Choose 1 to ${LIMITS.images} images`);
+    if (new Set(ids).size !== ids.length) throw new DomainError("An image is in the list twice");
+    for (const id of ids) {
+      const r = await this.results.find(id);
+      if (!r || r.status !== "good") throw new DomainError("Only images marked Good enough can be posted");
+    }
+  }
+}

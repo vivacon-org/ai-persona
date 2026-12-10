@@ -1,0 +1,11 @@
+# Secrets (only .env.example is shared)
+.env
+.env.*
+!.env.example
+
+# Data, generated or private files
+web-data/
+flow-results/
+logs/
+*.bak*
+.DS_Store

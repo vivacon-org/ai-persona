@@ -1,0 +1,48 @@
+import { Hono } from "hono";
+import { DomainError, QuotaExhausted } from "../domain/model";
+import { MetaError } from "../infra/meta";
+import type { Container } from "./build";
+import { AuthError } from "./auth";
+import { authRoutes } from "./routes/auth";
+import { postRoutes } from "./routes/posts";
+import { settingsRoutes } from "./routes/settings";
+import { studioRoutes } from "./routes/studio";
+import { trendRoutes } from "./routes/trends";
+
+export interface AppOptions {
+  /** Starts a trend fetch in the background (Node: in process; Cloudflare: a queue). */
+  onFetch?: (ids: string[]) => Promise<unknown>;
+  fetchProgress?: () => unknown;
+}
+
+/** JSON API used by the web client. The same app runs on Node and on Cloudflare Workers. Routes live in routes/, one file per screen. */
+export function makeApp(c: Container, opts: AppOptions = {}) {
+  const app = new Hono();
+  app.onError((err, ctx) => {
+    if (err instanceof DomainError) {
+      const status = { not_found: 404, invalid: 400, conflict: 409, unavailable: 503 }[err.code] as 404 | 400 | 409 | 503;
+      return ctx.json({ error: err.message }, status);
+    }
+    if (err instanceof QuotaExhausted) return ctx.json({ error: `AI quota used up: ${err.message}` }, 429);
+    if (err instanceof MetaError) return ctx.json({ error: `Meta: ${err.message}` }, 502);
+    if (err instanceof AuthError) return ctx.json({ error: err.message }, err.status);
+    c.log.error(`${ctx.req.method} ${ctx.req.path}: ${err.message}`, { stack: err.stack?.split("\n").slice(0, 4).join(" | ") });
+    return ctx.json({ error: err.message || "Server error" }, 500);
+  });
+  // No login: for uptime checks. Says only that the app and its database answer.
+  app.get("/api/health", async (ctx) => {
+    await c.db.get("SELECT 1");
+    return ctx.json({ ok: true, runtime: c.runtime });
+  });
+  authRoutes(app, c); // its guard protects everything registered after it
+  // Settings and the Meta pause may have been changed by another copy of the app (Cloudflare runs several).
+  app.use("/api/*", async (_ctx, next) => {
+    await Promise.all([c.tuning.refresh(), c.meta.sync()]);
+    await next();
+  });
+  settingsRoutes(app, c);
+  trendRoutes(app, c, opts);
+  studioRoutes(app, c);
+  postRoutes(app, c);
+  return app;
+}

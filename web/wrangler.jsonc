@@ -1,0 +1,31 @@
+// Cloudflare deployment. Fill database_id after "wrangler d1 create ai-persona" (see docs/CLOUDFLARE.md).
+{
+  "name": "ai-persona",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/media/*", "/pub/*"]
+  },
+  // Tables: migrations/*.sql, applied by "wrangler d1 migrations apply" (npm run cf:deploy and cf:dev do it).
+  "d1_databases": [{ "binding": "DB", "database_name": "ai-persona", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "ai-persona-media" }],
+  "queues": {
+    "producers": [{ "binding": "FETCH_QUEUE", "queue": "ai-persona-fetch" }],
+    "consumers": [{ "queue": "ai-persona-fetch", "max_batch_size": 1, "max_retries": 2 }]
+  },
+  "triggers": { "crons": ["0 * * * *", "* * * * *"] },
+  // Workers Logs: console lines (JSON) searchable in the dashboard. Free plan: 200,000 lines a day, kept 7 days.
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "vars": {
+    "META_IG_USER_ID": "17841459513370394",
+    "META_PAGE_ID": "1484542688077300",
+    "META_GRAPH_VERSION": "v21.0",
+    // After the first deploy: the app's address, e.g. https://ai-persona.<you>.workers.dev (crons need it to publish).
+    "PUBLIC_BASE_URL": ""
+  }
+  // Secrets (never in this file): npm run cf:secrets (APP_SECRET, META_ACCESS_TOKEN, GEMINI_API_KEY from ~/ai-persona/.env)
+}

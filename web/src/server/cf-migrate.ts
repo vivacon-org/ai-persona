@@ -1,0 +1,71 @@
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { contentType } from "../infra/cloudflare";
+import { loadConfig } from "../infra/config-node";
+import { loadMigrations } from "../infra/node-db";
+import { d1, D1_NAME, lit, R2_BUCKET, schemaReady, targetFromArgs, wrangler } from "./wrangler";
+
+// npm run cf:migrate -- --remote   copies the Mac's data to Cloudflare: database rows to D1, Flow images to R2.
+// (--local: to wrangler dev on this Mac, for a test.) Safe to run again: rows are replaced, not doubled.
+// Not copied: the login (run npm run account -- --remote), lockout and Meta usage state, and the log.
+
+const target = targetFromArgs();
+if (!target) {
+  console.log("Say where to: npm run cf:migrate -- --remote (Cloudflare) or -- --local (wrangler dev)");
+  process.exit(1);
+}
+const config = loadConfig();
+if (!schemaReady(target, loadMigrations().length)) {
+  console.log(`The Cloudflare database is missing tables. Run: npx wrangler d1 migrations apply ai-persona --${target}`);
+  process.exit(1);
+}
+
+const db = new DatabaseSync(join(config.dataDir, "app.sqlite"), { readOnly: true });
+const SKIP = new Set(["schema_version", "d1_migrations", "logs"]);
+const WHERE: Record<string, string> = { settings: " WHERE key NOT LIKE 'auth.%' AND key NOT LIKE 'state.%'" };
+const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[])
+  .map((t) => t.name).filter((t) => !SKIP.has(t));
+
+// 1. Database rows, as one SQL file.
+const counts: Record<string, number> = {};
+const lines: string[] = [];
+for (const t of tables) {
+  const rows = db.prepare(`SELECT * FROM ${t}${WHERE[t] ?? ""}`).all() as Record<string, unknown>[];
+  counts[t] = rows.length;
+  for (const r of rows) lines.push(`INSERT OR REPLACE INTO ${t} (${Object.keys(r).join(", ")}) VALUES (${Object.values(r).map(lit).join(", ")});`);
+}
+const sqlFile = join(config.dataDir, "cf-import.sql");
+writeFileSync(sqlFile, lines.join("\n") + "\n");
+try {
+  console.log(`Copying ${lines.length} rows from ${tables.length} tables…`);
+  wrangler(["d1", "execute", D1_NAME, `--${target}`, "--yes", "--file", sqlFile]);
+} finally {
+  rmSync(sqlFile, { force: true });
+}
+
+// 2. Flow images.
+const keys = (db.prepare("SELECT file FROM results").all() as { file: string }[]).map((r) => r.file);
+let copied = 0;
+const missing: string[] = [];
+for (const key of keys) {
+  const path = join(config.dataDir, "media", key);
+  if (!existsSync(path)) {
+    missing.push(key);
+    continue;
+  }
+  wrangler(["r2", "object", "put", `${R2_BUCKET}/${key}`, "--file", path, "--content-type", contentType(key), `--${target}`]);
+  copied++;
+}
+
+// 3. Check: Cloudflare has at least as many rows as the Mac in every table.
+let ok = true;
+console.log("\nTable              Mac  Cloudflare");
+for (const t of tables) {
+  const there = Number(d1(`SELECT COUNT(*) AS n FROM ${t}${WHERE[t] ?? ""}`, target)[0]?.n ?? 0);
+  if (there < counts[t]) ok = false;
+  console.log(`${t.padEnd(16)} ${String(counts[t]).padStart(5)} ${String(there).padStart(11)}${there < counts[t] ? "  MISSING" : ""}`);
+}
+console.log(`\nImages: ${copied} copied${missing.length ? `, ${missing.length} missing on the Mac: ${missing.join(", ")}` : ""}`);
+console.log(ok ? "Done. Next: npm run account -- --" + target : "Some rows did not arrive. Run it again.");
+process.exit(ok ? 0 : 1);

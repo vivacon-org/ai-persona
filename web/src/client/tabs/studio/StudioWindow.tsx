@@ -1,0 +1,245 @@
+import { useEffect, useState } from "react";
+import {
+  api, mediaUrl, toJpeg, typing as isTyping, type CandidateView, type FlowResult, type MetricsRow, type Publication,
+} from "../../api";
+import { IgImage, Modal, Working, copy, useBusy } from "../../components";
+import { Compare, DropZone, ResultButtons, shapeOk } from "../../flow";
+import { type Stage } from "../../stage";
+import type { Notify } from "../../App";
+import { FLOW_URL } from "../Candidates";
+import { Steps } from "./Steps";
+import type { Step } from "./Steps";
+import { stepOf } from "./Steps";
+import { PostModal } from "../posts/PostModal";
+import { bestHoursOf } from "../../insights";
+
+/** One post idea in a large window: reference on the left, the chosen step on the right. */
+export function StudioWindow({ c, stage, inPost, notify, autoPublish, position, onPrev, onNext, onClose, onChanged }: {
+  c: CandidateView; stage: Stage; inPost: Set<string>; notify: Notify; autoPublish: boolean; position: string;
+  onPrev: (() => void) | null; onNext: (() => void) | null; onClose: () => void; onChanged: () => Promise<void>;
+}) {
+  const [step, setStep] = useState<Step>(stepOf(stage));
+  const [busy, run] = useBusy();
+  const [note, setNote] = useState("");
+  const [review, setReview] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ pub: Publication; results: FlowResult[]; bestHours: number[] } | null>(null);
+  const idea = c.ideas[c.mediaIndex] ?? null;
+  const [prompt, setPrompt] = useState(idea?.prompt ?? "");
+  useEffect(() => setPrompt(idea?.prompt ?? ""), [idea?.prompt, c.mediaIndex]);
+  const err = (m: string) => notify(m, "error");
+  const working = busy === "prompt";
+  const n = c.media.length;
+  const good = c.results.filter((r) => r.status === "good");
+  const goodFree = good.filter((r) => !inPost.has(r.id));
+
+  // J / K: previous / next post idea (not while typing or while another window is on top).
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (isTyping(e) || document.querySelectorAll(".modal").length > 1 || e.metaKey || e.ctrlKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "j" && onNext) onNext();
+      else if (k === "k" && onPrev) onPrev();
+      else if (k === "1" || k === "2" || k === "3") setStep(Number(k) as Step);
+      else return;
+      e.preventDefault();
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [onNext, onPrev]);
+
+  const patch = (body: { mediaIndex?: number; prompt?: string }) =>
+    run("patch", async () => {
+      await api(`/api/candidates/${c.id}`, { method: "PATCH", json: body });
+      await onChanged();
+    }, err);
+  const writePrompt = () => {
+    if (idea && !confirm(`Replace the prompt for image ${c.mediaIndex + 1}${prompt !== idea.prompt ? " (your edits are lost)" : ""}? Uses 1 Gemini call.`)) return;
+    run("prompt", async () => {
+      await api(`/api/candidates/${c.id}/prompt`, { json: { note } });
+      await onChanged();
+      notify("Prompt and caption ready");
+    }, (m) => {
+      err(m);
+      onChanged();
+    });
+  };
+  const discard = () => {
+    if (!confirm("Discard this post idea? It leaves Studio.")) return;
+    run("discard", async () => {
+      await api(`/api/candidates/${c.id}/discard`, { method: "POST" });
+      onClose();
+      await onChanged();
+    }, err);
+  };
+  const upload = (files: FileList | File[]) =>
+    run("upload", async () => {
+      const form = new FormData();
+      for (const f of Array.from(files)) {
+        const j = await toJpeg(f).catch(() => ({ file: f, width: 0, height: 0 }));
+        form.append("files", j.file);
+        form.append("sizes", `${j.width}x${j.height}`);
+      }
+      const res = await fetch(`/api/candidates/${c.id}/results`, { method: "POST", body: form });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "Upload failed");
+      await onChanged();
+      notify("Images added (saved as JPEG)");
+    }, err);
+  const setStatus = (rid: string, s: string) =>
+    run(rid, async () => {
+      await api(`/api/results/${rid}/${s}`, { method: "POST" });
+      await onChanged();
+      if (s === "discarded") notify("Image discarded", "ok", { label: "Undo", run: () => setStatus(rid, "pending") });
+    }, err);
+  const newPost = () =>
+    run("post", async () => {
+      const ids = goodFree.map((r) => r.id).slice(0, 10);
+      const [pub, results, all, metrics] = await Promise.all([
+        api<Publication>("/api/publications", { json: { resultIds: ids } }),
+        api<FlowResult[]>("/api/results"), api<Publication[]>("/api/publications"), api<MetricsRow[]>("/api/insights"),
+      ]);
+      setEditing({ pub, results: results.filter((r) => r.status === "good"), bestHours: bestHoursOf(all, metrics) });
+    }, err);
+
+  return (
+    <Modal title="Post idea" onClose={onClose} wide>
+      <header className="bar studio-head">
+        <button disabled={!onPrev} onClick={onPrev ?? undefined} aria-label="Previous post idea" title="Previous (K)">‹</button>
+        <span className="small muted">{position}</span>
+        <button disabled={!onNext} onClick={onNext ?? undefined} aria-label="Next post idea" title="Next (J)">›</button>
+        <Steps stage={stage} current={step} onStep={setStep} />
+        <div className="grow" />
+        <span className="small muted keys">Keys: 1 2 3 steps · J/K next/previous · Esc close</span>
+        <button className="danger quiet" disabled={!!busy} onClick={discard}>Discard</button>
+        <button className="close" onClick={onClose} aria-label="Close">✕</button>
+      </header>
+      <div className="studio-body">
+        <aside className="thumbs">
+          <IgImage className="big" item={c.media[c.mediaIndex]} title={`Reference: image ${c.mediaIndex + 1}`} />
+          {n > 1 && (
+            <>
+              <div className="strip">
+                {c.media.map((m, i) => (
+                  <button key={i} type="button" className={"thumb" + (i === c.mediaIndex ? " selected" : "")} disabled={!!busy}
+                    aria-label={`Image ${i + 1}${c.ideas[i] ? ", has a prompt" : ""}`} aria-pressed={i === c.mediaIndex}
+                    onClick={() => i !== c.mediaIndex && patch({ mediaIndex: i })}>
+                    <IgImage item={m} title={c.ideas[i] ? "Has a prompt" : "No prompt yet"} />
+                    {c.ideas[i] && <span className="tick">✓</span>}
+                  </button>
+                ))}
+              </div>
+              <div className="small muted">Image {c.mediaIndex + 1}/{n}. Each image keeps its own prompt; new Flow images count as made from this one.</div>
+            </>
+          )}
+          <div className="small muted">
+            {c.post?.username ? "@" + c.post.username + " · " : ""}
+            {c.post && <a href={c.post.permalink} target="_blank" rel="noreferrer">original post</a>}
+          </div>
+        </aside>
+        <div className="studio-step col grow">
+          {c.error && !working && <div className="error">{c.error}</div>}
+
+          {step === 1 && (
+            <>
+              <h2>① Prompt for image {c.mediaIndex + 1}</h2>
+              {working ? (
+                <Working hint="usually 2-10 s" steps={[[`Getting image ${c.mediaIndex + 1} from Instagram`, 1.5], ["Gemini is writing the prompt and the caption", 30]]} />
+              ) : idea ? (
+                <>
+                  <textarea rows={12} value={prompt} aria-label="Flow prompt" onChange={(e) => setPrompt(e.target.value)}
+                    onBlur={() => prompt !== idea.prompt && patch({ prompt })} />
+                  <div className="row">
+                    <button className="primary" onClick={() => copy(prompt).then(() => notify("Prompt copied"))}>Copy prompt</button>
+                    <a className="button" href={FLOW_URL} target="_blank" rel="noreferrer">Open Google Flow</a>
+                    <div className="grow" />
+                    <button onClick={() => setStep(2)}>Next: Flow images →</button>
+                  </div>
+                  {idea.draft && (
+                    <details>
+                      <summary className="small muted">Post draft (same AI call, used when you post)</summary>
+                      <p className="small">{idea.draft.caption}</p>
+                      <p className="small muted">{idea.draft.hashtags.map((h) => "#" + h).join(" ")}</p>
+                    </details>
+                  )}
+                </>
+              ) : (
+                <p className="muted">No prompt for image {c.mediaIndex + 1} yet.{n > 1 ? " Choose another image on the left, or write one for this image." : ""}</p>
+              )}
+              <div className="row">
+                <input className="grow" disabled={working} placeholder="Optional note for the AI, e.g. 'make it a beach'" value={note} onChange={(e) => setNote(e.target.value)} />
+                <button className={idea ? "" : "primary"} disabled={!!busy} onClick={writePrompt}>
+                  {idea ? "Rewrite prompt" : n > 1 ? `Write prompt for image ${c.mediaIndex + 1}` : "Write prompt"}
+                </button>
+              </div>
+            </>
+          )}
+
+          {step === 2 && (
+            <>
+              <h2>② Flow images</h2>
+              {!idea && <p className="small muted">Tip: write the prompt first (step 1). You can still drop images.</p>}
+              <DropZone busy={busy === "upload"} onFiles={upload} />
+              {c.results.length > 0 ? (
+                <>
+                  <p className="small muted">Click an image to see it next to the reference (keys G good · D discard · U undo).</p>
+                  <div className="results">
+                    {c.results.map((r) => (
+                      <figure key={r.id} className={"result " + r.status}>
+                        <button type="button" className="img-button" onClick={() => setReview(r.id)} aria-label="Compare with the reference">
+                          <img src={mediaUrl(r.file)} alt="Flow result" />
+                        </button>
+                        {r.mediaIndex !== null && n > 1 && <span className="from">from image {r.mediaIndex + 1}</span>}
+                        {!shapeOk(r) && <span className="shape" title="Instagram needs 4:5 to 1.91:1">{r.width}×{r.height}</span>}
+                        {inPost.has(r.id) && <span className="from in-post">in a post</span>}
+                        <figcaption className="row"><ResultButtons r={r} busy={busy === r.id} onStatus={(s) => setStatus(r.id, s)} /></figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+              {good.length > 0 && <div className="row"><div className="grow" /><button className="primary" onClick={() => setStep(3)}>Next: Post →</button></div>}
+            </>
+          )}
+
+          {step === 3 && (
+            <>
+              <h2>③ Post</h2>
+              {good.length === 0 ? (
+                <p className="muted">No good image yet. Mark Flow images as Good enough in step 2.</p>
+              ) : (
+                <>
+                  <div className="results">
+                    {good.map((r) => (
+                      <figure key={r.id} className="result good">
+                        <img src={mediaUrl(r.file)} alt="Good Flow image" />
+                        {inPost.has(r.id) && <span className="from in-post">in a post</span>}
+                      </figure>
+                    ))}
+                  </div>
+                  {goodFree.length ? (
+                    <div className="row">
+                      <button className="primary" disabled={!!busy} onClick={newPost}>
+                        {busy === "post" ? "Opening…" : `New post with ${goodFree.length} image${goodFree.length > 1 ? "s (carousel)" : ""}`}
+                      </button>
+                      <span className="small muted">Caption and hashtags come from the AI draft. To mix images of several post ideas, use + New post in Posts.</span>
+                    </div>
+                  ) : (
+                    <p className="small muted">All good images are in a post. See Posts.</p>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+      {review && <Compare c={c} rid={review} busy={!!busy} onMove={setReview} onClose={() => setReview(null)} onStatus={setStatus} />}
+      {editing && (
+        <PostModal pub={editing.pub} results={editing.results} ready={editing.results.filter((r) => !inPost.has(r.id))}
+          autoPublish={autoPublish} notify={notify} bestHours={editing.bestHours}
+          onClose={async () => {
+            setEditing(null);
+            await onChanged();
+          }} />
+      )}
+    </Modal>
+  );
+}

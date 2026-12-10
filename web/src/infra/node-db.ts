@@ -1,0 +1,21 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { NodeSql, migrate } from "./sqlite";
+
+/** web/migrations: the same files wrangler applies to D1 ("wrangler d1 migrations apply"). */
+export const MIGRATIONS_DIR = join(import.meta.dirname, "../../migrations");
+
+/** The migration files' SQL, in order (0001_…, 0002_…). */
+export function loadMigrations(dir = MIGRATIONS_DIR): string[] {
+  return readdirSync(dir).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort().map((f) => readFileSync(join(dir, f), "utf8"));
+}
+
+/** Opens (and migrates) a local SQLite file, or ":memory:" for tests. */
+export async function openNodeSql(path: string): Promise<NodeSql> {
+  const db = new DatabaseSync(path);
+  db.exec("PRAGMA journal_mode = WAL;");
+  const sql = new NodeSql(db);
+  await migrate(sql, loadMigrations());
+  return sql;
+}

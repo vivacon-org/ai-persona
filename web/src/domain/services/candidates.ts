@@ -1,0 +1,152 @@
+import { DomainError, QuotaExhausted, imageUrlOf, type Candidate, type FlowResult, type Post } from "../model";
+import type { AiWriter, CandidateRepo, Clock, MediaStore, PersonaInfo, PostRepo, ResultRepo } from "../ports";
+import { flowPrompt } from "../prompt";
+import { cleanDraft } from "./post-rules";
+import { DAY, newId } from "./shared";
+
+/** Gets fresh image links for a post (TrendFetcher does it). */
+export interface PostRefresher {
+  refreshPost(postId: string): Promise<Post | null>;
+}
+
+/** Studio: post ideas, their prompts (one per image) and the Flow images uploaded for them. */
+export class CandidatesService {
+  constructor(
+    private candidates: CandidateRepo,
+    private posts: PostRepo,
+    private results: ResultRepo,
+    private files: MediaStore,
+    private ai: AiWriter,
+    private persona: PersonaInfo,
+    private refresher: PostRefresher,
+    private clock: Clock,
+  ) {}
+
+  async list() {
+    const all = (await this.candidates.list()).filter((c) => c.status !== "discarded");
+    const results = await this.results.list();
+    return Promise.all(
+      all.map(async (c) => ({
+        ...c,
+        post: await this.posts.find(c.postId),
+        results: results.filter((r) => r.candidateId === c.id && r.status !== "discarded"),
+      })),
+    );
+  }
+
+  /** Writes the prompt for the image shown now (one Gemini call, also gives the post draft). Other images keep their own prompt. */
+  async writePrompt(id: string, note = ""): Promise<Candidate> {
+    let c = await this.require(id);
+    const index = c.mediaIndex;
+    const post = await this.posts.find(c.postId);
+    try {
+      const { image, candidate } = await this.imageOf(c, index);
+      c = candidate;
+      const recent = await this.recentLooks(c.id);
+      const { brief, draft } = await this.ai.brief(image, [
+        note,
+        post ? `Original caption: ${post.caption.slice(0, 300)}` : "",
+        recent.length ? `Recent posts already used these, so choose a clearly different outfit and setting:\n${recent.join("\n")}` : "",
+      ].filter(Boolean).join("\n"), await this.persona.profile());
+      const ideas = [...c.ideas];
+      ideas[index] = { brief, prompt: flowPrompt(brief, await this.persona.characterName()), draft: cleanDraft(draft), at: this.clock.now() };
+      const updated: Candidate = { ...c, ideas, status: c.status === "done" ? "done" : "prompted", error: null };
+      await this.candidates.save(updated);
+      return updated;
+    } catch (e) {
+      const msg = e instanceof QuotaExhausted ? `AI quota used up: ${e.message}` : (e as Error).message;
+      await this.candidates.save({ ...c, error: msg });
+      throw e;
+    }
+  }
+
+  /** Variety guard: outfit and setting of prompts written in the last 14 days (other candidates), so posts do not look alike. */
+  private async recentLooks(exceptId: string): Promise<string[]> {
+    const since = this.clock.now() - 14 * DAY;
+    return (await this.candidates.list())
+      .filter((x) => x.id !== exceptId && x.status !== "discarded")
+      .flatMap((x) => x.ideas.filter((i): i is NonNullable<typeof i> => !!i && i.at >= since))
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 6)
+      .map((i) => `- outfit: ${i.brief.outfit.slice(0, 80)}; setting: ${i.brief.setting.slice(0, 80)}`);
+  }
+
+  /** Downloads the image into memory only (never saved). When the Instagram link has expired, asks Meta for a fresh one. */
+  private async imageOf(c: Candidate, index: number): Promise<{ image: Uint8Array; candidate: Candidate }> {
+    const url = imageUrlOf(c.media[index]);
+    if (url) {
+      try {
+        return { image: await this.files.fetchRemote(url), candidate: c };
+      } catch {
+        // expired link: refresh below
+      }
+    }
+    const post = await this.refresher.refreshPost(c.postId);
+    const fresh = post?.media[index] ? imageUrlOf(post.media[index]) : null;
+    if (!post || !fresh) {
+      throw new DomainError("The Instagram image link expired and Meta no longer lists this post. Open the original post instead.", "unavailable");
+    }
+    const updated = { ...c, media: post.media };
+    await this.candidates.save(updated);
+    return { image: await this.files.fetchRemote(fresh), candidate: updated };
+  }
+
+  /** Switch the image shown (its own prompt comes with it), or edit the prompt of the image shown. */
+  async update(id: string, patch: { mediaIndex?: number; prompt?: string }) {
+    const c = await this.require(id);
+    const mediaIndex = patch.mediaIndex ?? c.mediaIndex;
+    if (mediaIndex < 0 || mediaIndex >= c.media.length) throw new DomainError("No image with that number");
+    const ideas = [...c.ideas];
+    const idea = ideas[mediaIndex];
+    if (patch.prompt !== undefined) {
+      if (!idea) throw new DomainError("Write the prompt for this image first");
+      ideas[mediaIndex] = { ...idea, prompt: patch.prompt };
+    }
+    const updated = { ...c, mediaIndex, ideas };
+    await this.candidates.save(updated);
+    return updated;
+  }
+
+  async discard(id: string) {
+    const c = await this.require(id);
+    await this.candidates.save({ ...c, status: "discarded" });
+  }
+
+  /** Saves an image made in Flow. */
+  async addResult(candidateId: string, bytes: Uint8Array, ext: string, size: { width?: number; height?: number } = {}): Promise<FlowResult> {
+    const c = await this.require(candidateId);
+    if (!["png", "jpg", "jpeg", "webp"].includes(ext)) throw new DomainError("Use PNG, JPG or WEBP");
+    const id = newId();
+    const file = await this.files.put(`results/${id}.${ext === "jpeg" ? "jpg" : ext}`, bytes);
+    const r: FlowResult = {
+      id, candidateId: c.id, mediaIndex: c.mediaIndex, file, status: "pending", createdAt: this.clock.now(),
+      width: size.width ?? null, height: size.height ?? null, bytes: bytes.length,
+    };
+    await this.results.save(r);
+    return r;
+  }
+
+  async listResults() {
+    const all = await this.results.list();
+    return all.filter((r) => r.status !== "discarded");
+  }
+
+  /** "Good enough" sends the image to Publish; discard hides it. */
+  async setResult(id: string, status: "good" | "discarded" | "pending") {
+    const r = await this.results.find(id);
+    if (!r) throw new DomainError("Image not found", "not_found");
+    await this.results.save({ ...r, status, statusAt: this.clock.now() });
+    if (status === "good") {
+      const c = await this.candidates.find(r.candidateId);
+      if (c && c.status !== "done") await this.candidates.save({ ...c, status: "done" });
+    }
+  }
+
+  private async require(id: string) {
+    const c = await this.candidates.find(id);
+    if (!c) throw new DomainError("Candidate not found", "not_found");
+    return c;
+  }
+}
+
+// ---------- Publishing ----------

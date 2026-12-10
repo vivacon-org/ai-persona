@@ -1,0 +1,88 @@
+import { useEffect, useRef, useState } from "react";
+import { mediaUrl, typing, type CandidateView, type FlowResult } from "./api";
+import { IgImage, Modal } from "./components";
+
+/** Instagram accepts shapes from 4:5 (tall) to 1.91:1 (wide). */
+export const shapeOk = (r: FlowResult) => !r.width || !r.height || (r.width / r.height >= 0.79 && r.width / r.height <= 1.92);
+
+export function ResultButtons({ r, busy, onStatus, onPublish }: { r: FlowResult; busy: boolean; onStatus: (s: string) => void; onPublish?: () => void }) {
+  if (r.status === "good") {
+    return (
+      <>
+        <span className="badge hot">Good enough</span>
+        <button disabled={busy} onClick={() => onStatus("pending")}>Undo</button>
+        {onPublish && <button onClick={onPublish}>Post →</button>}
+      </>
+    );
+  }
+  if (r.status === "discarded") {
+    return <><span className="badge">Discarded</span><button disabled={busy} onClick={() => onStatus("pending")}>Undo</button></>;
+  }
+  return (
+    <>
+      <button className="primary" disabled={busy} onClick={() => onStatus("good")}>Good enough</button>
+      <button className="danger" disabled={busy} onClick={() => onStatus("discarded")}>Discard</button>
+    </>
+  );
+}
+
+/** Reference and Flow image side by side. Keys: G good, D discard, U undo, ← → other images, Esc close. */
+export function Compare({ c, rid, busy, onMove, onClose, onStatus }: {
+  c: CandidateView; rid: string; busy: boolean; onMove: (rid: string) => void; onClose: () => void; onStatus: (rid: string, s: string) => void;
+}) {
+  const i = Math.max(0, c.results.findIndex((r) => r.id === rid));
+  const r = c.results[i];
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (typing(e) || busy || !r) return;
+      const k = e.key.toLowerCase();
+      if (k === "g") onStatus(r.id, "good");
+      else if (k === "d") onStatus(r.id, "discarded");
+      else if (k === "u") onStatus(r.id, "pending");
+      else if (k === "arrowright") onMove(c.results[(i + 1) % c.results.length].id);
+      else if (k === "arrowleft") onMove(c.results[(i - 1 + c.results.length) % c.results.length].id);
+      else return;
+      e.preventDefault();
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [r, i, busy]);
+  if (!r) return null;
+  const ref = c.media[r.mediaIndex ?? c.mediaIndex];
+  return (
+    <Modal title="Compare" onClose={onClose} wide>
+      <header className="bar">
+        <h2>Image {i + 1} of {c.results.length}</h2>
+        <span className="small muted">Keys: G good · D discard · U undo · ← → next · Esc close</span>
+        <div className="grow" />
+        <button className="close" onClick={onClose} aria-label="Close">✕</button>
+      </header>
+      <div className="compare">
+        <figure><IgImage item={ref} title="Reference (trend post)" /><figcaption className="small muted">Reference</figcaption></figure>
+        <figure className={"result " + r.status}>
+          <img src={mediaUrl(r.file)} alt="Flow result" />
+          <figcaption className="row">
+            <span className="small muted grow">Flow{r.width ? ` · ${r.width}×${r.height}` : ""}{!shapeOk(r) ? " · shape not allowed on Instagram" : ""}</span>
+            <ResultButtons r={r} busy={busy} onStatus={(s) => onStatus(r.id, s)} />
+          </figcaption>
+        </figure>
+      </div>
+    </Modal>
+  );
+}
+
+export function DropZone({ busy, onFiles }: { busy: boolean; onFiles: (f: FileList) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  return (
+    <div className={"drop " + (over ? "over" : "")} role="button" tabIndex={0} onClick={() => input.current?.click()}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), input.current?.click())}
+      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) onFiles(e.dataTransfer.files); }}>
+      {busy ? "Converting and uploading…" : "Drop Flow images here, or click to choose (PNG, JPG, WEBP; saved as JPEG)"}
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden
+        onChange={(e) => e.target.files?.length && onFiles(e.target.files)} />
+    </div>
+  );
+}

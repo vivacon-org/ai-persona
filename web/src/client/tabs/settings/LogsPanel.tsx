@@ -1,0 +1,47 @@
+import { Panel } from "../../components";
+import { useEffect, useState } from "react";
+import { api } from "../../api";
+import type { TabProps } from "../../App";
+
+interface LogRow {
+  at: number;
+  level: "info" | "warn" | "error";
+  msg: string;
+  data: Record<string, unknown> | null;
+}
+const BADGE = { error: "badge failed", warn: "badge fire", info: "badge light" } as const;
+
+/** The app log of the last 7 days (same on the Mac and on Cloudflare). Problems only, unless "Everything". */
+export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active">) {
+  const [all, setAll] = useState(false);
+  const [rows, setRows] = useState<LogRow[] | null>(null);
+  const load = (everything = all) =>
+    api<LogRow[]>("/api/logs" + (everything ? "?level=all" : "")).then(setRows).catch((e) => notify(e.message, "error"));
+  useEffect(() => {
+    if (active) load();
+  }, [active, all]);
+  return (
+    <Panel id="logs" title="Logs" extra={<>
+      <button className={all ? "" : "primary"} onClick={() => setAll(false)}>Problems</button>
+      <button className={all ? "primary" : ""} onClick={() => setAll(true)}>Everything</button>
+      <button onClick={() => load()}>Refresh</button>
+    </>}>
+      <p className="muted small">The last 7 days. On the Mac the full log is also in ~/ai-persona/logs (14 days); on Cloudflare, in Workers Logs or with npm run cf:logs.</p>
+      {rows === null ? <p className="muted">Loading…</p> : rows.length === 0 ? <p className="muted">{all ? "Nothing logged yet." : "No problems in the last 7 days."}</p> : (
+        <div className="log-list">
+          <table className="small">
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  <td className="muted nowrap">{new Date(r.at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                  <td><span className={BADGE[r.level]}>{r.level}</span></td>
+                  <td className="log-msg">{r.msg}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}

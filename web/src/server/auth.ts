@@ -1,0 +1,88 @@
+import { fingerprint, hashPassword, PASSWORD_ROUNDS, Signer, verifyPassword } from "../infra/secrets";
+import type { SettingsStore } from "../domain/ports";
+
+const DAY = 86_400_000;
+export const SESSION_COOKIE = "aip_session";
+export const SESSION_DAYS = 30;
+const MAX_FAILS = 5;
+const LOCK_MS = 60_000;
+const LOCK_KEY = "state.loginLock";
+
+/** One owner account (email + PBKDF2 password hash), made only from the server command line. Login cookies are signed, not stored. */
+export class Auth {
+  private signer: Signer;
+  /** rounds: PBKDF2 rounds of this runtime (PASSWORD_ROUNDS). */
+  constructor(private settings: SettingsStore, private secret: string, private now = Date.now, private rounds: number = PASSWORD_ROUNDS.mac) {
+    this.signer = new Signer(secret);
+  }
+
+  /** Failed tries are kept in the database, so every copy of the app (Cloudflare runs several) counts the same. */
+  private async lock(): Promise<{ fails: number; until: number }> {
+    try {
+      return { fails: 0, until: 0, ...JSON.parse((await this.settings.get(LOCK_KEY)) ?? "{}") };
+    } catch {
+      return { fails: 0, until: 0 };
+    }
+  }
+
+  async needsSetup() {
+    return !(await this.settings.get("auth.password"));
+  }
+
+  /** The one account. Only the server command (npm run account) calls this; there is no web route for it. */
+  async setAccount(email: string, password: string): Promise<void> {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw new AuthError("Enter a valid email", 400);
+    checkStrength(password);
+    await this.settings.set("auth.email", email.trim().toLowerCase());
+    await this.settings.set("auth.password", await hashPassword(password, this.secret, this.rounds));
+    await this.settings.delete(LOCK_KEY);
+  }
+
+  async email() {
+    return this.settings.get("auth.email");
+  }
+
+  async login(email: string, password: string): Promise<string> {
+    const lock = await this.lock();
+    if (this.now() < lock.until) throw new AuthError(`Too many tries. Wait ${Math.ceil((lock.until - this.now()) / 1000)} s.`, 429);
+    const stored = await this.settings.get("auth.password");
+    if (!stored) throw new AuthError("No account yet: run npm run account on the server", 409);
+    const owner = await this.settings.get("auth.email");
+    const emailOk = !owner || owner === email.trim().toLowerCase(); // accounts made before emails existed: password only
+    const check = await verifyPassword(password, stored, this.secret, this.rounds);
+    if (!check.ok || !emailOk) {
+      const fails = lock.fails + 1;
+      await this.settings.set(LOCK_KEY, JSON.stringify(fails >= MAX_FAILS ? { fails: 0, until: this.now() + LOCK_MS } : { fails, until: 0 }));
+      throw new AuthError("Wrong email or password", 401);
+    }
+    if (lock.fails || lock.until) await this.settings.delete(LOCK_KEY);
+    // old hash without the pepper, or made with other rounds: replace it now that we know the password
+    if (check.rehash) await this.settings.set("auth.password", await hashPassword(password, this.secret, this.rounds));
+    return this.issue();
+  }
+
+  /** "<expires>.<password fingerprint>.<signature>" */
+  private async issue(): Promise<string> {
+    const body = `${this.now() + SESSION_DAYS * DAY}.${await fingerprint((await this.settings.get("auth.password")) ?? "")}`;
+    return `${body}.${await this.signer.sign(body)}`;
+  }
+
+  async check(cookie: string | undefined): Promise<boolean> {
+    if (!cookie) return false;
+    const [exp, fp, sig] = cookie.split(".");
+    if (!exp || !fp || !sig || Number(exp) < this.now()) return false;
+    const stored = await this.settings.get("auth.password");
+    if (!stored || fp !== (await fingerprint(stored))) return false;
+    return this.signer.verify(`${exp}.${fp}`, sig);
+  }
+}
+
+export class AuthError extends Error {
+  constructor(message: string, readonly status: 401 | 403 | 409 | 429 | 400) {
+    super(message);
+  }
+}
+
+function checkStrength(password: string) {
+  if (password.length < 8) throw new AuthError("Use at least 8 characters", 400);
+}

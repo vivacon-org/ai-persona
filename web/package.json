@@ -1,0 +1,43 @@
+{
+  "name": "ai-persona-web",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n server,client \"tsx watch src/server/node.ts\" \"vite\"",
+    "build": "vite build",
+    "start": "tsx src/server/node.ts",
+    "fetch": "tsx src/server/cli.ts fetch",
+    "account": "tsx src/server/account.ts",
+    "test": "vitest run --config vitest.config.ts",
+    "test:worker": "vite build && wrangler deploy --dry-run --outdir .wrangler/test-build && vitest run --config vitest.worker.config.ts",
+    "typecheck": "tsc --noEmit",
+    "cf:dev": "vite build && wrangler d1 migrations apply ai-persona --local && wrangler dev --local --port 8788 --test-scheduled --var APP_SECRET:local-test-only",
+    "cf:deploy": "vite build && wrangler d1 migrations apply ai-persona --remote && wrangler deploy",
+    "cf:secrets": "tsx src/server/cf-secrets.ts",
+    "cf:migrate": "tsx src/server/cf-migrate.ts",
+    "cf:logs": "wrangler tail --format pretty",
+    "install-server": "./scripts/install-server.sh"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^5.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "miniflare": "^5.20261207.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
+  }
+}
