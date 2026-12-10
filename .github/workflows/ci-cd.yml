@@ -45,7 +45,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The "production" environment can require an approval before this job runs (repo Settings → Environments).
+    # The "production" environment only lets main deploy; no approval step (repo Settings → Environments).
     environment:
       name: production
       url: https://ai-persona.celinestudio.workers.dev
