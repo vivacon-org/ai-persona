@@ -55,6 +55,17 @@ the password hash depends on it.
 - Live logs: `npm run cf:logs`. Older logs: dashboard → Workers & Pages → ai-persona → **Logs** (7 days).
 - Stop the Mac server (`launchctl unload …`, see `scripts/install-server.sh`) so both do not fetch and publish at the same time.
 
+## Automatic checks and deploy (GitHub Actions)
+
+`.github/workflows/ci-cd.yml`:
+- **Every pull request** (and push to main): `npm ci`, types, unit tests, Worker tests. `main` only accepts a pull request whose `check` passed.
+- **Push to main** (a merged pull request): after `check`, the `deploy` job waits for approval in the **production** environment,
+  then runs `npm run cf:deploy` (build, new D1 migrations, deploy) and checks `/api/health`. One deploy at a time.
+- Repository secrets: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (My Profile → API Tokens → "Edit Cloudflare Workers"
+  template, plus D1 Edit, Workers KV Storage Edit, Queues Edit; this account only). Set the token with `gh secret set CLOUDFLARE_API_TOKEN`.
+- New migrations are applied to D1 by the deploy: read them in the pull request before approving.
+- `npm run cf:deploy` from your machine still works for an urgent fix.
+
 ## Free plan: limits and what we use
 
 | Free plan limit | We use (estimate) | Why it fits |
