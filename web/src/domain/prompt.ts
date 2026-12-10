@@ -22,6 +22,7 @@ export function flowPrompt(brief: Brief, characterName: string | null): string {
       "small natural asymmetry in face and pose, light phone-camera grain, true-to-life colors.",
     "Avoid: studio lighting, airbrushed or glossy skin, plastic look, perfect symmetry, catalog-perfect room, stiff stock-photo smile " +
       "straight at the camera, HDR, oversaturated colors, cinematic color grading, text, logos, watermarks.",
+    "IMPORTANT: never add a watermark, signature, logo or any text anywhere in the image.",
   ].filter(Boolean).join("\n");
 }
 

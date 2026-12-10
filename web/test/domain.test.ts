@@ -68,4 +68,8 @@ describe("names and prompts", () => {
     expect(flowPrompt(brief, "Celine")).toMatch(/^Celine \(my saved character\)/);
     expect(flowPrompt(brief, null)).toMatch(/^My saved character/);
   });
+
+  it("flow prompt ends with the no-watermark rule", () => {
+    expect(flowPrompt(brief, "Celine").split("\n").at(-1)).toBe("IMPORTANT: never add a watermark, signature, logo or any text anywhere in the image.");
+  });
 });
