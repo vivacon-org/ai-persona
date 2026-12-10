@@ -59,11 +59,11 @@ the password hash depends on it.
 
 `.github/workflows/ci-cd.yml`:
 - **Every pull request** (and push to main): `npm ci`, types, unit tests, Worker tests. `main` only accepts a pull request whose `check` passed.
-- **Push to main** (a merged pull request): after `check`, the `deploy` job waits for approval in the **production** environment,
+- **Push to main** (a merged pull request): after `check`, the `deploy` job runs at once (the **production** environment only allows main),
   then runs `npm run cf:deploy` (build, new D1 migrations, deploy) and checks `/api/health`. One deploy at a time.
 - Repository secrets: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (My Profile → API Tokens → "Edit Cloudflare Workers"
   template, plus D1 Edit, Workers KV Storage Edit, Queues Edit; this account only). Set the token with `gh secret set CLOUDFLARE_API_TOKEN`.
-- New migrations are applied to D1 by the deploy: read them in the pull request before approving.
+- New migrations are applied to D1 by the deploy as soon as the pull request is merged: read them in the pull request before merging.
 - `npm run cf:deploy` from your machine still works for an urgent fix.
 
 ## Free plan: limits and what we use
