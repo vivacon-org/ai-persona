@@ -192,6 +192,7 @@ Rules:
   The new photo must not look like that person.
 - Sexy, flattering and body-confident is welcome (fitted, low-cut, short, crop tops, swimwear) when the reference has that vibe.
   Stay within Instagram's rules: no nudity, no see-through private parts, no sexual acts.
+- IMPORTANT: No text, logos or watermarks anywhere in the photo (no signs, captions, brand names or prints with words).
 Also write the post for the new photo, in the persona's voice (do not copy the original caption):
 ${POST_RULES}`;
     const text = `Persona profile:\n${persona || "(not filled in)"}\n\nNotes:\n${note || "(none)"}\n${image ? "The reference image is attached." : "No image."}`;
