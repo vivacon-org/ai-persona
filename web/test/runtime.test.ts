@@ -9,7 +9,6 @@ import { AppLogger, DbSink, type LogEntry } from "../src/infra/log";
 import { FileSink } from "../src/infra/log-node";
 import { openNodeSql } from "../src/infra/node-db";
 import { PASSWORD_ROUNDS } from "../src/infra/secrets";
-import { UnavailableWatermarkRunner } from "../src/infra/watermark-unavailable";
 import { SqliteCandidateRepo, SqliteLogRepo, SqlitePublicationRepo, SqliteResultRepo, SqliteSettings, type Sql } from "../src/infra/sqlite";
 import { makeApp } from "../src/server/app";
 import { buildContainer } from "../src/server/build";
@@ -23,7 +22,7 @@ const root = () => mkdtempSync(join(tmpdir(), "aip-rt-"));
 /** Two copies of the app on one database, like Cloudflare running several Workers. */
 async function twoCopies() {
   const sql = await openNodeSql(":memory:");
-  const rt = (): Runtime => ({ name: "cloudflare", sql, media: new MemoryStore(), logSinks: [], passwordRounds: PASSWORD_ROUNDS.cloudflare, mediaMaxAgeDays: null, watermark: new UnavailableWatermarkRunner() });
+  const rt = (): Runtime => ({ name: "cloudflare", sql, media: new MemoryStore(), logSinks: [], passwordRounds: PASSWORD_ROUNDS.cloudflare, mediaMaxAgeDays: null });
   const a = buildContainer(testConfig(root()), rt());
   const b = buildContainer(testConfig(root()), rt());
   await Promise.all([a.tuning.load(), b.tuning.load()]);
@@ -60,7 +59,7 @@ describe("runtime: several copies of the app (Cloudflare)", () => {
     await a.auth.setAccount("me@example.com", "right password");
     const settings = new SqliteSettings(sql);
     expect((await settings.get("auth.password"))!.split("$")[1]).toBe(String(PASSWORD_ROUNDS.cloudflare));
-    const mac = buildContainer(testConfig(root()), { name: "mac", sql, media: new MemoryStore(), logSinks: [], passwordRounds: PASSWORD_ROUNDS.mac, mediaMaxAgeDays: null, watermark: new UnavailableWatermarkRunner() });
+    const mac = buildContainer(testConfig(root()), { name: "mac", sql, media: new MemoryStore(), logSinks: [], passwordRounds: PASSWORD_ROUNDS.mac, mediaMaxAgeDays: null });
     await mac.auth.login("me@example.com", "right password");
     expect((await settings.get("auth.password"))!.split("$")[1]).toBe(String(PASSWORD_ROUNDS.mac));
   });
@@ -174,7 +173,7 @@ describe("stale images (KV: images live a few days)", () => {
     const results = new SqliteResultRepo(sql);
     await results.save({ id: "old", candidateId: "idea", file: "results/old.jpg", status: "good", createdAt: Date.now() - 30 * DAY, mediaIndex: null });
     const rt = (mediaMaxAgeDays: number | null): Runtime =>
-      ({ name: "cloudflare", sql, media: new MemoryStore(), logSinks: [], passwordRounds: PASSWORD_ROUNDS.cloudflare, mediaMaxAgeDays, watermark: new UnavailableWatermarkRunner() });
+      ({ name: "cloudflare", sql, media: new MemoryStore(), logSinks: [], passwordRounds: PASSWORD_ROUNDS.cloudflare, mediaMaxAgeDays });
     await buildContainer(testConfig(root()), rt(null)).housekeeping();
     expect(await results.find("old")).not.toBeNull();
     await buildContainer(testConfig(root()), rt(5)).housekeeping();
@@ -231,7 +230,7 @@ describe("request timing (Cloudflare Workers Logs)", () => {
   it("the app tells the matched route pattern, so timings group by route and not by id", async () => {
     const sql = await openNodeSql(":memory:");
     const c = buildContainer(testConfig(root()),
-      { name: "cloudflare", sql, media: new MemoryStore(), logSinks: [], passwordRounds: PASSWORD_ROUNDS.cloudflare, mediaMaxAgeDays: null, watermark: new UnavailableWatermarkRunner() });
+      { name: "cloudflare", sql, media: new MemoryStore(), logSinks: [], passwordRounds: PASSWORD_ROUNDS.cloudflare, mediaMaxAgeDays: null });
     const routes: string[] = [];
     const app = makeApp(c, { onRoute: (r) => routes.push(r) });
     expect((await app.request("/api/health")).status).toBe(200);

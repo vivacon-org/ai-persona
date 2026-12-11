@@ -19,5 +19,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   } catch {
     // no .env yet
   }
-  return configFrom({ ...file, ...Object.fromEntries(Object.entries(env).filter(([, x]) => x)) } as Record<string, string>, root);
+  // Watermark removal is ON by default locally unless FEATURE_WATERMARK_REMOVAL=false.
+  return configFrom(
+    { FEATURE_WATERMARK_REMOVAL: "true", ...file, ...Object.fromEntries(Object.entries(env).filter(([, x]) => x)) } as Record<string, string>,
+    root,
+  );
 }

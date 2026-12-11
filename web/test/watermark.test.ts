@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import type {
   AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaSlice, WatermarkRunner, WatermarkStatusView,
-} from "../src/domain/ports";
-import { classifyWatermarkMedia, cleanUploadFilename, validateMediaUrl, WatermarkService } from "../src/domain/services/watermark";
-import { UnavailableWatermarkRunner } from "../src/infra/watermark-unavailable";
-import { LocalWatermarkRunner } from "../src/infra/watermark-node";
-import { matchesPythonScript } from "../src/infra/watermark-acp";
+} from "../src/watermark/types";
+import { classifyWatermarkMedia, cleanUploadFilename, validateMediaUrl, WatermarkService } from "../src/watermark/service";
+import { LocalWatermarkRunner } from "../src/watermark/runner-node";
+import { matchesPythonScript } from "../src/watermark/acp";
+import { createWatermarkFeature } from "../src/watermark/local";
 import { makeApp } from "../src/server/app";
 import { buildContainer } from "../src/server/build";
 import { macRuntime } from "../src/server/container";
@@ -170,11 +170,20 @@ describe("watermark domain rules", () => {
     expect(fake.startedOpts).toEqual({ model: "gemini-4-neon", effort: "high", minutes: null });
   });
 
-  it("reports unavailable cleanly on Cloudflare Workers stub", async () => {
-    const svc = new WatermarkService(new UnavailableWatermarkRunner());
-    expect((await svc.accountStatus()).supported).toBe(false);
-    expect((await svc.status()).supported).toBe(false);
-    await expect(svc.start({ model: "gemini-4-neon", minutes: 15 })).rejects.toThrow(/local Node server/);
+  it("completely disables watermark routes when FEATURE_WATERMARK_REMOVAL is false", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "aip-wm-off-"));
+    const cfg = { ...testConfig(dir), features: { watermarkRemoval: false } };
+    const rt = await macRuntime(cfg, ":memory:");
+    expect(rt.watermark).toBeNull();
+    const c = buildContainer(cfg, rt);
+    await c.tuning.load();
+    await c.auth.setAccount("owner@example.com", "correct horse");
+    const appOff = makeApp(c);
+    const login = await appOff.request("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }), headers: { "Content-Type": "application/json" } });
+    const ck = login.headers.get("set-cookie")!.split(";")[0];
+    expect((await appOff.request("/api/watermark/status", { headers: { cookie: ck } })).status).toBe(404);
+    const st = await (await appOff.request("/api/status", { headers: { cookie: ck } })).json();
+    expect(st.features.watermarkRemoval).toBe(false);
   });
 
   it("defaults to OAuth and blocks api-key mode when ANTIGRAVITY_API_KEY is empty", async () => {
@@ -212,8 +221,8 @@ describe("watermark API routes", () => {
   const app = { request: (path: string, init: RequestInit = {}) => raw.request(path, { ...init, headers: { ...(init.headers as Record<string, string>), cookie } }) };
 
   beforeAll(async () => {
-    const cfg = testConfig(root);
-    const rt = { ...(await macRuntime(cfg, ":memory:")), watermark: fake };
+    const cfg = { ...testConfig(root), features: { watermarkRemoval: true } };
+    const rt = { ...(await macRuntime(cfg, ":memory:")), watermark: createWatermarkFeature(fake, "") };
     const c = buildContainer(cfg, rt);
     await c.tuning.load();
     raw = makeApp(c);

@@ -1,6 +1,13 @@
-import type { MediaStore, WatermarkRunner } from "../domain/ports";
+import type { Hono } from "hono";
+import type { MediaStore } from "../domain/ports";
 import type { LogSink } from "../infra/log";
 import type { Sql } from "../infra/sqlite";
+
+/** Optional self-contained watermark removal plugin (enabled locally via FEATURE_WATERMARK_REMOVAL; null on Cloudflare & CI). */
+export interface WatermarkFeature {
+  mount(app: Hono): void;
+  check(): Promise<{ ok: boolean; message: string }>;
+}
 
 /**
  * Everything that differs between the Mac and Cloudflare, in one object.
@@ -19,6 +26,6 @@ export interface Runtime {
   logSinks: LogSink[];
   /** PBKDF2 rounds for password hashes (lighter on Cloudflare's free plan: 10 ms CPU per request). */
   passwordRounds: number;
-  /** Local Antigravity watermark removal runner (Node on local server; stub on Cloudflare). */
-  watermark: WatermarkRunner;
+  /** Optional watermark removal feature (loaded only when FEATURE_WATERMARK_REMOVAL is enabled). */
+  watermark?: WatermarkFeature | null;
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { WatermarkItemStatus, WatermarkItemView } from "../../api";
+import type { WatermarkItemStatus, WatermarkItemView } from "../types";
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;

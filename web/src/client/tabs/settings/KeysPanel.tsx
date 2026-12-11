@@ -17,11 +17,12 @@ export function KeysPanel({ notify, active }: Pick<TabProps, "notify" | "refresh
       const r = await api<{ ok: boolean; message: string }>("/api/keys/test/" + group, { method: "POST" });
       setTests((t) => ({ ...t, [group]: r }));
     }, (m) => notify(m, "error"));
-  const groups: ["meta" | "gemini" | "antigravity", string][] = [
+  const allGroups: ["meta" | "gemini" | "antigravity", string][] = [
     ["meta", "Meta (Instagram + Facebook)"],
     ["gemini", "Google Gemini"],
     ["antigravity", "Antigravity (Watermark removal)"],
   ];
+  const groups = allGroups.filter(([g]) => g !== "antigravity" || keys.some((k) => k.group === "antigravity"));
   return (
     <Panel id="keys" title="API keys">
       <p className="muted small">

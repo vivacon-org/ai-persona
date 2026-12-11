@@ -4,13 +4,13 @@ import { Login } from "./Login";
 import { TodayTab } from "./tabs/Today";
 import { TrendsTab } from "./tabs/Trends";
 import { CandidatesTab } from "./tabs/Candidates";
-import { WatermarkTab } from "./tabs/Watermark";
+import { WatermarkTab } from "@watermark-tab";
 import { PublishTab } from "./tabs/Publish";
 import { SetupTab } from "./tabs/Setup";
 import { Icon } from "./icons";
 import { stagesOf } from "./stage";
 
-const TABS = [
+const ALL_TABS = [
   ["today", "Today"],
   ["trends", "Trends"],
   ["candidates", "Studio"],
@@ -18,9 +18,10 @@ const TABS = [
   ["publish", "Posts"],
   ["setup", "Settings"],
 ] as const;
+const TABS = ALL_TABS.filter(([id]) => id !== "watermark" || __FEATURE_WATERMARK__);
 /** The daily workflow in the main menu; Settings sits at the bottom of the menu. */
 const MAIN_TABS = TABS.filter(([id]) => id !== "setup");
-export type Tab = (typeof TABS)[number][0];
+export type Tab = (typeof ALL_TABS)[number][0];
 const isTab = (s: string): s is Tab => TABS.some(([id]) => id === s);
 const tabFromHash = (): Tab => {
   const raw = location.hash.slice(1).split("/")[0]; // "candidates/<id>" opens one post in Studio
@@ -119,6 +120,12 @@ function Shell() {
     return () => clearInterval(t);
   }, []);
 
+  const watermarkEnabled = __FEATURE_WATERMARK__ && status?.features?.watermarkRemoval !== false;
+  const visibleMainTabs = MAIN_TABS.filter(([id]) => id !== "watermark" || watermarkEnabled);
+  useEffect(() => {
+    if (tab === "watermark" && !watermarkEnabled) go("today");
+  }, [tab, watermarkEnabled]);
+
   // Tabs stay mounted (hidden when not shown), so they keep scroll position, loaded pages and typed text.
   const props = (id: Tab) => ({ notify, go, status, counts, refresh, active: tab === id });
   return (
@@ -128,7 +135,7 @@ function Shell() {
           <div className="logo" aria-hidden="true">C</div>
           <div><b>AI Persona</b><span>@melitaceline.mt</span></div>
         </div>
-        {MAIN_TABS.map(([id, label]) => {
+        {visibleMainTabs.map(([id, label]) => {
           const n = badgeOf(id, counts);
           return (
             <button key={id} className={tab === id ? "active" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
@@ -153,7 +160,7 @@ function Shell() {
         <div hidden={tab !== "today"}><TodayTab {...props("today")} /></div>
         <div hidden={tab !== "trends"}><TrendsTab {...props("trends")} /></div>
         <div hidden={tab !== "candidates"}><CandidatesTab {...props("candidates")} /></div>
-        <div hidden={tab !== "watermark"}><WatermarkTab {...props("watermark")} /></div>
+        {watermarkEnabled && <div hidden={tab !== "watermark"}><WatermarkTab {...props("watermark")} /></div>}
         <div hidden={tab !== "publish"}><PublishTab {...props("publish")} /></div>
         <div hidden={tab !== "setup"}><SetupTab {...props("setup")} /></div>
       </main>

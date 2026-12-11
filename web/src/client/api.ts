@@ -2,14 +2,8 @@ import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "../domain/model";
 import type {
   Candidate, FlowResult, Platform, Post, Publication, PublishMode, RankedPost, Source,
 } from "../domain/model";
-import type {
-  AntigravityAccountStatus, AntigravityAuthMode, AntigravityModel, WatermarkItemStatus, WatermarkItemView, WatermarkMediaInfo, WatermarkStatusView,
-} from "../domain/ports";
 
-export type {
-  AntigravityAccountStatus, AntigravityAuthMode, AntigravityModel, Candidate, FlowResult, Platform, Post, Publication, PublishMode, RankedPost, Source,
-  WatermarkItemStatus, WatermarkItemView, WatermarkMediaInfo, WatermarkStatusView,
-};
+export type { Candidate, FlowResult, Platform, Post, Publication, PublishMode, RankedPost, Source };
 export type CandidateView = Candidate & { post: Post | null; results: FlowResult[] };
 
 export interface Status {
@@ -24,6 +18,7 @@ export interface Status {
   hashtagEveryHours: number;
   accountPriority: number;
   quotaResetsAt: number;
+  features?: { watermarkRemoval?: boolean };
 }
 
 export interface AuthStatus {

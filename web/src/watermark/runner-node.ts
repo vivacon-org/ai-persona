@@ -7,12 +7,12 @@ import { DomainError } from "../domain/model";
 import type {
   AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemStatus, WatermarkItemView, WatermarkJobResult,
   WatermarkMediaInfo, WatermarkMediaKind, WatermarkMediaSlice, WatermarkRunner, WatermarkStatusView,
-} from "../domain/ports";
-import { classifyWatermarkMedia, VIDEO_EXTENSIONS, IMAGE_EXTENSIONS, WATERMARK_MIME } from "../domain/services/watermark";
+} from "./types";
+import { classifyWatermarkMedia, VIDEO_EXTENSIONS, IMAGE_EXTENSIONS, WATERMARK_MIME } from "./service";
 import {
   buildAcpEnv, extractLoginUrl, findAgyExecutable, findPythonExecutable, randomId, readAntigravityModels,
   readAntigravityQuota, runAntigravityRemoval, safeRm, sanitizeLogLine, whichBin,
-} from "./watermark-acp";
+} from "./acp";
 
 const MAX_URL_BYTES = 500 * 1024 * 1024;
 const ACCOUNT_CACHE_MS = 30_000;

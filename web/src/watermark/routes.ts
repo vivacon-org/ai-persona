@@ -1,29 +1,29 @@
 import type { Hono } from "hono";
-import type { Container } from "../build";
-import { body } from "./http";
+import { body } from "../server/routes/http";
+import type { WatermarkService } from "./service";
 
 /** Watermark removal routes: combined upload/URL queue, thumbnails, reorder/remove, Antigravity auth/models, and range-aware previews. */
-export function watermarkRoutes(app: Hono, c: Container) {
+export function watermarkRoutes(app: Hono, watermark: WatermarkService) {
   app.get("/api/watermark/account", async (ctx) => {
     const refresh = ctx.req.query("refresh") === "1";
-    return ctx.json(await c.watermark.accountStatus(refresh));
+    return ctx.json(await watermark.accountStatus(refresh));
   });
 
   app.post("/api/watermark/mode", async (ctx) => {
     const b = await body<{ mode?: string }>(ctx);
-    return ctx.json(await c.watermark.setAuthMode(String(b.mode ?? "")));
+    return ctx.json(await watermark.setAuthMode(String(b.mode ?? "")));
   });
 
   app.post("/api/watermark/auth", async (ctx) => {
     const b = await body<{ action?: string; code?: string }>(ctx);
-    return ctx.json(await c.watermark.changeAuth(String(b.action ?? ""), b.code));
+    return ctx.json(await watermark.changeAuth(String(b.action ?? ""), b.code));
   });
 
   app.get("/api/watermark/status", async (ctx) => {
     const itemId = ctx.req.query("item") || undefined;
     const rawOffset = ctx.req.query("logOffset") ?? "0";
     if (!/^\d{1,12}$/.test(rawOffset)) return ctx.json({ error: "Invalid logOffset" }, 400);
-    return ctx.json(await c.watermark.status(itemId, Number(rawOffset)));
+    return ctx.json(await watermark.status(itemId, Number(rawOffset)));
   });
 
   app.post("/api/watermark/upload", async (ctx) => {
@@ -33,7 +33,7 @@ export function watermarkRoutes(app: Hono, c: Container) {
       const file = form.get("file");
       if (!(file instanceof File)) return ctx.json({ error: "Select a video or image file." }, 400);
       const bytes = new Uint8Array(await file.arrayBuffer());
-      return ctx.json(await c.watermark.uploadFile(file.name, bytes));
+      return ctx.json(await watermark.uploadFile(file.name, bytes));
     }
     const rawName = ctx.req.header("x-file-name") ?? "";
     let filename = "";
@@ -43,26 +43,26 @@ export function watermarkRoutes(app: Hono, c: Container) {
       filename = rawName;
     }
     const bytes = new Uint8Array(await ctx.req.arrayBuffer());
-    return ctx.json(await c.watermark.uploadFile(filename, bytes));
+    return ctx.json(await watermark.uploadFile(filename, bytes));
   });
 
   app.post("/api/watermark/url", async (ctx) => {
     const b = await body<{ url?: string }>(ctx);
-    return ctx.json(await c.watermark.fetchFromUrl(String(b.url ?? "")));
+    return ctx.json(await watermark.fetchFromUrl(String(b.url ?? "")));
   });
 
   app.delete("/api/watermark/items/:itemId", async (ctx) => {
-    await c.watermark.removeItem(ctx.req.param("itemId"));
+    await watermark.removeItem(ctx.req.param("itemId"));
     return ctx.json({ removed: true });
   });
 
   app.post("/api/watermark/reorder", async (ctx) => {
     const b = await body<{ ids?: string[] }>(ctx);
-    return ctx.json(await c.watermark.reorderItems(Array.isArray(b.ids) ? b.ids : []));
+    return ctx.json(await watermark.reorderItems(Array.isArray(b.ids) ? b.ids : []));
   });
 
   app.get("/api/watermark/items/:itemId/thumb", async (ctx) => {
-    const thumb = await c.watermark.readThumb(ctx.req.param("itemId"));
+    const thumb = await watermark.readThumb(ctx.req.param("itemId"));
     if (!thumb) return ctx.json({ error: "Thumbnail unavailable" }, 404);
     const bytes = new Uint8Array(thumb.bytes);
     return new Response(bytes, {
@@ -77,19 +77,19 @@ export function watermarkRoutes(app: Hono, c: Container) {
 
   app.post("/api/watermark/start", async (ctx) => {
     const b = await body<{ model?: string; effort?: string | null; minutes?: number | null }>(ctx);
-    return ctx.json(await c.watermark.start({
+    return ctx.json(await watermark.start({
       model: String(b.model ?? ""),
       effort: b.effort ?? null,
       minutes: b.minutes === undefined ? 15 : b.minutes,
     }));
   });
 
-  app.post("/api/watermark/stop", async (ctx) => ctx.json(await c.watermark.stop()));
+  app.post("/api/watermark/stop", async (ctx) => ctx.json(await watermark.stop()));
 
   app.get("/api/watermark/media/:itemId/:which", async (ctx) => {
     const which = ctx.req.param("which");
     if (which !== "before" && which !== "after") return ctx.json({ error: "Not found" }, 404);
-    const slice = await c.watermark.readMedia(ctx.req.param("itemId"), which, ctx.req.header("range"));
+    const slice = await watermark.readMedia(ctx.req.param("itemId"), which, ctx.req.header("range"));
     if (!slice) return ctx.json({ error: "Media unavailable" }, 404);
     const headers: Record<string, string> = {
       "Content-Type": slice.mime,

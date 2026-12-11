@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { WatermarkItemView } from "../../api";
+import type { WatermarkItemView } from "../types";
 
 function clock(seconds: number): string {
   const s = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;

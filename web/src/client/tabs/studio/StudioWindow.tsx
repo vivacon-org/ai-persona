@@ -14,8 +14,8 @@ import { PostModal } from "../posts/PostModal";
 import { bestHoursOf } from "../../insights";
 
 /** One post idea in a large window: reference on the left, the chosen step on the right. */
-export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, position, onPrev, onNext, onClose, onChanged }: {
-  c: CandidateView; stage: Stage; inPost: Set<string>; notify: Notify; go: (t: Tab) => void; autoPublish: boolean; position: string;
+export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, watermarkEnabled, position, onPrev, onNext, onClose, onChanged }: {
+  c: CandidateView; stage: Stage; inPost: Set<string>; notify: Notify; go: (t: Tab) => void; autoPublish: boolean; watermarkEnabled: boolean; position: string;
   onPrev: (() => void) | null; onNext: (() => void) | null; onClose: () => void; onChanged: () => Promise<void>;
 }) {
   const [step, setStep] = useState<Step>(stepOf(stage));
@@ -258,9 +258,11 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, positi
                         {inPost.has(r.id) && <span className="from in-post">in a post</span>}
                         <figcaption className="col" style={{ gap: 6 }}>
                           <div className="row"><ResultButtons r={r} busy={busy === r.id} onStatus={(s) => setStatus(r.id, s)} /></div>
-                          <button type="button" className="small" disabled={!!busy} onClick={() => sendToWatermark(r)}>
-                            {busy === "wm:" + r.id ? "Sending…" : "Clean watermark →"}
-                          </button>
+                          {watermarkEnabled && (
+                            <button type="button" className="small" disabled={!!busy} onClick={() => sendToWatermark(r)}>
+                              {busy === "wm:" + r.id ? "Sending…" : "Clean watermark →"}
+                            </button>
+                          )}
                         </figcaption>
                       </figure>
                     ))}

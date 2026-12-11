@@ -5,7 +5,6 @@ import {
 } from "../infra/cloudflare";
 import { ConsoleSink } from "../infra/log";
 import { PASSWORD_ROUNDS } from "../infra/secrets";
-import { UnavailableWatermarkRunner } from "../infra/watermark-unavailable";
 import type { Runtime } from "../server/runtime";
 
 /** The image store bindings: wrangler.jsonc has one of them, R2 (MEDIA) or KV (MEDIA_KV). */
@@ -24,6 +23,7 @@ export function cloudflareMedia(env: MediaBindings, publicBase: string | null): 
 /**
  * The Cloudflare runtime: D1, R2 or KV, logs as JSON lines (Workers Logs), light password hashing (free plan CPU).
  * Tables come from web/migrations, applied by wrangler before the Worker runs (npm run cf:deploy, cf:dev), not here.
+ * Watermark removal is disabled on Cloudflare (FEATURE_WATERMARK_REMOVAL=false), so zero watermark code is bundled.
  */
 export async function cloudflareRuntime(env: { DB: D1Database } & MediaBindings, config: Config): Promise<Runtime> {
   const { media, maxAgeDays } = cloudflareMedia(env, config.publicMediaBaseUrl);
@@ -34,6 +34,6 @@ export async function cloudflareRuntime(env: { DB: D1Database } & MediaBindings,
     mediaMaxAgeDays: maxAgeDays,
     logSinks: [new ConsoleSink(true)],
     passwordRounds: PASSWORD_ROUNDS.cloudflare,
-    watermark: new UnavailableWatermarkRunner(),
+    watermark: null,
   };
 }
