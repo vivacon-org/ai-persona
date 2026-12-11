@@ -20,8 +20,8 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
   const [slots, setSlots] = useState<HashtagSlot[]>([]);
   const [growth, setGrowth] = useState<Growth[]>([]);
   const load = () =>
-    Promise.all([api<Source[]>("/api/sources"), api<HashtagSlot[]>("/api/hashtags"), api<Growth[]>("/api/sources/growth")])
-      .then(([s, h, g]) => { setSources(s); setSlots(h); setGrowth(g); })
+    api<{ sources: Source[]; hashtags: HashtagSlot[]; growth: Growth[] }>("/api/setup")
+      .then((d) => { setSources(d.sources); setSlots(d.hashtags); setGrowth(d.growth); })
       .catch((e) => notify(e.message, "error"));
   useEffect(() => {
     if (active) load();

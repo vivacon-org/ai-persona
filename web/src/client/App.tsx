@@ -47,7 +47,7 @@ export interface Counts {
   scheduled: number;
 }
 
-const loadCounts = () => api<Counts>("/api/counts");
+const loadStatus = () => api<Status & { counts: Counts }>("/api/status");
 
 const badgeOf = (t: Tab, c: Counts | null): number => {
   if (!c) return 0;
@@ -94,10 +94,12 @@ function Shell() {
     return () => removeEventListener("hashchange", on);
   }, []);
   const refresh = useCallback(() => {
-    api<Status>("/api/status").then(setStatus).catch(() => {});
-    loadCounts().then(setCounts).catch(() => {});
+    loadStatus().then((s) => {
+      setStatus(s);
+      setCounts(s.counts);
+    }).catch(() => {});
   }, []);
-  useEffect(refresh, [tab]);
+  useEffect(refresh, []);
   useEffect(() => {
     const onVis = () => { if (!document.hidden) refresh(); };
     document.addEventListener("visibilitychange", onVis);

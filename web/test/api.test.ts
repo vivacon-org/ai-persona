@@ -117,4 +117,22 @@ describe("api", () => {
     expect(add.status).toBe(200);
     expect(queued).toEqual([["account:alice"]]);
   });
+
+  it("combined tab endpoints return all data in one call and /api/status includes counts", async () => {
+    const res = await Promise.all([
+      app.request("/api/status"),
+      app.request("/api/today"),
+      app.request("/api/trends/view?days=7"),
+      app.request("/api/studio"),
+      app.request("/api/posts/view"),
+      app.request("/api/setup"),
+    ]);
+    const [status, today, trends, studio, posts, setup] = await Promise.all(res.map((r) => r.json()));
+    expect(status.counts).toMatchObject({ needPrompt: 0, needImages: 0, toReview: 0, ready: 0, drafts: 0, failed: 0, scheduled: 0 });
+    expect(Object.keys(today).sort()).toEqual(["insights", "publications", "trends"]);
+    expect(Object.keys(trends).sort()).toEqual(["sources", "trends"]);
+    expect(Object.keys(studio).sort()).toEqual(["candidates", "publications"]);
+    expect(Object.keys(posts).sort()).toEqual(["insights", "publications", "results"]);
+    expect(Object.keys(setup).sort()).toEqual(["growth", "hashtags", "sources"]);
+  });
 });

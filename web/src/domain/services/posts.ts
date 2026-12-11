@@ -101,7 +101,7 @@ export class PostsService {
 
   async remove(id: string) {
     const p = await this.lookup.require(id);
-    if (p.status === "published" || p.status === "publishing") throw new DomainError("Published posts stay in History", "conflict");
+    if (p.status === "publishing") throw new DomainError("Cannot discard while publishing is in progress", "conflict");
     await this.publications.remove(id);
   }
 

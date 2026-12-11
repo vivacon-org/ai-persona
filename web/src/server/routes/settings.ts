@@ -4,6 +4,7 @@ import { PERSONA_MAX } from "../../infra/persona";
 import { pacificDayStart } from "../../infra/gemini";
 import { keyList, testKeys } from "../keys";
 import { body } from "./http";
+import { computeCounts } from "./studio";
 
 /** Settings screen: status, API key hints and tests, persona, app settings, hashtag budget, follower growth. */
 export function settingsRoutes(app: Hono, c: Container) {
@@ -42,22 +43,37 @@ export function settingsRoutes(app: Hono, c: Container) {
     return ctx.json({ modelsReadable: list.length > 0, items: c.tuning.list(list) });
   });
 
+  app.get("/api/setup", async (ctx) => {
+    const [sources, hashtags, growth] = await Promise.all([
+      c.sources.list(),
+      c.hashtags.window(Date.now() - 7 * 86_400_000, 7 * 86_400_000),
+      c.sourceStats.growth(Date.now() - 8 * 86_400_000),
+    ]);
+    return ctx.json({ sources, hashtags, growth });
+  });
+
   // Setup / status
   app.get("/api/status", async (ctx) => {
     const models = c.config.gemini.textModels;
+    const [geminiUsage, hashtagsThisWeek, counts] = await Promise.all([
+      Promise.all(models.map(async (m) => ({ model: m, used: await c.limiter.usedToday(m), limit: c.config.gemini.limits[m] ?? null }))),
+      c.hashtags.usedSince(Date.now() - 7 * 86_400_000),
+      computeCounts(c),
+    ]);
     return ctx.json({
       meta: c.meta.configured,
       metaUsage: c.meta.usage,
       metaPausedUntil: c.meta.pausedUntil,
       gemini: c.gemini.configured,
-      geminiUsage: await Promise.all(models.map(async (m) => ({ model: m, used: await c.limiter.usedToday(m), limit: c.config.gemini.limits[m] ?? null }))),
-      hashtagsThisWeek: await c.hashtags.usedSince(Date.now() - 7 * 86_400_000),
+      geminiUsage,
+      hashtagsThisWeek,
       autoPublish: !!c.config.publicMediaBaseUrl,
       accountEveryHours: c.config.trends.accountEveryHours,
       hashtagEveryHours: c.config.trends.hashtagEveryHours,
       accountPriority: c.config.trends.accountPriority,
       quotaResetsAt: pacificDayStart(Date.now()) + 86_400_000,
       features: { watermarkRemoval: Boolean(c.watermark) },
+      counts,
     });
   });
 

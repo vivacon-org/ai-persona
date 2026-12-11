@@ -3,38 +3,44 @@ import type { Container } from "../build";
 import { DomainError, MAX_UPLOAD_BYTES, UPLOAD_TYPES, contentTypeOf } from "../../domain/model";
 import { body } from "./http";
 
+export async function computeCounts(c: Container) {
+  const [cands, results, pubs] = await Promise.all([
+    c.candidates.list(),
+    c.candidates.listResults(),
+    c.posts.list(),
+  ]);
+  const hasResults = new Set(results.map((r) => r.candidateId));
+  const hasGood = new Set(results.filter((r) => r.status === "good").map((r) => r.candidateId));
+  const used = new Set(pubs.filter((p) => p.status !== "draft" && p.status !== "failed").flatMap((p) => p.resultIds));
+  const inDraft = new Set(pubs.filter((p) => p.status === "draft" || p.status === "failed").flatMap((p) => p.resultIds));
+  const inPost = new Set([...used, ...inDraft]);
+  let needPrompt = 0, needImages = 0, toReview = 0;
+  for (const x of cands) {
+    if (x.results.some((r) => inPost.has(r.id))) continue;
+    if (!x.ideas.some(Boolean)) needPrompt++;
+    else if (!hasResults.has(x.id)) needImages++;
+    else if (!hasGood.has(x.id)) toReview++;
+  }
+  return {
+    needPrompt,
+    needImages,
+    toReview,
+    ready: results.filter((r) => r.status === "good" && !inPost.has(r.id)).length,
+    drafts: pubs.filter((p) => p.status === "draft").length,
+    failed: pubs.filter((p) => p.status === "failed").length,
+    scheduled: pubs.filter((p) => p.status === "scheduled").length,
+  };
+}
+
 /** Studio: post ideas, prompts, Flow image uploads and review, and the media files. */
 export function studioRoutes(app: Hono, c: Container) {
   // Candidates and Flow results
   app.get("/api/candidates", async (ctx) => ctx.json(await c.candidates.list()));
-  app.get("/api/counts", async (ctx) => {
-    const [cands, results, pubs] = await Promise.all([
-      c.candidates.list(),
-      c.candidates.listResults(),
-      c.posts.list(),
-    ]);
-    const hasResults = new Set(results.map((r) => r.candidateId));
-    const hasGood = new Set(results.filter((r) => r.status === "good").map((r) => r.candidateId));
-    const used = new Set(pubs.filter((p) => p.status !== "draft" && p.status !== "failed").flatMap((p) => p.resultIds));
-    const inDraft = new Set(pubs.filter((p) => p.status === "draft" || p.status === "failed").flatMap((p) => p.resultIds));
-    const inPost = new Set([...used, ...inDraft]);
-    let needPrompt = 0, needImages = 0, toReview = 0;
-    for (const x of cands) {
-      if (x.results.some((r) => inPost.has(r.id))) continue;
-      if (!x.ideas.some(Boolean)) needPrompt++;
-      else if (!hasResults.has(x.id)) needImages++;
-      else if (!hasGood.has(x.id)) toReview++;
-    }
-    return ctx.json({
-      needPrompt,
-      needImages,
-      toReview,
-      ready: results.filter((r) => r.status === "good" && !inPost.has(r.id)).length,
-      drafts: pubs.filter((p) => p.status === "draft").length,
-      failed: pubs.filter((p) => p.status === "failed").length,
-      scheduled: pubs.filter((p) => p.status === "scheduled").length,
-    });
+  app.get("/api/studio", async (ctx) => {
+    const [candidates, publications] = await Promise.all([c.candidates.list(), c.posts.list()]);
+    return ctx.json({ candidates, publications });
   });
+  app.get("/api/counts", async (ctx) => ctx.json(await computeCounts(c)));
   app.post("/api/candidates/:id/frames", async (ctx) => {
     const type = (ctx.req.header("content-type") ?? "").split(";")[0].trim().toLowerCase();
     const ext = UPLOAD_TYPES[type];
@@ -91,6 +97,10 @@ export function studioRoutes(app: Hono, c: Container) {
   app.get("/api/results", async (ctx) => ctx.json(await c.candidates.listResults()));
   app.post("/api/results/:id/:status{good|discarded|pending}", async (ctx) => {
     await c.candidates.setResult(ctx.req.param("id"), ctx.req.param("status") as "good" | "discarded" | "pending");
+    return ctx.json({ ok: true });
+  });
+  app.delete("/api/results/:id", async (ctx) => {
+    await c.candidates.removeResult(ctx.req.param("id"));
     return ctx.json({ ok: true });
   });
 

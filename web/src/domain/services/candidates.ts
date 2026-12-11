@@ -1,5 +1,5 @@
 import { DomainError, MAX_UPLOAD_BYTES, QuotaExhausted, imageUrlOf, promptKindOf, type Candidate, type FlowResult, type Post } from "../model";
-import type { AiWriter, CandidateRepo, Clock, MediaStore, PersonaInfo, PostRepo, ResultRepo } from "../ports";
+import type { AiWriter, CandidateRepo, Clock, MediaStore, PersonaInfo, PostRepo, PublicationRepo, ResultRepo } from "../ports";
 import { flowPrompt } from "../prompt";
 import { cleanDraft } from "./post-rules";
 import { DAY, newId } from "./shared";
@@ -20,6 +20,7 @@ export class CandidatesService {
     private persona: PersonaInfo,
     private refresher: PostRefresher,
     private clock: Clock,
+    private publications?: PublicationRepo,
   ) {}
 
   async list() {
@@ -138,6 +139,13 @@ export class CandidatesService {
 
   async discard(id: string) {
     const c = await this.require(id);
+    if (this.publications) {
+      const myResults = new Set((await this.results.list()).filter((r) => r.candidateId === c.id).map((r) => r.id));
+      const pubs = await this.publications.list();
+      if (pubs.some((p) => p.resultIds.some((rid) => myResults.has(rid)))) {
+        throw new DomainError("This idea is in a post. Discard the post in Posts first.", "conflict");
+      }
+    }
     await this.candidates.save({ ...c, status: "discarded" });
     const p = await this.posts.find(c.postId);
     if (p && p.status === "picked") await this.posts.save({ ...p, status: "new" });
@@ -163,15 +171,35 @@ export class CandidatesService {
     return all.filter((r) => r.status !== "discarded");
   }
 
-  /** "Good enough" sends the image to Publish; discard hides it. */
+  /** "Approve" sends the image to Publish; discard hides it. */
   async setResult(id: string, status: "good" | "discarded" | "pending") {
     const r = await this.results.find(id);
     if (!r) throw new DomainError("Image not found", "not_found");
+    if (status !== "good" && this.publications) {
+      const pubs = await this.publications.list();
+      if (pubs.some((p) => p.resultIds.includes(id))) {
+        throw new DomainError("This image is in a post. Discard the post in Posts first.", "conflict");
+      }
+    }
     await this.results.save({ ...r, status, statusAt: this.clock.now() });
     if (status === "good") {
       const c = await this.candidates.find(r.candidateId);
       if (c && c.status !== "done") await this.candidates.save({ ...c, status: "done" });
     }
+  }
+
+  /** Permanently deletes an uploaded Flow image/video (if not used by any post). */
+  async removeResult(id: string) {
+    const r = await this.results.find(id);
+    if (!r) throw new DomainError("Image not found", "not_found");
+    if (this.publications) {
+      const pubs = await this.publications.list();
+      if (pubs.some((p) => p.resultIds.includes(id))) {
+        throw new DomainError("This image is in a post. Discard the post in Posts first.", "conflict");
+      }
+    }
+    await this.files.remove(r.file);
+    await this.results.remove(id);
   }
 
   private async require(id: string) {

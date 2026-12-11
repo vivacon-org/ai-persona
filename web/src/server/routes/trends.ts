@@ -42,6 +42,26 @@ export function trendRoutes(app: Hono, c: Container, opts: { onFetch?: (ids: str
       type: (q.type as "image" | "carousel" | "video") || undefined,
     }));
   });
+  app.get("/api/trends/view", async (ctx) => {
+    const q = ctx.req.query();
+    const [sources, trends] = await Promise.all([
+      c.sources.list(),
+      c.trends.list({
+        maxAgeDays: q.days ? Number(q.days) : undefined,
+        sourceId: q.source || undefined,
+        type: (q.type as "image" | "carousel" | "video") || undefined,
+      }),
+    ]);
+    return ctx.json({ sources, trends });
+  });
+  app.get("/api/today", async (ctx) => {
+    const [trends, publications, insights] = await Promise.all([
+      c.trends.list({ maxAgeDays: 2 }),
+      c.posts.list(),
+      c.insights.listMetrics(),
+    ]);
+    return ctx.json({ trends, publications, insights });
+  });
   app.post("/api/trends/:id/pick", async (ctx) => {
     const b = await body<{ mediaIndex?: number }>(ctx);
     return ctx.json(await c.trends.pick(ctx.req.param("id"), b.mediaIndex ?? 0));

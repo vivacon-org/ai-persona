@@ -5,18 +5,30 @@ import { IgImage, Modal, ResultMedia } from "./components";
 /** Instagram accepts shapes from 4:5 (tall) to 1.91:1 (wide). */
 export const shapeOk = (r: FlowResult) => !r.width || !r.height || (r.width / r.height >= 0.79 && r.width / r.height <= 1.92);
 
-export function ResultButtons({ r, busy, onStatus, onPublish }: { r: FlowResult; busy: boolean; onStatus: (s: string) => void; onPublish?: () => void }) {
+export function ResultButtons({ r, busy, inPost, onStatus, onRemove, onPublish }: {
+  r: FlowResult; busy: boolean; inPost?: boolean; onStatus: (s: string) => void; onRemove?: () => void; onPublish?: () => void;
+}) {
   if (r.status === "good") {
     return (
       <>
         <span className="badge hot">Approved</span>
-        <button disabled={busy} onClick={() => onStatus("pending")}>Undo</button>
+        <button disabled={busy || inPost} title={inPost ? "In a post — discard the post in Posts first" : undefined}
+          onClick={() => onStatus("pending")}>Undo</button>
         {onPublish && <button onClick={onPublish}>Post →</button>}
       </>
     );
   }
   if (r.status === "discarded") {
-    return <><span className="badge">Discarded</span><button disabled={busy} onClick={() => onStatus("pending")}>Undo</button></>;
+    return (
+      <>
+        <span className="badge">Discarded</span>
+        <button disabled={busy} onClick={() => onStatus("pending")}>Undo</button>
+        {onRemove && (
+          <button className="danger quiet" disabled={busy} title="Delete file permanently"
+            onClick={onRemove}>Delete</button>
+        )}
+      </>
+    );
   }
   return (
     <>

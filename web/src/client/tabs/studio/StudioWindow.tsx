@@ -162,6 +162,14 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, waterm
       await onChanged();
       if (s === "discarded") notify("Image discarded", "ok", { label: "Undo", run: () => setStatus(rid, "pending") });
     }, err);
+  const removeResult = (rid: string) => {
+    if (!confirm("Permanently delete this file?")) return;
+    run(rid, async () => {
+      await api(`/api/results/${rid}`, { method: "DELETE" });
+      await onChanged();
+      notify("File deleted");
+    }, err);
+  };
   const newPost = () =>
     run("post", async () => {
       const ids = goodFree.map((r) => r.id).slice(0, 10);
@@ -181,7 +189,9 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, waterm
         <Steps stage={stage} current={step} onStep={setStep} />
         <div className="grow" />
         <span className="small muted keys">Keys: 1 2 3 steps · J/K next/previous · Esc close</span>
-        <button className="danger quiet" disabled={!!busy} onClick={discard}>Discard</button>
+        <button className="danger quiet" disabled={!!busy || stage === "posted"}
+          title={stage === "posted" ? "In a post — discard the post in Posts first" : "Discard and return to Trends"}
+          onClick={discard}>Discard</button>
         <button className="close" onClick={onClose} aria-label="Close">✕</button>
       </header>
       <div className="studio-body">
@@ -280,7 +290,7 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, waterm
                         {!shapeOk(r) && <span className="shape" title="Instagram needs 4:5 to 1.91:1">{r.width}×{r.height}</span>}
                         {inPost.has(r.id) && <span className="from in-post">in a post</span>}
                         <figcaption className="col" style={{ gap: 6 }}>
-                          <div className="row"><ResultButtons r={r} busy={busy === r.id} onStatus={(s) => setStatus(r.id, s)} /></div>
+                          <div className="row"><ResultButtons r={r} busy={busy === r.id} inPost={inPost.has(r.id)} onStatus={(s) => setStatus(r.id, s)} onRemove={() => removeResult(r.id)} /></div>
                           {watermarkEnabled && (
                             <button type="button" disabled={!!busy} onClick={() => sendToWatermark(r)}>
                               {busy === "wm:" + r.id ? "Sending…" : "Clean watermark →"}

@@ -2,9 +2,9 @@ import { compact, fullCaption, type MetricsRow, type Publication } from "../../a
 import { ResultMedia } from "../../components";
 
 /** Published posts with their latest insights, plus the best ones. */
-export function Published({ list, fileOf, latest, metrics, busy, onCollect }: {
+export function Published({ list, fileOf, latest, metrics, busy, onCollect, onDiscard }: {
   list: Publication[]; fileOf: (id: string) => string | undefined; latest: (id: string) => MetricsRow | undefined;
-  metrics: MetricsRow[]; busy: string | null; onCollect: () => void;
+  metrics: MetricsRow[]; busy: string | null; onCollect: () => void; onDiscard: (p: Publication) => void;
 }) {
   const measured = list.map((p) => ({ p, m: latest(p.id) })).filter((x) => x.m && !x.m.error && x.m.reach !== null);
   const top = [...measured].sort((a, b) => b.m!.reach! - a.m!.reach! || a.p.id.localeCompare(b.p.id)).slice(0, 3);
@@ -57,6 +57,9 @@ export function Published({ list, fileOf, latest, metrics, busy, onCollect }: {
                       {r.permalink ? <a href={r.permalink} target="_blank" rel="noreferrer">{r.platform} ↗</a> : r.platform}
                     </span>
                   ))}
+                  <button type="button" className="danger quiet" disabled={!!busy}
+                    title="Remove from Published and return images to Studio"
+                    onClick={() => onDiscard(p)}>Discard</button>
                 </div>
               </div>
             );

@@ -21,7 +21,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
   const [busy, run] = useBusy();
 
   const load = async () => {
-    const [r, p, m] = await Promise.all([api<FlowResult[]>("/api/results"), api<Publication[]>("/api/publications"), api<MetricsRow[]>("/api/insights")]);
+    const { results: r, publications: p, insights: m } = await api<{ results: FlowResult[]; publications: Publication[]; insights: MetricsRow[] }>("/api/posts/view");
     setResults(r.filter((x) => x.status === "good"));
     setPubs(p);
     setMetrics(m);
@@ -70,7 +70,14 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
           const r = await api<{ read: number }>("/api/insights/collect", { method: "POST" });
           await load();
           notify(r.read ? `Read insights of ${r.read} post(s)` : "No post is due for a new reading yet");
-        }, (m) => notify(m, "error"))} />
+        }, (m) => notify(m, "error"))} onDiscard={(p) => {
+          if (!confirm("Discard this published record and return its images to Studio? (Does not delete from Instagram/Facebook.)")) return;
+          run("del-" + p.id, async () => {
+            await api(`/api/publications/${p.id}`, { method: "DELETE" });
+            await after();
+            notify("Returned images to Studio");
+          }, (m) => notify(m, "error"));
+        }} />
       ) : list.length === 0 ? (
         <p className="muted">
           {view === "draft" ? <>No drafts. Start one from <LinkButton onClick={() => go("candidates")}>Studio</LinkButton> (step ③) or with + New post.</> : view === "scheduled" ? "Nothing scheduled." : "No failed posts."}

@@ -15,9 +15,13 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
   const [metrics, setMetrics] = useState<MetricsRow[]>([]);
   useEffect(() => {
     if (!active) return;
-    api<RankedPost[]>("/api/trends?days=2").then((p) => setHot(p.filter((x) => x.boost >= HOT).slice(0, 4))).catch((e) => notify(e.message, "error"));
-    Promise.all([api<Publication[]>("/api/publications"), api<MetricsRow[]>("/api/insights")])
-      .then(([p, m]) => { setPubs(p); setMetrics(m); }).catch(() => {});
+    api<{ trends: RankedPost[]; publications: Publication[]; insights: MetricsRow[] }>("/api/today")
+      .then((d) => {
+        setHot(d.trends.filter((x) => x.boost >= HOT).slice(0, 4));
+        setPubs(d.publications);
+        setMetrics(d.insights);
+      })
+      .catch((e) => notify(e.message, "error"));
   }, [active]);
 
   const todo: [number, string, Tab][] = counts ? [

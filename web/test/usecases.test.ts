@@ -35,7 +35,7 @@ async function setup(publicBase: string | null = null) {
     sources: new SourcesService(repos.sources, repos.posts, clock),
     trendFetch,
     trends: new TrendsService(repos.sources, repos.posts, repos.candidates, clock),
-    candidates: new CandidatesService(repos.candidates, repos.posts, repos.results, store, ai, persona, trendFetch, clock),
+    candidates: new CandidatesService(repos.candidates, repos.posts, repos.results, store, ai, persona, trendFetch, clock, repos.pubs),
     posts: new PostsService(repos.pubs, repos.results, repos.candidates, repos.posts, ai, persona, clock, lookup),
     publishing: new PublishingService(repos.pubs, repos.results, store, [ig, fb], clock, lookup),
     insights: new InsightsService(repos.pubs, insights, new SqliteMetricsRepo(db), clock),
@@ -477,5 +477,33 @@ describe("variety and growth", () => {
     await t.candidates.discard(c.id);
     expect(await t.candidates.list()).toEqual([]);
     expect((await t.trends.list()).map((x) => x.id)).toContain(c.postId);
+  });
+
+  it("discarding a published post removes it from History and returns its images to Studio", async () => {
+    const t = await setup("https://media.example");
+    const { r } = await goodImage(t);
+    const p = await t.posts.create([r.id]);
+    await t.posts.update(p.id, { caption: "Hello", hashtags: ["a"], platforms: ["instagram"] });
+    const pub = await t.publishing.submit(p.id, "now", null);
+    expect(pub.status).toBe("published");
+
+    await t.posts.remove(pub.id);
+    expect(await t.posts.list()).toEqual([]);
+    expect((await t.candidates.listResults()).map((x) => x.id)).toEqual([r.id]);
+  });
+
+  it("blocks discarding or deleting an image/candidate while it is in a post, and allows permanent delete once removed", async () => {
+    const t = await setup();
+    const { c, r } = await goodImage(t);
+    const p = await t.posts.create([r.id]);
+
+    await expect(t.candidates.discard(c.id)).rejects.toThrow("Discard the post in Posts first");
+    await expect(t.candidates.setResult(r.id, "pending")).rejects.toThrow("Discard the post in Posts first");
+    await expect(t.candidates.removeResult(r.id)).rejects.toThrow("Discard the post in Posts first");
+
+    await t.posts.remove(p.id);
+    await t.candidates.removeResult(r.id);
+    expect(await t.candidates.listResults()).toEqual([]);
+    expect(t.store.files.has(r.file)).toBe(false);
   });
 });

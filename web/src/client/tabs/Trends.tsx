@@ -26,13 +26,17 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
   const [shown, setShown] = useState(STEP);
   const [more, setMore] = useState<"idle" | "loading" | "paused">("idle");
   const emptyLoads = useRef(0);
-  const query = () => api<RankedPost[]>(`/api/trends?${new URLSearchParams(filter)}`);
-  const load = () => query().then(setPosts).catch((e) => notify(e.message, "error"));
+  const loadView = () =>
+    api<{ sources: Source[]; trends: RankedPost[] }>(`/api/trends/view?${new URLSearchParams(filter)}`)
+      .then((v) => { setSources(v.sources); setPosts(v.trends); })
+      .catch((e) => notify(e.message, "error"));
+  const load = () => loadView();
   useEffect(() => {
+    if (!active) return;
     setShown(STEP);
     setMore("idle");
     emptyLoads.current = 0;
-    load();
+    loadView();
   }, [filter]);
 
   const hasMore = filter.source.startsWith("kind:")
@@ -46,7 +50,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
     setMore("loading");
     try {
       const r = await api<{ newPosts: number; hasMore: boolean }>("/api/trends/more", { json: { source: filter.source } });
-      const [fresh, srcs] = await Promise.all([query(), api<Source[]>("/api/sources")]);
+      const { trends: fresh, sources: srcs } = await api<{ sources: Source[]; trends: RankedPost[] }>(`/api/trends/view?${new URLSearchParams(filter)}`);
       setPosts((prev) => {
         const byId = new Map(fresh.map((p) => [p.id, p]));
         const kept = (prev ?? []).filter((p) => byId.has(p.id)).map((p) => byId.get(p.id)!);
@@ -82,14 +86,14 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
-    api<Source[]>("/api/sources").then(async (srcs) => {
+    api<{ sources: Source[]; trends: RankedPost[] }>(`/api/trends/view?${new URLSearchParams(filter)}`).then(async ({ sources: srcs, trends }) => {
       if (cancelled) return;
       setSources(srcs);
       const specific = filter.source && !filter.source.startsWith("kind:");
       if (specific && !srcs.some((s) => s.id === filter.source && s.active)) {
         setFilter((f) => ({ ...f, source: "" }));
       } else {
-        await load();
+        setPosts(trends);
       }
       // If a newly added source hasn't finished its background fetch yet, poll briefly until its posts arrive.
       const pending = srcs.filter((s) => s.active && s.lastFetchedAt === null && !s.lastError).map((s) => s.id);
@@ -120,7 +124,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
         pendingWatch.current = false;
         if (!cancelled) setProgress(null);
       }
-    }).catch(() => {});
+    }).catch((e) => !cancelled && notify(e.message, "error"));
     return () => { cancelled = true; };
   }, [active]);
 

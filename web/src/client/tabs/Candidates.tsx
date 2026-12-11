@@ -21,8 +21,8 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
   const [filter, setFilter] = useState<Stage | "all">("all");
   const [openId, setOpenId] = useState<string | null>(idFromHash);
   const load = () =>
-    Promise.all([api<CandidateView[]>("/api/candidates"), api<Publication[]>("/api/publications")])
-      .then(([c, p]) => { setItems(c); setPubs(p); })
+    api<{ candidates: CandidateView[]; publications: Publication[] }>("/api/studio")
+      .then((d) => { setItems(d.candidates); setPubs(d.publications); })
       .catch((e) => notify(e.message, "error"));
   useEffect(() => {
     if (active) load();

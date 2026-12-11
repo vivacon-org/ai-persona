@@ -6,6 +6,14 @@ import { body } from "./http";
 export function postRoutes(app: Hono, c: Container) {
   // Publishing
   app.get("/api/publications", async (ctx) => ctx.json(await c.posts.list()));
+  app.get("/api/posts/view", async (ctx) => {
+    const [results, publications, insights] = await Promise.all([
+      c.candidates.listResults(),
+      c.posts.list(),
+      c.insights.listMetrics(),
+    ]);
+    return ctx.json({ results, publications, insights });
+  });
   app.post("/api/publications", async (ctx) => ctx.json(await c.posts.create((await body<{ resultIds: string[] }>(ctx)).resultIds ?? [])));
   app.patch("/api/publications/:id", async (ctx) => ctx.json(await c.posts.update(ctx.req.param("id"), await body(ctx))));
   app.get("/api/publications/:id/check", async (ctx) => ctx.json(await c.posts.check(ctx.req.param("id"))));

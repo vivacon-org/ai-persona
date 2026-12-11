@@ -26,7 +26,9 @@ export function StudioTile({ c, stage, onOpen, onDiscard }: {
             {NEXT_ACTION[stage]}{stage === "review" && pending ? ` ${pending}` : ""}
           </button>
           <div className="grow" />
-          <button type="button" className="danger quiet" title="Discard and return to Trends" onClick={onDiscard}>Discard</button>
+          <button type="button" className="danger quiet" disabled={stage === "posted"}
+            title={stage === "posted" ? "In a post — discard the post in Posts first" : "Discard and return to Trends"}
+            onClick={onDiscard}>Discard</button>
         </div>
       </div>
     </article>

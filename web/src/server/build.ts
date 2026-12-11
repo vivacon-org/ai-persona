@@ -82,7 +82,7 @@ export function buildContainer(config: Config, rt: Runtime) {
     sources: new SourcesService(sources, posts, clock),
     trendFetch,
     trends: new TrendsService(sources, posts, candidates, clock, trendOpts),
-    candidates: new CandidatesService(candidates, posts, results, files, ai, persona, trendFetch, clock),
+    candidates: new CandidatesService(candidates, posts, results, files, ai, persona, trendFetch, clock, publications),
     posts: new PostsService(publications, results, candidates, posts, ai, persona, clock, lookup),
     publishing: new PublishingService(publications, results, files, publishers, clock, lookup),
     insights: new InsightsService(publications, new MetaInsights(meta), new SqliteMetricsRepo(db), clock),
