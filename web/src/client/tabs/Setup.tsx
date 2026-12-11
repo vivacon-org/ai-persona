@@ -75,12 +75,14 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
                   <button disabled={!!busy} onClick={() => run("t" + s.id, async () => {
                     await api(`/api/sources/${encodeURIComponent(s.id)}`, { method: "PATCH", json: { active: !s.active } });
                     await load();
+                    refresh();
                   }, err)}>{busy === "t" + s.id ? "…" : s.active ? "Pause" : "Resume"}</button>
                   <button className="danger" disabled={!!busy} onClick={() => {
                     if (!confirm(`Remove ${s.kind === "account" ? "@" : "#"}${s.name}? Its posts in Trends are removed too (picked and skipped posts stay).`)) return;
                     run("d" + s.id, async () => {
                       const r = await api<{ removedPosts: number }>(`/api/sources/${encodeURIComponent(s.id)}`, { method: "DELETE" });
                       await load();
+                      refresh();
                       notify(`Removed, with ${r.removedPosts} posts from Trends`);
                     }, err);
                   }}>Remove</button>

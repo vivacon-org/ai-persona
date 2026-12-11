@@ -49,18 +49,24 @@ async function enqueueFetch(env: Env, ids: string[]) {
 // also builds the container.
 const trace = new AppLogger([new ConsoleSink(true)]);
 let warm = false;
-async function timed<T>(kind: string, info: Record<string, unknown>, run: () => Promise<T>): Promise<T> {
+async function timed<T>(kind: string, info: Record<string, unknown>, run: () => Promise<T>, shouldLog: (res: T) => boolean = () => true): Promise<T> {
   const cold = !warm;
   warm = true;
   const t0 = Date.now();
   let failed = false;
+  let logged = false;
   try {
-    return await run();
+    const res = await run();
+    if (shouldLog(res)) {
+      logged = true;
+      trace.info("timing", { kind, ...info, ms: Date.now() - t0, cold });
+    }
+    return res;
   } catch (e) {
     failed = true;
     throw e;
   } finally {
-    trace.info("timing", { kind, ...info, ms: Date.now() - t0, cold, ...(failed ? { failed } : {}) });
+    if (failed && !logged) trace.info("timing", { kind, ...info, ms: Date.now() - t0, cold, failed: true });
   }
 }
 
@@ -73,11 +79,11 @@ export default {
       const res = await handle(req, url, env, ctx, (route) => (info.route = route));
       info.status = res.status;
       return res;
-    });
+    }, (res) => !(info.route === "/api/health" && res.status === 200));
   },
 
   async scheduled(event: { cron: string }, env: Env) {
-    await timed("cron", { cron: event.cron }, () => runCron(event, env));
+    await timed("cron", { cron: event.cron }, () => runCron(event, env), (active) => active);
   },
 
   async queue(batch: { messages: { body: { sourceId: string }; ack(): void }[] }, env: Env) {
@@ -105,20 +111,23 @@ async function handle(req: Request, url: URL, env: Env, ctx: Ctx, onRoute: (rout
   return res;
 }
 
-async function runCron(event: { cron: string }, env: Env) {
+async function runCron(event: { cron: string }, env: Env): Promise<boolean> {
   const c = await container(env);
   try {
-    if (event.cron === "* * * * *") await c.publishing.publishDue(c.log);
-    else {
-      await Promise.all([c.tuning.refresh(), c.meta.sync(true)]);
-      const ids = await c.trendFetch.fetchPlan("due", c.meta.usage >= 75);
-      await enqueueFetch(env, ids);
-      const insights = await c.insights.collectMetrics(c.log);
-      await c.housekeeping();
-      c.log.info(`Hourly: ${ids.length} source(s) queued, ${insights} insight reading(s), Meta usage ${c.meta.usage}%`);
+    if (event.cron === "* * * * *") {
+      const published = await c.publishing.publishDue(c.log);
+      return published > 0;
     }
+    await Promise.all([c.tuning.refresh(), c.meta.sync(true)]);
+    const ids = await c.trendFetch.fetchPlan("due", c.meta.usage >= 75);
+    await enqueueFetch(env, ids);
+    const insights = await c.insights.collectMetrics(c.log);
+    await c.housekeeping();
+    c.log.info(`Hourly: ${ids.length} source(s) queued, ${insights} insight reading(s), Meta usage ${c.meta.usage}%`);
+    return true;
   } catch (e) {
     c.log.error(`Cron ${event.cron}: ${(e as Error).message}`);
+    return true;
   } finally {
     await c.log.flush();
   }
@@ -130,7 +139,7 @@ async function runQueue(batch: { messages: { body: { sourceId: string }; ack(): 
   for (const m of batch.messages) {
     const r = await c.trendFetch.fetchSource(m.body.sourceId);
     if (r.error) c.log.warn(`${m.body.sourceId}: ${r.error}`, { source: m.body.sourceId });
-    else c.log.info(`${m.body.sourceId}: ${r.posts} posts, ${r.newPosts} new`, { source: m.body.sourceId });
+    else if (r.newPosts > 0) c.log.info(`${m.body.sourceId}: ${r.posts} posts, ${r.newPosts} new`, { source: m.body.sourceId });
     m.ack();
   }
   await c.log.flush();
