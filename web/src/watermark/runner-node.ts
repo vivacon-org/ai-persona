@@ -11,7 +11,7 @@ import type {
 import { classifyWatermarkMedia, VIDEO_EXTENSIONS, IMAGE_EXTENSIONS, WATERMARK_MIME } from "./service";
 import {
   buildAcpEnv, extractLoginUrl, findAgyExecutable, findPythonExecutable, randomId, readAntigravityModels,
-  readAntigravityQuota, runAntigravityRemoval, safeRm, sanitizeLogLine, whichBin,
+  readAntigravityQuota, runAntigravityRemoval, safeRm, sanitizeLogLine, spawnBin, spawnBinSync, whichBin,
 } from "./acp";
 
 const MAX_URL_BYTES = 500 * 1024 * 1024;
@@ -434,7 +434,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       this.authError = null;
       const envSetup = buildAcpEnv("oauth", "");
       try {
-        const res = spawnSync(exe, ["logout"], { env: envSetup.env, encoding: "utf8", timeout: 30_000, windowsHide: true });
+        const res = spawnBinSync(exe, ["logout"], { env: envSetup.env, encoding: "utf8", timeout: 30_000, windowsHide: true });
         if (res.status !== 0) {
           const detail = sanitizeLogLine((res.stderr || res.stdout || "").trim()).slice(0, 200);
           this.authError = detail || "Antigravity sign-out failed.";
@@ -458,7 +458,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     const envSetup = buildAcpEnv("oauth", "");
     let proc: ChildProcess;
     try {
-      proc = spawn(exe, ["login", "--no-browser"], {
+      proc = spawnBin(exe, ["login", "--no-browser"], {
         env: envSetup.env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
       });
     } catch (err) {
@@ -752,7 +752,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         "-o", join(folder, "%(title).80B.%(ext)s"),
         "--", url,
       ];
-      const proc = spawn(ytdlp.cmd, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+      const proc = spawnBin(ytdlp.cmd, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
       let stderr = "";
       proc.stderr?.on("data", (d) => { stderr += String(d); });
       const timer = setTimeout(() => {

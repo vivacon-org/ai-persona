@@ -1,4 +1,4 @@
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess, type SpawnOptions, type SpawnSyncOptionsWithStringEncoding } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -52,12 +52,35 @@ export function publicEvent(value: unknown): unknown {
   return value;
 }
 
+const WIN_EXEC_EXT = /\.(exe|cmd|bat|com)$/i;
+const WIN_SHELL_EXT = /\.(cmd|bat)$/i;
+
+/** Spawns an executable safely across OSes (wraps .cmd/.bat with cmd.exe /c on Windows). */
+export function spawnBin(exe: string, args: string[], opts: SpawnOptions): ChildProcess {
+  if (process.platform === "win32" && WIN_SHELL_EXT.test(exe)) {
+    return spawn("cmd.exe", ["/c", exe, ...args], opts);
+  }
+  return spawn(exe, args, opts);
+}
+
+/** Synchronous version of spawnBin for short CLI probes/commands. */
+export function spawnBinSync(exe: string, args: string[], opts: SpawnSyncOptionsWithStringEncoding) {
+  if (process.platform === "win32" && WIN_SHELL_EXT.test(exe)) {
+    return spawnSync("cmd.exe", ["/c", exe, ...args], opts);
+  }
+  return spawnSync(exe, args, opts);
+}
+
 export function whichBin(name: string): string | null {
   const cmd = process.platform === "win32" ? "where" : "which";
   const r = spawnSync(cmd, [name], { encoding: "utf8", windowsHide: true });
   if (r.status !== 0 || !r.stdout) return null;
-  const first = r.stdout.split(/\r?\n/).map((s) => s.trim()).find((s) => s && existsSync(s));
-  return first ?? null;
+  const existing = r.stdout.split(/\r?\n/).map((s) => s.trim()).filter((s) => s && existsSync(s));
+  if (process.platform === "win32") {
+    // Prefer real Windows executables/shims (.exe, .cmd, .bat) over extensionless POSIX scripts.
+    return existing.find((s) => WIN_EXEC_EXT.test(s)) ?? existing[0] ?? null;
+  }
+  return existing[0] ?? null;
 }
 
 export function findAgyExecutable(): string | null {
@@ -65,17 +88,22 @@ export function findAgyExecutable(): string | null {
   return whichBin("agy");
 }
 
+function findNonStorePython(name: string): string | null {
+  const cmd = process.platform === "win32" ? "where" : "which";
+  const r = spawnSync(cmd, [name], { encoding: "utf8", windowsHide: true });
+  if (r.status !== 0 || !r.stdout) return null;
+  const candidates = r.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  return candidates.find((p) => (process.platform !== "win32" || !p.toLowerCase().includes("windowsapps")) && existsSync(p)) ?? null;
+}
+
 export function findPythonExecutable(): string | null {
   if (process.env.WATERMARK_PYTHON && existsSync(process.env.WATERMARK_PYTHON)) return process.env.WATERMARK_PYTHON;
-  const cmd = process.platform === "win32" ? "where" : "which";
-  const r = spawnSync(cmd, ["python"], { encoding: "utf8", windowsHide: true });
-  if (r.status === 0 && r.stdout) {
-    const candidates = r.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-    const real = candidates.find((p) => !p.toLowerCase().includes("windowsapps") && existsSync(p));
-    if (real) return real;
-    if (candidates[0] && existsSync(candidates[0])) return candidates[0];
+  const names = process.platform === "win32" ? ["python", "python3"] : ["python3", "python"];
+  for (const name of names) {
+    const found = findNonStorePython(name);
+    if (found) return found;
   }
-  return whichBin("python3");
+  return null;
 }
 
 interface AcpEnvSetup {
@@ -163,7 +191,7 @@ export async function openAcpSession(opts: {
   if (!exe) throw new Error("Antigravity CLI (agy) was not found on PATH.");
   const envSetup = buildAcpEnv(opts.authMode, opts.apiKey);
   const args = ["acp", "--disable-telemetry", "--sandbox", "--include-default-customizations=false", ...envSetup.extraArgs];
-  const proc = spawn(exe, args, {
+  const proc = spawnBin(exe, args, {
     cwd: opts.cwd,
     env: envSetup.env,
     stdio: ["pipe", "pipe", "pipe"],
@@ -435,7 +463,7 @@ export function readAntigravityQuota(): { groups?: AntigravityQuotaGroup[]; erro
     return { error: err instanceof Error ? err.message : "Antigravity usage unavailable.", updatedAt: Date.now() };
   }
   try {
-    const res = spawnSync(exe, ["usage", "--json"], {
+    const res = spawnBinSync(exe, ["usage", "--json"], {
       env: envSetup.env, encoding: "utf8", timeout: 20_000, windowsHide: true,
     });
     if (res.status !== 0 || !res.stdout) return { error: "Antigravity usage is temporarily unavailable.", updatedAt: Date.now() };
@@ -493,7 +521,9 @@ function regularJobFile(folder: string, name: string): string | null {
   try {
     const lst = lstatSync(full);
     if (!lst.isFile() || lst.isSymbolicLink()) return null;
-    if (realpathSync(full) !== realpathSync(folder) + (process.platform === "win32" ? "\\" : "/") + name) return null;
+    const expected = join(realpathSync(folder), name);
+    const actual = realpathSync(full);
+    if (process.platform === "win32" ? actual.toLowerCase() !== expected.toLowerCase() : actual !== expected) return null;
     return full;
   } catch {
     return null;

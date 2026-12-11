@@ -7,7 +7,7 @@ import type {
 } from "../src/watermark/types";
 import { classifyWatermarkMedia, cleanUploadFilename, validateMediaUrl, WatermarkService } from "../src/watermark/service";
 import { LocalWatermarkRunner } from "../src/watermark/runner-node";
-import { matchesPythonScript } from "../src/watermark/acp";
+import { matchesPythonScript, spawnBinSync } from "../src/watermark/acp";
 import { createWatermarkFeature } from "../src/watermark/local";
 import { makeApp } from "../src/server/app";
 import { buildContainer } from "../src/server/build";
@@ -326,5 +326,11 @@ describe("watermark API routes", () => {
     const cancel = await app.request("/api/watermark/auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "cancel" }) });
     expect(cancel.status).toBe(200);
     expect(fake.authActions).toEqual(["authenticate", "submit-code:abc123", "cancel"]);
+  });
+
+  it("spawnBinSync executes node cleanly across OSes", () => {
+    const res = spawnBinSync(process.execPath, ["-e", "process.stdout.write('ok')"], { encoding: "utf8", windowsHide: true });
+    expect(res.status).toBe(0);
+    expect(res.stdout).toBe("ok");
   });
 });
