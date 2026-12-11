@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_UPLOAD_BYTES, contentTypeOf, isVideoFile, normalizeName, type Post, type Publication } from "../src/domain/model";
 import { checkPost } from "../src/domain/services/post-rules";
+import { frameTimestamps } from "../src/client/video-frames";
 import { median, perHour, rank } from "../src/domain/scoring";
 import { flowPrompt, hashtagsIn } from "../src/domain/prompt";
 import { brief, HOUR } from "./helpers";
@@ -82,7 +83,7 @@ describe("flow prompt for a Reel", () => {
     expect(p).toMatch(/^Celine \(my saved character\) in a real, unedited vertical 9:16 iPhone video posted as an Instagram Reel/);
     expect(p).toContain("Action: walks toward the camera, stops and smiles. One smooth");
     expect(p).toContain("Camera movement: handheld, following her.");
-    expect(p).toContain("Sound: waves and wind. No music");
+    expect(p).toContain("Sound: waves and wind.");
     expect(p).toContain("morphing or warping");
     expect(p.split("\n").at(-1)).toBe("IMPORTANT: never add a watermark, signature, logo or any text anywhere in the video.");
   });
@@ -95,7 +96,7 @@ describe("flow prompt for a Reel", () => {
     const p = flowPrompt({ ...brief, moment: "laughing at something off-camera" }, null, "video");
     expect(p).toContain("Action: laughing at something off-camera.");
     expect(p).toContain("Camera movement: handheld, following her gently.");
-    expect(p).toContain("Sound: natural ambient sound of the place.");
+    expect(p).toContain("Sound: music and natural ambient sound that fits the moment.");
   });
 });
 
@@ -122,5 +123,12 @@ describe("Flow results: images and videos", () => {
     const errors = issues.filter((i) => i.level === "error").map((i) => i.text);
     expect(errors.some((t) => t.includes("is a video") && t.includes("Manual"))).toBe(true);
     expect(errors.some((t) => t.includes("not a JPEG"))).toBe(false); // one clear reason, not two
+  });
+
+  it("samples evenly spaced video frame timestamps and handles short or invalid durations", () => {
+    expect(frameTimestamps(10, 5)).toEqual([1, 3, 5, 7, 9]);
+    expect(frameTimestamps(0.1, 5)).toEqual([0.01, 0.03, 0.05]);
+    expect(frameTimestamps(0, 5)).toEqual([0]);
+    expect(frameTimestamps(Number.NaN, 5)).toEqual([0]);
   });
 });

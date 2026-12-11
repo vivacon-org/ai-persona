@@ -125,4 +125,30 @@ describe("upload Flow videos (25 MB at most)", () => {
     await expect(cont.candidates.addResult("reel", new Uint8Array(MAX_UPLOAD_BYTES + 1), "mp4")).rejects.toThrow("25 MB at most");
     await expect(cont.candidates.addResult("reel", mp4, "avi")).rejects.toThrow("MP4 or MOV");
   });
+
+  it("uploads raw-byte video frames for a Reel and rejects non-image frame types", async () => {
+    await new SqliteCandidateRepo(cont.db).save({
+      id: "reel-frames",
+      postId: "p-reel",
+      mediaIndex: 0,
+      media: [{ type: "VIDEO", url: "https://cdn.example/reel.mp4", thumbnailUrl: "https://cdn.example/cover.jpg" }],
+      ideas: [],
+      status: "new",
+      error: null,
+      createdAt: Date.now(),
+    } as unknown as Candidate);
+
+    const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+    const up = await send("/api/candidates/reel-frames/frames?mediaIndex=0&frame=0", {
+      method: "POST", body: jpg, headers: { "Content-Type": "image/jpeg" },
+    });
+    expect(up.status).toBe(200);
+    expect(await up.json()).toEqual({ key: "frames/reel-frames/0/0.jpg" });
+    expect([...await cont.files.read("frames/reel-frames/0/0.jpg")]).toEqual([...jpg]);
+
+    const bad = await send("/api/candidates/reel-frames/frames?mediaIndex=0&frame=0", {
+      method: "POST", body: mp4, headers: { "Content-Type": "video/mp4" },
+    });
+    expect(bad.status).toBe(400);
+  });
 });

@@ -34,18 +34,42 @@ export class CandidatesService {
     );
   }
 
-  /** Writes the prompt for the image shown now (one Gemini call, also gives the post draft). Other images keep their own prompt. */
-  async writePrompt(id: string, note = ""): Promise<Candidate> {
+  /** Stores one raw-byte reference video frame (uploaded by the browser before writePrompt). */
+  async addFrame(id: string, mediaIndex: number, frame: number, bytes: Uint8Array): Promise<{ key: string }> {
+    const c = await this.require(id);
+    if (mediaIndex < 0 || mediaIndex >= c.media.length) throw new DomainError("No image with that number");
+    if (!Number.isInteger(frame) || frame < 0 || frame >= 10) throw new DomainError("Invalid frame index");
+    if (bytes.length > MAX_UPLOAD_BYTES) throw new DomainError("Frame is too large");
+    const key = `frames/${c.id}/${mediaIndex}/${frame}.jpg`;
+    await this.files.put(key, bytes);
+    return { key };
+  }
+
+  /** Writes the prompt for the image/video shown now (one Gemini call, also gives the post draft). Other images keep their own prompt. */
+  async writePrompt(id: string, note = "", opts: { frameCount?: number; durationSec?: number } = {}): Promise<Candidate> {
     let c = await this.require(id);
     const index = c.mediaIndex;
     const kind = promptKindOf(c.media[index]); // a Reel gets a video prompt
     const post = await this.posts.find(c.postId);
+    const frameCount = kind === "video" ? Math.min(Math.max(Math.trunc(opts.frameCount ?? 0), 0), 10) : 0;
+    const frameKeys = Array.from({ length: frameCount }, (_, i) => `frames/${c.id}/${index}/${i}.jpg`);
     try {
-      const { image, candidate } = await this.imageOf(c, index);
-      c = candidate;
+      const frames = frameKeys.length
+        ? (await Promise.all(frameKeys.map((k) => this.files.read(k).catch(() => null)))).filter((b): b is Uint8Array => !!b?.length)
+        : [];
+      let mediaInput: Uint8Array | Uint8Array[];
+      if (frames.length > 0) {
+        mediaInput = frames;
+      } else {
+        const { image, candidate } = await this.imageOf(c, index);
+        c = candidate;
+        mediaInput = image;
+      }
       const recent = await this.recentLooks(c.id);
-      const { brief, draft } = await this.ai.brief(image, [
+      const durationNote = opts.durationSec && opts.durationSec > 0 ? `Reference video duration: ~${Math.round(opts.durationSec)}s.` : "";
+      const { brief, draft } = await this.ai.brief(mediaInput, [
         note,
+        durationNote,
         post ? `Original caption: ${post.caption.slice(0, 300)}` : "",
         recent.length ? `Recent posts already used these, so choose a clearly different outfit and setting:\n${recent.join("\n")}` : "",
       ].filter(Boolean).join("\n"), await this.persona.profile(), kind);
@@ -58,6 +82,8 @@ export class CandidatesService {
       const msg = e instanceof QuotaExhausted ? `AI quota used up: ${e.message}` : (e as Error).message;
       await this.candidates.save({ ...c, error: msg });
       throw e;
+    } finally {
+      if (frameKeys.length) await Promise.allSettled(frameKeys.map((k) => this.files.remove(k)));
     }
   }
 

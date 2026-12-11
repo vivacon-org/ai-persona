@@ -7,9 +7,23 @@ import { body } from "./http";
 export function studioRoutes(app: Hono, c: Container) {
   // Candidates and Flow results
   app.get("/api/candidates", async (ctx) => ctx.json(await c.candidates.list()));
+  app.post("/api/candidates/:id/frames", async (ctx) => {
+    const type = (ctx.req.header("content-type") ?? "").split(";")[0].trim().toLowerCase();
+    const ext = UPLOAD_TYPES[type];
+    if (!ext || ext === "mp4" || ext === "mov") throw new DomainError("Send a JPEG, PNG or WEBP frame");
+    if (Number(ctx.req.header("content-length")) > MAX_UPLOAD_BYTES) return ctx.json({ error: "The frame is over 25 MB" }, 413);
+    const bytes = new Uint8Array(await ctx.req.arrayBuffer());
+    if (!bytes.length) throw new DomainError("No frame in the upload");
+    const mediaIndex = Number(ctx.req.query("mediaIndex") ?? 0);
+    const frame = Number(ctx.req.query("frame") ?? 0);
+    return ctx.json(await c.candidates.addFrame(ctx.req.param("id"), mediaIndex, frame, bytes));
+  });
   app.post("/api/candidates/:id/prompt", async (ctx) => {
-    const b = await body<{ note?: string }>(ctx);
-    return ctx.json(await c.candidates.writePrompt(ctx.req.param("id"), b.note ?? ""));
+    const b = await body<{ note?: string; frameCount?: number; durationSec?: number }>(ctx);
+    return ctx.json(await c.candidates.writePrompt(ctx.req.param("id"), b.note ?? "", {
+      frameCount: b.frameCount,
+      durationSec: b.durationSec,
+    }));
   });
   app.patch("/api/candidates/:id", async (ctx) => ctx.json(await c.candidates.update(ctx.req.param("id"), await body(ctx))));
   app.post("/api/candidates/:id/discard", async (ctx) => {
