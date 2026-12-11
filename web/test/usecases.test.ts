@@ -436,4 +436,29 @@ describe("variety and growth", () => {
     t.clock.advance(59 * 60_000);
     expect(await t.trendFetch.dueSourceIds()).toEqual(["account:tina"]);
   });
+
+  it("video prompt uses uploaded frames when present, cleans them up, and falls back to cover image otherwise", async () => {
+    const t = await setup();
+    t.feed.accounts.set("tina", [fetched("reel1", {
+      mediaType: "VIDEO",
+      productType: "REELS",
+      media: [{ type: "VIDEO", url: "https://cdn/reel1.mp4", thumbnailUrl: "https://cdn/reel1.jpg" }],
+    })]);
+    await t.sources.add("account", "tina");
+    await t.trendFetch.fetchAll();
+    const c = await t.trends.pick("reel1");
+
+    for (let i = 0; i < 5; i++) {
+      await t.candidates.addFrame(c.id, 0, i, new Uint8Array([0xff, 0xd8, i]));
+    }
+    const prompted = await t.candidates.writePrompt(c.id, "sunset", { frameCount: 5, durationSec: 10 });
+    expect(prompted.ideas[0]?.kind).toBe("video");
+    expect(t.ai.frameCounts).toEqual([5]);
+    expect(t.ai.calls[0]).toContain("Reference video duration: ~10s.");
+    expect(t.store.files.has(`frames/${c.id}/0/0.jpg`)).toBe(false);
+
+    // Without uploaded frames, falls back to the single cover thumbnail
+    await t.candidates.writePrompt(c.id, "fallback", { frameCount: 0 });
+    expect(t.ai.frameCounts).toEqual([5, 1]);
+  });
 });

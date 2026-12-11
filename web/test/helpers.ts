@@ -68,9 +68,11 @@ export const brief: Brief = { pose: "p", outfit: "o", setting: "s", lighting: "l
 export class FakeAi implements AiWriter {
   calls: string[] = [];
   kinds: string[] = [];
-  async brief(_i: Uint8Array | null, note: string, _persona = "", kind = "image") {
+  frameCounts: number[] = [];
+  async brief(image: Uint8Array | Uint8Array[] | null, note: string, _persona = "", kind = "image") {
     this.calls.push("brief:" + note);
     this.kinds.push(kind);
+    this.frameCounts.push(!image ? 0 : Array.isArray(image) ? image.length : 1);
     const n = this.calls.filter((c) => c.startsWith("brief:")).length;
     return { brief, draft: { caption: n === 1 ? "Golden hour" : `Golden hour ${n}`, hashtags: ["#Sunset", "sunset", "ootd"], altText: "A woman at sunset" } };
   }

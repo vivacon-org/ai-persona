@@ -3,10 +3,10 @@ import { GeminiWriter, type GeminiClient } from "../src/infra/gemini";
 
 /** A Gemini client that records what it was asked and answers with the given JSON. */
 function fakeClient(answer: Record<string, unknown>) {
-  const asked: { system: string; keys: string[] }[] = [];
+  const asked: { system: string; text: string; imageCount: number; keys: string[] }[] = [];
   const client = {
-    json: async (_models: string[], system: string, _text: string, _images: Uint8Array[], schema: { properties: Record<string, unknown> }) => {
-      asked.push({ system, keys: Object.keys(schema.properties) });
+    json: async (_models: string[], system: string, text: string, images: Uint8Array[], schema: { properties: Record<string, unknown> }) => {
+      asked.push({ system, text, imageCount: images.length, keys: Object.keys(schema.properties) });
       return answer;
     },
   } as unknown as GeminiClient;
@@ -31,6 +31,19 @@ describe("Gemini brief: photo or Reel", () => {
     expect(asked[0].system).toContain("only its cover frame");
     expect(asked[0].system).toContain("No text, logos or watermarks anywhere in the video");
     expect(asked[0].keys).toEqual(expect.arrayContaining(["action", "camera_move", "sound"]));
+    expect(r.brief).toMatchObject({ action: "walks and turns", cameraMove: "handheld", sound: "waves" });
+  });
+
+  it("a Reel brief with multiple frames sends all frames and describes them as sequential", async () => {
+    const { client, asked } = fakeClient({ ...base, action: "walks and turns", camera_move: "handheld", sound: "waves" });
+    const frames = [new Uint8Array([1]), new Uint8Array([2]), new Uint8Array([3]), new Uint8Array([4]), new Uint8Array([5])];
+    const r = await new GeminiWriter(client, ["m"]).brief(frames, "Reference video duration: ~10s.", "", "video");
+    expect(asked[0].imageCount).toBe(5);
+    expect(asked[0].system).toContain("5 evenly spaced frames from start to finish");
+    expect(asked[0].system).toContain("fits the mood and context");
+    expect(asked[0].system).toContain("sing along");
+    expect(asked[0].system).toContain("Actively lean into a sexy, alluring");
+    expect(asked[0].text).toContain("5 sequential frames from the reference Reel");
     expect(r.brief).toMatchObject({ action: "walks and turns", cameraMove: "handheld", sound: "waves" });
   });
 

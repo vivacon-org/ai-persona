@@ -30,7 +30,7 @@ function imagePrompt(brief: Brief, characterName: string | null): string {
     `Mood: ${t(brief.mood)}`,
     `Realism: ${REALISM}.`,
     `Avoid: ${AVOID}, text, logos, watermarks.`,
-    "IMPORTANT: never add a watermark, signature, logo or any text anywhere in the image.",
+    "IMPORTANT: never add a watermark in the image.",
   ].filter(Boolean).join("\n");
 }
 
@@ -48,11 +48,11 @@ function videoPrompt(brief: Brief, characterName: string | null): string {
     `Framing: ${t(brief.camera)}. Phone-camera look: not perfectly centered, background softly out of focus.`,
     `Camera movement: ${brief.cameraMove ? t(brief.cameraMove) : "handheld, following her gently"}. ` +
       "Handheld phone feel with slight natural shake; no drone, dolly, crane or zoom effects.",
-    `Sound: ${brief.sound ? t(brief.sound) : "natural ambient sound of the place"}. No music, no voice-over, no added sound effects.`,
+    `Sound: ${brief.sound ? t(brief.sound) : "music and natural ambient sound that fits the moment"}.`,
     `Mood: ${t(brief.mood)}`,
     `Realism: ${REALISM}; natural body movement, hair and fabric moving with her, the same face and hands in every frame.`,
-    `Avoid: ${AVOID}, slow motion, jump cuts, scene changes, morphing or warping, flickering, extra fingers, text, logos, watermarks.`,
-    "IMPORTANT: never add a watermark, signature, logo or any text anywhere in the video.",
+    `Avoid: ${AVOID}, slow motion, jump cuts, scene changes, morphing or warping, flickering, extra fingers, watermarks.`,
+    "IMPORTANT: never add a watermark in the video.",
   ].filter(Boolean).join("\n");
 }
 

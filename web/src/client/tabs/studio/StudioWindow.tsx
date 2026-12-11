@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   api, mediaUrl, prepareUpload, typing as isTyping, type CandidateView, type FlowResult, type MetricsRow, type Publication,
 } from "../../api";
+import { extractVideoFrames } from "../../video-frames";
 import { IgImage, Modal, ResultMedia, Working, copy, useBusy } from "../../components";
 import { Compare, DropZone, ResultButtons, shapeOk } from "../../flow";
 import { type Stage } from "../../stage";
@@ -57,7 +58,24 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, waterm
   const writePrompt = () => {
     if (idea && !confirm(`Replace the prompt for image ${c.mediaIndex + 1}${prompt !== idea.prompt ? " (your edits are lost)" : ""}? Uses 1 Gemini call.`)) return;
     run("prompt", async () => {
-      await api(`/api/candidates/${c.id}/prompt`, { json: { note } });
+      let frameCount = 0;
+      let durationSec = 0;
+      const refItem = c.media[c.mediaIndex];
+      if (isVideo && refItem?.url) {
+        try {
+          const extracted = await extractVideoFrames(refItem.url, 5);
+          durationSec = extracted.durationSec;
+          // Upload each frame as raw JPEG bytes (same pattern as Flow results, no multipart overhead).
+          await Promise.all(extracted.frames.map((blob, i) =>
+            api(`/api/candidates/${c.id}/frames?mediaIndex=${c.mediaIndex}&frame=${i}`, {
+              method: "POST", body: blob, headers: { "Content-Type": "image/jpeg" },
+            })));
+          frameCount = extracted.frames.length;
+        } catch {
+          frameCount = 0; // CORS or codec issue: server falls back to the Reel's cover image
+        }
+      }
+      await api(`/api/candidates/${c.id}/prompt`, { json: { note, frameCount, durationSec } });
       await onChanged();
       notify("Prompt and caption ready");
     }, (m) => {
@@ -167,7 +185,11 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, waterm
       </header>
       <div className="studio-body">
         <aside className="thumbs">
-          <IgImage className="big" item={c.media[c.mediaIndex]} title={`Reference: image ${c.mediaIndex + 1}`} />
+          {c.media[c.mediaIndex]?.type === "VIDEO" && c.media[c.mediaIndex]?.url ? (
+            <video className="big" src={c.media[c.mediaIndex].url ?? undefined} poster={c.media[c.mediaIndex].thumbnailUrl ?? undefined} controls muted playsInline preload="metadata" />
+          ) : (
+            <IgImage className="big" item={c.media[c.mediaIndex]} title={`Reference: image ${c.mediaIndex + 1}`} />
+          )}
           {n > 1 && (
             <>
               <div className="strip">
@@ -201,7 +223,7 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, waterm
                 </p>
               )}
               {working ? (
-                <Working hint="usually 2-10 s" steps={[[isVideo ? "Getting the Reel's cover frame from Instagram" : `Getting image ${c.mediaIndex + 1} from Instagram`, 1.5], ["Gemini is writing the prompt and the caption", 30]]} />
+                <Working hint="usually 2-10 s" steps={[[isVideo ? "Sampling 5 frames from the Reel" : `Getting image ${c.mediaIndex + 1} from Instagram`, 2.5], ["Gemini is writing the prompt and the caption", 30]]} />
               ) : idea ? (
                 <>
                   <textarea rows={12} value={prompt} aria-label={isVideo ? "Flow video prompt" : "Flow prompt"} onChange={(e) => setPrompt(e.target.value)}
