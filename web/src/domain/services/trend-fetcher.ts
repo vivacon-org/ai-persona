@@ -1,4 +1,4 @@
-import type { Post, Source, SourceKind } from "../model";
+import type { Post, Snapshot, Source, SourceKind } from "../model";
 import { quietLog, type Log } from "../ports";
 import type { Clock, FetchedPost, PostRepo, SourceRepo, SourceStatsRepo, TrendFeed } from "../ports";
 import { DAY, HOUR } from "./shared";
@@ -85,7 +85,7 @@ export class TrendFetcher {
     if (!post || !source) return null;
     const f = (await this.page(source, null, 50)).posts.find((x) => x.id === postId);
     if (!f) return null;
-    await this.track(f, source.id);
+    await this.trackMany([f], source.id);
     return this.posts.find(postId);
   }
 
@@ -128,11 +128,9 @@ export class TrendFetcher {
       const page = await this.page(source, more ? source.nextCursor : null);
       const followers = (page as { followers?: number | null }).followers;
       if (!more && this.stats && typeof followers === "number") await this.stats.add(source.id, this.clock.now(), followers);
-      for (const f of page.posts) {
-        if (f.postedAt < this.clock.now() - 30 * DAY) continue; // too old to be a trend
-        posts++;
-        if (await this.track(f, source.id)) newPosts++;
-      }
+      const recent = page.posts.filter((f) => f.postedAt >= this.clock.now() - 30 * DAY);
+      posts = recent.length;
+      newPosts = await this.trackMany(recent, source.id);
       await this.sources.save({ ...source, lastFetchedAt: more ? source.lastFetchedAt : this.clock.now(), lastError: null, nextCursor: page.next });
       return { posts, newPosts, error: null };
     } catch (e) {
@@ -148,7 +146,7 @@ export class TrendFetcher {
    */
   async clear() {
     const removed = await this.posts.clearNew();
-    for (const s of await this.sources.list()) if (s.nextCursor) await this.sources.save({ ...s, nextCursor: null });
+    await this.sources.clearCursors();
     return { removed };
   }
 
@@ -176,21 +174,30 @@ export class TrendFetcher {
     return this.posts.prune(this.clock.now() - 30 * DAY);
   }
 
-  /** Saves the post (keeping its status) and a snapshot of its counts. Returns true when new. */
-  private async track(f: FetchedPost, source: string): Promise<boolean> {
+  /** Batch-saves posts (keeping existing status) and snapshots for a fetched page. Returns count of new posts. */
+  private async trackMany(fetched: FetchedPost[], source: string): Promise<number> {
+    if (!fetched.length) return 0;
     const now = this.clock.now();
-    const existing = await this.posts.find(f.id);
-    const post: Post = {
-      ...f,
-      sourceId: existing?.sourceId ?? source,
-      firstSeenAt: existing?.firstSeenAt ?? now,
-      lastSeenAt: now,
-      status: existing?.status ?? "new",
-      // Keep known media when Meta leaves a URL out this time.
-      media: f.media.length ? f.media : existing?.media ?? [],
-    };
-    await this.posts.save(post);
-    await this.posts.addSnapshot({ postId: f.id, at: now, likes: f.likes, comments: f.comments });
-    return !existing;
+    const existingById = await this.posts.findMany(fetched.map((f) => f.id));
+    let newCount = 0;
+    const toSave: Post[] = [];
+    const snaps: Snapshot[] = [];
+    for (const f of fetched) {
+      const existing = existingById.get(f.id);
+      if (!existing) newCount++;
+      toSave.push({
+        ...f,
+        sourceId: existing?.sourceId ?? source,
+        firstSeenAt: existing?.firstSeenAt ?? now,
+        lastSeenAt: now,
+        status: existing?.status ?? "new",
+        // Keep known media when Meta leaves a URL out this time.
+        media: f.media.length ? f.media : existing?.media ?? [],
+      });
+      snaps.push({ postId: f.id, at: now, likes: f.likes, comments: f.comments ?? 0 });
+    }
+    await this.posts.saveMany(toSave);
+    await this.posts.addSnapshots(snaps);
+    return newCount;
   }
 }

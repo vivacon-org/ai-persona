@@ -20,16 +20,13 @@ export class CleanupService {
     const [all, ideas, pubs] = await Promise.all([this.results.list(), this.candidates.list(), this.publications.list()]);
     const goneIdeas = new Set(ideas.filter((c) => c.status === "discarded").map((c) => c.id));
     const used = new Set(pubs.flatMap((p) => p.resultIds));
-    let n = 0;
-    for (const r of all) {
-      const gone = r.status === "discarded" || goneIdeas.has(r.candidateId);
-      if (!gone || used.has(r.id) || (r.statusAt ?? r.createdAt) > before) continue;
-      await this.files.remove(r.file);
-      await this.results.remove(r.id);
-      n++;
+    const goneResults = all.filter((r) => (r.status === "discarded" || goneIdeas.has(r.candidateId)) && !used.has(r.id) && (r.statusAt ?? r.createdAt) <= before);
+    if (goneResults.length) {
+      await Promise.allSettled(goneResults.map((r) => this.files.remove(r.file)));
+      await this.results.removeMany(goneResults.map((r) => r.id));
+      log.info(`Cleanup: deleted ${goneResults.length} discarded Flow image(s)`);
     }
-    if (n) log.info(`Cleanup: deleted ${n} discarded Flow image(s)`);
-    return n;
+    return goneResults.length;
   }
 
   /**
@@ -41,14 +38,12 @@ export class CleanupService {
     const before = this.clock.now() - maxAgeDays * DAY;
     const [all, pubs] = await Promise.all([this.results.list(), this.publications.list()]);
     const waiting = new Set(pubs.filter((p) => p.status !== "published").flatMap((p) => p.resultIds));
-    let n = 0;
-    for (const r of all) {
-      if (r.createdAt > before || waiting.has(r.id)) continue;
-      await this.files.remove(r.file);
-      await this.results.remove(r.id);
-      n++;
+    const stale = all.filter((r) => r.createdAt <= before && !waiting.has(r.id));
+    if (stale.length) {
+      await Promise.allSettled(stale.map((r) => this.files.remove(r.file)));
+      await this.results.removeMany(stale.map((r) => r.id));
+      log.info(`Cleanup: deleted ${stale.length} Flow image(s) older than ${maxAgeDays} days`);
     }
-    if (n) log.info(`Cleanup: deleted ${n} Flow image(s) older than ${maxAgeDays} days`);
-    return n;
+    return stale.length;
   }
 }

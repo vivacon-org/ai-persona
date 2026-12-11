@@ -208,12 +208,13 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
         </div>
         <footer className="bar">
           {!locked && <button className="danger quiet" disabled={!!busy} onClick={() => {
-            if (!confirm("Delete this draft? The images stay in Ready images.")) return;
+            if (!confirm("Discard this post and return its images to Studio?")) return;
             run("del", async () => {
               await api(`/api/publications/${p.id}`, { method: "DELETE" });
               onClose(true);
+              notify("Returned images to Studio");
             }, err);
-          }}>Delete draft</button>}
+          }}>Discard post</button>}
           <div className="grow" />
           {locked ? (
             <button onClick={() => run("unschedule", async () => {

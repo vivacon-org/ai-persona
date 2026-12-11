@@ -10,7 +10,9 @@ export function trendRoutes(app: Hono, c: Container, opts: { onFetch?: (ids: str
   app.post("/api/sources", async (ctx) => {
     const b = await body<{ kind: "account" | "hashtag"; name: string }>(ctx);
     if (b.kind !== "account" && b.kind !== "hashtag") throw new DomainError("kind must be account or hashtag");
-    return ctx.json(await c.sources.add(b.kind, String(b.name ?? "")));
+    const s = await c.sources.add(b.kind, String(b.name ?? ""));
+    if (s.active && s.lastFetchedAt === null && opts.onFetch) await opts.onFetch([s.id]);
+    return ctx.json(s);
   });
   app.patch("/api/sources/:id", async (ctx) => {
     await c.sources.setActive(ctx.req.param("id"), !!(await body<{ active: boolean }>(ctx)).active);

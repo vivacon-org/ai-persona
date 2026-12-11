@@ -10,15 +10,19 @@ export interface SourceRepo {
   find(id: string): Promise<Source | null>;
   save(source: Source): Promise<void>;
   remove(id: string): Promise<void>;
+  clearCursors(): Promise<void>;
 }
 
 export interface PostRepo {
   find(id: string): Promise<Post | null>;
+  findMany(ids: string[]): Promise<Map<string, Post>>;
   /** Posts first seen after `since`, any status. */
   listSince(since: number): Promise<Post[]>;
   save(post: Post): Promise<void>;
+  saveMany(posts: Post[]): Promise<void>;
   /** Saves counts; may drop older snapshots the ranking (scoring.ts perHour) can no longer use. */
   addSnapshot(s: Snapshot): Promise<void>;
+  addSnapshots(snaps: Snapshot[]): Promise<void>;
   /** Snapshots of posts first seen after `since`, oldest first, by post id. */
   snapshotsSince(since: number): Promise<Map<string, Snapshot[]>>;
   /** Deletes old posts that were never picked, with their snapshots. Returns how many. */
@@ -35,9 +39,11 @@ export interface CandidateRepo {
 
 export interface ResultRepo {
   find(id: string): Promise<FlowResult | null>;
+  findMany(ids: string[]): Promise<Map<string, FlowResult>>;
   list(): Promise<FlowResult[]>;
   save(r: FlowResult): Promise<void>;
   remove(id: string): Promise<void>;
+  removeMany(ids: string[]): Promise<void>;
 }
 
 export interface PublicationRepo {

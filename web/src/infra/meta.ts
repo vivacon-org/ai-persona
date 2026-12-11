@@ -21,6 +21,8 @@ export class MetaGraph {
   usage = 0;
   usageAt = 0;
   private syncedAt = 0;
+  private savedAt = 0;
+  private savedUsage = -1;
 
   constructor(
     private token: string,
@@ -39,6 +41,8 @@ export class MetaGraph {
     if (s && s.at > this.usageAt) {
       this.usage = s.usage;
       this.usageAt = s.at;
+      this.savedAt = s.at;
+      this.savedUsage = s.usage;
     }
   }
 
@@ -74,8 +78,14 @@ export class MetaGraph {
     const before = this.usage;
     this.usage = usageOf(res.headers.get("x-app-usage"));
     this.usageAt = this.now();
-    // Saved only when it matters (high, or just dropped from high): few database writes.
-    if (this.shared && (this.usage >= 75 || before >= 75)) await this.shared.save({ usage: this.usage, at: this.usageAt }).catch(() => {});
+    // Save immediately at >=75% (for pause coordination), otherwise throttle to at most once per 60s when usage changed.
+    const high = this.usage >= 75 || before >= 75;
+    const due = this.usageAt - this.savedAt >= 60_000 && this.usage !== this.savedUsage;
+    if (this.shared && (high || due)) {
+      this.savedAt = this.usageAt;
+      this.savedUsage = this.usage;
+      await this.shared.save({ usage: this.usage, at: this.usageAt }).catch(() => {});
+    }
     const json = (await res.json().catch(() => ({}))) as Json;
     if (!res.ok || json.error) {
       const msg = json.error?.error_user_msg || json.error?.message || `HTTP ${res.status}`;

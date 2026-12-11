@@ -105,4 +105,16 @@ describe("api", () => {
     const s = await (await app.request("/api/status")).json();
     expect(s.autoPublish).toBe(false);
   });
+
+  it("adding a new source immediately triggers onFetch for that source", async () => {
+    const queued: string[][] = [];
+    const customApp = makeApp(cont, { onFetch: async (ids) => (queued.push(ids), { queued: ids.length }) });
+    const add = await customApp.request("/api/sources", {
+      method: "POST",
+      body: JSON.stringify({ kind: "account", name: "@alice" }),
+      headers: { "Content-Type": "application/json", cookie },
+    });
+    expect(add.status).toBe(200);
+    expect(queued).toEqual([["account:alice"]]);
+  });
 });

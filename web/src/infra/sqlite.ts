@@ -11,6 +11,11 @@ export interface Sql {
   get(sql: string, ...params: unknown[]): Promise<Record<string, any> | undefined>;
   run(sql: string, ...params: unknown[]): Promise<void>;
   exec(sql: string): Promise<void>;
+  batch(statements: { sql: string; params?: unknown[] }[]): Promise<void>;
+}
+
+function placeholders(n: number): string {
+  return Array(n).fill("?").join(",");
 }
 
 /**
@@ -49,6 +54,9 @@ export class SqliteSourceRepo implements SourceRepo {
   async remove(id: string) {
     await this.db.run("DELETE FROM sources WHERE id = ?", id);
   }
+  async clearCursors() {
+    await this.db.run("UPDATE sources SET next_cursor = NULL WHERE next_cursor IS NOT NULL");
+  }
 }
 
 const toSource = (r: Row): Source => ({
@@ -62,25 +70,56 @@ export class SqlitePostRepo implements PostRepo {
     const r = await this.db.get("SELECT * FROM posts WHERE id = ?", id) as Row | undefined;
     return r ? toPost(r) : null;
   }
+  async findMany(ids: string[]) {
+    const out = new Map<string, Post>();
+    const unique = [...new Set(ids)].filter(Boolean);
+    for (let i = 0; i < unique.length; i += 900) {
+      const chunk = unique.slice(i, i + 900);
+      const rows = await this.db.all(`SELECT * FROM posts WHERE id IN (${placeholders(chunk.length)})`, ...chunk) as Row[];
+      for (const r of rows) out.set(r.id, toPost(r));
+    }
+    return out;
+  }
   async listSince(since: number) {
     return (await this.db.all("SELECT * FROM posts WHERE first_seen_at >= ? ORDER BY id", since) as Row[]).map(toPost);
   }
-  async save(p: Post) {
-    await this.db.run(`INSERT INTO posts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+  private saveStmt(p: Post) {
+    return {
+      sql: `INSERT INTO posts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
         username=excluded.username, permalink=excluded.permalink, media_type=excluded.media_type, product_type=excluded.product_type,
         caption=excluded.caption, media=excluded.media, likes=excluded.likes, comments=excluded.comments,
-        last_seen_at=excluded.last_seen_at, status=excluded.status`, p.id, p.sourceId, p.username, p.permalink, p.mediaType, p.productType, p.caption, p.postedAt, JSON.stringify(p.media),
-        p.likes, p.comments, p.firstSeenAt, p.lastSeenAt, p.status);
+        last_seen_at=excluded.last_seen_at, status=excluded.status`,
+      params: [p.id, p.sourceId, p.username, p.permalink, p.mediaType, p.productType, p.caption, p.postedAt, JSON.stringify(p.media),
+        p.likes, p.comments, p.firstSeenAt, p.lastSeenAt, p.status],
+    };
+  }
+  async save(p: Post) {
+    const s = this.saveStmt(p);
+    await this.db.run(s.sql, ...s.params);
+  }
+  async saveMany(posts: Post[]) {
+    await this.db.batch(posts.map((p) => this.saveStmt(p)));
   }
   /**
    * Saves the counts, then deletes the snapshots the ranking can never use again: it reads only the latest one and the newest
    * one at least RATE_GAP_MS older. Kept: everything in the last RATE_GAP_MS plus that one older snapshot (a few rows per post),
    * so the Trends list stays cheap (Cloudflare: 10 ms CPU, D1 rows read) and ranks exactly as with the full history.
    */
+  private snapshotStmts(s: Snapshot) {
+    return [
+      { sql: "INSERT OR REPLACE INTO snapshots VALUES (?,?,?,?)", params: [s.postId, s.at, s.likes, s.comments] },
+      {
+        sql: `DELETE FROM snapshots WHERE post_id = ? AND at < (SELECT MAX(at) FROM snapshots WHERE post_id = ?
+        AND at <= (SELECT MAX(at) FROM snapshots WHERE post_id = ?) - ?)`,
+        params: [s.postId, s.postId, s.postId, RATE_GAP_MS],
+      },
+    ];
+  }
   async addSnapshot(s: Snapshot) {
-    await this.db.run("INSERT OR REPLACE INTO snapshots VALUES (?,?,?,?)", s.postId, s.at, s.likes, s.comments);
-    await this.db.run(`DELETE FROM snapshots WHERE post_id = ? AND at < (SELECT MAX(at) FROM snapshots WHERE post_id = ?
-        AND at <= (SELECT MAX(at) FROM snapshots WHERE post_id = ?) - ?)`, s.postId, s.postId, s.postId, RATE_GAP_MS);
+    await this.db.batch(this.snapshotStmts(s));
+  }
+  async addSnapshots(snaps: Snapshot[]) {
+    await this.db.batch(snaps.flatMap((s) => this.snapshotStmts(s)));
   }
   async snapshotsSince(since: number) {
     const out = new Map<string, Snapshot[]>();
@@ -140,6 +179,16 @@ export class SqliteResultRepo implements ResultRepo {
     const r = await this.db.get("SELECT * FROM results WHERE id = ?", id) as Row | undefined;
     return r ? toResult(r) : null;
   }
+  async findMany(ids: string[]) {
+    const out = new Map<string, FlowResult>();
+    const unique = [...new Set(ids)].filter(Boolean);
+    for (let i = 0; i < unique.length; i += 900) {
+      const chunk = unique.slice(i, i + 900);
+      const rows = await this.db.all(`SELECT * FROM results WHERE id IN (${placeholders(chunk.length)})`, ...chunk) as Row[];
+      for (const r of rows) out.set(r.id, toResult(r));
+    }
+    return out;
+  }
   async list() {
     return (await this.db.all("SELECT * FROM results ORDER BY created_at DESC, id") as Row[]).map(toResult);
   }
@@ -149,6 +198,13 @@ export class SqliteResultRepo implements ResultRepo {
   }
   async remove(id: string) {
     await this.db.run("DELETE FROM results WHERE id = ?", id);
+  }
+  async removeMany(ids: string[]) {
+    const unique = [...new Set(ids)].filter(Boolean);
+    for (let i = 0; i < unique.length; i += 900) {
+      const chunk = unique.slice(i, i + 900);
+      await this.db.run(`DELETE FROM results WHERE id IN (${placeholders(chunk.length)})`, ...chunk);
+    }
   }
 }
 
@@ -235,6 +291,17 @@ export class NodeSql implements Sql {
   }
   async exec(sql: string) {
     this.db.exec(sql);
+  }
+  async batch(statements: { sql: string; params?: unknown[] }[]) {
+    if (!statements.length) return;
+    this.db.exec("BEGIN");
+    try {
+      for (const s of statements) this.db.prepare(s.sql).run(...((s.params ?? []) as never[]));
+      this.db.exec("COMMIT");
+    } catch (e) {
+      this.db.exec("ROLLBACK");
+      throw e;
+    }
   }
 }
 

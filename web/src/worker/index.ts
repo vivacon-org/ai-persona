@@ -38,9 +38,20 @@ function container(env: Env, origin?: string): Promise<Container> {
   return ready;
 }
 
+type QueueJob =
+  | { sourceId: string }
+  | { insightPubId: string }
+  | { publishId: string };
+
+async function enqueueJobs(env: Env, jobs: QueueJob[]) {
+  for (let i = 0; i < jobs.length; i += 100) {
+    await env.FETCH_QUEUE.sendBatch(jobs.slice(i, i + 100).map((body) => ({ body })));
+  }
+  return { queued: jobs.length };
+}
+
 async function enqueueFetch(env: Env, ids: string[]) {
-  if (ids.length) await env.FETCH_QUEUE.sendBatch(ids.map((id) => ({ body: { sourceId: id } })));
-  return { queued: ids.length };
+  return enqueueJobs(env, ids.map((id) => ({ sourceId: id })));
 }
 
 // Timing: one JSON line per request, cron run and queue message, to Workers Logs only (console). Never to D1: that would be a
@@ -86,7 +97,7 @@ export default {
     await timed("cron", { cron: event.cron }, () => runCron(event, env), (active) => active);
   },
 
-  async queue(batch: { messages: { body: { sourceId: string }; ack(): void }[] }, env: Env) {
+  async queue(batch: { messages: { body: QueueJob; ack(): void }[] }, env: Env) {
     await timed("queue", { messages: batch.messages.length }, () => runQueue(batch, env));
   },
 };
@@ -115,15 +126,21 @@ async function runCron(event: { cron: string }, env: Env): Promise<boolean> {
   const c = await container(env);
   try {
     if (event.cron === "* * * * *") {
-      const published = await c.publishing.publishDue(c.log);
-      return published > 0;
+      const dueIds = await c.publishing.dueIds(c.log);
+      await enqueueJobs(env, dueIds.map((id) => ({ publishId: id })));
+      return dueIds.length > 0;
     }
     await Promise.all([c.tuning.refresh(), c.meta.sync(true)]);
-    const ids = await c.trendFetch.fetchPlan("due", c.meta.usage >= 75);
-    await enqueueFetch(env, ids);
-    const insights = await c.insights.collectMetrics(c.log);
+    const [sourceIds, insightIds] = await Promise.all([
+      c.trendFetch.fetchPlan("due", c.meta.usage >= 75),
+      c.insights.dueIds(),
+    ]);
+    await enqueueJobs(env, [
+      ...sourceIds.map((id) => ({ sourceId: id })),
+      ...insightIds.map((id) => ({ insightPubId: id })),
+    ]);
     await c.housekeeping();
-    c.log.info(`Hourly: ${ids.length} source(s) queued, ${insights} insight reading(s), Meta usage ${c.meta.usage}%`);
+    c.log.info(`Hourly: ${sourceIds.length} source(s) queued, ${insightIds.length} insight(s) queued, Meta usage ${c.meta.usage}%`);
     return true;
   } catch (e) {
     c.log.error(`Cron ${event.cron}: ${(e as Error).message}`);
@@ -133,13 +150,20 @@ async function runCron(event: { cron: string }, env: Env): Promise<boolean> {
   }
 }
 
-async function runQueue(batch: { messages: { body: { sourceId: string }; ack(): void }[] }, env: Env) {
+async function runQueue(batch: { messages: { body: QueueJob; ack(): void }[] }, env: Env) {
   const c = await container(env);
   await c.tuning.refresh();
   for (const m of batch.messages) {
-    const r = await c.trendFetch.fetchSource(m.body.sourceId);
-    if (r.error) c.log.warn(`${m.body.sourceId}: ${r.error}`, { source: m.body.sourceId });
-    else if (r.newPosts > 0) c.log.info(`${m.body.sourceId}: ${r.posts} posts, ${r.newPosts} new`, { source: m.body.sourceId });
+    const job = m.body;
+    if ("sourceId" in job) {
+      const r = await c.trendFetch.fetchSource(job.sourceId);
+      if (r.error) c.log.warn(`${job.sourceId}: ${r.error}`, { source: job.sourceId });
+      else if (r.newPosts > 0) c.log.info(`${job.sourceId}: ${r.posts} posts, ${r.newPosts} new`, { source: job.sourceId });
+    } else if ("insightPubId" in job) {
+      await c.insights.collectOne(job.insightPubId, c.log);
+    } else if ("publishId" in job) {
+      await c.publishing.publishOne(job.publishId, c.log);
+    }
     m.ack();
   }
   await c.log.flush();

@@ -22,8 +22,9 @@ export class PostLookup {
   /** The rules of post-rules.ts applied to this post, its images and the posts already published. */
   async check(id: string): Promise<Issue[]> {
     const p = await this.require(id);
-    const images = await Promise.all(p.resultIds.map((rid) => this.results.find(rid)));
-    const published = (await this.publications.list()).filter((x) => x.id !== p.id && x.status === "published");
+    const [byId, pubs] = await Promise.all([this.results.findMany(p.resultIds), this.publications.list()]);
+    const images = p.resultIds.map((rid) => byId.get(rid) ?? null);
+    const published = pubs.filter((x) => x.id !== p.id && x.status === "published");
     return checkPost(p, images, new Set(published.flatMap((x) => x.resultIds)));
   }
 }
