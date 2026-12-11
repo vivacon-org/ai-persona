@@ -72,7 +72,7 @@ describe("names and prompts", () => {
   });
 
   it("flow prompt ends with the no-watermark rule", () => {
-    expect(flowPrompt(brief, "Celine").split("\n").at(-1)).toBe("IMPORTANT: never add a watermark, signature, logo or any text anywhere in the image.");
+    expect(flowPrompt(brief, "Celine").split("\n").at(-1)).toBe("IMPORTANT: never add a watermark in the image.");
   });
 });
 
@@ -85,7 +85,7 @@ describe("flow prompt for a Reel", () => {
     expect(p).toContain("Camera movement: handheld, following her.");
     expect(p).toContain("Sound: waves and wind.");
     expect(p).toContain("morphing or warping");
-    expect(p.split("\n").at(-1)).toBe("IMPORTANT: never add a watermark, signature, logo or any text anywhere in the video.");
+    expect(p.split("\n").at(-1)).toBe("IMPORTANT: never add a watermark in the video.");
   });
   it("an image prompt stays a photo prompt", () => {
     const p = flowPrompt(video, "Celine");

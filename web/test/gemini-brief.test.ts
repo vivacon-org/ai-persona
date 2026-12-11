@@ -29,7 +29,7 @@ describe("Gemini brief: photo or Reel", () => {
     const { client, asked } = fakeClient({ ...base, action: "walks and turns", camera_move: "handheld", sound: "waves" });
     const r = await new GeminiWriter(client, ["m"]).brief(new Uint8Array([1]), "", "", "video");
     expect(asked[0].system).toContain("only its cover frame");
-    expect(asked[0].system).toContain("No text, logos or watermarks anywhere in the video");
+    expect(asked[0].system).toContain("No watermarks anywhere in the video");
     expect(asked[0].keys).toEqual(expect.arrayContaining(["action", "camera_move", "sound"]));
     expect(r.brief).toMatchObject({ action: "walks and turns", cameraMove: "handheld", sound: "waves" });
   });
