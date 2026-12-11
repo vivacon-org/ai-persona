@@ -50,6 +50,7 @@ beforeAll(async () => {
           ASSETS: { type: "assets" },
           APP_SECRET: text(SECRET), META_ACCESS_TOKEN: text("test-token"), GEMINI_API_KEY: text("test-key"),
           META_IG_USER_ID: text("1"), META_PAGE_ID: text("2"), META_GRAPH_VERSION: text("v21.0"), PUBLIC_BASE_URL: text("https://app.test"),
+          FEATURE_WATERMARK_REMOVAL: text("false"),
         },
       },
       dev: {
@@ -80,6 +81,8 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   it("health needs no login; the API does; the client comes from the assets", async () => {
     expect(await (await mf.dispatchFetch("https://app.test/api/health")).json()).toEqual({ ok: true, runtime: "cloudflare" });
     expect((await mf.dispatchFetch("https://app.test/api/sources")).status).toBe(401);
+    expect((await call("/api/watermark/status")).status).toBe(404);
+    expect((await (await call("/api/status")).json() as { features?: { watermarkRemoval?: boolean } }).features?.watermarkRemoval).toBe(false);
     expect(await (await mf.dispatchFetch("https://app.test/trends")).text()).toMatch(/<div id="root"|<!doctype html/i);
   });
 

@@ -20,7 +20,10 @@
       "vite/client"
     ],
     "allowImportingTsExtensions": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@watermark-tab": ["./src/watermark/client/WatermarkTab.tsx"]
+    }
   },
   "include": [
     "src",

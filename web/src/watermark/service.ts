@@ -1,7 +1,7 @@
-import { DomainError } from "../model";
+import { DomainError } from "../domain/model";
 import type {
   AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaKind, WatermarkMediaSlice, WatermarkRunner, WatermarkStatusView,
-} from "../ports";
+} from "./types";
 
 export const VIDEO_EXTENSIONS = new Set([".mp4", ".mov", ".mkv", ".avi", ".m4v", ".webm"]);
 export const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);

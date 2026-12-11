@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSy
 import { homedir, tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import type { AntigravityAuthMode, AntigravityModel, AntigravityQuotaGroup, WatermarkMediaKind } from "../domain/ports";
+import type { AntigravityAuthMode, AntigravityModel, AntigravityQuotaGroup, WatermarkMediaKind } from "./types";
 
 const PRIVATE_FIELDS = new Set([
   "authorization", "accesstoken", "refreshtoken", "apikey", "password", "secret",

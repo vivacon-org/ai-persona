@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { findAgyExecutable, findPythonExecutable, whichBin } from "../infra/watermark-acp";
+import { findAgyExecutable, findPythonExecutable, whichBin } from "./acp";
 
 // npm run watermark:setup   installs Python packages from requirements-watermark.txt and verifies host tools
 // npm run watermark:check   checks all CLI tools and Python packages without modifying anything

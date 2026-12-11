@@ -22,6 +22,7 @@ export interface Config {
   meta: { token: string; igUserId: string; pageId: string; version: string };
   gemini: { apiKey: string; textModels: string[]; limits: Record<string, { rpm: number; rpd: number }> };
   antigravity: { apiKey: string };
+  features: { watermarkRemoval: boolean };
   trends: {
     accountPage: number;
     hashtagPage: number;
@@ -40,6 +41,14 @@ export interface Config {
 export const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"];
 export const DEFAULT_LIMITS: Config["gemini"]["limits"] = { "gemini-3.5-flash-lite": { rpm: 10, rpd: 500 }, "gemini-3.5-flash": { rpm: 5, rpd: 100 } };
 
+function parseBoolFlag(raw: string, fallback: boolean): boolean {
+  const s = raw.trim().toLowerCase();
+  if (!s) return fallback;
+  if (s === "true" || s === "1" || s === "yes" || s === "on") return true;
+  if (s === "false" || s === "0" || s === "no" || s === "off") return false;
+  return fallback;
+}
+
 /**
  * Config from the environment: .env on the Mac, Worker vars and secrets on Cloudflare.
  * Only secrets and deploy values come from there. Tuning (models, limits, fetch timing) lives in the database.
@@ -55,6 +64,7 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
     // Order tried. flash-lite first: measured about 2 s per call, flash took 11-20 s on the free tier.
     gemini: { apiKey: v("GEMINI_API_KEY"), textModels: [...DEFAULT_MODELS], limits: structuredClone(DEFAULT_LIMITS) },
     antigravity: { apiKey: v("ANTIGRAVITY_API_KEY") },
+    features: { watermarkRemoval: parseBoolFlag(v("FEATURE_WATERMARK_REMOVAL"), false) },
     trends: { accountPage: 12, hashtagPage: 8, accountEveryHours: 1, hashtagEveryHours: 3, accountPriority: 2 },
     publicMediaBaseUrl: v("PUBLIC_MEDIA_BASE_URL") || null,
     buildCommit: v("BUILD_COMMIT") || null,

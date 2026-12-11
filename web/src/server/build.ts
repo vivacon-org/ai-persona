@@ -1,5 +1,5 @@
 import {
-  CandidatesService, CleanupService, InsightsService, PostLookup, PostsService, PublishingService, SourcesService, TrendFetcher, TrendsService, WatermarkService,
+  CandidatesService, CleanupService, InsightsService, PostLookup, PostsService, PublishingService, SourcesService, TrendFetcher, TrendsService,
 } from "../domain/services";
 import type { Clock } from "../domain/ports";
 import { AppLogger, DbSink } from "../infra/log";
@@ -86,7 +86,7 @@ export function buildContainer(config: Config, rt: Runtime) {
     posts: new PostsService(publications, results, candidates, posts, ai, persona, clock, lookup),
     publishing: new PublishingService(publications, results, files, publishers, clock, lookup),
     insights: new InsightsService(publications, new MetaInsights(meta), new SqliteMetricsRepo(db), clock),
-    watermark: new WatermarkService(rt.watermark),
+    watermark: config.features.watermarkRemoval ? (rt.watermark ?? null) : null,
     /** Hourly on both runtimes: old trend posts, discarded Flow images (all images past mediaMaxAgeDays on KV), rows past RETENTION_DAYS. */
     housekeeping: async () => {
       const ago = (days: number) => clock.now() - days * DAY;

@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  api, type AntigravityAccountStatus, type AntigravityAuthMode, type AntigravityModel, type WatermarkItemView, type WatermarkStatusView,
-} from "../api";
-import type { TabProps } from "../App";
-import { AntigravityBar } from "./watermark/AntigravityBar";
-import { MediaInput } from "./watermark/MediaInput";
-import { MediaQueue } from "./watermark/MediaQueue";
-import { ActivityPanel } from "./watermark/ActivityPanel";
-import { PreviewModal } from "./watermark/PreviewModal";
+import { api } from "../../client/api";
+import type { TabProps } from "../../client/App";
+import type { AntigravityAccountStatus, AntigravityAuthMode, AntigravityModel, WatermarkItemView, WatermarkStatusView } from "../types";
+import { AntigravityBar } from "./AntigravityBar";
+import { MediaInput } from "./MediaInput";
+import { MediaQueue } from "./MediaQueue";
+import { ActivityPanel } from "./ActivityPanel";
+import { PreviewModal } from "./PreviewModal";
 
 function defaultAntigravityModel(models: AntigravityModel[]): AntigravityModel | undefined {
   return (

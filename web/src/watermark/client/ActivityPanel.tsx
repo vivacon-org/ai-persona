@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { WatermarkItemStatus, WatermarkItemView } from "../../api";
+import type { WatermarkItemStatus, WatermarkItemView } from "../types";
 
 type StepId = "prepare" | "connect" | "probe" | "analyze" | "render" | "finalize";
 type StepState = "done" | "in_progress" | "not_started" | "skipped" | "failed" | "stopped";

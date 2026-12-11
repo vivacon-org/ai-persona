@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { AntigravityAccountStatus, AntigravityAuthMode } from "../../api";
+import type { AntigravityAccountStatus, AntigravityAuthMode } from "../types";
 
 const pct = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
 const resetFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });

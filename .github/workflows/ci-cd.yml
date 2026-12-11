@@ -14,6 +14,8 @@ permissions:
 
 env:
   WRANGLER_SEND_METRICS: "false"
+  # Watermark removal is local-only (requires agy, ffmpeg, python, yt-dlp) and disabled on Cloudflare & CI.
+  FEATURE_WATERMARK_REMOVAL: "false"
 
 defaults:
   run:
@@ -32,8 +34,8 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - name: Types
-        run: npm run typecheck
+      - name: Types (watermark feature excluded)
+        run: npm run typecheck:ci
       - name: Unit tests (no network)
         run: npm test
       - name: Worker tests (build + workerd with local D1, KV, queue)
