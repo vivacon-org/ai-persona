@@ -24,14 +24,16 @@ export class CandidatesService {
 
   async list() {
     const all = (await this.candidates.list()).filter((c) => c.status !== "discarded");
-    const results = await this.results.list();
-    return Promise.all(
-      all.map(async (c) => ({
-        ...c,
-        post: await this.posts.find(c.postId),
-        results: results.filter((r) => r.candidateId === c.id && r.status !== "discarded"),
-      })),
-    );
+    if (!all.length) return [];
+    const [results, postsById] = await Promise.all([
+      this.results.list(),
+      this.posts.findMany(all.map((c) => c.postId)),
+    ]);
+    return all.map((c) => ({
+      ...c,
+      post: postsById.get(c.postId) ?? null,
+      results: results.filter((r) => r.candidateId === c.id && r.status !== "discarded"),
+    }));
   }
 
   /** Stores one raw-byte reference video frame (uploaded by the browser before writePrompt). */
@@ -137,6 +139,8 @@ export class CandidatesService {
   async discard(id: string) {
     const c = await this.require(id);
     await this.candidates.save({ ...c, status: "discarded" });
+    const p = await this.posts.find(c.postId);
+    if (p && p.status === "picked") await this.posts.save({ ...p, status: "new" });
   }
 
   /** Saves an image made in Flow. */

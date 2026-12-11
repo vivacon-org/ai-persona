@@ -78,7 +78,8 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
       ) : (
         <div className="list">
           {list.map((p) => (
-            <button type="button" key={p.id} className="list-row" onClick={() => setEditing(p)}>
+            <div key={p.id} role="button" tabIndex={0} className="list-row" onClick={() => setEditing(p)}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setEditing(p))}>
               <div className="mini">{p.resultIds.slice(0, 4).map((id) => fileOf(id) && <ResultMedia key={id} file={fileOf(id)!} />)}</div>
               <div className="grow">
                 <div>{p.caption.slice(0, 90) || <span className="muted">No caption yet</span>}</div>
@@ -88,8 +89,19 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
               <span className={"badge " + p.status}>
                 {p.status === "scheduled" && p.scheduledAt ? `Scheduled ${new Date(p.scheduledAt).toLocaleString()}` : p.status}
               </span>
+              {(p.status === "draft" || p.status === "failed") && (
+                <button type="button" className="danger quiet" disabled={!!busy} onClick={(e) => {
+                  e.stopPropagation();
+                  if (!confirm("Discard this post and return its images to Studio?")) return;
+                  run("del-" + p.id, async () => {
+                    await api(`/api/publications/${p.id}`, { method: "DELETE" });
+                    await after();
+                    notify("Returned images to Studio");
+                  }, (m) => notify(m, "error"));
+                }}>Discard</button>
+              )}
               <span className="small muted">{p.status === "scheduled" ? "Open" : "Edit"} →</span>
-            </button>
+            </div>
           ))}
         </div>
       )}

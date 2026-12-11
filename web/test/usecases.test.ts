@@ -461,4 +461,21 @@ describe("variety and growth", () => {
     await t.candidates.writePrompt(c.id, "fallback", { frameCount: 0 });
     expect(t.ai.frameCounts).toEqual([5, 1]);
   });
+
+  it("discarding a post returns images to Studio; discarding in Studio returns the Instagram post to Trends", async () => {
+    const t = await setup();
+    const { c, r } = await goodImage(t);
+    const p = await t.posts.create([r.id]);
+    expect((await t.posts.list()).map((x) => x.id)).toEqual([p.id]);
+
+    // Discard post -> image returns to Studio / ready
+    await t.posts.remove(p.id);
+    expect(await t.posts.list()).toEqual([]);
+    expect((await t.candidates.listResults()).map((x) => x.id)).toEqual([r.id]);
+
+    // Discard candidate -> original Instagram post returns to Trends
+    await t.candidates.discard(c.id);
+    expect(await t.candidates.list()).toEqual([]);
+    expect((await t.trends.list()).map((x) => x.id)).toContain(c.postId);
+  });
 });

@@ -108,9 +108,10 @@ export class PostsService {
   private async checkImages(ids: string[]) {
     if (!ids.length || ids.length > LIMITS.images) throw new DomainError(`Choose 1 to ${LIMITS.images} images`);
     if (new Set(ids).size !== ids.length) throw new DomainError("An image is in the list twice");
+    const byId = await this.results.findMany(ids);
     for (const id of ids) {
-      const r = await this.results.find(id);
-      if (!r || r.status !== "good") throw new DomainError("Only images marked Good enough can be posted");
+      const r = byId.get(id);
+      if (!r || r.status !== "good") throw new DomainError("Only approved images can be posted");
     }
   }
 }

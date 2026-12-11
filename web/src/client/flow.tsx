@@ -9,7 +9,7 @@ export function ResultButtons({ r, busy, onStatus, onPublish }: { r: FlowResult;
   if (r.status === "good") {
     return (
       <>
-        <span className="badge hot">Good enough</span>
+        <span className="badge hot">Approved</span>
         <button disabled={busy} onClick={() => onStatus("pending")}>Undo</button>
         {onPublish && <button onClick={onPublish}>Post →</button>}
       </>
@@ -20,7 +20,7 @@ export function ResultButtons({ r, busy, onStatus, onPublish }: { r: FlowResult;
   }
   return (
     <>
-      <button className="primary" disabled={busy} onClick={() => onStatus("good")}>Good enough</button>
+      <button className="primary" disabled={busy} onClick={() => onStatus("good")}>Approve</button>
       <button className="danger" disabled={busy} onClick={() => onStatus("discarded")}>Discard</button>
     </>
   );

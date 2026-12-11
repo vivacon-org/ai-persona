@@ -4,7 +4,9 @@ import { type Stage } from "../../stage";
 import { NEXT_ACTION } from "./Steps";
 import { Steps } from "./Steps";
 
-export function StudioTile({ c, stage, onOpen }: { c: CandidateView; stage: Stage; onOpen: () => void }) {
+export function StudioTile({ c, stage, onOpen, onDiscard }: {
+  c: CandidateView; stage: Stage; onOpen: () => void; onDiscard: () => void;
+}) {
   const pending = c.results.filter((r) => r.status === "pending").length;
   const good = c.results.filter((r) => r.status === "good").length;
   return (
@@ -23,6 +25,8 @@ export function StudioTile({ c, stage, onOpen }: { c: CandidateView; stage: Stag
           <button className={stage === "posted" ? "" : "primary"} onClick={onOpen}>
             {NEXT_ACTION[stage]}{stage === "review" && pending ? ` ${pending}` : ""}
           </button>
+          <div className="grow" />
+          <button type="button" className="danger quiet" title="Discard and return to Trends" onClick={onDiscard}>Discard</button>
         </div>
       </div>
     </article>

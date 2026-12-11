@@ -82,7 +82,14 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
         <p className="muted">{filter === "all" ? <>Nothing here. <button className="link" onClick={() => go("trends")}>Pick a post in Trends</button>.</> : "Nothing in this step."}</p>
       ) : (
         <div className="grid studio-grid">
-          {shown.map(({ c, stage }) => <StudioTile key={c.id} c={c} stage={stage} onOpen={() => openPost(c.id)} />)}
+          {shown.map(({ c, stage }) => (
+            <StudioTile key={c.id} c={c} stage={stage} onOpen={() => openPost(c.id)} onDiscard={() => {
+              if (!confirm("Discard this post idea and return the Instagram post to Trends?")) return;
+              api(`/api/candidates/${c.id}/discard`, { method: "POST" })
+                .then(async () => { await after(); notify("Returned to Trends"); })
+                .catch((e) => notify(e.message, "error"));
+            }} />
+          ))}
         </div>
       )}
       {current && (

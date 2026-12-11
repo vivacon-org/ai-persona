@@ -78,17 +78,50 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
     if (shown < posts.length) setShown((s) => s + STEP);
     else if (hasMore) loadMore();
   }, [atBottom, posts, shown, more, hasMore, busy]);
+  const pendingWatch = useRef(false);
   useEffect(() => {
     if (!active) return;
-    api<Source[]>("/api/sources").then((srcs) => {
+    let cancelled = false;
+    api<Source[]>("/api/sources").then(async (srcs) => {
+      if (cancelled) return;
       setSources(srcs);
       const specific = filter.source && !filter.source.startsWith("kind:");
       if (specific && !srcs.some((s) => s.id === filter.source && s.active)) {
         setFilter((f) => ({ ...f, source: "" }));
       } else {
-        load();
+        await load();
+      }
+      // If a newly added source hasn't finished its background fetch yet, poll briefly until its posts arrive.
+      const pending = srcs.filter((s) => s.active && s.lastFetchedAt === null && !s.lastError).map((s) => s.id);
+      if (!pending.length || pendingWatch.current || busy === "fetch") return;
+      pendingWatch.current = true;
+      const startedAt = Date.now();
+      let seen = 0;
+      setProgress({ running: true, done: 0, total: pending.length, startedAt, queued: true, summary: null });
+      try {
+        for (let attempt = 0; attempt < 12 && !cancelled; attempt++) {
+          await new Promise((r) => setTimeout(r, 2500));
+          if (cancelled) break;
+          const fresh = await api<Source[]>("/api/sources");
+          if (cancelled) break;
+          setSources(fresh);
+          const done = pending.filter((id) => {
+            const s = fresh.find((x) => x.id === id);
+            return !s || s.lastFetchedAt !== null || !!s.lastError;
+          }).length;
+          setProgress({ running: true, done, total: pending.length, startedAt, queued: true, summary: null });
+          if (done !== seen) {
+            seen = done;
+            load();
+          }
+          if (done >= pending.length) break;
+        }
+      } finally {
+        pendingWatch.current = false;
+        if (!cancelled) setProgress(null);
       }
     }).catch(() => {});
+    return () => { cancelled = true; };
   }, [active]);
 
   const lastFetch = Math.max(0, ...sources.map((s) => s.lastFetchedAt ?? 0));
@@ -170,7 +203,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
         const newest = Math.max(0, ...srcs.filter((s) => s.active).map((s) => s.lastFetchedAt ?? 0));
         const waitMin = newest ? Math.max(1, Math.ceil((newest + 15 * 60_000 - Date.now()) / 60_000)) : 15;
         return notify(newest
-          ? `Everything was checked ${ago(newest)}. Next refresh in ~${waitMin} min, or use Start fresh.`
+          ? `Everything was checked ${ago(newest)}. Next refresh in ~${waitMin} min.`
           : "No active sources to fetch. Add or resume one in Settings.");
       }
       if (r.queued !== undefined) return followQueued(r.queued);
@@ -251,18 +284,6 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
           <option value="14">Last 14 days</option>
           <option value="30">Last 30 days</option>
         </select>
-        <button disabled={!!busy} title="Remove the posts in this tab and get new ones" onClick={() => {
-          if (!confirm("Start fresh? All posts in Trends are removed and fetched again. Picked and skipped posts are kept.")) return;
-          run("fetch", async () => {
-            const r = await api<{ removed: number }>("/api/trends/clear", { method: "POST" });
-            setPosts([]);
-            setShown(STEP);
-            notify(`Removed ${r.removed} posts. Getting new ones…`);
-            const f = await api<{ started?: boolean; queued?: number }>("/api/trends/fetch", { json: { all: true } });
-            if (f.queued !== undefined) return followQueued(f.queued);
-            await follow();
-          }, (m) => notify(m, "error"));
-        }}>Start fresh</button>
         <button className="primary" disabled={!!busy} onClick={fetchNow}>{busy === "fetch" ? "Fetching…" : "Refresh"}</button>
         <span className="small muted keys" title="Keyboard">Keys: J/K move · ←/→ image · P pick · S skip · O open</span>
       </div>

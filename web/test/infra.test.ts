@@ -116,6 +116,24 @@ describe("meta client", () => {
     await expect(meta.get("1")).resolves.toEqual({});
   });
 
+  it("throttles shared Meta usage writes to at most once per 60s below 75%", async () => {
+    let now = 1_000_000;
+    let pct = 12;
+    const saved: { usage: number; at: number }[] = [];
+    const http = (async () => new Response("{}", { headers: { "x-app-usage": `{"call_count":${pct}}` } })) as unknown as typeof fetch;
+    const meta = new MetaGraph("t", "1", "v21.0", http, () => now, {
+      load: async () => null,
+      save: async (v) => { saved.push(v); },
+    });
+    await meta.get("1");
+    pct = 18;
+    now += 10_000;
+    await meta.get("1"); // within 60s and <75%: throttled
+    now += 60_000;
+    await meta.get("1"); // >=60s later with changed usage: saved
+    expect(saved).toEqual([{ usage: 12, at: 1_000_000 }, { usage: 18, at: 1_070_000 }]);
+  });
+
   it("counts a hashtag as used when its posts are read, and tells when the slot frees up", async () => {
     const db = await openNodeSql(":memory:");
     const cache = new SqliteHashtagCache(db);

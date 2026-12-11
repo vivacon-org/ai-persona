@@ -58,8 +58,8 @@ export class PublishingService {
     return d;
   }
 
-  /** Called every minute by the scheduler. */
-  async publishDue(log: Log = quietLog): Promise<number> {
+  /** Unsticks stale "publishing" posts and returns IDs of scheduled posts due now. */
+  async dueIds(log: Log = quietLog): Promise<string[]> {
     const now = this.clock.now();
     const all = await this.publications.list();
     // A post left in "publishing" (process stopped half way) would be stuck forever: give it back to the user.
@@ -71,19 +71,30 @@ export class PublishingService {
           .map((platform) => ({ platform, ok: false, error: "Stopped while publishing. Check Instagram/Facebook before you retry." }))),
       });
     }
-    const due = all.filter((p) => p.status === "scheduled" && p.scheduledAt !== null && p.scheduledAt <= now);
-    for (const p of due) {
-      log.info(`Publishing scheduled post ${p.id}`, { publication: p.id });
-      await this.publish(p).catch(async (e) => {
-        // Not possible at all (no public link, checks failed): mark failed so it shows up instead of retrying every minute.
-        log.error(`Publish failed: ${(e as Error).message}`, { publication: p.id });
-        await this.publications.save({
-          ...p, status: "failed", updatedAt: this.clock.now(),
-          results: mergeResults(p.results, p.platforms.map((platform) => ({ platform, ok: false, error: (e as Error).message }))),
-        });
+    return all.filter((p) => p.status === "scheduled" && p.scheduledAt !== null && p.scheduledAt <= now).map((p) => p.id);
+  }
+
+  /** Publishes one scheduled post by ID (idempotent: skips if no longer scheduled). */
+  async publishOne(publicationId: string, log: Log = quietLog): Promise<boolean> {
+    const p = await this.publications.find(publicationId);
+    if (!p || p.status !== "scheduled") return false;
+    log.info(`Publishing scheduled post ${p.id}`, { publication: p.id });
+    await this.publish(p).catch(async (e) => {
+      // Not possible at all (no public link, checks failed): mark failed so it shows up instead of retrying every minute.
+      log.error(`Publish failed: ${(e as Error).message}`, { publication: p.id });
+      await this.publications.save({
+        ...p, status: "failed", updatedAt: this.clock.now(),
+        results: mergeResults(p.results, p.platforms.map((platform) => ({ platform, ok: false, error: (e as Error).message }))),
       });
-    }
-    return due.length;
+    });
+    return true;
+  }
+
+  /** Called every minute by the scheduler. */
+  async publishDue(log: Log = quietLog): Promise<number> {
+    const ids = await this.dueIds(log);
+    for (const id of ids) await this.publishOne(id, log);
+    return ids.length;
   }
 
   /** Publishes to the chosen platforms. On a retry, platforms that already worked are skipped (no double posts). */
@@ -114,9 +125,10 @@ export class PublishingService {
   }
 
   private async publicUrls(p: Publication): Promise<string[]> {
+    const byId = await this.results.findMany(p.resultIds);
     const urls: string[] = [];
     for (const rid of p.resultIds) {
-      const r = await this.results.find(rid);
+      const r = byId.get(rid);
       const url = r ? this.files.publicUrl(r.file) : null;
       if (!url) {
         throw new DomainError(

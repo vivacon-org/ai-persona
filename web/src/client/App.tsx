@@ -47,24 +47,7 @@ export interface Counts {
   scheduled: number;
 }
 
-async function loadCounts(): Promise<Counts> {
-  const [cands, results, pubs] = await Promise.all([
-    api<CandidateView[]>("/api/candidates"), api<FlowResult[]>("/api/results"), api<Publication[]>("/api/publications"),
-  ]);
-  const st = stagesOf(cands, pubs);
-  const used = new Set(pubs.filter((p) => p.status !== "draft" && p.status !== "failed").flatMap((p) => p.resultIds));
-  const inDraft = new Set(pubs.filter((p) => p.status === "draft" || p.status === "failed").flatMap((p) => p.resultIds));
-  return {
-    // Same rule as the Studio filters (stage.ts), so the badge and the page always agree.
-    needPrompt: st.prompt,
-    needImages: st.images,
-    toReview: st.review,
-    ready: results.filter((r) => r.status === "good" && !used.has(r.id) && !inDraft.has(r.id)).length,
-    drafts: pubs.filter((p) => p.status === "draft").length,
-    failed: pubs.filter((p) => p.status === "failed").length,
-    scheduled: pubs.filter((p) => p.status === "scheduled").length,
-  };
-}
+const loadCounts = () => api<Counts>("/api/counts");
 
 const badgeOf = (t: Tab, c: Counts | null): number => {
   if (!c) return 0;
@@ -116,8 +99,9 @@ function Shell() {
   }, []);
   useEffect(refresh, [tab]);
   useEffect(() => {
-    const t = setInterval(refresh, 60_000);
-    return () => clearInterval(t);
+    const onVis = () => { if (!document.hidden) refresh(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
   const watermarkEnabled = __FEATURE_WATERMARK__ && status?.features?.watermarkRemoval !== false;

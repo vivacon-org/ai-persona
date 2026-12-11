@@ -40,7 +40,7 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
       setName(""); // only after it worked, so a typo can be fixed
       await load();
       refresh();
-      notify(`Watching ${k === "account" ? "@" : "#"}${tag}`);
+      notify(`Watching ${k === "account" ? "@" : "#"}${tag} — fetching posts in the background`);
     }, err);
   };
   const growthOf = (id: string) => growth.find((g) => g.sourceId === id);

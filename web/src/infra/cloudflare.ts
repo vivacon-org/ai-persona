@@ -6,6 +6,7 @@ import type { Sql } from "./sqlite";
 export interface D1Database {
   prepare(sql: string): { bind(...v: unknown[]): D1Statement } & D1Statement;
   exec(sql: string): Promise<unknown>;
+  batch(statements: D1Statement[]): Promise<unknown[]>;
 }
 interface D1Statement {
   all<T = Record<string, any>>(): Promise<{ results: T[] }>;
@@ -36,6 +37,10 @@ export class D1Sql implements Sql {
   }
   async exec(sql: string) {
     await this.db.prepare(sql).run();
+  }
+  async batch(statements: { sql: string; params?: unknown[] }[]) {
+    if (!statements.length) return;
+    await this.db.batch(statements.map((s) => this.stmt(s.sql, s.params ?? [])));
   }
 }
 

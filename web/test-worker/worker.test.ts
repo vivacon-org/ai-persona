@@ -189,4 +189,13 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     expect(outbound.every((u) => !u.includes("test-token") || u.startsWith("https://graph."))).toBe(true);
     expect((await logs()).some((l) => l.level === "warn" && l.msg.startsWith(id + ":"))).toBe(true);
   });
+
+  it("queue: handles insightPubId and publishId messages safely and acks them", async () => {
+    const r = await (await mf.getWorker()).queue("ai-persona-fetch", [
+      { id: "m-ins", timestamp: new Date(), attempts: 1, body: { insightPubId: "missing-pub" } },
+      { id: "m-pub", timestamp: new Date(), attempts: 1, body: { publishId: "missing-pub" } },
+    ]);
+    expect(r.outcome).toBe("ok");
+    expect(r.explicitAcks).toEqual(expect.arrayContaining(["m-ins", "m-pub"]));
+  });
 });

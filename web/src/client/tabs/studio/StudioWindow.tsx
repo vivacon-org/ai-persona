@@ -84,11 +84,12 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, waterm
     });
   };
   const discard = () => {
-    if (!confirm("Discard this post idea? It leaves Studio.")) return;
+    if (!confirm("Discard this post idea and return the Instagram post to Trends?")) return;
     run("discard", async () => {
       await api(`/api/candidates/${c.id}/discard`, { method: "POST" });
       onClose();
       await onChanged();
+      notify("Returned to Trends");
     }, err);
   };
   const upload = (files: FileList | File[]) =>
@@ -281,7 +282,7 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, waterm
                         <figcaption className="col" style={{ gap: 6 }}>
                           <div className="row"><ResultButtons r={r} busy={busy === r.id} onStatus={(s) => setStatus(r.id, s)} /></div>
                           {watermarkEnabled && (
-                            <button type="button" className="small" disabled={!!busy} onClick={() => sendToWatermark(r)}>
+                            <button type="button" disabled={!!busy} onClick={() => sendToWatermark(r)}>
                               {busy === "wm:" + r.id ? "Sending…" : "Clean watermark →"}
                             </button>
                           )}
@@ -299,7 +300,7 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, waterm
             <>
               <h2>③ Post</h2>
               {good.length === 0 ? (
-                <p className="muted">No good image yet. Mark Flow images as Good enough in step 2.</p>
+                <p className="muted">No approved image yet. Approve Flow images in step 2.</p>
               ) : (
                 <>
                   <div className="results">
