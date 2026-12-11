@@ -22,7 +22,7 @@ defaults:
     working-directory: web
 
 jobs:
-  check:
+  check-os:
     name: check (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -44,6 +44,17 @@ jobs:
         run: npm test
       - name: Worker tests (build + workerd with local D1, KV, queue)
         run: npm run test:worker
+
+  # Reports the exact "check" status name required by main branch protection.
+  check:
+    name: check
+    needs: check-os
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify OS checks passed
+        if: needs.check-os.result != 'success'
+        run: exit 1
 
   deploy:
     name: deploy
