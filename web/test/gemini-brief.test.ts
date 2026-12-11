@@ -40,6 +40,8 @@ describe("Gemini brief: photo or Reel", () => {
     const r = await new GeminiWriter(client, ["m"]).brief(frames, "Reference video duration: ~10s.", "", "video");
     expect(asked[0].imageCount).toBe(5);
     expect(asked[0].system).toContain("5 evenly spaced frames from start to finish");
+    expect(asked[0].system).toContain("second-by-second timeline");
+    expect(asked[0].system).toContain("00:00-00:03");
     expect(asked[0].system).toContain("fits the mood and context");
     expect(asked[0].system).toContain("sing along");
     expect(asked[0].system).toContain("Actively lean into a sexy, alluring");

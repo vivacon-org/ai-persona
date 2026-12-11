@@ -206,8 +206,8 @@ function videoSystemPrompt(frameCount: number): string {
     ? `You get a reference Reel (a short video) shown as ${frameCount} evenly spaced frames from start to finish. Extract only the reusable idea, so a new and original short video (about 10 seconds, vertical 9:16, one continuous shot) of the persona can be made.`
     : "You get a reference Reel (a short video); the attached picture is only its cover frame. Extract only the reusable idea, so a new and original short video (about 10 seconds, vertical 9:16, one continuous shot) of the persona can be made.";
   const videoRules = `
-  - action: what she does from the start to the end of the clip, one simple continuous action that fits in 10 seconds
-    (for example "walks toward the camera, stops, tucks her hair behind her ear and smiles"). No cuts or scene changes.
+  - action: a second-by-second timeline covering the full ~10-second clip from start to end in timestamped beats
+    (for example "00:00-00:03: walks toward the camera along the terrace; 00:03-00:06: pauses, tucks her hair behind her ear and glances over her shoulder; 00:06-00:10: turns back and smiles softly at the camera"). Keep it one smooth, continuous shot with no cuts or scene changes.
   - camera_move: how the phone moves (handheld following her, slow turn, steady on a ledge). Never "drone", "dolly",
     "crane", "cinematic" or "slow motion".
   - sound: music and/or natural ambient sound that fits the mood and context of the scene; she can also sing along or speak if it fits the moment.`;
