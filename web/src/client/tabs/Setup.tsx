@@ -106,7 +106,7 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
               <tbody>
                 {slots.map((h) => (
                   <tr key={h.name}>
-                    <td>#{h.name}{sources.some((s) => s.kind === "hashtag" && s.name === h.name) ? <span className="badge published"> watched</span> : <span className="muted"> (not watched)</span>}</td>
+                    <td>#{h.name}{sources.some((s) => s.kind === "hashtag" && s.name === h.name) ? <span className="badge published status-label"> watched</span> : <span className="muted status-label"> (not watched)</span>}</td>
                     <td className="muted">last read {ago(h.lastUsedAt)}</td>
                     <td className="right muted">slot free {new Date(h.freeAt).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}</td>
                   </tr>
@@ -121,7 +121,7 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
       <KeysPanel notify={notify} refresh={refresh} active={active} />
       <Panel id="limits" title="Connections and limits">
         {status ? <div className="limit-list">{limitItems(status).filter((x) => x.name !== "Hashtags").map((x) => <LimitRow key={x.name} item={x} detailed />)}</div>
-          : <p className="muted">Loading…</p>}
+          : <p className="muted status-label">Loading…</p>}
       </Panel>
       <LogsPanel notify={notify} active={active} />
       <AccountPanel />

@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import type { Container } from "../build";
-import { DomainError } from "../../domain/model";
+import { DomainError, PostStatus } from "../../domain/model";
 import { body } from "./http";
 
 /** Watched sources and the Trends list (fetch, load more, pick, skip). */
@@ -67,11 +67,11 @@ export function trendRoutes(app: Hono, c: Container, opts: { onFetch?: (ids: str
     return ctx.json(await c.trends.pick(ctx.req.param("id"), b.mediaIndex ?? 0));
   });
   app.post("/api/trends/:id/skip", async (ctx) => {
-    await c.trends.setStatus(ctx.req.param("id"), "skipped");
+    await c.trends.setStatus(ctx.req.param("id"), PostStatus.SKIPPED);
     return ctx.json({ ok: true });
   });
   app.post("/api/trends/:id/unskip", async (ctx) => {
-    await c.trends.setStatus(ctx.req.param("id"), "new");
+    await c.trends.setStatus(ctx.req.param("id"), PostStatus.NEW);
     return ctx.json({ ok: true });
   });
 }

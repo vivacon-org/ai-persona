@@ -1,4 +1,4 @@
-import type { Post, Snapshot, Source, SourceKind } from "../model";
+import { PostStatus, type Post, type Snapshot, type Source, type SourceKind } from "../model";
 import { quietLog, type Log } from "../ports";
 import type { Clock, FetchedPost, PostRepo, SourceRepo, SourceStatsRepo, TrendFeed } from "../ports";
 import { DAY, HOUR } from "./shared";
@@ -190,7 +190,7 @@ export class TrendFetcher {
         sourceId: existing?.sourceId ?? source,
         firstSeenAt: existing?.firstSeenAt ?? now,
         lastSeenAt: now,
-        status: existing?.status ?? "new",
+        status: existing?.status ?? PostStatus.NEW,
         // Keep known media when Meta leaves a URL out this time.
         media: f.media.length ? f.media : existing?.media ?? [],
       });

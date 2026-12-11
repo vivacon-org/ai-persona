@@ -1,12 +1,13 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { dirname, join } from "node:path";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type {
   AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaSlice, WatermarkRunner, WatermarkStatusView,
 } from "../src/watermark/types";
 import { classifyWatermarkMedia, cleanUploadFilename, validateMediaUrl, WatermarkService } from "../src/watermark/service";
 import { LocalWatermarkRunner } from "../src/watermark/runner-node";
+import * as acp from "../src/watermark/acp";
 import { matchesPythonScript, spawnBinSync } from "../src/watermark/acp";
 import { createWatermarkFeature } from "../src/watermark/local";
 import { makeApp } from "../src/server/app";
@@ -29,8 +30,10 @@ class FakeWatermarkRunner implements WatermarkRunner {
   items: WatermarkItemView[] = [];
   logsByItem = new Map<string, string[]>();
   startedOpts: { model: string; effort?: string | null; minutes: number | null } | null = null;
+  startedItemId: string | undefined;
   authActions: string[] = [];
   stopped = false;
+  stoppedItemId: string | undefined;
   bytes = new TextEncoder().encode("0123456789");
   seq = 0;
 
@@ -118,12 +121,14 @@ class FakeWatermarkRunner implements WatermarkRunner {
     this.items = ids.map((id) => map.get(id)).filter((x): x is WatermarkItemView => Boolean(x));
     return this.items;
   }
-  async start(opts: { model: string; effort?: string | null; minutes: number | null }) {
+  async start(opts: { model: string; effort?: string | null; minutes: number | null }, itemId?: string) {
     this.startedOpts = opts;
-    return { started: true as const, count: this.items.length || 1 };
+    this.startedItemId = itemId;
+    return { started: true as const, count: itemId === undefined ? this.items.length || 1 : 1 };
   }
-  async stop() {
-    this.stopped = true;
+  async stop(itemId?: string) {
+    if (itemId === undefined) this.stopped = true;
+    else this.stoppedItemId = itemId;
     return { stopping: true };
   }
   async readThumb(itemId: string): Promise<{ bytes: Uint8Array; mime: string } | null> {
@@ -213,6 +218,62 @@ describe("watermark domain rules", () => {
   });
 });
 
+it("stops and retries items individually while the rest of the batch continues", async ({ onTestFinished }) => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=", "base64");
+  const runner = new LocalWatermarkRunner(mkdtempSync(join(tmpdir(), "aip-wm-stop-")), "");
+  const first = await runner.uploadFile("first.png", png);
+  const second = await runner.uploadFile("second.png", png);
+  const third = await runner.uploadFile("third.png", png);
+  const run = vi.spyOn(acp, "runAntigravityRemoval");
+  onTestFinished(() => { run.mockRestore(); });
+  const complete = async ({ outputPath }: { outputPath: string }) => {
+    mkdirSync(dirname(outputPath), { recursive: true });
+    writeFileSync(outputPath, png);
+  };
+  run.mockImplementationOnce(({ signal }) => new Promise<void>((resolve) => {
+    signal?.addEventListener("abort", () => resolve(), { once: true });
+  }));
+  run.mockImplementationOnce(complete);
+
+  await runner.start({ model: "test-model", minutes: null });
+  expect(await runner.stop(second.id)).toEqual({ stopping: true });
+  expect((await runner.status()).items.map((item) => item.status)).toEqual(["running", "cancelled", "queued"]);
+  expect(await runner.stop(first.id)).toEqual({ stopping: true });
+  await vi.waitFor(async () => {
+    const status = await runner.status();
+    expect(status.running).toBe(false);
+    expect(status.items.map((item) => item.status)).toEqual(["cancelled", "cancelled", "completed"]);
+  });
+  expect(run).toHaveBeenCalledTimes(2);
+  expect(await runner.stop(third.id)).toEqual({ stopping: false });
+
+  let finishFirstRetry!: () => void;
+  const firstRetry = new Promise<void>((resolve) => { finishFirstRetry = resolve; });
+  run.mockImplementationOnce(async (opts) => {
+    await firstRetry;
+    await complete(opts);
+  });
+  run.mockImplementationOnce(complete);
+
+  const retry = { model: "retry-model", effort: "high", minutes: 1 };
+  try {
+    expect(await runner.start(retry, first.id)).toEqual({ started: true, count: 1 });
+    expect((await runner.status()).items.map((item) => item.status)).toEqual(["running", "cancelled", "completed"]);
+    expect(await runner.start(retry, second.id)).toEqual({ started: true, count: 1 });
+    expect((await runner.status()).items.map((item) => item.status)).toEqual(["running", "queued", "completed"]);
+    await expect(runner.start(retry, second.id)).rejects.toThrow("Only stopped items can be retried.");
+  } finally {
+    finishFirstRetry();
+  }
+  await vi.waitFor(async () => {
+    const status = await runner.status();
+    expect(status.running).toBe(false);
+    expect(status.items.map((item) => item.status)).toEqual(["completed", "completed", "completed"]);
+  });
+  expect(run).toHaveBeenCalledTimes(4);
+  expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ model: "retry-model", effort: "high" }));
+});
+
 describe("watermark API routes", () => {
   const root = mkdtempSync(join(tmpdir(), "aip-wm-"));
   const fake = new FakeWatermarkRunner();
@@ -286,6 +347,20 @@ describe("watermark API routes", () => {
     });
     expect(start.status).toBe(200);
     expect((await start.json()).count).toBe(2);
+
+    const stopItem = await app.request(`/api/watermark/items/${item2.id}/stop`, { method: "POST" });
+    expect(stopItem.status).toBe(200);
+    expect(fake.stoppedItemId).toBe(item2.id);
+    expect(fake.stopped).toBe(false);
+
+    const retry = await app.request(`/api/watermark/items/${item2.id}/retry`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model: "gemini-4-neon", minutes: null }),
+    });
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toEqual({ started: true, count: 1 });
+    expect(fake.startedItemId).toBe(item2.id);
 
     const partial = await app.request(`/api/watermark/media/${item1.id}/after`, { headers: { range: "bytes=2-5" } });
     expect(partial.status).toBe(206);

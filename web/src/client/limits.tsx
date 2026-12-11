@@ -61,7 +61,7 @@ export function LimitRow({ item, detailed }: { item: LimitItem; detailed?: boole
       <div className="row small">
         <i className={"dot " + dot} />
         <b>{item.name}</b>
-        <span className="muted">{item.state}</span>
+        <span className="muted status-label">{item.state}</span>
         <span className="grow" />
         {item.max !== undefined && <span>{item.used}{item.unit ?? ""} / {item.max}{item.unit ?? ""}</span>}
       </div>

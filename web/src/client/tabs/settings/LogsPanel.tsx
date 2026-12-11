@@ -9,7 +9,7 @@ interface LogRow {
   msg: string;
   data: Record<string, unknown> | null;
 }
-const BADGE = { error: "badge failed", warn: "badge fire", info: "badge light" } as const;
+const BADGE = { error: "failed", warn: "fire", info: "light" } as const;
 
 /** The app log of the last 7 days (same on the Mac and on Cloudflare). Problems only, unless "Everything". */
 export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active">) {
@@ -27,14 +27,14 @@ export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active"
       <button onClick={() => load()}>Refresh</button>
     </>}>
       <p className="muted small">The last 7 days. On the Mac the full log is also in ~/ai-persona/logs (14 days); on Cloudflare, in Workers Logs or with npm run cf:logs.</p>
-      {rows === null ? <p className="muted">Loading…</p> : rows.length === 0 ? <p className="muted">{all ? "Nothing logged yet." : "No problems in the last 7 days."}</p> : (
+      {rows === null ? <p className="muted status-label">Loading…</p> : rows.length === 0 ? <p className="muted">{all ? "Nothing logged yet." : "No problems in the last 7 days."}</p> : (
         <div className="log-list">
           <table className="small">
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i}>
                   <td className="muted nowrap">{new Date(r.at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
-                  <td><span className={BADGE[r.level]}>{r.level}</span></td>
+                  <td><span className={"badge status-label " + BADGE[r.level]}>{r.level}</span></td>
                   <td className="log-msg">{r.msg}</td>
                 </tr>
               ))}

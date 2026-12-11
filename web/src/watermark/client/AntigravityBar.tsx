@@ -70,7 +70,7 @@ export function AntigravityBar({
     <section className="panel wm-account" aria-label="Antigravity connection">
       <div className="row" style={{ gap: 10 }}>
         <h2 style={{ margin: 0 }}>Antigravity</h2>
-        <span className={"badge " + badgeClass}>{badgeText}</span>
+        <span className={"badge status-label " + badgeClass}>{badgeText}</span>
         {account?.available && (
           <span className="small muted">
             {account.models.length} model{account.models.length === 1 ? "" : "s"}

@@ -53,7 +53,7 @@ export function Published({ list, fileOf, latest, metrics, busy, onCollect, onDi
                 </div>
                 <div className="col">
                   {p.results.map((r) => (
-                    <span key={r.platform} className={"badge " + (r.ok ? "published" : "failed")}>
+                    <span key={r.platform} className={"badge status-label " + (r.ok ? "published" : "failed")}>
                       {r.permalink ? <a href={r.permalink} target="_blank" rel="noreferrer">{r.platform} ↗</a> : r.platform}
                     </span>
                   ))}

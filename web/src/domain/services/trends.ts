@@ -1,4 +1,4 @@
-import { DomainError, type Candidate, type RankedPost } from "../model";
+import { CandidateStatus, DomainError, PostStatus, type Candidate, type Post, type RankedPost } from "../model";
 import type { CandidateRepo, Clock, PostRepo, SourceRepo } from "../ports";
 import { rank } from "../scoring";
 import { DAY, newId } from "./shared";
@@ -34,7 +34,7 @@ export class TrendsService {
     // Accounts you chose come first: their score counts accountPriority times. The badge still shows the real boost.
     const weight = (p: RankedPost) => p.boost * (kindOf.get(p.sourceId) === "account" ? this.opts.accountPriority : 1);
     let ranked = rank(posts, snaps, now)
-      .filter((p) => p.status === "new" && watched.has(p.sourceId))
+      .filter((p) => p.status === PostStatus.NEW && watched.has(p.sourceId))
       .sort((a, b) => weight(b) - weight(a) || b.perHour - a.perHour || b.postedAt - a.postedAt || a.id.localeCompare(b.id));
     if (q.sourceId === "kind:account" || q.sourceId === "kind:hashtag") {
       const kind = q.sourceId.slice(5);
@@ -50,21 +50,21 @@ export class TrendsService {
   async pick(postId: string, mediaIndex = 0): Promise<Candidate> {
     const post = await this.posts.find(postId);
     if (!post) throw new DomainError("Post not found", "not_found");
-    if (post.status === "picked") throw new DomainError("Already picked", "conflict");
+    if (post.status === PostStatus.PICKED) throw new DomainError("Already picked", "conflict");
     if (!post.media.length) throw new DomainError("This post has no image link. Fetch trends again and retry.");
     const candidate: Candidate = {
       id: newId(), postId, mediaIndex: Math.min(Math.max(0, mediaIndex), post.media.length - 1), media: post.media,
-      ideas: post.media.map(() => null), status: "waiting", error: null, createdAt: this.clock.now(),
+      ideas: post.media.map(() => null), status: CandidateStatus.WAITING, error: null, createdAt: this.clock.now(),
     };
     await this.candidates.save(candidate);
-    await this.posts.save({ ...post, status: "picked" });
+    await this.posts.save({ ...post, status: PostStatus.PICKED });
     return candidate;
   }
 
-  async setStatus(postId: string, status: "new" | "skipped") {
+  async setStatus(postId: string, status: Exclude<Post["status"], `${PostStatus.PICKED}`>) {
     const post = await this.posts.find(postId);
     if (!post) throw new DomainError("Post not found", "not_found");
-    if (post.status === "picked") throw new DomainError("Picked posts are managed in Candidates", "conflict");
+    if (post.status === PostStatus.PICKED) throw new DomainError("Picked posts are managed in Candidates", "conflict");
     await this.posts.save({ ...post, status });
   }
 }

@@ -1,4 +1,4 @@
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { body } from "../server/routes/http";
 import type { WatermarkService } from "./service";
 
@@ -75,16 +75,19 @@ export function watermarkRoutes(app: Hono, watermark: WatermarkService) {
     });
   });
 
-  app.post("/api/watermark/start", async (ctx) => {
+  const start = async (ctx: Context, itemId?: string) => {
     const b = await body<{ model?: string; effort?: string | null; minutes?: number | null }>(ctx);
     return ctx.json(await watermark.start({
       model: String(b.model ?? ""),
       effort: b.effort ?? null,
       minutes: b.minutes === undefined ? 15 : b.minutes,
-    }));
-  });
+    }, itemId));
+  };
+  app.post("/api/watermark/start", (ctx) => start(ctx));
+  app.post("/api/watermark/items/:itemId/retry", (ctx) => start(ctx, ctx.req.param("itemId")));
 
   app.post("/api/watermark/stop", async (ctx) => ctx.json(await watermark.stop()));
+  app.post("/api/watermark/items/:itemId/stop", async (ctx) => ctx.json(await watermark.stop(ctx.req.param("itemId"))));
 
   app.get("/api/watermark/media/:itemId/:which", async (ctx) => {
     const which = ctx.req.param("which");

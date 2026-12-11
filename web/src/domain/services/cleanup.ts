@@ -1,3 +1,4 @@
+import { CandidateStatus, ResultStatus, PublicationStatus } from "../model";
 import type { CandidateRepo, Clock, Log, MediaStore, PublicationRepo, ResultRepo } from "../ports";
 import { quietLog } from "../ports";
 import { DAY } from "./shared";
@@ -18,9 +19,9 @@ export class CleanupService {
   async discardedImages(log: Log = quietLog): Promise<number> {
     const before = this.clock.now() - CleanupService.KEEP_DAYS * DAY;
     const [all, ideas, pubs] = await Promise.all([this.results.list(), this.candidates.list(), this.publications.list()]);
-    const goneIdeas = new Set(ideas.filter((c) => c.status === "discarded").map((c) => c.id));
+    const goneIdeas = new Set(ideas.filter((c) => c.status === CandidateStatus.DISCARDED).map((c) => c.id));
     const used = new Set(pubs.flatMap((p) => p.resultIds));
-    const goneResults = all.filter((r) => (r.status === "discarded" || goneIdeas.has(r.candidateId)) && !used.has(r.id) && (r.statusAt ?? r.createdAt) <= before);
+    const goneResults = all.filter((r) => (r.status === ResultStatus.DISCARDED || goneIdeas.has(r.candidateId)) && !used.has(r.id) && (r.statusAt ?? r.createdAt) <= before);
     if (goneResults.length) {
       await Promise.allSettled(goneResults.map((r) => this.files.remove(r.file)));
       await this.results.removeMany(goneResults.map((r) => r.id));
@@ -37,7 +38,7 @@ export class CleanupService {
   async staleImages(maxAgeDays: number, log: Log = quietLog): Promise<number> {
     const before = this.clock.now() - maxAgeDays * DAY;
     const [all, pubs] = await Promise.all([this.results.list(), this.publications.list()]);
-    const waiting = new Set(pubs.filter((p) => p.status !== "published").flatMap((p) => p.resultIds));
+    const waiting = new Set(pubs.filter((p) => p.status !== PublicationStatus.PUBLISHED).flatMap((p) => p.resultIds));
     const stale = all.filter((r) => r.createdAt <= before && !waiting.has(r.id));
     if (stale.length) {
       await Promise.allSettled(stale.map((r) => this.files.remove(r.file)));

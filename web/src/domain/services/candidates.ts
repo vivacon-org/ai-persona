@@ -1,4 +1,4 @@
-import { DomainError, MAX_UPLOAD_BYTES, QuotaExhausted, imageUrlOf, promptKindOf, type Candidate, type FlowResult, type Post } from "../model";
+import { CandidateStatus, DomainError, MAX_UPLOAD_BYTES, QuotaExhausted, ResultStatus, imageUrlOf, promptKindOf, type Candidate, type FlowResult, type Post } from "../model";
 import type { AiWriter, CandidateRepo, Clock, MediaStore, PersonaInfo, PostRepo, PublicationRepo, ResultRepo } from "../ports";
 import { flowPrompt } from "../prompt";
 import { cleanDraft } from "./post-rules";
@@ -24,7 +24,7 @@ export class CandidatesService {
   ) {}
 
   async list() {
-    const all = (await this.candidates.list()).filter((c) => c.status !== "discarded");
+    const all = (await this.candidates.list()).filter((c) => c.status !== CandidateStatus.DISCARDED);
     if (!all.length) return [];
     const [results, postsById] = await Promise.all([
       this.results.list(),
@@ -33,7 +33,7 @@ export class CandidatesService {
     return all.map((c) => ({
       ...c,
       post: postsById.get(c.postId) ?? null,
-      results: results.filter((r) => r.candidateId === c.id && r.status !== "discarded"),
+      results: results.filter((r) => r.candidateId === c.id && r.status !== ResultStatus.DISCARDED),
     }));
   }
 
@@ -78,7 +78,7 @@ export class CandidatesService {
       ].filter(Boolean).join("\n"), await this.persona.profile(), kind);
       const ideas = [...c.ideas];
       ideas[index] = { brief, kind, prompt: flowPrompt(brief, await this.persona.characterName(), kind), draft: cleanDraft(draft), at: this.clock.now() };
-      const updated: Candidate = { ...c, ideas, status: c.status === "done" ? "done" : "prompted", error: null };
+      const updated: Candidate = { ...c, ideas, status: c.status === CandidateStatus.DONE ? CandidateStatus.DONE : CandidateStatus.PROMPTED, error: null };
       await this.candidates.save(updated);
       return updated;
     } catch (e) {
@@ -94,7 +94,7 @@ export class CandidatesService {
   private async recentLooks(exceptId: string): Promise<string[]> {
     const since = this.clock.now() - 14 * DAY;
     return (await this.candidates.list())
-      .filter((x) => x.id !== exceptId && x.status !== "discarded")
+      .filter((x) => x.id !== exceptId && x.status !== CandidateStatus.DISCARDED)
       .flatMap((x) => x.ideas.filter((i): i is NonNullable<typeof i> => !!i && i.at >= since))
       .sort((a, b) => b.at - a.at)
       .slice(0, 6)
@@ -159,7 +159,7 @@ export class CandidatesService {
     const id = newId();
     const file = await this.files.put(`results/${id}.${ext === "jpeg" ? "jpg" : ext}`, bytes);
     const r: FlowResult = {
-      id, candidateId: c.id, mediaIndex: c.mediaIndex, file, status: "pending", createdAt: this.clock.now(),
+      id, candidateId: c.id, mediaIndex: c.mediaIndex, file, status: ResultStatus.PENDING, createdAt: this.clock.now(),
       width: size.width ?? null, height: size.height ?? null, bytes: bytes.length,
     };
     await this.results.save(r);
@@ -168,11 +168,11 @@ export class CandidatesService {
 
   async listResults() {
     const all = await this.results.list();
-    return all.filter((r) => r.status !== "discarded");
+    return all.filter((r) => r.status !== ResultStatus.DISCARDED);
   }
 
   /** "Approve" sends the image to Publish; discard hides it. */
-  async setResult(id: string, status: "good" | "discarded" | "pending") {
+  async setResult(id: string, status: FlowResult["status"]) {
     const r = await this.results.find(id);
     if (!r) throw new DomainError("Image not found", "not_found");
     if (status !== "good" && this.publications) {
@@ -182,9 +182,9 @@ export class CandidatesService {
       }
     }
     await this.results.save({ ...r, status, statusAt: this.clock.now() });
-    if (status === "good") {
+    if (status === ResultStatus.GOOD) {
       const c = await this.candidates.find(r.candidateId);
-      if (c && c.status !== "done") await this.candidates.save({ ...c, status: "done" });
+      if (c && c.status !== CandidateStatus.DONE) await this.candidates.save({ ...c, status: CandidateStatus.DONE });
     }
   }
 

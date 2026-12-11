@@ -1,3 +1,4 @@
+import { PublicationStatus } from "../../domain/model";
 import { useEffect, useState } from "react";
 import { ago, api, compact, type MetricsRow, type Publication, type RankedPost } from "../api";
 import { IgImage } from "../components";
@@ -34,8 +35,8 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
   ] : [];
   const open = todo.filter(([n]) => n > 0);
   const week = Date.now() - 7 * 86_400_000;
-  const postedThisWeek = pubs.filter((p) => p.status === "published" && (p.publishedAt ?? 0) >= week).length;
-  const next = pubs.filter((p) => p.status === "scheduled" && p.scheduledAt).sort((a, b) => a.scheduledAt! - b.scheduledAt! || a.id.localeCompare(b.id))[0];
+  const postedThisWeek = pubs.filter((p) => p.status === PublicationStatus.PUBLISHED && (p.publishedAt ?? 0) >= week).length;
+  const next = pubs.filter((p) => p.status === PublicationStatus.SCHEDULED && p.scheduledAt).sort((a, b) => a.scheduledAt! - b.scheduledAt! || a.id.localeCompare(b.id))[0];
   const latest = new Map<string, MetricsRow>();
   for (const m of metrics) if (!m.error) latest.set(m.publicationId, m);
   const reach = [...latest.values()].reduce((s, m) => s + (m.reach ?? 0), 0);
@@ -49,7 +50,7 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
       <div className="today">
         <div className="panel">
           <h2>Next steps</h2>
-          {!counts ? <p className="muted">Loading…</p> : open.length === 0 ? (
+          {!counts ? <p className="muted status-label">Loading…</p> : open.length === 0 ? (
             <p className="muted">Nothing waiting. Pick a trend to start a new post. <button className="link" onClick={() => go("trends")}>Open Trends</button></p>
           ) : (
             <ul className="todo">
@@ -75,12 +76,12 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
               </>
             ) : (
               <>
-                <p className="ok-line">✓ All fine</p>
+                <p className="ok-line status-label">✓ All fine</p>
                 <p className="small muted">{items.filter((x) => x.max).map((x) => `${x.short} ${x.used}${x.unit ?? ""}/${x.max}${x.unit ?? ""}`).join(" · ")}</p>
                 <button className="link small" onClick={() => go("setup")}>Details in Settings →</button>
               </>
             );
-          })() : <p className="muted">Loading…</p>}
+          })() : <p className="muted status-label">Loading…</p>}
         </div>
         <div className="panel">
           <h2>Her posts</h2>
@@ -92,7 +93,7 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
         </div>
       </div>
       <h2>🔥 Hot trends (≥ {HOT}× usual, last 2 days)</h2>
-      {!hot ? <p className="muted">Loading…</p> : hot.length === 0 ? (
+      {!hot ? <p className="muted status-label">Loading…</p> : hot.length === 0 ? (
         <p className="muted small">None right now. <button className="link" onClick={() => go("trends")}>See all trends</button></p>
       ) : (
         <div className="hot-row">

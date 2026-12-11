@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type AuthStatus, type CandidateView, type FlowResult, type Publication, type Status } from "./api";
+import { api, type AuthStatus, type Status } from "./api";
 import { Login } from "./Login";
 import { TodayTab } from "./tabs/Today";
 import { TrendsTab } from "./tabs/Trends";
@@ -8,7 +8,6 @@ import { WatermarkTab } from "@watermark-tab";
 import { PublishTab } from "./tabs/Publish";
 import { SetupTab } from "./tabs/Setup";
 import { Icon } from "./icons";
-import { stagesOf } from "./stage";
 
 const ALL_TABS = [
   ["today", "Today"],
@@ -133,9 +132,9 @@ function Shell() {
         })}
         <div className="nav-spacer" />
         <button type="button" className="nav-foot" aria-label="Connections: open Settings" title="Open Settings" onClick={() => go("setup")}>
-          <span><i className={"dot " + (status ? (status.meta && !status.metaPausedUntil ? "on" : "off") : "")} />Meta{status?.metaPausedUntil ? " paused" : ""}</span>
+          <span><i className={"dot " + (status ? (status.meta && !status.metaPausedUntil ? "on" : "off") : "")} />Meta{status?.metaPausedUntil ? " PAUSED" : ""}</span>
           <span><i className={"dot " + (status ? (status.gemini ? "on" : "off") : "")} />Gemini</span>
-          <span><i className={"dot " + (status?.autoPublish ? "on" : "")} />Auto-publish {status?.autoPublish ? "on" : "off"}</span>
+          <span><i className={"dot " + (status?.autoPublish ? "on" : "")} />Auto-publish {status?.autoPublish ? "ON" : "OFF"}</span>
         </button>
         <button className={"settings" + (tab === "setup" ? " active" : "")} aria-current={tab === "setup" ? "page" : undefined} onClick={() => go("setup")}>
           <Icon name="setup" />
