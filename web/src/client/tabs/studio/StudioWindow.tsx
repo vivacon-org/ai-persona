@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import {
-  api, prepareUpload, typing as isTyping, type CandidateView, type FlowResult, type MetricsRow, type Publication,
+  api, mediaUrl, prepareUpload, typing as isTyping, type CandidateView, type FlowResult, type MetricsRow, type Publication,
 } from "../../api";
 import { IgImage, Modal, ResultMedia, Working, copy, useBusy } from "../../components";
 import { Compare, DropZone, ResultButtons, shapeOk } from "../../flow";
 import { type Stage } from "../../stage";
-import type { Notify } from "../../App";
+import type { Notify, Tab } from "../../App";
 import { FLOW_URL } from "../Candidates";
 import { Steps } from "./Steps";
 import type { Step } from "./Steps";
@@ -14,8 +14,8 @@ import { PostModal } from "../posts/PostModal";
 import { bestHoursOf } from "../../insights";
 
 /** One post idea in a large window: reference on the left, the chosen step on the right. */
-export function StudioWindow({ c, stage, inPost, notify, autoPublish, position, onPrev, onNext, onClose, onChanged }: {
-  c: CandidateView; stage: Stage; inPost: Set<string>; notify: Notify; autoPublish: boolean; position: string;
+export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, position, onPrev, onNext, onClose, onChanged }: {
+  c: CandidateView; stage: Stage; inPost: Set<string>; notify: Notify; go: (t: Tab) => void; autoPublish: boolean; position: string;
   onPrev: (() => void) | null; onNext: (() => void) | null; onClose: () => void; onChanged: () => Promise<void>;
 }) {
   const [step, setStep] = useState<Step>(stepOf(stage));
@@ -87,6 +87,56 @@ export function StudioWindow({ c, stage, inPost, notify, autoPublish, position, 
       if (failed.length) throw new Error(`${failed.length} of ${sent.length} file(s) failed: ${(failed[0].reason as Error).message}`);
       notify("Added (images saved as JPEG)");
     }, err);
+
+  // Ctrl+V paste images directly in Step 2 (e.g. Copy image from Google Flow).
+  useEffect(() => {
+    if (step !== 2) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      if (document.querySelectorAll(".modal").length > 1 || busy) return;
+      const files = Array.from(e.clipboardData?.items ?? [])
+        .filter((it) => it.kind === "file" && it.type.startsWith("image/"))
+        .map((it) => it.getAsFile())
+        .filter((f): f is File => Boolean(f));
+      if (!files.length) return;
+      e.preventDefault();
+      upload(files);
+    };
+    addEventListener("paste", onPaste);
+    return () => removeEventListener("paste", onPaste);
+  }, [step, busy, c.id]);
+
+  const copyAndOpenFlow = async () => {
+    try {
+      await copy(prompt);
+      notify("Prompt copied — paste it in Google Flow, then drop or Ctrl+V the results here");
+    } catch {
+      notify("Opened Google Flow — copy the prompt manually if needed");
+    }
+    window.open(FLOW_URL, "_blank", "noopener,noreferrer");
+    setStep(2);
+  };
+
+  const sendToWatermark = (r: FlowResult) =>
+    run("wm:" + r.id, async () => {
+      const res = await fetch(mediaUrl(r.file));
+      if (!res.ok) throw new Error("Could not read Flow image");
+      const bytes = await res.arrayBuffer();
+      const name = r.file.split("/").pop() || "flow-result.jpg";
+      const up = await fetch("/api/watermark/upload", {
+        method: "POST",
+        headers: { "X-File-Name": encodeURIComponent(name), "Content-Type": "application/octet-stream" },
+        body: bytes,
+      });
+      if (!up.ok) {
+        const body = (await up.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error ?? "Could not send image to Watermark");
+      }
+      onClose();
+      go("watermark");
+      notify("Loaded into Watermark — choose a model and click Remove watermark");
+    }, err);
   const setStatus = (rid: string, s: string) =>
     run(rid, async () => {
       await api(`/api/results/${rid}/${s}`, { method: "POST" });
@@ -157,8 +207,8 @@ export function StudioWindow({ c, stage, inPost, notify, autoPublish, position, 
                   <textarea rows={12} value={prompt} aria-label={isVideo ? "Flow video prompt" : "Flow prompt"} onChange={(e) => setPrompt(e.target.value)}
                     onBlur={() => prompt !== idea.prompt && patch({ prompt })} />
                   <div className="row">
-                    <button className="primary" onClick={() => copy(prompt).then(() => notify(isVideo ? "Video prompt copied" : "Prompt copied"))}>Copy prompt</button>
-                    <a className="button" href={FLOW_URL} target="_blank" rel="noreferrer">Open Google Flow</a>
+                    <button className="primary" onClick={() => void copyAndOpenFlow()}>Copy &amp; Open Flow ↗</button>
+                    <button onClick={() => copy(prompt).then(() => notify(isVideo ? "Video prompt copied" : "Prompt copied"))}>Copy prompt</button>
                     <div className="grow" />
                     <button onClick={() => setStep(2)}>Next: Flow images →</button>
                   </div>
@@ -184,8 +234,15 @@ export function StudioWindow({ c, stage, inPost, notify, autoPublish, position, 
 
           {step === 2 && (
             <>
-              <h2>② Flow images</h2>
-              {!idea && <p className="small muted">Tip: write the prompt first (step 1). You can still drop images.</p>}
+              <div className="row">
+                <h2 style={{ margin: 0 }}>② Flow images</h2>
+                <span className="grow" />
+                {idea && (
+                  <button type="button" onClick={() => copy(prompt).then(() => notify("Prompt copied"))}>Copy prompt</button>
+                )}
+                <a className="button" href={FLOW_URL} target="_blank" rel="noreferrer">Open Google Flow ↗</a>
+              </div>
+              {!idea && <p className="small muted">Tip: write the prompt first (step 1). You can still drop or paste images.</p>}
               <DropZone busy={busy === "upload"} onFiles={upload} />
               {c.results.length > 0 ? (
                 <>
@@ -199,7 +256,12 @@ export function StudioWindow({ c, stage, inPost, notify, autoPublish, position, 
                         {r.mediaIndex !== null && n > 1 && <span className="from">from image {r.mediaIndex + 1}</span>}
                         {!shapeOk(r) && <span className="shape" title="Instagram needs 4:5 to 1.91:1">{r.width}×{r.height}</span>}
                         {inPost.has(r.id) && <span className="from in-post">in a post</span>}
-                        <figcaption className="row"><ResultButtons r={r} busy={busy === r.id} onStatus={(s) => setStatus(r.id, s)} /></figcaption>
+                        <figcaption className="col" style={{ gap: 6 }}>
+                          <div className="row"><ResultButtons r={r} busy={busy === r.id} onStatus={(s) => setStatus(r.id, s)} /></div>
+                          <button type="button" className="small" disabled={!!busy} onClick={() => sendToWatermark(r)}>
+                            {busy === "wm:" + r.id ? "Sending…" : "Clean watermark →"}
+                          </button>
+                        </figcaption>
                       </figure>
                     ))}
                   </div>

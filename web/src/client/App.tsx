@@ -4,6 +4,7 @@ import { Login } from "./Login";
 import { TodayTab } from "./tabs/Today";
 import { TrendsTab } from "./tabs/Trends";
 import { CandidatesTab } from "./tabs/Candidates";
+import { WatermarkTab } from "./tabs/Watermark";
 import { PublishTab } from "./tabs/Publish";
 import { SetupTab } from "./tabs/Setup";
 import { Icon } from "./icons";
@@ -13,6 +14,7 @@ const TABS = [
   ["today", "Today"],
   ["trends", "Trends"],
   ["candidates", "Studio"],
+  ["watermark", "Watermark"],
   ["publish", "Posts"],
   ["setup", "Settings"],
 ] as const;
@@ -151,6 +153,7 @@ function Shell() {
         <div hidden={tab !== "today"}><TodayTab {...props("today")} /></div>
         <div hidden={tab !== "trends"}><TrendsTab {...props("trends")} /></div>
         <div hidden={tab !== "candidates"}><CandidatesTab {...props("candidates")} /></div>
+        <div hidden={tab !== "watermark"}><WatermarkTab {...props("watermark")} /></div>
         <div hidden={tab !== "publish"}><PublishTab {...props("publish")} /></div>
         <div hidden={tab !== "setup"}><SetupTab {...props("setup")} /></div>
       </main>

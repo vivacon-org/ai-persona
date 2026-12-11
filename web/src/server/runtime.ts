@@ -1,4 +1,4 @@
-import type { MediaStore } from "../domain/ports";
+import type { MediaStore, WatermarkRunner } from "../domain/ports";
 import type { LogSink } from "../infra/log";
 import type { Sql } from "../infra/sqlite";
 
@@ -19,4 +19,6 @@ export interface Runtime {
   logSinks: LogSink[];
   /** PBKDF2 rounds for password hashes (lighter on Cloudflare's free plan: 10 ms CPU per request). */
   passwordRounds: number;
+  /** Local Antigravity watermark removal runner (Node on local server; stub on Cloudflare). */
+  watermark: WatermarkRunner;
 }

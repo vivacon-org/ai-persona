@@ -7,6 +7,7 @@ import { ConsoleSink } from "../infra/log";
 import { FileSink } from "../infra/log-node";
 import { openNodeSql } from "../infra/node-db";
 import { PASSWORD_ROUNDS } from "../infra/secrets";
+import { LocalWatermarkRunner } from "../infra/watermark-node";
 import { buildContainer, type Container } from "./build";
 import type { Runtime } from "./runtime";
 
@@ -22,6 +23,7 @@ export async function macRuntime(config: Config, dbPath?: string): Promise<Runti
     logSinks: [new ConsoleSink(false), new FileSink(join(config.root, "logs"))],
     passwordRounds: PASSWORD_ROUNDS.mac,
     mediaMaxAgeDays: null, // the disk is big: keep images
+    watermark: new LocalWatermarkRunner(config.dataDir, config.antigravity.apiKey),
   };
 }
 

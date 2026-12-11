@@ -1,0 +1,15 @@
+# Python packages required/recommended for the Watermark removal feature.
+# Install with: npm run watermark:setup
+# Or manually:  python -m pip install --user -r requirements-watermark.txt
+
+# Required: download videos/images from YouTube, Facebook, Instagram, TikTok, etc.
+yt-dlp>=2026.1.1
+
+# Required: fast pixel/frame array math (reverse-alpha unblending, blending) for Antigravity repair.py
+numpy>=1.26
+
+# Recommended: image I/O, compositing, and alpha masking for uploaded images
+pillow>=10.0
+
+# Recommended: cv2.inpaint (Telea/NS), mask feathering, and video/image repair helpers
+opencv-python-headless>=4.9

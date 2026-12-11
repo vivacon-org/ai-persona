@@ -74,7 +74,7 @@ describe("api", () => {
   it("API keys: read-only, from the environment, hints only", async () => {
     const list = await (await app.request("/api/keys")).json();
     expect(list.map((k: { name: string; set: boolean }) => [k.name, k.set])).toEqual([
-      ["META_ACCESS_TOKEN", false], ["META_IG_USER_ID", false], ["META_PAGE_ID", false], ["GEMINI_API_KEY", false],
+      ["META_ACCESS_TOKEN", false], ["META_IG_USER_ID", false], ["META_PAGE_ID", false], ["GEMINI_API_KEY", false], ["ANTIGRAVITY_API_KEY", false],
     ]);
     expect((await app.request("/api/keys/GEMINI_API_KEY", { method: "PUT", body: JSON.stringify({ value: "x" }), headers: { "Content-Type": "application/json" } })).status).toBe(404);
   });

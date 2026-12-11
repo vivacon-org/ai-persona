@@ -2,8 +2,14 @@ import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "../domain/model";
 import type {
   Candidate, FlowResult, Platform, Post, Publication, PublishMode, RankedPost, Source,
 } from "../domain/model";
+import type {
+  AntigravityAccountStatus, AntigravityAuthMode, AntigravityModel, WatermarkItemStatus, WatermarkItemView, WatermarkMediaInfo, WatermarkStatusView,
+} from "../domain/ports";
 
-export type { Candidate, FlowResult, Platform, Post, Publication, PublishMode, RankedPost, Source };
+export type {
+  AntigravityAccountStatus, AntigravityAuthMode, AntigravityModel, Candidate, FlowResult, Platform, Post, Publication, PublishMode, RankedPost, Source,
+  WatermarkItemStatus, WatermarkItemView, WatermarkMediaInfo, WatermarkStatusView,
+};
 export type CandidateView = Candidate & { post: Post | null; results: FlowResult[] };
 
 export interface Status {
@@ -29,7 +35,7 @@ export interface KeyInfo {
   name: string;
   label: string;
   secret: boolean;
-  group: "meta" | "gemini";
+  group: "meta" | "gemini" | "antigravity";
   set: boolean;
   hint: string;
 }

@@ -21,6 +21,7 @@ export interface Config {
   localJobs: boolean;
   meta: { token: string; igUserId: string; pageId: string; version: string };
   gemini: { apiKey: string; textModels: string[]; limits: Record<string, { rpm: number; rpd: number }> };
+  antigravity: { apiKey: string };
   trends: {
     accountPage: number;
     hashtagPage: number;
@@ -53,6 +54,7 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
     meta: { token: v("META_ACCESS_TOKEN"), igUserId: v("META_IG_USER_ID"), pageId: v("META_PAGE_ID"), version: v("META_GRAPH_VERSION") || "v21.0" },
     // Order tried. flash-lite first: measured about 2 s per call, flash took 11-20 s on the free tier.
     gemini: { apiKey: v("GEMINI_API_KEY"), textModels: [...DEFAULT_MODELS], limits: structuredClone(DEFAULT_LIMITS) },
+    antigravity: { apiKey: v("ANTIGRAVITY_API_KEY") },
     trends: { accountPage: 12, hashtagPage: 8, accountEveryHours: 1, hashtagEveryHours: 3, accountPriority: 2 },
     publicMediaBaseUrl: v("PUBLIC_MEDIA_BASE_URL") || null,
     buildCommit: v("BUILD_COMMIT") || null,

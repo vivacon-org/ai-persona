@@ -9,6 +9,7 @@ import { postRoutes } from "./routes/posts";
 import { settingsRoutes } from "./routes/settings";
 import { studioRoutes } from "./routes/studio";
 import { trendRoutes } from "./routes/trends";
+import { watermarkRoutes } from "./routes/watermark";
 
 export interface AppOptions {
   /** Starts a trend fetch in the background (Node: in process; Cloudflare: a queue). */
@@ -57,5 +58,7 @@ export function makeApp(c: Container, opts: AppOptions = {}) {
   trendRoutes(app, c, opts);
   studioRoutes(app, c);
   postRoutes(app, c);
+  watermarkRoutes(app, c);
+  app.all("/api/*", (ctx) => ctx.json({ error: "Not found" }, 404));
   return app;
 }

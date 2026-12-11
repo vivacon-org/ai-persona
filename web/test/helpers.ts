@@ -95,6 +95,7 @@ export const testConfig = (root: string): Config => ({
   root, dataDir: root + "/web-data", port: 0, localJobs: true, buildCommit: null,
   meta: { token: "", igUserId: "", pageId: "", version: "v21.0" },
   gemini: { apiKey: "", textModels: ["m"], limits: {} },
+  antigravity: { apiKey: "" },
   trends: { accountPage: 25, hashtagPage: 10, accountEveryHours: 0, hashtagEveryHours: 0, accountPriority: 2 },
   publicMediaBaseUrl: null,
   appSecret: "test-secret",

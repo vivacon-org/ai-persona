@@ -8,7 +8,11 @@ import { body } from "./http";
 /** Settings screen: status, API key hints and tests, persona, app settings, hashtag budget, follower growth. */
 export function settingsRoutes(app: Hono, c: Container) {
   app.get("/api/keys", (ctx) => ctx.json(keyList(c.config)));
-  app.post("/api/keys/test/:group", async (ctx) => ctx.json(await testKeys(c, ctx.req.param("group") === "gemini" ? "gemini" : "meta")));
+  app.post("/api/keys/test/:group", async (ctx) => {
+    const g = ctx.req.param("group");
+    const group = g === "gemini" ? "gemini" : g === "antigravity" ? "antigravity" : "meta";
+    return ctx.json(await testKeys(c, group));
+  });
 
   // Persona: her profile text, used in every Gemini call.
   app.get("/api/persona", async (ctx) => ctx.json({ text: await c.persona.profile(), name: await c.persona.characterName() }));

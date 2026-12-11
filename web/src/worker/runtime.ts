@@ -5,6 +5,7 @@ import {
 } from "../infra/cloudflare";
 import { ConsoleSink } from "../infra/log";
 import { PASSWORD_ROUNDS } from "../infra/secrets";
+import { UnavailableWatermarkRunner } from "../infra/watermark-unavailable";
 import type { Runtime } from "../server/runtime";
 
 /** The image store bindings: wrangler.jsonc has one of them, R2 (MEDIA) or KV (MEDIA_KV). */
@@ -33,5 +34,6 @@ export async function cloudflareRuntime(env: { DB: D1Database } & MediaBindings,
     mediaMaxAgeDays: maxAgeDays,
     logSinks: [new ConsoleSink(true)],
     passwordRounds: PASSWORD_ROUNDS.cloudflare,
+    watermark: new UnavailableWatermarkRunner(),
   };
 }
