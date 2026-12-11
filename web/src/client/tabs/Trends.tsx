@@ -9,6 +9,7 @@ interface FetchProgress {
   done: number;
   total: number;
   startedAt: number;
+  queued?: boolean;
   summary: { posts: number; newPosts: number; errors: unknown[] } | null;
 }
 import type { TabProps } from "../App";
@@ -78,16 +79,31 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
     else if (hasMore) loadMore();
   }, [atBottom, posts, shown, more, hasMore, busy]);
   useEffect(() => {
-    api<Source[]>("/api/sources").then(setSources).catch(() => {});
-  }, []);
+    if (!active) return;
+    api<Source[]>("/api/sources").then((srcs) => {
+      setSources(srcs);
+      const specific = filter.source && !filter.source.startsWith("kind:");
+      if (specific && !srcs.some((s) => s.id === filter.source && s.active)) {
+        setFilter((f) => ({ ...f, source: "" }));
+      } else {
+        load();
+      }
+    }).catch(() => {});
+  }, [active]);
 
   const lastFetch = Math.max(0, ...sources.map((s) => s.lastFetchedAt ?? 0));
   const [progress, setProgress] = useState<FetchProgress | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!progress?.running) return;
+    const t = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [progress?.running]);
 
-  // Follows a running fetch (started here, by the timer, or in another tab). New posts appear as sources finish.
+  // Follows a running fetch on Node (started here, by the timer, or in another tab).
   const follow = async () => {
     let seen = -1;
-    for (;;) {
+    for (let attempt = 0; attempt < 120; attempt++) {
       const p = await api<FetchProgress>("/api/trends/progress");
       setProgress(p.running ? p : null);
       if (p.done !== seen) {
@@ -104,7 +120,42 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
       }
       await new Promise((r) => setTimeout(r, 1500));
     }
+    setProgress(null);
+    notify("Fetch is taking longer than expected. Click Refresh again in a moment.");
   };
+
+  // Follows a queued fetch on Cloudflare by polling /api/sources for updated lastFetchedAt timestamps.
+  const followQueued = async (total: number) => {
+    if (total <= 0) {
+      await Promise.all([load(), api<Source[]>("/api/sources").then(setSources)]);
+      return notify("Nothing queued to fetch right now.");
+    }
+    const startedAt = Date.now();
+    let seen = 0;
+    setProgress({ running: true, done: 0, total, startedAt, queued: true, summary: null });
+    for (let attempt = 0; attempt < 12; attempt++) {
+      await new Promise((r) => setTimeout(r, 5000));
+      const srcs = await api<Source[]>("/api/sources");
+      setSources(srcs);
+      const updated = srcs.filter((s) => s.active && (s.lastFetchedAt ?? 0) >= startedAt);
+      const done = Math.min(total, updated.length);
+      setProgress({ running: true, done, total, startedAt, queued: true, summary: null });
+      if (done !== seen) {
+        seen = done;
+        load();
+      }
+      if (done >= total) {
+        setProgress(null);
+        const failed = updated.filter((s) => s.lastError).length;
+        notify(`Updated ${done} source(s)${failed ? `, ${failed} failed (see Settings)` : ""}`, failed ? "error" : "ok");
+        return;
+      }
+    }
+    setProgress(null);
+    await load();
+    notify(`Still updating in the background (${seen}/${total} done). Click Refresh again in a moment.`);
+  };
+
   useEffect(() => {
     api<FetchProgress>("/api/trends/progress").then((p) => {
       if (p.running) run("fetch", follow, (m) => notify(m, "error"));
@@ -113,8 +164,16 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
   const fetchNow = () =>
     run("fetch", async () => {
       const r = await api<{ started?: boolean; queued?: number; skipped?: boolean }>("/api/trends/fetch", { json: {} });
-      if (r.skipped) return notify("Everything was read in the last 15 minutes. Nothing new to ask Meta yet.");
-      if (r.queued !== undefined) return notify(`${r.queued} sources queued. New posts appear in about a minute.`);
+      if (r.skipped) {
+        const [srcs] = await Promise.all([api<Source[]>("/api/sources"), load()]);
+        setSources(srcs);
+        const newest = Math.max(0, ...srcs.filter((s) => s.active).map((s) => s.lastFetchedAt ?? 0));
+        const waitMin = newest ? Math.max(1, Math.ceil((newest + 15 * 60_000 - Date.now()) / 60_000)) : 15;
+        return notify(newest
+          ? `Everything was checked ${ago(newest)}. Next refresh in ~${waitMin} min, or use Start fresh.`
+          : "No active sources to fetch. Add or resume one in Settings.");
+      }
+      if (r.queued !== undefined) return followQueued(r.queued);
       await follow();
     }, (m) => notify(m, "error"));
 
@@ -200,7 +259,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
             setShown(STEP);
             notify(`Removed ${r.removed} posts. Getting new ones…`);
             const f = await api<{ started?: boolean; queued?: number }>("/api/trends/fetch", { json: { all: true } });
-            if (f.queued !== undefined) return notify(`${f.queued} sources queued. New posts appear in about a minute.`);
+            if (f.queued !== undefined) return followQueued(f.queued);
             await follow();
           }, (m) => notify(m, "error"));
         }}>Start fresh</button>
@@ -210,9 +269,12 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
       {progress && (
         <div className="progress">
           <div className="bar-track"><div className="bar-fill" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 3}%` }} /></div>
-          <span className="small muted">
-            Asking Instagram: {progress.done}/{progress.total || "?"} sources · {Math.round((Date.now() - progress.startedAt) / 1000)} s.
-            4 sources at a time; hashtags take a few seconds each at Meta. You can keep working.
+          <span className="small muted" data-tick={tick}>
+            {progress.queued ? "Updating via Cloudflare queue: " : "Asking Instagram: "}
+            {progress.done}/{progress.total || "?"} sources · {Math.max(0, Math.round((Date.now() - progress.startedAt) / 1000))} s.
+            {progress.queued
+              ? " Checking every 5 s (up to 60 s). You can keep working."
+              : " 4 sources at a time; hashtags take a few seconds each at Meta. You can keep working."}
           </span>
         </div>
       )}

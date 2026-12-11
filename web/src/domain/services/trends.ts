@@ -28,8 +28,9 @@ export class TrendsService {
     // Rank inside each source using all its recent posts, then filter what is shown.
     const snaps = await this.posts.snapshotsSince(since);
     // Only sources you watch now: paused or removed sources disappear from Trends at once (paused ones come back on resume).
-    const watched = new Set((await this.sources.list()).filter((s) => s.active).map((s) => s.id));
-    const kindOf = new Map((await this.sources.list()).map((s) => [s.id, s.kind]));
+    const allSources = await this.sources.list();
+    const watched = new Set(allSources.filter((s) => s.active).map((s) => s.id));
+    const kindOf = new Map(allSources.map((s) => [s.id, s.kind]));
     // Accounts you chose come first: their score counts accountPriority times. The badge still shows the real boost.
     const weight = (p: RankedPost) => p.boost * (kindOf.get(p.sourceId) === "account" ? this.opts.accountPriority : 1);
     let ranked = rank(posts, snaps, now)

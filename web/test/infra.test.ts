@@ -235,7 +235,7 @@ describe("snapshots: only what the ranking needs is kept", () => {
   it("migration 0007 trims old databases the same way", async () => {
     const sql: Sql = await openNodeSql(":memory:");
     for (const m of [0, 60, 120, 130, 140]) await sql.run("INSERT INTO snapshots VALUES (?,?,?,?)", "p", m * MIN, m, 0);
-    for (const stmt of loadMigrations().at(-1)!.split(";").map((s) => s.trim()).filter(Boolean)) await sql.exec(stmt);
+    for (const stmt of loadMigrations()[6]!.split(";").map((s) => s.trim()).filter(Boolean)) await sql.exec(stmt);
     expect((await sql.all("SELECT at FROM snapshots ORDER BY at")).map((r) => r.at / MIN)).toEqual([60, 120, 130, 140]);
   });
 });

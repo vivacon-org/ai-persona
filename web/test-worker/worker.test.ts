@@ -86,9 +86,12 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     expect(await (await mf.dispatchFetch("https://app.test/trends")).text()).toMatch(/<div id="root"|<!doctype html/i);
   });
 
-  it("the migration files make every table on D1", async () => {
-    const tables = ((await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all()).results as { name: string }[]).map((t) => t.name);
+  it("the migration files make every table and index on D1", async () => {
+    const rows = (await db.prepare("SELECT type, name FROM sqlite_master WHERE type IN ('table', 'index') ORDER BY name").all()).results as { type: string; name: string }[];
+    const tables = rows.filter((r) => r.type === "table").map((r) => r.name);
+    const indexes = rows.filter((r) => r.type === "index").map((r) => r.name);
     for (const t of ["sources", "posts", "snapshots", "candidates", "results", "publications", "post_metrics", "settings", "logs"]) expect(tables).toContain(t);
+    for (const idx of ["posts_first_seen", "posts_status_source", "posts_posted_at", "source_stats_at", "candidates_created_at", "results_created_at", "publications_created_at"]) expect(indexes).toContain(idx);
   });
 
   it("sources and settings are saved in D1", async () => {
@@ -138,18 +141,22 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     expect(outbound).toEqual([]);
   });
 
-  it("timing: one JSON line per request (route pattern, status), cron run and queue message", async () => {
+  it("timing: one JSON line per request (route pattern, status), active cron run and queue message", async () => {
     consoleLines.length = 0;
     await call("/api/sources");
+    await mf.dispatchFetch("https://app.test/api/health");
     await mf.dispatchFetch("https://app.test/pub/results/nothing.jpg");
-    await (await mf.getWorker()).scheduled({ cron: "* * * * *" });
+    await (await mf.getWorker()).scheduled({ cron: "* * * * *" }); // nothing due: skipped from timing logs
+    await (await mf.getWorker()).scheduled({ cron: "0 * * * *" });
     await new Promise((r) => setTimeout(r, 300)); // console lines arrive a moment later
     const timing = consoleLines.filter((l) => l.msg === "timing");
     expect(timing).toEqual(expect.arrayContaining([
       expect.objectContaining({ kind: "request", method: "GET", route: "/api/sources", status: 200, cold: false }),
       expect.objectContaining({ kind: "request", route: "/pub/results/:file", status: 404 }),
-      expect.objectContaining({ kind: "cron", cron: "* * * * *" }),
+      expect.objectContaining({ kind: "cron", cron: "0 * * * *" }),
     ]));
+    expect(timing.some((l) => l.route === "/api/health")).toBe(false);
+    expect(timing.some((l) => l.cron === "* * * * *")).toBe(false);
     expect(timing.every((l) => typeof l.ms === "number")).toBe(true);
   });
 
