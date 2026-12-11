@@ -9,3 +9,4 @@ export * from "./posts";
 export * from "./publishing";
 export * from "./insights";
 export * from "./cleanup";
+export * from "./watermark";

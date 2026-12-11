@@ -71,7 +71,7 @@ export function Compare({ c, rid, busy, onMove, onClose, onStatus }: {
   );
 }
 
-export function DropZone({ busy, onFiles }: { busy: boolean; onFiles: (f: FileList) => void }) {
+export function DropZone({ busy, onFiles }: { busy: boolean; onFiles: (f: FileList | File[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   return (
@@ -80,9 +80,12 @@ export function DropZone({ busy, onFiles }: { busy: boolean; onFiles: (f: FileLi
       onDragOver={(e) => { e.preventDefault(); setOver(true); }}
       onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) onFiles(e.dataTransfer.files); }}>
-      {busy ? "Converting and uploading…" : "Drop Flow images or videos here, or click to choose (PNG, JPG, WEBP saved as JPEG; MP4, MOV; 25 MB max)"}
+      {busy ? "Converting and uploading…" : "Drop Flow images or videos here, paste (Ctrl+V), or click to choose (PNG, JPG, WEBP saved as JPEG; MP4, MOV; 25 MB max)"}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime" multiple hidden
-        onChange={(e) => e.target.files?.length && onFiles(e.target.files)} />
+        onChange={(e) => {
+          if (e.target.files?.length) onFiles(e.target.files);
+          e.target.value = "";
+        }} />
     </div>
   );
 }

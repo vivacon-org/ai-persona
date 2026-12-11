@@ -19,6 +19,8 @@
     "cf:secrets": "tsx src/server/cf-secrets.ts",
     "cf:migrate": "tsx src/server/cf-migrate.ts",
     "cf:logs": "wrangler tail --format pretty",
+    "watermark:check": "tsx src/server/watermark-setup.ts --check",
+    "watermark:setup": "tsx src/server/watermark-setup.ts",
     "install-server": "./scripts/install-server.sh"
   },
   "dependencies": {

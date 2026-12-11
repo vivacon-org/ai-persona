@@ -1,0 +1,214 @@
+import { useState } from "react";
+import type { WatermarkItemStatus, WatermarkItemView } from "../../api";
+
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatDur(sec: number): string {
+  const s = Math.round(sec);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+const ITEM_BADGE: Record<WatermarkItemStatus, { label: string; cls: string }> = {
+  ready: { label: "Ready", cls: "light" },
+  queued: { label: "Queued", cls: "draft" },
+  running: { label: "In progress", cls: "scheduled" },
+  completed: { label: "Done", cls: "published" },
+  failed: { label: "Failed", cls: "failed" },
+  cancelled: { label: "Stopped", cls: "draft" },
+};
+
+interface Props {
+  items: WatermarkItemView[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onRemove: (id: string) => Promise<void>;
+  onReorder: (ids: string[]) => Promise<void>;
+}
+
+/** Separate left-column section listing all uploaded & URL videos/images with thumbnails, status, drag-to-sort, and confirmed remove. */
+export function MediaQueue({ items, selectedId, onSelect, onRemove, onReorder }: Props) {
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const [confirmItem, setConfirmItem] = useState<WatermarkItemView | null>(null);
+  const [removing, setRemoving] = useState(false);
+
+  const handleDrop = (targetId: string) => {
+    if (!dragId || dragId === targetId) {
+      setDragId(null);
+      setOverId(null);
+      return;
+    }
+    const ids = items.map((x) => x.id);
+    const from = ids.indexOf(dragId);
+    const to = ids.indexOf(targetId);
+    if (from < 0 || to < 0) {
+      setDragId(null);
+      setOverId(null);
+      return;
+    }
+    ids.splice(from, 1);
+    ids.splice(to, 0, dragId);
+    setDragId(null);
+    setOverId(null);
+    void onReorder(ids);
+  };
+
+  const confirmDelete = async () => {
+    if (!confirmItem || removing) return;
+    setRemoving(true);
+    try {
+      await onRemove(confirmItem.id);
+      setConfirmItem(null);
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  return (
+    <section className="panel wm-queue-panel" aria-labelledby="wm-queue-title">
+      <div className="row" style={{ marginBottom: 10 }}>
+        <h2 id="wm-queue-title" style={{ margin: 0 }}>2. Media list</h2>
+        <span className="badge">{items.length}</span>
+        <span className="grow" />
+        {items.length > 1 && <span className="small muted">Drag to sort</span>}
+      </div>
+
+      {!items.length ? (
+        <p className="small muted" style={{ margin: 0 }}>
+          No videos or images yet. Upload local files or add URLs above to build your queue.
+        </p>
+      ) : (
+        <div className="wm-queue" role="list">
+          {items.map((item, idx) => {
+            const b = ITEM_BADGE[item.status] ?? ITEM_BADGE.ready;
+            const isSelected = item.id === selectedId;
+            const isRunning = item.status === "running";
+            const draggable = items.length > 1 && !isRunning;
+            return (
+              <div
+                key={item.id}
+                role="listitem"
+                draggable={draggable}
+                onDragStart={(e) => {
+                  if (!draggable) return;
+                  setDragId(item.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", item.id);
+                }}
+                onDragOver={(e) => {
+                  if (!dragId || dragId === item.id) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  setOverId(item.id);
+                }}
+                onDragLeave={() => { if (overId === item.id) setOverId(null); }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleDrop(item.id);
+                }}
+                onDragEnd={() => { setDragId(null); setOverId(null); }}
+                onClick={() => onSelect(item.id)}
+                className={
+                  "wm-q-item"
+                  + (isSelected ? " active" : "")
+                  + (overId === item.id ? " drag-over" : "")
+                  + (dragId === item.id ? " dragging" : "")
+                }
+              >
+                <span
+                  className={"wm-q-handle" + (!draggable ? " disabled" : "")}
+                  title={isRunning ? "Cannot reorder while running" : "Drag to reorder"}
+                  aria-hidden="true"
+                >
+                  ⋮⋮
+                </span>
+
+                <div className="wm-q-thumb">
+                  {item.hasThumb ? (
+                    <img src={`/api/watermark/items/${encodeURIComponent(item.id)}/thumb`} alt="" loading="lazy" />
+                  ) : (
+                    <span className="small muted">{item.media.kind === "video" ? "VID" : "IMG"}</span>
+                  )}
+                  <span className="wm-q-kind">{item.media.kind === "video" ? "VID" : "IMG"}</span>
+                </div>
+
+                <div className="wm-q-info grow">
+                  <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                    <span className="small muted">{idx + 1}.</span>
+                    <b className="wm-q-name" title={item.media.name}>{item.media.name}</b>
+                  </div>
+                  <div className="row small muted" style={{ gap: 8 }}>
+                    {item.media.width && item.media.height && <span>{item.media.width}×{item.media.height}</span>}
+                    {item.media.durationSec !== null && <span>{formatDur(item.media.durationSec)}</span>}
+                    <span>{formatBytes(item.media.bytes)}</span>
+                    {item.media.sourceUrl && (
+                      <a
+                        href={item.media.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        URL ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <span className={"badge " + b.cls}>
+                  {isRunning && <span className="spinner" />}
+                  {b.label}
+                </span>
+
+                <button
+                  type="button"
+                  className="close wm-q-remove"
+                  aria-label={`Remove ${item.media.name}`}
+                  title={isRunning ? "Stop processing before removing" : "Remove from list"}
+                  disabled={isRunning}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setConfirmItem(item);
+                  }}
+                >
+                  ✕
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {confirmItem && (
+        <div
+          className="modal-bg"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wm-confirm-title"
+          onClick={(e) => { if (e.target === e.currentTarget && !removing) setConfirmItem(null); }}
+        >
+          <div className="modal" style={{ width: "min(440px, 92vw)" }}>
+            <header className="bar">
+              <h2 id="wm-confirm-title">Remove item?</h2>
+              <span className="grow" />
+              <button type="button" className="close" aria-label="Close" disabled={removing} onClick={() => setConfirmItem(null)}>✕</button>
+            </header>
+            <p style={{ margin: "0 0 14px" }}>
+              Remove <b>{confirmItem.media.name}</b> from the media list?
+              {confirmItem.result ? " Its generated clean output will also be removed." : ""}
+            </p>
+            <footer className="row" style={{ justifyContent: "flex-end" }}>
+              <button type="button" disabled={removing} onClick={() => setConfirmItem(null)}>Cancel</button>
+              <button type="button" className="danger" disabled={removing} onClick={() => void confirmDelete()}>
+                {removing ? "Removing…" : "Remove"}
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
