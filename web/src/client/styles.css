@@ -190,6 +190,7 @@ main section > header.bar > span.muted { order: 10; flex-basis: 100%; font-size:
 .badge.published { background: var(--ok-soft); color: var(--ok); }
 .badge.failed { background: var(--bad-soft); color: var(--bad); }
 .badge a { color: inherit; }
+.status-label { text-transform: uppercase; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
 .chip { background: var(--accent-soft); color: var(--accent-text); border-radius: 999px; padding: 3px 11px; font-size: 13px; font-weight: 550; display: inline-flex; align-items: center; gap: 2px; }
 .chip-x { background: none; border: none; padding: 0 0 0 6px; min-height: 0; color: inherit; opacity: .7; font-size: 14px; }
@@ -525,6 +526,7 @@ details > summary { cursor: pointer; }
 }
 .wm-q-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .wm-q-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.wm-q-action { flex: 0 0 auto; min-height: 28px; padding: 3px 8px; font-size: 12px; }
 .wm-q-remove { width: 28px; min-height: 28px; font-size: 13px; flex: 0 0 28px; }
 
 /* Right item tabs */

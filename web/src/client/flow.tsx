@@ -1,3 +1,4 @@
+import { ResultStatus } from "../domain/model";
 import { useEffect, useRef, useState } from "react";
 import { typing, type CandidateView, type FlowResult } from "./api";
 import { IgImage, Modal, ResultMedia } from "./components";
@@ -6,23 +7,23 @@ import { IgImage, Modal, ResultMedia } from "./components";
 export const shapeOk = (r: FlowResult) => !r.width || !r.height || (r.width / r.height >= 0.79 && r.width / r.height <= 1.92);
 
 export function ResultButtons({ r, busy, inPost, onStatus, onRemove, onPublish }: {
-  r: FlowResult; busy: boolean; inPost?: boolean; onStatus: (s: string) => void; onRemove?: () => void; onPublish?: () => void;
+  r: FlowResult; busy: boolean; inPost?: boolean; onStatus: (s: FlowResult["status"]) => void; onRemove?: () => void; onPublish?: () => void;
 }) {
-  if (r.status === "good") {
+  if (r.status === ResultStatus.GOOD) {
     return (
       <>
-        <span className="badge hot">Approved</span>
+        <span className="badge hot status-label">Approved</span>
         <button disabled={busy || inPost} title={inPost ? "In a post — discard the post in Posts first" : undefined}
-          onClick={() => onStatus("pending")}>Undo</button>
+          onClick={() => onStatus(ResultStatus.PENDING)}>Undo</button>
         {onPublish && <button onClick={onPublish}>Post →</button>}
       </>
     );
   }
-  if (r.status === "discarded") {
+  if (r.status === ResultStatus.DISCARDED) {
     return (
       <>
-        <span className="badge">Discarded</span>
-        <button disabled={busy} onClick={() => onStatus("pending")}>Undo</button>
+        <span className="badge status-label">Discarded</span>
+        <button disabled={busy} onClick={() => onStatus(ResultStatus.PENDING)}>Undo</button>
         {onRemove && (
           <button className="danger quiet" disabled={busy} title="Delete file permanently"
             onClick={onRemove}>Delete</button>
@@ -32,15 +33,15 @@ export function ResultButtons({ r, busy, inPost, onStatus, onRemove, onPublish }
   }
   return (
     <>
-      <button className="primary" disabled={busy} onClick={() => onStatus("good")}>Approve</button>
-      <button className="danger" disabled={busy} onClick={() => onStatus("discarded")}>Discard</button>
+      <button className="primary" disabled={busy} onClick={() => onStatus(ResultStatus.GOOD)}>Approve</button>
+      <button className="danger" disabled={busy} onClick={() => onStatus(ResultStatus.DISCARDED)}>Discard</button>
     </>
   );
 }
 
 /** Reference and Flow image side by side. Keys: G good, D discard, U undo, ← → other images, Esc close. */
 export function Compare({ c, rid, busy, onMove, onClose, onStatus }: {
-  c: CandidateView; rid: string; busy: boolean; onMove: (rid: string) => void; onClose: () => void; onStatus: (rid: string, s: string) => void;
+  c: CandidateView; rid: string; busy: boolean; onMove: (rid: string) => void; onClose: () => void; onStatus: (rid: string, s: FlowResult["status"]) => void;
 }) {
   const i = Math.max(0, c.results.findIndex((r) => r.id === rid));
   const r = c.results[i];
@@ -48,9 +49,9 @@ export function Compare({ c, rid, busy, onMove, onClose, onStatus }: {
     const key = (e: KeyboardEvent) => {
       if (typing(e) || busy || !r) return;
       const k = e.key.toLowerCase();
-      if (k === "g") onStatus(r.id, "good");
-      else if (k === "d") onStatus(r.id, "discarded");
-      else if (k === "u") onStatus(r.id, "pending");
+      if (k === "g") onStatus(r.id, ResultStatus.GOOD);
+      else if (k === "d") onStatus(r.id, ResultStatus.DISCARDED);
+      else if (k === "u") onStatus(r.id, ResultStatus.PENDING);
       else if (k === "arrowright") onMove(c.results[(i + 1) % c.results.length].id);
       else if (k === "arrowleft") onMove(c.results[(i - 1 + c.results.length) % c.results.length].id);
       else return;

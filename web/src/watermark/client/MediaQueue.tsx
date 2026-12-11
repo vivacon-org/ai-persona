@@ -1,5 +1,6 @@
+import { WatermarkItemStatus } from "../types";
 import { useState } from "react";
-import type { WatermarkItemStatus, WatermarkItemView } from "../types";
+import type { WatermarkItemView } from "../types";
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -12,25 +13,28 @@ function formatDur(sec: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-const ITEM_BADGE: Record<WatermarkItemStatus, { label: string; cls: string }> = {
-  ready: { label: "Ready", cls: "light" },
-  queued: { label: "Queued", cls: "draft" },
-  running: { label: "In progress", cls: "scheduled" },
-  completed: { label: "Done", cls: "published" },
-  failed: { label: "Failed", cls: "failed" },
-  cancelled: { label: "Stopped", cls: "draft" },
+const ITEM_BADGE: Record<WatermarkItemView["status"], { label: string; cls: string }> = {
+  [WatermarkItemStatus.READY]: { label: "Ready", cls: "light" },
+  [WatermarkItemStatus.QUEUED]: { label: "Queued", cls: "draft" },
+  [WatermarkItemStatus.RUNNING]: { label: "In progress", cls: "scheduled" },
+  [WatermarkItemStatus.COMPLETED]: { label: "Done", cls: "published" },
+  [WatermarkItemStatus.FAILED]: { label: "Failed", cls: "failed" },
+  [WatermarkItemStatus.CANCELLED]: { label: "Stopped", cls: "draft" },
 };
 
 interface Props {
   items: WatermarkItemView[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onStop: (id: string) => void;
+  canRetry: boolean;
+  onRetry: (id: string) => void;
   onRemove: (id: string) => Promise<void>;
   onReorder: (ids: string[]) => Promise<void>;
 }
 
 /** Separate left-column section listing all uploaded & URL videos/images with thumbnails, status, drag-to-sort, and confirmed remove. */
-export function MediaQueue({ items, selectedId, onSelect, onRemove, onReorder }: Props) {
+export function MediaQueue({ items, selectedId, onSelect, onStop, canRetry, onRetry, onRemove, onReorder }: Props) {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [confirmItem, setConfirmItem] = useState<WatermarkItemView | null>(null);
@@ -84,9 +88,9 @@ export function MediaQueue({ items, selectedId, onSelect, onRemove, onReorder }:
       ) : (
         <div className="wm-queue" role="list">
           {items.map((item, idx) => {
-            const b = ITEM_BADGE[item.status] ?? ITEM_BADGE.ready;
+            const b = ITEM_BADGE[item.status] ?? ITEM_BADGE[WatermarkItemStatus.READY];
             const isSelected = item.id === selectedId;
-            const isRunning = item.status === "running";
+            const isRunning = item.status === WatermarkItemStatus.RUNNING;
             const draggable = items.length > 1 && !isRunning;
             return (
               <div
@@ -158,10 +162,40 @@ export function MediaQueue({ items, selectedId, onSelect, onRemove, onReorder }:
                   </div>
                 </div>
 
-                <span className={"badge " + b.cls}>
+                <span className={"badge status-label " + b.cls}>
                   {isRunning && <span className="spinner" />}
-                  {b.label}
+                  {isRunning && item.cancel ? "Stopping…" : b.label}
                 </span>
+
+                {(isRunning || item.status === WatermarkItemStatus.QUEUED) && (
+                  <button
+                    type="button"
+                    className="danger wm-q-action"
+                    aria-label={`Stop ${item.media.name}`}
+                    disabled={item.cancel}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onStop(item.id);
+                    }}
+                  >
+                    Stop
+                  </button>
+                )}
+
+                {item.status === WatermarkItemStatus.CANCELLED && (
+                  <button
+                    type="button"
+                    className="wm-q-action"
+                    aria-label={`Retry ${item.media.name}`}
+                    disabled={!canRetry}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRetry(item.id);
+                    }}
+                  >
+                    Retry
+                  </button>
+                )}
 
                 <button
                   type="button"

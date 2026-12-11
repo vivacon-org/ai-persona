@@ -1,3 +1,4 @@
+import { PublicationStatus } from "../model";
 import { quietLog, type Log } from "../ports";
 import type { Clock, InsightsFeed, MetricsRepo, MetricsRow, PublicationRepo } from "../ports";
 
@@ -19,7 +20,7 @@ export class InsightsService {
     const rows = await this.metrics.list();
     const ids: string[] = [];
     for (const p of await this.publications.list()) {
-      if (p.status !== "published" || !p.publishedAt || !p.platforms.includes("instagram")) continue;
+      if (p.status !== PublicationStatus.PUBLISHED || !p.publishedAt || !p.platforms.includes("instagram")) continue;
       const lastAt = rows.filter((r) => r.publicationId === p.id).at(-1)?.at ?? 0;
       const due = InsightsService.METRIC_CHECKS.some((h) => {
         const t = p.publishedAt! + h * 3_600_000;
@@ -33,7 +34,7 @@ export class InsightsService {
   /** Collects metrics for one published Instagram post. Returns true if a reading was recorded. */
   async collectOne(publicationId: string, log: Log = quietLog): Promise<boolean> {
     const p = await this.publications.find(publicationId);
-    if (!p || p.status !== "published" || !p.publishedAt || !p.platforms.includes("instagram")) return false;
+    if (!p || p.status !== PublicationStatus.PUBLISHED || !p.publishedAt || !p.platforms.includes("instagram")) return false;
     const now = this.clock.now();
     const mine = (await this.metrics.list()).filter((r) => r.publicationId === p.id);
     const ig = p.results.find((r) => r.platform === "instagram");

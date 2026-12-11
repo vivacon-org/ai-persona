@@ -1,3 +1,4 @@
+import { PublicationStatus } from "../../../domain/model";
 import { useEffect, useState } from "react";
 import { api, fullCaption, mediaUrl, type Check, type FlowResult, type Platform, type Publication, type PublishMode } from "../../api";
 import { Modal, ResultMedia, Working, copy, useBusy } from "../../components";
@@ -34,7 +35,7 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
   const dirty = editableOf(p) !== savedKey;
   const [tagText, setTagText] = useState("");
   const [note, setNote] = useState("");
-  const [mode, setMode] = useState<PublishMode>(pub.status === "scheduled" ? "schedule" : autoPublish ? "now" : "manual");
+  const [mode, setMode] = useState<PublishMode>(pub.status === PublicationStatus.SCHEDULED ? "schedule" : autoPublish ? "now" : "manual");
   const [when, setWhen] = useState(toLocalInput(pub.scheduledAt ?? Date.now() + 3_600_000));
   const [permalink, setPermalink] = useState("");
   const [busy, run] = useBusy();
@@ -187,7 +188,7 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
                 ))}
               </div>
             )}
-            {p.status === "failed" && <div className="error">Last try failed: {p.results.filter((r) => !r.ok).map((r) => `${r.platform}: ${r.error}`).join("; ")}</div>}
+            {p.status === PublicationStatus.FAILED && <div className="error">Last try failed: {p.results.filter((r) => !r.ok).map((r) => `${r.platform}: ${r.error}`).join("; ")}</div>}
             <label>Checks before posting {dirty && <span className="muted small">(of the last saved version)</span>}</label>
             {checks === null ? <p className="small muted">Checking…</p> : checks.length === 0 ? (
               <p className="small ok-text">✓ All good.</p>
@@ -241,8 +242,8 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
                 const r = await api<Publication>(`/api/publications/${p.id}/submit`, {
                   json: { mode, scheduledAt: mode === "schedule" ? new Date(when).getTime() : undefined },
                 });
-                notify(r.status === "published" ? "Posted!" : r.status === "scheduled" ? "Scheduled" : `Status: ${r.status}`, r.status === "failed" ? "error" : "ok");
-                if (r.status === "failed") setP(r);
+                notify(r.status === PublicationStatus.PUBLISHED ? "POSTED!" : r.status === PublicationStatus.SCHEDULED ? "SCHEDULED" : `Status: ${r.status.toUpperCase()}`, r.status === PublicationStatus.FAILED ? "error" : "ok");
+                if (r.status === PublicationStatus.FAILED) setP(r);
                 else onClose(true);
               }, err)}>{busy === "submit" ? "Working…" : mode === "now" ? "Post now" : "Schedule"}</button>
             </>

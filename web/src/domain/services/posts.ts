@@ -1,4 +1,4 @@
-import { DomainError, normalizeName, type Platform, type Publication } from "../model";
+import { DomainError, PublicationStatus, ResultStatus, normalizeName, type Platform, type Publication } from "../model";
 import type { AiWriter, CandidateRepo, Clock, PersonaInfo, PostRepo, PublicationRepo, ResultRepo } from "../ports";
 import { hashtagsIn } from "../prompt";
 import { LIMITS, cleanDraft, type Issue } from "./post-rules";
@@ -43,7 +43,7 @@ export class PostsService {
     const p: Publication = {
       id: newId(), resultIds, caption: draft?.caption ?? "", hashtags: draft?.hashtags ?? [], altText: draft?.altText ?? "",
       locationId: null, collaborators: [],
-      platforms: ["instagram"], mode: "manual", scheduledAt: null, status: "draft", results: [], publishedAt: null,
+      platforms: ["instagram"], mode: "manual", scheduledAt: null, status: PublicationStatus.DRAFT, results: [], publishedAt: null,
       createdAt: now, updatedAt: now,
     };
     await this.publications.save(p);
@@ -101,7 +101,7 @@ export class PostsService {
 
   async remove(id: string) {
     const p = await this.lookup.require(id);
-    if (p.status === "publishing") throw new DomainError("Cannot discard while publishing is in progress", "conflict");
+    if (p.status === PublicationStatus.PUBLISHING) throw new DomainError("Cannot discard while publishing is in progress", "conflict");
     await this.publications.remove(id);
   }
 
@@ -111,7 +111,7 @@ export class PostsService {
     const byId = await this.results.findMany(ids);
     for (const id of ids) {
       const r = byId.get(id);
-      if (!r || r.status !== "good") throw new DomainError("Only approved images can be posted");
+      if (!r || r.status !== ResultStatus.GOOD) throw new DomainError("Only approved images can be posted");
     }
   }
 }

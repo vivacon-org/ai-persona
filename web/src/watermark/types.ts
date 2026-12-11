@@ -49,7 +49,14 @@ export interface AntigravityAccountStatus {
   quota?: { groups?: AntigravityQuotaGroup[]; error?: string; updatedAt?: number };
 }
 
-export type WatermarkItemStatus = "ready" | "queued" | "running" | "completed" | "failed" | "cancelled";
+export enum WatermarkItemStatus {
+  READY = "ready",
+  QUEUED = "queued",
+  RUNNING = "running",
+  COMPLETED = "completed",
+  FAILED = "failed",
+  CANCELLED = "cancelled",
+}
 
 export interface WatermarkJobResult {
   name: string;
@@ -62,7 +69,7 @@ export interface WatermarkItemView {
   id: string;
   media: WatermarkMediaInfo;
   hasThumb: boolean;
-  status: WatermarkItemStatus;
+  status: `${WatermarkItemStatus}`;
   model: string | null;
   effort: string | null;
   started: number | null;
@@ -111,8 +118,8 @@ export interface WatermarkRunner {
   fetchFromUrl(url: string): Promise<WatermarkItemView>;
   removeItem(itemId: string): Promise<void>;
   reorderItems(ids: string[]): Promise<WatermarkItemView[]>;
-  start(opts: { model: string; effort?: string | null; minutes: number | null }): Promise<{ started: true; count: number }>;
-  stop(): Promise<{ stopping: boolean }>;
+  start(opts: { model: string; effort?: string | null; minutes: number | null }, itemId?: string): Promise<{ started: true; count: number }>;
+  stop(itemId?: string): Promise<{ stopping: boolean }>;
   readThumb(itemId: string): Promise<{ bytes: Uint8Array; mime: string } | null>;
   readMedia(itemId: string, which: "before" | "after", rangeHeader?: string | null): Promise<WatermarkMediaSlice | null>;
 }

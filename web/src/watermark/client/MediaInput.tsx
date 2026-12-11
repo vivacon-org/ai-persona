@@ -23,6 +23,14 @@ export function MediaInput({ disabled, uploadLabel, uploadPct, fetchingUrl, onUp
     onUploadFiles(Array.from(list));
   };
 
+  const pasteImages = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    if (disabled || fetchingUrl) return;
+    const images = Array.from(e.clipboardData.files).filter((file) => file.type.startsWith("image/"));
+    if (!images.length) return;
+    e.preventDefault();
+    onUploadFiles(images);
+  };
+
   const submitUrl = async (e: React.FormEvent) => {
     e.preventDefault();
     if (disabled || fetchingUrl || !url.trim()) return;
@@ -106,17 +114,28 @@ export function MediaInput({ disabled, uploadLabel, uploadPct, fetchingUrl, onUp
               type="url"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
+              onPaste={pasteImages}
               placeholder="https://youtube.com/watch?v=... or Facebook / direct link"
+              aria-describedby="wm-url-paste-help"
               disabled={disabled || fetchingUrl}
               autoComplete="off"
               spellCheck={false}
             />
             <button type="submit" className="primary" disabled={disabled || fetchingUrl || !url.trim()}>
-              {fetchingUrl ? <><span className="spinner" /> Adding…</> : "Add URL"}
+              {fetchingUrl ? <><span className="spinner" /> <span className="status-label">Adding…</span></> : "Add URL"}
             </button>
           </div>
+          <span id="wm-url-paste-help" className="small muted">
+            To add a copied image, focus this field and press Ctrl+V or ⌘V.
+          </span>
+          {uploadPct !== null && (
+            <div className="col" style={{ gap: 8 }} role="status">
+              <span>{uploadLabel ?? "Uploading media…"} <b>{uploadPct}%</b></span>
+              <div className="bar-track"><div className="bar-fill" style={{ width: `${uploadPct}%` }} /></div>
+            </div>
+          )}
           <span className="small muted">
-            Add as many URLs and local uploads as you like — they all join the media list below.
+            Supports <b>YouTube</b>, <b>TikTok</b>, <b>Instagram</b>, <b>Facebook</b>, <b>X</b>, <b>Reddit</b>, <b>Pinterest</b>, <b>Vimeo</b>, and direct video/image URLs (public links, ≤ 500 MB).
           </span>
         </form>
       )}

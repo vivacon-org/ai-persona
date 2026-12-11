@@ -304,7 +304,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
         </div>
       )}
       {!posts ? (
-        <p className="muted">Loading…</p>
+        <p className="muted status-label">Loading…</p>
       ) : posts.length === 0 ? (
         <p className="muted">No posts. Press Refresh, or widen the filters.</p>
       ) : (
@@ -343,7 +343,7 @@ function TrendCard({ post, source, busy, focused, index, onIndex, onPick, onSkip
       <div className="card-body">
         <div className="row">
           {source?.kind === "account" && <span className="badge acct" title="From an account you follow: ranked higher">★</span>}
-          {post.boost >= HOT && <span className="badge fire" title={`Growing ${HOT}× faster than usual or more`}>🔥 Hot</span>}
+          {post.boost >= HOT && <span className="badge fire status-label" title={`Growing ${HOT}× faster than usual or more`}>🔥 Hot</span>}
           <span className={"badge " + (hot ? "hot" : "")}>{post.boost.toFixed(1)}× usual</span>
           <span className="badge">+{compact(Math.round(post.perHour))}/h</span>
           <span className="badge light">{post.mediaType === "CAROUSEL_ALBUM" ? `Carousel · ${post.media.length}` : post.productType === "REELS" ? "Reel" : post.mediaType.toLowerCase()}</span>

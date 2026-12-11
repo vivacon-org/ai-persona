@@ -1,3 +1,4 @@
+import { WatermarkItemStatus } from "../types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../client/api";
 import type { TabProps } from "../../client/App";
@@ -160,7 +161,7 @@ export function WatermarkTab({ notify, go, active }: TabProps) {
   const items = status?.items ?? [];
   const activeItem = items.find((x) => x.id === selectedTabId) ?? items[0] ?? null;
   const running = starting || Boolean(status?.running);
-  const pendingCount = items.filter((x) => x.status !== "completed").length;
+  const pendingCount = items.filter((x) => x.status !== WatermarkItemStatus.COMPLETED).length;
   const busyAdd = uploadPct !== null || fetchingUrl || Boolean(status?.uploading) || Boolean(status?.fetchingUrl);
 
   const handleUploadFiles = async (files: File[]) => {
@@ -288,17 +289,22 @@ export function WatermarkTab({ notify, go, active }: TabProps) {
     }
   };
 
-  const handleStart = async () => {
-    if (running || !pendingCount || !account?.available || !modelId) return;
+  const handleStart = async (itemId?: string) => {
+    if (itemId === undefined ? !canStart : !canRetry) return;
     setStarting(true);
     try {
-      const firstPending = items.find((x) => x.status !== "completed");
-      if (firstPending) selectItem(firstPending.id);
+      const targetId = itemId ?? items.find((x) => x.status !== WatermarkItemStatus.COMPLETED)?.id;
+      const path = itemId === undefined ? "/api/watermark/start" : `/api/watermark/items/${encodeURIComponent(itemId)}/retry`;
       const min = minutes === "unlimited" ? null : Number(minutes);
-      await api("/api/watermark/start", {
+      await api(path, {
         json: { model: modelId, effort: effort || null, minutes: min },
       });
-      await loadStatus(firstPending?.id ?? selectedRef.current);
+      if (targetId) {
+        selectItem(targetId);
+        logCursor.current = { itemId: targetId, offset: 0 };
+        setAllLogs([]);
+      }
+      await loadStatus(targetId ?? selectedRef.current);
     } catch (e) {
       notify((e as Error).message, "error");
     } finally {
@@ -306,26 +312,27 @@ export function WatermarkTab({ notify, go, active }: TabProps) {
     }
   };
 
-  const handleStop = async () => {
+  const handleStop = async (itemId?: string) => {
     try {
-      await api("/api/watermark/stop", { method: "POST" });
+      const path = itemId === undefined ? "/api/watermark/stop" : `/api/watermark/items/${encodeURIComponent(itemId)}/stop`;
+      await api(path, { method: "POST" });
       await loadStatus();
     } catch (e) {
       notify((e as Error).message, "error");
     }
   };
 
-  const canStart = Boolean(
+  const canRetry = Boolean(
     status?.supported &&
-    pendingCount > 0 &&
     account?.available &&
     modelId &&
-    !running &&
+    !starting &&
     !busyAdd &&
     !authBusy &&
     !modeBusy &&
     !account.authPending,
   );
+  const canStart = canRetry && pendingCount > 0 && !running;
 
   return (
     <section>
@@ -435,7 +442,7 @@ export function WatermarkTab({ notify, go, active }: TabProps) {
                 onClick={() => void handleStart()}
               >
                 {running ? (
-                  <><span className="spinner" /> Processing queue…</>
+                  <><span className="spinner" /> <span className="status-label">Processing queue…</span></>
                 ) : pendingCount > 1 ? (
                   `Remove watermark (${pendingCount} items) ↗`
                 ) : (
@@ -448,7 +455,7 @@ export function WatermarkTab({ notify, go, active }: TabProps) {
                   className="danger"
                   onClick={() => void handleStop()}
                 >
-                  Stop
+                  Stop queue
                 </button>
               )}
             </div>
@@ -458,6 +465,9 @@ export function WatermarkTab({ notify, go, active }: TabProps) {
             items={items}
             selectedId={activeItem?.id ?? null}
             onSelect={handleSelectItem}
+            onStop={(id) => void handleStop(id)}
+            canRetry={canRetry}
+            onRetry={(id) => void handleStart(id)}
             onRemove={handleRemoveItem}
             onReorder={handleReorder}
           />

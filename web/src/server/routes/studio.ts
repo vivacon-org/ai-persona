@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import type { Container } from "../build";
-import { DomainError, MAX_UPLOAD_BYTES, UPLOAD_TYPES, contentTypeOf } from "../../domain/model";
+import { DomainError, MAX_UPLOAD_BYTES, ResultStatus, UPLOAD_TYPES, contentTypeOf } from "../../domain/model";
 import { body } from "./http";
 
 export async function computeCounts(c: Container) {
@@ -95,8 +95,8 @@ export function studioRoutes(app: Hono, c: Container) {
     return ctx.json(saved);
   });
   app.get("/api/results", async (ctx) => ctx.json(await c.candidates.listResults()));
-  app.post("/api/results/:id/:status{good|discarded|pending}", async (ctx) => {
-    await c.candidates.setResult(ctx.req.param("id"), ctx.req.param("status") as "good" | "discarded" | "pending");
+  app.post(`/api/results/:id/:status{${Object.values(ResultStatus).join("|")}}`, async (ctx) => {
+    await c.candidates.setResult(ctx.req.param("id"), ctx.req.param("status") as ResultStatus);
     return ctx.json({ ok: true });
   });
   app.delete("/api/results/:id", async (ctx) => {

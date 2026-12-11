@@ -1,4 +1,4 @@
-import { DomainError, type PlatformResult, type Publication, type PublishMode } from "../model";
+import { DomainError, PublicationStatus, type PlatformResult, type Publication, type PublishMode } from "../model";
 import { quietLog, type Log } from "../ports";
 import type { Clock, MediaStore, PublicationRepo, Publisher, ResultRepo } from "../ports";
 import { fullCaptionOf, mergeResults } from "./post-rules";
@@ -26,7 +26,7 @@ export class PublishingService {
     }
     if (mode === "schedule") {
       if (!scheduledAt || scheduledAt < this.clock.now() + 60_000) throw new DomainError("Pick a time at least 1 minute from now");
-      const s: Publication = { ...p, mode, scheduledAt, status: "scheduled", updatedAt: this.clock.now() };
+      const s: Publication = { ...p, mode, scheduledAt, status: PublicationStatus.SCHEDULED, updatedAt: this.clock.now() };
       await this.publications.save(s);
       return s;
     }
@@ -43,7 +43,7 @@ export class PublishingService {
     const p = await this.lookup.requireEditable(id);
     const now = this.clock.now();
     const done: Publication = {
-      ...p, mode: "manual", status: "published", publishedAt: now, updatedAt: now,
+      ...p, mode: "manual", status: PublicationStatus.PUBLISHED, publishedAt: now, updatedAt: now,
       results: p.platforms.map((platform) => ({ platform, ok: true, permalink: permalink ?? undefined })),
     };
     await this.publications.save(done);
@@ -52,8 +52,8 @@ export class PublishingService {
 
   async unschedule(id: string): Promise<Publication> {
     const p = await this.lookup.require(id);
-    if (p.status !== "scheduled") throw new DomainError("Not scheduled", "conflict");
-    const d: Publication = { ...p, status: "draft", scheduledAt: null, updatedAt: this.clock.now() };
+    if (p.status !== PublicationStatus.SCHEDULED) throw new DomainError("Not scheduled", "conflict");
+    const d: Publication = { ...p, status: PublicationStatus.DRAFT, scheduledAt: null, updatedAt: this.clock.now() };
     await this.publications.save(d);
     return d;
   }
@@ -63,21 +63,21 @@ export class PublishingService {
     const now = this.clock.now();
     const all = await this.publications.list();
     // A post left in "publishing" (process stopped half way) would be stuck forever: give it back to the user.
-    for (const p of all.filter((x) => x.status === "publishing" && now - x.updatedAt > 15 * 60_000)) {
+    for (const p of all.filter((x) => x.status === PublicationStatus.PUBLISHING && now - x.updatedAt > 15 * 60_000)) {
       log.warn(`Post ${p.id} was stuck in publishing`, { publication: p.id });
       await this.publications.save({
-        ...p, status: "failed", updatedAt: now,
+        ...p, status: PublicationStatus.FAILED, updatedAt: now,
         results: mergeResults(p.results, p.platforms.filter((pl) => !p.results.some((r) => r.platform === pl && r.ok))
           .map((platform) => ({ platform, ok: false, error: "Stopped while publishing. Check Instagram/Facebook before you retry." }))),
       });
     }
-    return all.filter((p) => p.status === "scheduled" && p.scheduledAt !== null && p.scheduledAt <= now).map((p) => p.id);
+    return all.filter((p) => p.status === PublicationStatus.SCHEDULED && p.scheduledAt !== null && p.scheduledAt <= now).map((p) => p.id);
   }
 
   /** Publishes one scheduled post by ID (idempotent: skips if no longer scheduled). */
   async publishOne(publicationId: string, log: Log = quietLog): Promise<boolean> {
     const p = await this.publications.find(publicationId);
-    if (!p || p.status !== "scheduled") return false;
+    if (!p || p.status !== PublicationStatus.SCHEDULED) return false;
     log.info(`Publishing scheduled post ${p.id}`, { publication: p.id });
     await this.publish(p).catch(async (e) => {
       // Not possible at all (no public link, checks failed): mark failed so it shows up instead of retrying every minute.
@@ -102,7 +102,7 @@ export class PublishingService {
     const urls = await this.publicUrls(p);
     const errors = (await this.lookup.check(p.id)).filter((x) => x.level === "error");
     if (errors.length) throw new DomainError(errors.map((x) => x.text).join(" "));
-    await this.publications.save({ ...p, status: "publishing", updatedAt: this.clock.now() });
+    await this.publications.save({ ...p, status: PublicationStatus.PUBLISHING, updatedAt: this.clock.now() });
     const done = new Set(p.results.filter((r) => r.ok).map((r) => r.platform));
     const results: PlatformResult[] = p.results.filter((r) => r.ok && p.platforms.includes(r.platform));
     for (const platform of p.platforms.filter((x) => !done.has(x))) {
@@ -119,7 +119,7 @@ export class PublishingService {
     }
     const now = this.clock.now();
     const ok = p.platforms.every((pl) => results.some((r) => r.platform === pl && r.ok));
-    const saved: Publication = { ...p, results, status: ok ? "published" : "failed", publishedAt: ok ? now : null, updatedAt: now };
+    const saved: Publication = { ...p, results, status: ok ? PublicationStatus.PUBLISHED : PublicationStatus.FAILED, publishedAt: ok ? now : null, updatedAt: now };
     await this.publications.save(saved);
     return saved;
   }

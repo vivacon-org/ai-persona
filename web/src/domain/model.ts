@@ -21,7 +21,11 @@ export interface MediaItem {
   thumbnailUrl: string | null;
 }
 
-export type PostStatus = "new" | "picked" | "skipped";
+export enum PostStatus {
+  NEW = "new",
+  PICKED = "picked",
+  SKIPPED = "skipped",
+}
 
 export interface Post {
   id: string; // Instagram media id
@@ -37,7 +41,7 @@ export interface Post {
   comments: number;
   firstSeenAt: number;
   lastSeenAt: number;
-  status: PostStatus;
+  status: `${PostStatus}`;
 }
 
 export interface Snapshot {
@@ -80,7 +84,12 @@ export interface PostDraft {
   altText: string;
 }
 
-export type CandidateStatus = "waiting" | "prompted" | "done" | "discarded";
+export enum CandidateStatus {
+  WAITING = "waiting",
+  PROMPTED = "prompted",
+  DONE = "done",
+  DISCARDED = "discarded",
+}
 
 /** The prompt for one image of a picked post, with the post draft from the same AI call. */
 export interface Idea {
@@ -98,12 +107,16 @@ export interface Candidate {
   mediaIndex: number; // the image shown now
   media: MediaItem[]; // Instagram links, refreshed from Meta when they expire
   ideas: (Idea | null)[]; // one prompt per image, same order as media
-  status: CandidateStatus;
+  status: `${CandidateStatus}`;
   error: string | null;
   createdAt: number;
 }
 
-export type ResultStatus = "pending" | "good" | "discarded";
+export enum ResultStatus {
+  PENDING = "pending",
+  GOOD = "good",
+  DISCARDED = "discarded",
+}
 
 /** One image made in Google Flow for a candidate. */
 export interface FlowResult {
@@ -114,13 +127,19 @@ export interface FlowResult {
   width?: number | null; // pixels, measured in the browser at upload
   height?: number | null;
   bytes?: number | null;
-  status: ResultStatus;
+  status: `${ResultStatus}`;
   createdAt: number;
   statusAt?: number | null; // when the status last changed (old images: null)
 }
 
 export type Platform = "instagram" | "facebook";
-export type PublicationStatus = "draft" | "scheduled" | "publishing" | "published" | "failed";
+export enum PublicationStatus {
+  DRAFT = "draft",
+  SCHEDULED = "scheduled",
+  PUBLISHING = "publishing",
+  PUBLISHED = "published",
+  FAILED = "failed",
+}
 export type PublishMode = "now" | "schedule" | "manual";
 
 export interface PlatformResult {
@@ -143,7 +162,7 @@ export interface Publication {
   platforms: Platform[];
   mode: PublishMode;
   scheduledAt: number | null;
-  status: PublicationStatus;
+  status: `${PublicationStatus}`;
   results: PlatformResult[];
   publishedAt: number | null;
   createdAt: number;

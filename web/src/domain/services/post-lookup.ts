@@ -1,3 +1,4 @@
+import { PublicationStatus } from "../model";
 import { DomainError, type Publication } from "../model";
 import type { PublicationRepo, ResultRepo } from "../ports";
 import { checkPost, type Issue } from "./post-rules";
@@ -24,7 +25,7 @@ export class PostLookup {
     const p = await this.require(id);
     const [byId, pubs] = await Promise.all([this.results.findMany(p.resultIds), this.publications.list()]);
     const images = p.resultIds.map((rid) => byId.get(rid) ?? null);
-    const published = pubs.filter((x) => x.id !== p.id && x.status === "published");
+    const published = pubs.filter((x) => x.id !== p.id && x.status === PublicationStatus.PUBLISHED);
     return checkPost(p, images, new Set(published.flatMap((x) => x.resultIds)));
   }
 }

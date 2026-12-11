@@ -141,7 +141,7 @@ export class WatermarkService {
     return this.runner.reorderItems(ids);
   }
 
-  async start(opts: StartWatermarkOptions): Promise<{ started: true; count: number }> {
+  async start(opts: StartWatermarkOptions, itemId?: string): Promise<{ started: true; count: number }> {
     const minutes = opts.minutes === undefined ? 15 : opts.minutes;
     if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 60)) {
       throw new DomainError("Time limit must be 1-60 minutes or No limit.", "invalid");
@@ -164,11 +164,11 @@ export class WatermarkService {
     if (effort && chosen.efforts.length && !chosen.efforts.includes(effort)) {
       throw new DomainError("The selected effort level is not available for this model.", "invalid");
     }
-    return this.runner.start({ model, effort, minutes });
+    return this.runner.start({ model, effort, minutes }, itemId);
   }
 
-  stop(): Promise<{ stopping: boolean }> {
-    return this.runner.stop();
+  stop(itemId?: string): Promise<{ stopping: boolean }> {
+    return this.runner.stop(itemId);
   }
 
   readThumb(itemId: string): Promise<{ bytes: Uint8Array; mime: string } | null> {

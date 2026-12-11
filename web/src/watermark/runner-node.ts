@@ -1,3 +1,4 @@
+import { WatermarkItemStatus } from "./types";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, openSync, closeSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -5,7 +6,7 @@ import { extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { DomainError } from "../domain/model";
 import type {
-  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemStatus, WatermarkItemView, WatermarkJobResult,
+  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkJobResult,
   WatermarkMediaInfo, WatermarkMediaKind, WatermarkMediaSlice, WatermarkRunner, WatermarkStatusView,
 } from "./types";
 import { classifyWatermarkMedia, VIDEO_EXTENSIONS, IMAGE_EXTENSIONS, WATERMARK_MIME } from "./service";
@@ -34,6 +35,7 @@ interface QueueEntry {
   status: WatermarkItemStatus;
   model: string | null;
   effort: string | null;
+  minutes: number | null;
   started: number | null;
   finished: number | null;
   deadline: number;
@@ -600,9 +602,10 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       thumbPath,
       outputPath: null,
       media,
-      status: "ready",
+      status: WatermarkItemStatus.READY,
       model: null,
       effort: null,
+      minutes: null,
       started: null,
       finished: null,
       deadline: 0,
@@ -784,7 +787,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     const idx = this.items.findIndex((x) => x.id === itemId);
     if (idx < 0) throw new DomainError("Media item not found.", "not_found");
     const entry = this.items[idx];
-    if (entry.status === "running") {
+    if (entry.status === WatermarkItemStatus.RUNNING) {
       throw new DomainError("Stop processing before removing the currently running item.", "conflict");
     }
     this.items.splice(idx, 1);
@@ -811,22 +814,34 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     return this.items.map((e) => this.toView(e));
   }
 
-  async start(opts: { model: string; effort?: string | null; minutes: number | null }): Promise<{ started: true; count: number }> {
-    if (this.batchRunning) {
+  async start(opts: { model: string; effort?: string | null; minutes: number | null }, itemId?: string): Promise<{ started: true; count: number }> {
+    if (this.batchCancel) {
+      throw new DomainError("Wait for the queue to stop before starting again.", "conflict");
+    }
+    if (this.batchRunning && itemId === undefined) {
       throw new DomainError("Watermark removal is already running.", "conflict");
     }
-    if (!this.items.length) {
-      throw new DomainError("Upload a video/image or fetch a URL first.", "invalid");
-    }
-    const targets = this.items.filter((e) => e.status !== "completed" && existsSync(e.sourcePath));
-    if (!targets.length) {
-      throw new DomainError("All items in the list are already done. Add more media to process.", "invalid");
+    let targets: QueueEntry[];
+    if (itemId !== undefined) {
+      const entry = this.items.find((item) => item.id === itemId);
+      if (!entry || !existsSync(entry.sourcePath)) throw new DomainError("Media item not found.", "not_found");
+      if (entry.status !== WatermarkItemStatus.CANCELLED) throw new DomainError("Only stopped items can be retried.", "conflict");
+      targets = [entry];
+    } else {
+      if (!this.items.length) {
+        throw new DomainError("Upload a video/image or fetch a URL first.", "invalid");
+      }
+      targets = this.items.filter((e) => e.status !== WatermarkItemStatus.COMPLETED && existsSync(e.sourcePath));
+      if (!targets.length) {
+        throw new DomainError("All items in the list are already done. Add more media to process.", "invalid");
+      }
     }
 
     for (const entry of targets) {
-      entry.status = "queued";
+      entry.status = WatermarkItemStatus.QUEUED;
       entry.model = opts.model;
       entry.effort = opts.effort ?? null;
+      entry.minutes = opts.minutes;
       entry.started = null;
       entry.finished = null;
       entry.deadline = 0;
@@ -840,25 +855,26 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       entry.abort = null;
     }
 
-    this.batchRunning = true;
-    this.batchCancel = false;
-    void this.runBatch(opts.model, opts.effort ?? null, opts.minutes);
+    if (!this.batchRunning) {
+      this.batchRunning = true;
+      void this.runBatch();
+    }
     return { started: true, count: targets.length };
   }
 
-  private async runBatch(model: string, effort: string | null, minutes: number | null): Promise<void> {
+  private async runBatch(): Promise<void> {
     try {
       while (!this.batchCancel) {
         // Pick the next queued item in current list order (respects drag-to-sort!)
-        const next = this.items.find((e) => e.status === "queued");
+        const next = this.items.find((e) => e.status === WatermarkItemStatus.QUEUED);
         if (!next) break;
         this.activeItemId = next.id;
-        await this.runSingleItem(next, model, effort, minutes);
+        await this.runSingleItem(next, next.model!, next.effort, next.minutes);
       }
     } finally {
       for (const e of this.items) {
-        if (e.status === "queued") {
-          e.status = "ready";
+        if (e.status === WatermarkItemStatus.QUEUED) {
+          e.status = WatermarkItemStatus.READY;
           e.phase = "Ready";
         }
       }
@@ -876,7 +892,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     const outPath = join(this.outputsDir, entry.id, outName);
 
     const now = Date.now();
-    entry.status = "running";
+    entry.status = WatermarkItemStatus.RUNNING;
     entry.model = model;
     entry.effort = effort;
     entry.started = now;
@@ -892,7 +908,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     let deadlineTimer: ReturnType<typeof setTimeout> | null = null;
     if (entry.deadline > 0) {
       deadlineTimer = setTimeout(() => {
-        if (entry.status === "running") {
+        if (entry.status === WatermarkItemStatus.RUNNING) {
           entry.logs.push("ERROR: Time limit reached before Antigravity finished rendering.");
           entry.abort?.abort(new Error("Time limit reached before Antigravity finished rendering."));
         }
@@ -947,6 +963,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         },
       });
 
+      entry.abort.signal.throwIfAborted();
       const outStats = statSync(outPath);
       entry.outputPath = outPath;
       entry.result = {
@@ -957,16 +974,16 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       };
       entry.progress = 100;
       entry.phase = "Complete";
-      entry.status = "completed";
+      entry.status = WatermarkItemStatus.COMPLETED;
       entry.logs.push(`Remove watermark successfully · ${outName}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (entry.cancel || this.batchCancel) {
-        entry.status = "cancelled";
+        entry.status = WatermarkItemStatus.CANCELLED;
         entry.phase = "Stopped";
         entry.logs.push("Job stopped by user.");
       } else {
-        entry.status = "failed";
+        entry.status = WatermarkItemStatus.FAILED;
         entry.phase = "Needs attention";
         entry.error = msg;
         entry.logs.push(`ERROR: ${msg}`);
@@ -979,15 +996,34 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     }
   }
 
-  async stop(): Promise<{ stopping: boolean }> {
+  private requestItemStop(entry: QueueEntry): void {
+    if (entry.cancel) return;
+    entry.cancel = true;
+    entry.logs.push("STOP REQUESTED: stopping Antigravity watermark removal…");
+    entry.abort?.abort(new Error("Stopped by user."));
+  }
+
+  async stop(itemId?: string): Promise<{ stopping: boolean }> {
+    if (itemId !== undefined) {
+      const entry = this.items.find((x) => x.id === itemId);
+      if (!entry) throw new DomainError("Media item not found.", "not_found");
+      if (entry.status === WatermarkItemStatus.QUEUED) {
+        entry.status = WatermarkItemStatus.CANCELLED;
+        entry.cancel = true;
+        entry.phase = "Stopped";
+        entry.finished = Date.now();
+        entry.logs.push("Job stopped by user.");
+        return { stopping: true };
+      }
+      if (entry.status !== WatermarkItemStatus.RUNNING) return { stopping: false };
+      this.requestItemStop(entry);
+      return { stopping: true };
+    }
+
     if (!this.batchRunning) return { stopping: false };
     this.batchCancel = true;
     const active = this.activeItemId ? this.items.find((x) => x.id === this.activeItemId) : null;
-    if (active && active.status === "running" && !active.cancel) {
-      active.cancel = true;
-      active.logs.push("STOP REQUESTED: stopping Antigravity watermark removal…");
-      active.abort?.abort(new Error("Stopped by user."));
-    }
+    if (active?.status === WatermarkItemStatus.RUNNING) this.requestItemStop(active);
     return { stopping: true };
   }
 
