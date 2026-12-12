@@ -5,9 +5,9 @@ import { body } from "./http";
 
 export async function computeCounts(c: Container) {
   const [cands, results, pubs] = await Promise.all([
-    c.candidates.list(),
-    c.candidates.listResults(),
-    c.posts.list(),
+    c.candidatesService.list(),
+    c.candidatesService.listResults(),
+    c.postsService.list(),
   ]);
   const hasResults = new Set(results.map((r) => r.candidateId));
   const hasGood = new Set(results.filter((r) => r.status === "good").map((r) => r.candidateId));
@@ -35,9 +35,9 @@ export async function computeCounts(c: Container) {
 /** Studio: post ideas, prompts, Flow image uploads and review, and the media files. */
 export function studioRoutes(app: Hono, c: Container) {
   // Candidates and Flow results
-  app.get("/api/candidates", async (ctx) => ctx.json(await c.candidates.list()));
+  app.get("/api/candidates", async (ctx) => ctx.json(await c.candidatesService.list()));
   app.get("/api/studio", async (ctx) => {
-    const [candidates, publications] = await Promise.all([c.candidates.list(), c.posts.list()]);
+    const [candidates, publications] = await Promise.all([c.candidatesService.list(), c.postsService.list()]);
     return ctx.json({ candidates, publications });
   });
   app.get("/api/counts", async (ctx) => ctx.json(await computeCounts(c)));
@@ -50,18 +50,18 @@ export function studioRoutes(app: Hono, c: Container) {
     if (!bytes.length) throw new DomainError("No frame in the upload");
     const mediaIndex = Number(ctx.req.query("mediaIndex") ?? 0);
     const frame = Number(ctx.req.query("frame") ?? 0);
-    return ctx.json(await c.candidates.addFrame(ctx.req.param("id"), mediaIndex, frame, bytes));
+    return ctx.json(await c.candidatesService.addFrame(ctx.req.param("id"), mediaIndex, frame, bytes));
   });
   app.post("/api/candidates/:id/prompt", async (ctx) => {
     const b = await body<{ note?: string; frameCount?: number; durationSec?: number }>(ctx);
-    return ctx.json(await c.candidates.writePrompt(ctx.req.param("id"), b.note ?? "", {
+    return ctx.json(await c.candidatesService.writePrompt(ctx.req.param("id"), b.note ?? "", {
       frameCount: b.frameCount,
       durationSec: b.durationSec,
     }));
   });
-  app.patch("/api/candidates/:id", async (ctx) => ctx.json(await c.candidates.update(ctx.req.param("id"), await body(ctx))));
+  app.patch("/api/candidates/:id", async (ctx) => ctx.json(await c.candidatesService.update(ctx.req.param("id"), await body(ctx))));
   app.post("/api/candidates/:id/discard", async (ctx) => {
-    await c.candidates.discard(ctx.req.param("id"));
+    await c.candidatesService.discard(ctx.req.param("id"));
     return ctx.json({ ok: true });
   });
   // One image or video per request, sent as raw bytes: Content-Type image/jpeg|png|webp or video/mp4|quicktime,
@@ -76,7 +76,7 @@ export function studioRoutes(app: Hono, c: Container) {
     const bytes = new Uint8Array(await ctx.req.arrayBuffer());
     if (!bytes.length) throw new DomainError("No file in the upload");
     const [w, h] = [Number(ctx.req.query("w")), Number(ctx.req.query("h"))];
-    return ctx.json(await c.candidates.addResult(ctx.req.param("id"), bytes, ext, w > 0 && h > 0 ? { width: w, height: h } : {}));
+    return ctx.json(await c.candidatesService.addResult(ctx.req.param("id"), bytes, ext, w > 0 && h > 0 ? { width: w, height: h } : {}));
   });
   // Old form upload (several files in one multipart request). Kept so a page loaded before the change still works.
   app.post("/api/candidates/:id/results", async (ctx) => {
@@ -88,19 +88,19 @@ export function studioRoutes(app: Hono, c: Container) {
       // The browser converts to JPEG and measures the size; "w:h" per file, in the same order.
       const size: number[] = String(form.getAll("sizes")[saved.length] ?? "").split("x").map(Number);
       const [w, h] = size;
-      saved.push(await c.candidates.addResult(ctx.req.param("id"), new Uint8Array(await f.arrayBuffer()), ext,
+      saved.push(await c.candidatesService.addResult(ctx.req.param("id"), new Uint8Array(await f.arrayBuffer()), ext,
         w > 0 && h > 0 ? { width: w, height: h } : {}));
     }
     if (!saved.length) throw new DomainError("No image in the upload");
     return ctx.json(saved);
   });
-  app.get("/api/results", async (ctx) => ctx.json(await c.candidates.listResults()));
+  app.get("/api/results", async (ctx) => ctx.json(await c.candidatesService.listResults()));
   app.post(`/api/results/:id/:status{${Object.values(ResultStatus).join("|")}}`, async (ctx) => {
-    await c.candidates.setResult(ctx.req.param("id"), ctx.req.param("status") as ResultStatus);
+    await c.candidatesService.setResult(ctx.req.param("id"), ctx.req.param("status") as ResultStatus);
     return ctx.json({ ok: true });
   });
   app.delete("/api/results/:id", async (ctx) => {
-    await c.candidates.removeResult(ctx.req.param("id"));
+    await c.candidatesService.removeResult(ctx.req.param("id"));
     return ctx.json({ ok: true });
   });
 

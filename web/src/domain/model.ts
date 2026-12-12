@@ -141,6 +141,12 @@ export enum PublicationStatus {
   FAILED = "failed",
 }
 export type PublishMode = "now" | "schedule" | "manual";
+export enum PublicationFormat {
+  PHOTO = "photo",
+  REEL = "reel",
+  STORY = "story",
+  CAROUSEL = "carousel",
+}
 
 export interface PlatformResult {
   platform: Platform;
@@ -161,6 +167,7 @@ export interface Publication {
   collaborators: string[];
   platforms: Platform[];
   mode: PublishMode;
+  format?: PublicationFormat;
   scheduledAt: number | null;
   status: `${PublicationStatus}`;
   results: PlatformResult[];

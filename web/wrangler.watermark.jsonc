@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ai-persona-watermark",
+  "main": "src/watermark-worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./watermark-assets",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "WATERMARK_REPAIR", "class_name": "WatermarkRepair" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WatermarkRepair"] }]
+}

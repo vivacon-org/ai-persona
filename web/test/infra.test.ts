@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { parseEnv } from "../src/infra/config";
 import { GeminiClient, pacificDayStart, RateLimiter } from "../src/infra/gemini";
-import { InstagramPublisher, MetaGraph, MetaTrendFeed, parsePost, MetaInsights } from "../src/infra/meta";
+import { MetaGraph, MetaTrendFeed, parsePost, MetaInsights } from "../src/infra/meta";
+import { InstagramPublisher } from "../src/infra/instagram-publisher";
+import { FacebookPublisher } from "../src/infra/facebook-publisher";
+import { PublicationFormat } from "../src/domain/model";
 import { parseName } from "../src/infra/persona";
 import { SqliteCallLog, SqliteHashtagCache, SqlitePostRepo, SqliteSourceStatsRepo, type Sql } from "../src/infra/sqlite";
 import { loadMigrations } from "../src/infra/node-db";
@@ -41,6 +44,57 @@ function fakeHttp(routes: [RegExp, unknown][], calls: string[] = []) {
   }) as unknown as typeof fetch;
 }
 
+describe("Meta video publishing", () => {
+  const video = { url: "https://media.example/clip.mp4", kind: "video" } as const;
+  const image = { url: "https://media.example/photo.jpg", kind: "image" } as const;
+  const post = { media: [video], caption: "Caption", altText: "Alt text", locationId: null, collaborators: [] };
+
+  it.each([[PublicationFormat.REEL, "REELS"], [PublicationFormat.STORY, "STORIES"]] as const)("makes an Instagram %s container before publishing", async (format, mediaType) => {
+    const calls: string[] = [];
+    const http = fakeHttp([
+      [new RegExp(`/ig/media .*video_url=.*media_type=${mediaType}`), { id: "container" }],
+      [/container\?fields=status_code/, { status_code: "FINISHED" }],
+      [/media_publish creation_id=container/, { id: "published" }],
+      [/published\?fields=permalink/, { permalink: "https://example.test/post" }],
+    ], calls);
+    const publisher = new InstagramPublisher(new MetaGraph("token", "ig", "v21.0", http));
+    expect(await publisher.publish({ ...post, format })).toMatchObject({ ok: true, id: "published" });
+    expect(calls[0].includes("caption=")).toBe(format !== PublicationFormat.STORY);
+    expect(calls[0]).not.toContain("alt_text=");
+  });
+
+  it.each([[PublicationFormat.REEL, "video_reels"], [PublicationFormat.STORY, "video_stories"]] as const)("uses the Page token for Facebook's hosted %s transfer", async (format, edge) => {
+    const http = (async (input: string, init?: RequestInit) => {
+      const url = new URL(input);
+      const body = new URLSearchParams(String(init?.body ?? ""));
+      if (url.pathname.endsWith("/page")) return Response.json({ access_token: "page-token" });
+      if (url.hostname === "rupload.facebook.com") {
+        expect(init?.headers).toEqual({ Authorization: "OAuth page-token", file_url: video.url });
+        return Response.json({ success: true });
+      }
+      if (url.pathname.endsWith(`/${edge}`) && body.get("upload_phase") === "start") return Response.json({ video_id: "clip" });
+      if (url.pathname.endsWith(`/${edge}`)) {
+        expect(body.get("video_state")).toBe(format === PublicationFormat.REEL ? "PUBLISHED" : null);
+        expect(body.get("video_id")).toBe("clip");
+        return Response.json({ success: true });
+      }
+      return Response.json({ permalink_url: "https://example.test/reel" });
+    }) as typeof fetch;
+    const publisher = new FacebookPublisher(new MetaGraph("token", "ig", "v21.0", http), "page");
+    expect(await publisher.publish({ ...post, format })).toMatchObject({ ok: true, id: "clip" });
+  });
+
+  it("publishes a Facebook photo story without also publishing to the feed", async () => {
+    const http = fakeHttp([
+      [/page\?fields=access_token/, { access_token: "page-token" }],
+      [/page\/photos .*published=false/, { id: "photo" }],
+      [/page\/photo_stories photo_id=photo/, { post_id: "story" }],
+    ]);
+    const publisher = new FacebookPublisher(new MetaGraph("token", "ig", "v21.0", http), "page");
+    expect(await publisher.publish({ ...post, media: [image], format: PublicationFormat.STORY })).toMatchObject({ ok: true, id: "story" });
+  });
+});
+
 describe("meta client", () => {
   it("sends the token in a header, never in the URL, and tracks usage", async () => {
     const calls: string[] = [];
@@ -74,7 +128,7 @@ describe("meta client", () => {
     await expect(feed.hashtag("newtag", 5)).rejects.toThrow("30 different hashtags");
   });
 
-  it("instagram carousel: children, wait until FINISHED, publish", async () => {
+  it.each(["image", "video"] as const)("instagram carousel with a second %s: children, wait until FINISHED, publish", async (kind) => {
     const calls: string[] = [];
     let n = 0;
     const asked = new Set<string>();
@@ -93,10 +147,12 @@ describe("meta client", () => {
       return new Response(JSON.stringify(body));
     }) as unknown as typeof fetch;
     const pub = new InstagramPublisher(new MetaGraph("t", "ig", "v21.0", http), async () => {});
-    const r = await pub.publish({ imageUrls: ["u1", "u2"], caption: "Hi", altText: "", locationId: null, collaborators: ["a"] });
+    const r = await pub.publish({ format: PublicationFormat.CAROUSEL, media: [{ url: "u1", kind: "image" }, { url: "u2", kind }], caption: "Hi", altText: "", locationId: null, collaborators: ["a"] });
     expect(r).toEqual({ platform: "instagram", ok: true, id: "post1", permalink: "https://instagram.com/p/z" });
     const posts = calls.filter((c) => c.startsWith("POST"));
     expect(posts[0]).toContain("is_carousel_item=true");
+    expect(posts[1]).toContain(`${kind}_url=u2`);
+    expect(posts[1].includes("media_type=VIDEO")).toBe(kind === "video");
     expect(posts[2]).toContain("media_type=CAROUSEL");
     expect(posts[2]).toContain("children=c1%2Cc2");
     expect(posts[2]).toContain("collaborators=%5B%22a%22%5D");
