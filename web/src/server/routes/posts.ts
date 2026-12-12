@@ -5,35 +5,35 @@ import { body } from "./http";
 /** Posts: drafts, checks, sending, and insights of published posts. */
 export function postRoutes(app: Hono, c: Container) {
   // Publishing
-  app.get("/api/publications", async (ctx) => ctx.json(await c.posts.list()));
+  app.get("/api/publications", async (ctx) => ctx.json(await c.postsService.list()));
   app.get("/api/posts/view", async (ctx) => {
     const [results, publications, insights] = await Promise.all([
-      c.candidates.listResults(),
-      c.posts.list(),
-      c.insights.listMetrics(),
+      c.candidatesService.listResults(),
+      c.postsService.list(),
+      c.insightsService.listMetrics(),
     ]);
     return ctx.json({ results, publications, insights });
   });
-  app.post("/api/publications", async (ctx) => ctx.json(await c.posts.create((await body<{ resultIds: string[] }>(ctx)).resultIds ?? [])));
-  app.patch("/api/publications/:id", async (ctx) => ctx.json(await c.posts.update(ctx.req.param("id"), await body(ctx))));
-  app.get("/api/publications/:id/check", async (ctx) => ctx.json(await c.posts.check(ctx.req.param("id"))));
+  app.post("/api/publications", async (ctx) => ctx.json(await c.postsService.create((await body<{ resultIds: string[] }>(ctx)).resultIds ?? [])));
+  app.patch("/api/publications/:id", async (ctx) => ctx.json(await c.postsService.update(ctx.req.param("id"), await body(ctx))));
+  app.get("/api/publications/:id/check", async (ctx) => ctx.json(await c.postsService.check(ctx.req.param("id"))));
   app.post("/api/publications/:id/fill/:from{draft|original}", async (ctx) =>
-    ctx.json(await c.posts.fill(ctx.req.param("id"), ctx.req.param("from") as "draft" | "original")));
+    ctx.json(await c.postsService.fill(ctx.req.param("id"), ctx.req.param("from") as "draft" | "original")));
   app.post("/api/publications/:id/caption", async (ctx) =>
-    ctx.json(await c.posts.draftCaption(ctx.req.param("id"), (await body<{ note?: string }>(ctx)).note ?? "")));
+    ctx.json(await c.postsService.draftCaption(ctx.req.param("id"), (await body<{ note?: string }>(ctx)).note ?? "")));
   app.post("/api/publications/:id/submit", async (ctx) => {
     const b = await body<{ mode: "now" | "schedule" | "manual"; scheduledAt?: number }>(ctx);
-    return ctx.json(await c.publishing.submit(ctx.req.param("id"), b.mode, b.scheduledAt ?? null));
+    return ctx.json(await c.publishingService.submit(ctx.req.param("id"), b.mode, b.scheduledAt ?? null));
   });
   app.post("/api/publications/:id/posted", async (ctx) =>
-    ctx.json(await c.publishing.markPosted(ctx.req.param("id"), (await body<{ permalink?: string }>(ctx)).permalink || null)));
-  app.post("/api/publications/:id/unschedule", async (ctx) => ctx.json(await c.publishing.unschedule(ctx.req.param("id"))));
+    ctx.json(await c.publishingService.markPosted(ctx.req.param("id"), (await body<{ permalink?: string }>(ctx)).permalink || null)));
+  app.post("/api/publications/:id/unschedule", async (ctx) => ctx.json(await c.publishingService.unschedule(ctx.req.param("id"))));
   app.delete("/api/publications/:id", async (ctx) => {
-    await c.posts.remove(ctx.req.param("id"));
+    await c.postsService.remove(ctx.req.param("id"));
     return ctx.json({ ok: true });
   });
 
   // Insights of her posts
-  app.get("/api/insights", async (ctx) => ctx.json(await c.insights.listMetrics()));
-  app.post("/api/insights/collect", async (ctx) => ctx.json({ read: await c.insights.collectMetrics() }));
+  app.get("/api/insights", async (ctx) => ctx.json(await c.insightsService.listMetrics()));
+  app.post("/api/insights/collect", async (ctx) => ctx.json({ read: await c.insightsService.collectMetrics() }));
 }

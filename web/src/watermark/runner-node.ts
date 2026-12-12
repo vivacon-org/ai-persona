@@ -1,13 +1,16 @@
+import { canStartWatermarkItem, WatermarkItemStatus } from "./types";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, openSync, closeSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, openSync, closeSync, readFileSync, readSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { DomainError } from "../domain/model";
 import type {
-  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemStatus, WatermarkItemView, WatermarkJobResult,
-  WatermarkMediaInfo, WatermarkMediaKind, WatermarkMediaSlice, WatermarkRunner, WatermarkStatusView,
+  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkJobResult,
+  WatermarkMediaInfo, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView,
 } from "./types";
+import { CUSTOM_WATERMARK_STEP_PREFIX, findCustomWatermarkScript } from "./custom-scripts";
+import { runCustomWatermarkScript } from "./custom-runner-node";
 import { classifyWatermarkMedia, VIDEO_EXTENSIONS, IMAGE_EXTENSIONS, WATERMARK_MIME } from "./service";
 import {
   buildAcpEnv, extractLoginUrl, findAgyExecutable, findPythonExecutable, randomId, readAntigravityModels,
@@ -33,7 +36,9 @@ interface QueueEntry {
   media: WatermarkMediaInfo;
   status: WatermarkItemStatus;
   model: string | null;
+  scriptId: string | null;
   effort: string | null;
+  minutes: number | null;
   started: number | null;
   finished: number | null;
   deadline: number;
@@ -262,8 +267,9 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     dataDir: string,
     private apiKey: string,
     private http: typeof fetch = ((input, init) => fetch(input, init)) as typeof fetch,
+    private mode: WatermarkMode = "general",
   ) {
-    this.rootDir = join(dataDir, "watermark");
+    this.rootDir = mode === "custom" ? join(dataDir, "watermark", "custom") : join(dataDir, "watermark");
     this.uploadsDir = join(this.rootDir, "uploads");
     this.outputsDir = join(this.rootDir, "outputs");
     this.workDir = join(this.rootDir, "work");
@@ -545,6 +551,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       hasThumb: Boolean(e.thumbPath && existsSync(e.thumbPath)),
       status: e.status,
       model: e.model,
+      ...(e.scriptId ? { scriptId: e.scriptId } : {}),
       effort: e.effort,
       started: e.started,
       finished: e.finished,
@@ -600,9 +607,11 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       thumbPath,
       outputPath: null,
       media,
-      status: "ready",
+      status: WatermarkItemStatus.READY,
       model: null,
+      scriptId: null,
       effort: null,
+      minutes: null,
       started: null,
       finished: null,
       deadline: 0,
@@ -784,7 +793,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     const idx = this.items.findIndex((x) => x.id === itemId);
     if (idx < 0) throw new DomainError("Media item not found.", "not_found");
     const entry = this.items[idx];
-    if (entry.status === "running") {
+    if (entry.status === WatermarkItemStatus.RUNNING) {
       throw new DomainError("Stop processing before removing the currently running item.", "conflict");
     }
     this.items.splice(idx, 1);
@@ -811,22 +820,39 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     return this.items.map((e) => this.toView(e));
   }
 
-  async start(opts: { model: string; effort?: string | null; minutes: number | null }): Promise<{ started: true; count: number }> {
-    if (this.batchRunning) {
+  async start(opts: WatermarkRunOptions, itemId?: string): Promise<{ started: true; count: number }> {
+    const scriptId = "scriptId" in opts ? opts.scriptId : null;
+    if (this.mode === "custom" ? !scriptId || !findCustomWatermarkScript(scriptId) : scriptId !== null) {
+      throw new DomainError("Unsupported watermark processor for this queue.", "invalid");
+    }
+    if (this.batchCancel) {
+      throw new DomainError("Wait for the queue to stop before starting again.", "conflict");
+    }
+    if (this.batchRunning && itemId === undefined) {
       throw new DomainError("Watermark removal is already running.", "conflict");
     }
-    if (!this.items.length) {
-      throw new DomainError("Upload a video/image or fetch a URL first.", "invalid");
-    }
-    const targets = this.items.filter((e) => e.status !== "completed" && existsSync(e.sourcePath));
-    if (!targets.length) {
-      throw new DomainError("All items in the list are already done. Add more media to process.", "invalid");
+    let targets: QueueEntry[];
+    if (itemId !== undefined) {
+      const entry = this.items.find((item) => item.id === itemId);
+      if (!entry || !existsSync(entry.sourcePath)) throw new DomainError("Media item not found.", "not_found");
+      if (entry.status !== WatermarkItemStatus.CANCELLED) throw new DomainError("Only stopped items can be retried.", "conflict");
+      targets = [entry];
+    } else {
+      if (!this.items.length) {
+        throw new DomainError("Upload a video/image or fetch a URL first.", "invalid");
+      }
+      targets = this.items.filter((entry) => canStartWatermarkItem(entry.status) && existsSync(entry.sourcePath));
+      if (!targets.length) {
+        throw new DomainError("No ready, failed, or stopped media with an available source file.", "invalid");
+      }
     }
 
     for (const entry of targets) {
-      entry.status = "queued";
-      entry.model = opts.model;
-      entry.effort = opts.effort ?? null;
+      entry.status = WatermarkItemStatus.QUEUED;
+      entry.model = "model" in opts ? opts.model : null;
+      entry.scriptId = scriptId;
+      entry.effort = "model" in opts ? opts.effort ?? null : null;
+      entry.minutes = opts.minutes;
       entry.started = null;
       entry.finished = null;
       entry.deadline = 0;
@@ -840,25 +866,26 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       entry.abort = null;
     }
 
-    this.batchRunning = true;
-    this.batchCancel = false;
-    void this.runBatch(opts.model, opts.effort ?? null, opts.minutes);
+    if (!this.batchRunning) {
+      this.batchRunning = true;
+      void this.runBatch();
+    }
     return { started: true, count: targets.length };
   }
 
-  private async runBatch(model: string, effort: string | null, minutes: number | null): Promise<void> {
+  private async runBatch(): Promise<void> {
     try {
       while (!this.batchCancel) {
         // Pick the next queued item in current list order (respects drag-to-sort!)
-        const next = this.items.find((e) => e.status === "queued");
+        const next = this.items.find((e) => e.status === WatermarkItemStatus.QUEUED);
         if (!next) break;
         this.activeItemId = next.id;
-        await this.runSingleItem(next, model, effort, minutes);
+        await this.runSingleItem(next);
       }
     } finally {
       for (const e of this.items) {
-        if (e.status === "queued") {
-          e.status = "ready";
+        if (e.status === WatermarkItemStatus.QUEUED) {
+          e.status = WatermarkItemStatus.READY;
           e.phase = "Ready";
         }
       }
@@ -868,7 +895,9 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     }
   }
 
-  private async runSingleItem(entry: QueueEntry, model: string, effort: string | null, minutes: number | null): Promise<void> {
+  private async runSingleItem(entry: QueueEntry): Promise<void> {
+    const { model, effort, minutes, scriptId } = entry;
+    const script = scriptId ? findCustomWatermarkScript(scriptId) : undefined;
     const runFolder = join(this.workDir, entry.id);
     const outExt = entry.media.kind === "video" ? ".mp4" : (extname(entry.media.name).toLowerCase() || ".png");
     const stem = entry.media.name.replace(/\.[^.]+$/, "");
@@ -876,77 +905,62 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     const outPath = join(this.outputsDir, entry.id, outName);
 
     const now = Date.now();
-    entry.status = "running";
-    entry.model = model;
-    entry.effort = effort;
+    entry.status = WatermarkItemStatus.RUNNING;
     entry.started = now;
     entry.finished = null;
     entry.deadline = minutes !== null ? now + minutes * 60_000 : 0;
-    entry.phase = "Starting Antigravity session";
+    entry.phase = script ? `Starting ${script.name} watermark script` : "Starting Antigravity session";
     entry.progress = null;
     entry.cancel = false;
     entry.error = null;
-    entry.abort = new AbortController();
-    entry.logs = [`Starting watermark removal with Antigravity (${model}${effort ? ` · ${effort}` : ""})…`];
+    const controller = new AbortController();
+    entry.abort = controller;
+    entry.logs = [
+      script ? entry.phase : `Starting watermark removal with Antigravity (${model}${effort ? ` · ${effort}` : ""})…`,
+    ];
 
     let deadlineTimer: ReturnType<typeof setTimeout> | null = null;
     if (entry.deadline > 0) {
       deadlineTimer = setTimeout(() => {
-        if (entry.status === "running") {
-          entry.logs.push("ERROR: Time limit reached before Antigravity finished rendering.");
-          entry.abort?.abort(new Error("Time limit reached before Antigravity finished rendering."));
+        if (entry.status === WatermarkItemStatus.RUNNING) {
+          const message = "Time limit reached before watermark removal finished.";
+          entry.logs.push(`ERROR: ${message}`);
+          entry.abort?.abort(new Error(message));
         }
       }, Math.max(1000, entry.deadline - Date.now()));
     }
 
     try {
       mkdirSync(runFolder, { recursive: true });
-      let refs: { path: string; mime: string }[] = [];
-      if (entry.media.kind === "video") {
-        entry.phase = "Extracting video preview frames";
-        entry.logs.push("PHASE Extracting video preview frames for Antigravity");
-        const sheet = join(runFolder, "source-overview.jpg");
-        buildVideoContactSheet(entry.sourcePath, sheet, entry.media.durationSec);
-        refs = [{ path: sheet, mime: "image/jpeg" }];
+      if (script) {
+        const candidatePath = join(runFolder, `candidate${outExt}`);
+        await runCustomWatermarkScript({
+          scriptId: script.id,
+          inputPath: entry.sourcePath,
+          outputPath: candidatePath,
+          workDir: runFolder,
+          signal: controller.signal,
+          onStep: (id, message) => {
+            entry.phase = message;
+            entry.logs.push(CUSTOM_WATERMARK_STEP_PREFIX + JSON.stringify({ id, message }));
+          },
+          onLog: (message) => entry.logs.push(message),
+        });
+        controller.signal.throwIfAborted();
+        if (!statSync(candidatePath).size) throw new Error("The script produced an empty output.");
+        mkdirSync(resolve(outPath, ".."), { recursive: true });
+        renameSync(candidatePath, outPath);
       } else {
-        entry.phase = "Preparing image for Antigravity";
-        entry.logs.push("PHASE Preparing image for Antigravity");
-        refs = [prepareImageReference(entry.sourcePath, join(runFolder, "source-preview.jpg"))];
+        await this.runGeneralRepair(entry, runFolder, outPath, controller.signal, () => {
+          if (deadlineTimer) clearTimeout(deadlineTimer);
+          entry.abort = null;
+          entry.progress = 99;
+          entry.phase = "Finalizing output and clearing Antigravity context";
+          entry.logs.push(`PHASE ${entry.phase}`);
+        });
       }
 
-      const frameSize = entry.media.width && entry.media.height ? { width: entry.media.width, height: entry.media.height } : null;
-      await runAntigravityRemoval({
-        sourcePath: entry.sourcePath,
-        kind: entry.media.kind,
-        outputPath: outPath,
-        authMode: this.authMode,
-        apiKey: this.apiKey,
-        model,
-        effort,
-        referenceImages: refs,
-        frameSize,
-        deadlineMs: entry.deadline,
-        signal: entry.abort.signal,
-        onPhase: (phase) => { entry.phase = phase; },
-        onLog: (line) => {
-          entry.logs.push(line);
-          const m = /^PROGRESS\s+(\d+)\s+(.+)$/.exec(line);
-          if (m) {
-            entry.progress = Math.max(0, Math.min(100, Number(m[1])));
-            entry.phase = m[2];
-          }
-        },
-        validateOutput: (candidatePath) => {
-          try {
-            const probed = probeMedia(candidatePath);
-            if (!frameSize) return true;
-            return probed.width === frameSize.width && probed.height === frameSize.height;
-          } catch {
-            return false;
-          }
-        },
-      });
-
+      controller.signal.throwIfAborted();
       const outStats = statSync(outPath);
       entry.outputPath = outPath;
       entry.result = {
@@ -957,16 +971,16 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       };
       entry.progress = 100;
       entry.phase = "Complete";
-      entry.status = "completed";
+      entry.status = WatermarkItemStatus.COMPLETED;
       entry.logs.push(`Remove watermark successfully · ${outName}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (entry.cancel || this.batchCancel) {
-        entry.status = "cancelled";
+        entry.status = WatermarkItemStatus.CANCELLED;
         entry.phase = "Stopped";
         entry.logs.push("Job stopped by user.");
       } else {
-        entry.status = "failed";
+        entry.status = WatermarkItemStatus.FAILED;
         entry.phase = "Needs attention";
         entry.error = msg;
         entry.logs.push(`ERROR: ${msg}`);
@@ -979,15 +993,87 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     }
   }
 
-  async stop(): Promise<{ stopping: boolean }> {
+  private async runGeneralRepair(
+    entry: QueueEntry, runFolder: string, outPath: string, signal: AbortSignal, onOutputReady: () => void,
+  ): Promise<void> {
+    let refs: { path: string; mime: string }[] = [];
+    if (entry.media.kind === "video") {
+      entry.phase = "Extracting video preview frames";
+      entry.logs.push("PHASE Extracting video preview frames for Antigravity");
+      const sheet = join(runFolder, "source-overview.jpg");
+      buildVideoContactSheet(entry.sourcePath, sheet, entry.media.durationSec);
+      refs = [{ path: sheet, mime: "image/jpeg" }];
+    } else {
+      entry.phase = "Preparing image for Antigravity";
+      entry.logs.push("PHASE Preparing image for Antigravity");
+      refs = [prepareImageReference(entry.sourcePath, join(runFolder, "source-preview.jpg"))];
+    }
+
+    const frameSize = entry.media.width && entry.media.height ? { width: entry.media.width, height: entry.media.height } : null;
+    await runAntigravityRemoval({
+      sourcePath: entry.sourcePath,
+      kind: entry.media.kind,
+      outputPath: outPath,
+      authMode: this.authMode,
+      apiKey: this.apiKey,
+      model: entry.model!,
+      effort: entry.effort,
+      referenceImages: refs,
+      frameSize,
+      deadlineMs: entry.deadline,
+      signal,
+      onPhase: (phase) => { entry.phase = phase; },
+      onOutputReady,
+      onLog: (line) => {
+        entry.logs.push(line);
+        const m = /^PROGRESS\s+(\d+)\s+(.+)$/.exec(line);
+        const nextProgress = m ? Math.min(98, Number(m[1])) : 0;
+        if (m && nextProgress >= (entry.progress ?? 0)) {
+          entry.progress = nextProgress;
+          entry.phase = m[2];
+        }
+      },
+      validateOutput: (candidatePath) => {
+        try {
+          const probed = probeMedia(candidatePath);
+          if (!frameSize) return true;
+          return probed.width === frameSize.width && probed.height === frameSize.height;
+        } catch {
+          return false;
+        }
+      },
+    });
+  }
+
+  private requestItemStop(entry: QueueEntry): boolean {
+    if (entry.cancel) return true;
+    if (!entry.abort) return false;
+    entry.cancel = true;
+    entry.logs.push("STOP REQUESTED: stopping watermark removal…");
+    entry.abort.abort(new Error("Stopped by user."));
+    return true;
+  }
+
+  async stop(itemId?: string): Promise<{ stopping: boolean }> {
+    if (itemId !== undefined) {
+      const entry = this.items.find((x) => x.id === itemId);
+      if (!entry) throw new DomainError("Media item not found.", "not_found");
+      if (entry.status === WatermarkItemStatus.QUEUED) {
+        entry.status = WatermarkItemStatus.CANCELLED;
+        entry.cancel = true;
+        entry.phase = "Stopped";
+        entry.finished = Date.now();
+        entry.logs.push("Job stopped by user.");
+        return { stopping: true };
+      }
+      if (entry.status !== WatermarkItemStatus.RUNNING) return { stopping: false };
+      return { stopping: this.requestItemStop(entry) };
+    }
+
     if (!this.batchRunning) return { stopping: false };
     this.batchCancel = true;
     const active = this.activeItemId ? this.items.find((x) => x.id === this.activeItemId) : null;
-    if (active && active.status === "running" && !active.cancel) {
-      active.cancel = true;
-      active.logs.push("STOP REQUESTED: stopping Antigravity watermark removal…");
-      active.abort?.abort(new Error("Stopped by user."));
-    }
+    if (active?.status === WatermarkItemStatus.RUNNING) this.requestItemStop(active);
     return { stopping: true };
   }
 

@@ -75,7 +75,7 @@ describe("api", () => {
     const list = await (await app.request("/api/keys")).json();
     const expected = [
       ["META_ACCESS_TOKEN", false], ["META_IG_USER_ID", false], ["META_PAGE_ID", false], ["GEMINI_API_KEY", false],
-      ...(cont.config.features.watermarkRemoval ? [["ANTIGRAVITY_API_KEY", false]] : []),
+      ...(cont.config.features.watermarkGeneralTab ? [["ANTIGRAVITY_API_KEY", false]] : []),
     ];
     expect(list.map((k: { name: string; set: boolean }) => [k.name, k.set])).toEqual(expected);
     expect((await app.request("/api/keys/GEMINI_API_KEY", { method: "PUT", body: JSON.stringify({ value: "x" }), headers: { "Content-Type": "application/json" } })).status).toBe(404);

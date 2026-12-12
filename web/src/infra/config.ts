@@ -22,7 +22,7 @@ export interface Config {
   meta: { token: string; igUserId: string; pageId: string; version: string };
   gemini: { apiKey: string; baseUrl?: string; gatewayToken?: string; textModels: string[]; limits: Record<string, { rpm: number; rpd: number }> };
   antigravity: { apiKey: string };
-  features: { watermarkRemoval: boolean };
+  features: { watermarkGeneralTab: boolean };
   trends: {
     accountPage: number;
     hashtagPage: number;
@@ -70,7 +70,7 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
       limits: structuredClone(DEFAULT_LIMITS),
     },
     antigravity: { apiKey: v("ANTIGRAVITY_API_KEY") },
-    features: { watermarkRemoval: parseBoolFlag(v("FEATURE_WATERMARK_REMOVAL"), false) },
+    features: { watermarkGeneralTab: parseBoolFlag(v("FEATURE_WATERMARK_GENERAL_TAB"), false) },
     trends: { accountPage: 12, hashtagPage: 8, accountEveryHours: 1, hashtagEveryHours: 3, accountPriority: 2 },
     publicMediaBaseUrl: v("PUBLIC_MEDIA_BASE_URL") || null,
     buildCommit: v("BUILD_COMMIT") || null,

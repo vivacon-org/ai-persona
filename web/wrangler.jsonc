@@ -45,8 +45,8 @@
     "META_IG_USER_ID": "17841459513370394",
     "META_PAGE_ID": "1484542688077300",
     "META_GRAPH_VERSION": "v21.0",
-    // Watermark removal requires local CLI tools (agy + ffmpeg + python), so it stays off on Cloudflare.
-    "FEATURE_WATERMARK_REMOVAL": "false",
+    // The General watermark tab uses the local Antigravity runner.
+    "FEATURE_WATERMARK_GENERAL_TAB": "false",
     // After the first deploy: the app's address, e.g. https://ai-persona.<you>.workers.dev (crons need it to publish).
     "PUBLIC_BASE_URL": "https://ai-persona.celinestudio.workers.dev",
     // Optional Cloudflare AI Gateway (create gateway "ai-persona" in Dashboard -> AI -> AI Gateway, then uncomment):

@@ -2,14 +2,14 @@ import { useState } from "react";
 import type { FlowResult } from "../../api";
 import { Modal, ResultMedia } from "../../components";
 
-/** Picks good images (from any post idea) in order, for a new post or carousel. */
+/** Picks reviewed media in order for a new post or carousel. */
 export function NewPostPicker({ ready, onClose, onCreate }: { ready: FlowResult[]; onClose: () => void; onCreate: (ids: string[]) => void }) {
   const [chosen, setChosen] = useState<string[]>([]);
   return (
     <Modal title="New post" onClose={onClose}>
       <header className="bar">
         <h2>New post</h2>
-        <span className="small muted">Click good images in the order you want them. Up to 10.</span>
+        <span className="small muted">Choose up to 10 photos or videos in posting order.</span>
         <div className="grow" />
         <button className="close" onClick={onClose} aria-label="Close">✕</button>
       </header>
@@ -28,7 +28,7 @@ export function NewPostPicker({ ready, onClose, onCreate }: { ready: FlowResult[
       <footer className="bar">
         <div className="grow" />
         <button className="primary" disabled={!chosen.length} onClick={() => onCreate(chosen)}>
-          Create{chosen.length > 1 ? ` carousel of ${chosen.length}` : chosen.length ? " post (1 image)" : ""}
+          Create{chosen.length > 1 ? ` carousel of ${chosen.length}` : " post"}
         </button>
       </footer>
     </Modal>

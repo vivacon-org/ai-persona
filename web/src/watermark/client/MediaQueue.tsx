@@ -1,5 +1,6 @@
-import { useState } from "react";
-import type { WatermarkItemStatus, WatermarkItemView } from "../types";
+import { WatermarkItemStatus } from "../types";
+import { useId, useState } from "react";
+import type { WatermarkItemView } from "../types";
 
 function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
@@ -12,25 +13,32 @@ function formatDur(sec: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-const ITEM_BADGE: Record<WatermarkItemStatus, { label: string; cls: string }> = {
-  ready: { label: "Ready", cls: "light" },
-  queued: { label: "Queued", cls: "draft" },
-  running: { label: "In progress", cls: "scheduled" },
-  completed: { label: "Done", cls: "published" },
-  failed: { label: "Failed", cls: "failed" },
-  cancelled: { label: "Stopped", cls: "draft" },
+const ITEM_BADGE: Record<WatermarkItemView["status"], { label: string; cls: string }> = {
+  [WatermarkItemStatus.READY]: { label: "Ready", cls: "light" },
+  [WatermarkItemStatus.QUEUED]: { label: "Queued", cls: "draft" },
+  [WatermarkItemStatus.RUNNING]: { label: "In progress", cls: "scheduled" },
+  [WatermarkItemStatus.COMPLETED]: { label: "Done", cls: "published" },
+  [WatermarkItemStatus.FAILED]: { label: "Failed", cls: "failed" },
+  [WatermarkItemStatus.CANCELLED]: { label: "Stopped", cls: "draft" },
 };
 
 interface Props {
+  endpoint: string;
+  videoOnly?: boolean;
   items: WatermarkItemView[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onStop: (id: string) => void;
+  canRetry: boolean;
+  onRetry: (id: string) => void;
   onRemove: (id: string) => Promise<void>;
   onReorder: (ids: string[]) => Promise<void>;
 }
 
 /** Separate left-column section listing all uploaded & URL videos/images with thumbnails, status, drag-to-sort, and confirmed remove. */
-export function MediaQueue({ items, selectedId, onSelect, onRemove, onReorder }: Props) {
+export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, onStop, canRetry, onRetry, onRemove, onReorder }: Props) {
+  const titleId = useId();
+  const confirmTitleId = useId();
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [confirmItem, setConfirmItem] = useState<WatermarkItemView | null>(null);
@@ -69,9 +77,9 @@ export function MediaQueue({ items, selectedId, onSelect, onRemove, onReorder }:
   };
 
   return (
-    <section className="panel wm-queue-panel" aria-labelledby="wm-queue-title">
+    <section className="panel wm-queue-panel" aria-labelledby={titleId}>
       <div className="row" style={{ marginBottom: 10 }}>
-        <h2 id="wm-queue-title" style={{ margin: 0 }}>2. Media list</h2>
+        <h2 id={titleId} style={{ margin: 0 }}>2. Media list</h2>
         <span className="badge">{items.length}</span>
         <span className="grow" />
         {items.length > 1 && <span className="small muted">Drag to sort</span>}
@@ -79,14 +87,14 @@ export function MediaQueue({ items, selectedId, onSelect, onRemove, onReorder }:
 
       {!items.length ? (
         <p className="small muted" style={{ margin: 0 }}>
-          No videos or images yet. Upload local files or add URLs above to build your queue.
+          No {videoOnly ? "videos" : "videos or images"} yet. Upload files or add URLs above.
         </p>
       ) : (
         <div className="wm-queue" role="list">
           {items.map((item, idx) => {
-            const b = ITEM_BADGE[item.status] ?? ITEM_BADGE.ready;
+            const b = ITEM_BADGE[item.status] ?? ITEM_BADGE[WatermarkItemStatus.READY];
             const isSelected = item.id === selectedId;
-            const isRunning = item.status === "running";
+            const isRunning = item.status === WatermarkItemStatus.RUNNING;
             const draggable = items.length > 1 && !isRunning;
             return (
               <div
@@ -129,7 +137,7 @@ export function MediaQueue({ items, selectedId, onSelect, onRemove, onReorder }:
 
                 <div className="wm-q-thumb">
                   {item.hasThumb ? (
-                    <img src={`/api/watermark/items/${encodeURIComponent(item.id)}/thumb`} alt="" loading="lazy" />
+                    <img src={`${endpoint}/items/${encodeURIComponent(item.id)}/thumb`} alt="" loading="lazy" />
                   ) : (
                     <span className="small muted">{item.media.kind === "video" ? "VID" : "IMG"}</span>
                   )}
@@ -158,10 +166,40 @@ export function MediaQueue({ items, selectedId, onSelect, onRemove, onReorder }:
                   </div>
                 </div>
 
-                <span className={"badge " + b.cls}>
+                <span className={"badge status-label " + b.cls}>
                   {isRunning && <span className="spinner" />}
-                  {b.label}
+                  {isRunning && item.cancel ? "Stopping…" : b.label}
                 </span>
+
+                {(isRunning || item.status === WatermarkItemStatus.QUEUED) && (
+                  <button
+                    type="button"
+                    className="danger wm-q-action"
+                    aria-label={`Stop ${item.media.name}`}
+                    disabled={item.cancel}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onStop(item.id);
+                    }}
+                  >
+                    Stop
+                  </button>
+                )}
+
+                {item.status === WatermarkItemStatus.CANCELLED && (
+                  <button
+                    type="button"
+                    className="wm-q-action"
+                    aria-label={`Retry ${item.media.name}`}
+                    disabled={!canRetry}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onRetry(item.id);
+                    }}
+                  >
+                    Retry
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -187,12 +225,12 @@ export function MediaQueue({ items, selectedId, onSelect, onRemove, onReorder }:
           className="modal-bg"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="wm-confirm-title"
+          aria-labelledby={confirmTitleId}
           onClick={(e) => { if (e.target === e.currentTarget && !removing) setConfirmItem(null); }}
         >
           <div className="modal" style={{ width: "min(440px, 92vw)" }}>
             <header className="bar">
-              <h2 id="wm-confirm-title">Remove item?</h2>
+              <h2 id={confirmTitleId}>Remove item?</h2>
               <span className="grow" />
               <button type="button" className="close" aria-label="Close" disabled={removing} onClick={() => setConfirmItem(null)}>✕</button>
             </header>

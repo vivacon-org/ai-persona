@@ -28,7 +28,7 @@ export function settingsRoutes(app: Hono, c: Container) {
   // App log of the last 7 days (Settings → Logs). Problems only, unless ?level=all.
   app.get("/api/logs", async (ctx) => {
     const levels = ctx.req.query("level") === "all" ? ["info", "warn", "error"] : ["warn", "error"];
-    return ctx.json(await c.logs.list(Date.now() - 7 * 86_400_000, levels));
+    return ctx.json(await c.logRepo.list(Date.now() - 7 * 86_400_000, levels));
   });
 
   // App settings (models, limits, fetch timing). Only valid values are accepted (tuning.ts).
@@ -45,9 +45,9 @@ export function settingsRoutes(app: Hono, c: Container) {
 
   app.get("/api/setup", async (ctx) => {
     const [sources, hashtags, growth] = await Promise.all([
-      c.sources.list(),
+      c.sourcesService.list(),
       c.hashtags.window(Date.now() - 7 * 86_400_000, 7 * 86_400_000),
-      c.sourceStats.growth(Date.now() - 8 * 86_400_000),
+      c.sourceStatsRepo.growth(Date.now() - 8 * 86_400_000),
     ]);
     return ctx.json({ sources, hashtags, growth });
   });
@@ -72,12 +72,15 @@ export function settingsRoutes(app: Hono, c: Container) {
       hashtagEveryHours: c.config.trends.hashtagEveryHours,
       accountPriority: c.config.trends.accountPriority,
       quotaResetsAt: pacificDayStart(Date.now()) + 86_400_000,
-      features: { watermarkRemoval: Boolean(c.watermark) },
+      features: {
+        watermarkGeneralTab: c.watermark?.generalAvailable ?? false,
+        watermarkCustomAvailable: c.watermark?.customAvailable ?? false,
+      },
       counts,
     });
   });
 
   // Hashtag budget: which hashtags hold a slot and when each slot frees up
   app.get("/api/hashtags", async (ctx) => ctx.json(await c.hashtags.window(Date.now() - 7 * 86_400_000, 7 * 86_400_000)));
-  app.get("/api/sources/growth", async (ctx) => ctx.json(await c.sourceStats.growth(Date.now() - 7 * 86_400_000)));
+  app.get("/api/sources/growth", async (ctx) => ctx.json(await c.sourceStatsRepo.growth(Date.now() - 7 * 86_400_000)));
 }

@@ -190,6 +190,7 @@ main section > header.bar > span.muted { order: 10; flex-basis: 100%; font-size:
 .badge.published { background: var(--ok-soft); color: var(--ok); }
 .badge.failed { background: var(--bad-soft); color: var(--bad); }
 .badge a { color: inherit; }
+.status-label { text-transform: uppercase; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
 .chip { background: var(--accent-soft); color: var(--accent-text); border-radius: 999px; padding: 3px 11px; font-size: 13px; font-weight: 550; display: inline-flex; align-items: center; gap: 2px; }
 .chip-x { background: none; border: none; padding: 0 0 0 6px; min-height: 0; color: inherit; opacity: .7; font-size: 14px; }
@@ -472,20 +473,13 @@ details > summary { cursor: pointer; }
 
 /* ---------- Watermark removal ---------- */
 .wm-account { display: flex; flex-direction: column; gap: 10px; }
-.wm-switch-wrap { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
-.wm-switch-on { color: var(--text); font-weight: 600; }
-.wm-switch {
-  position: relative; width: 40px; height: 22px; min-height: 22px; padding: 2px; border-radius: 999px;
-  background: var(--surface-3); border: 1px solid var(--line-strong); justify-content: flex-start;
+.wm-auth-methods {
+  display: inline-flex; align-items: center; gap: 12px; min-width: 0; margin: 0; padding: 6px 10px;
+  border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--line);
 }
-.wm-switch:hover { background: var(--surface-3); }
-.wm-switch.on { background: var(--accent-grad); border-color: transparent; }
-.wm-switch.on:hover { background: var(--accent-grad); filter: brightness(1.06); }
-.wm-switch-thumb {
-  width: 16px; height: 16px; border-radius: 50%; background: var(--surface);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .18s var(--ease);
-}
-.wm-switch.on .wm-switch-thumb { transform: translateX(18px); background: #fff; }
+.wm-auth-methods label { display: inline-flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; white-space: nowrap; }
+.wm-auth-methods label:has(input:checked) { color: var(--text); }
+.wm-auth-methods:disabled label { cursor: default; }
 .wm-auth-box {
   display: flex; flex-direction: column; gap: 10px;
   padding: 12px 14px; border-radius: var(--r);
@@ -525,6 +519,7 @@ details > summary { cursor: pointer; }
 }
 .wm-q-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .wm-q-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.wm-q-action { flex: 0 0 auto; min-height: 28px; padding: 3px 8px; font-size: 12px; }
 .wm-q-remove { width: 28px; min-height: 28px; font-size: 13px; flex: 0 0 28px; }
 
 /* Right item tabs */

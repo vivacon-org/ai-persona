@@ -6,7 +6,9 @@ import { AppLogger, DbSink } from "../infra/log";
 import { StoredPersona } from "../infra/persona";
 import type { Config } from "../infra/config";
 import { GeminiClient, GeminiWriter, ModelCatalog, RateLimiter } from "../infra/gemini";
-import { FacebookPublisher, InstagramPublisher, MetaGraph, MetaInsights, MetaTrendFeed } from "../infra/meta";
+import { MetaGraph, MetaInsights, MetaTrendFeed } from "../infra/meta";
+import { FacebookPublisher } from "../infra/facebook-publisher";
+import { InstagramPublisher } from "../infra/instagram-publisher";
 import {
   SqliteCallLog, SqliteCandidateRepo, SqliteHashtagCache, SqlitePostRepo, SqlitePublicationRepo, SqliteResultRepo,
   SqliteLogRepo, SqliteMetricsRepo, SqliteSettings, SqliteSourceRepo, SqliteSourceStatsRepo,
@@ -37,15 +39,15 @@ export function buildContainer(config: Config, rt: Runtime) {
   if (!config.appSecret) throw new Error("APP_SECRET is empty: add it to ~/ai-persona/.env (Mac) or run npm run cf:secrets (Cloudflare)");
   const { sql: db, media: files } = rt;
   const clock: Clock = { now: () => Date.now() };
-  const logs = new SqliteLogRepo(db);
-  const log = new AppLogger([...rt.logSinks, new DbSink(logs)], clock.now);
+  const logRepo = new SqliteLogRepo(db);
+  const log = new AppLogger([...rt.logSinks, new DbSink(logRepo)], clock.now);
   const settings = new SqliteSettings(db);
   const persona = new StoredPersona(settings);
-  const sources = new SqliteSourceRepo(db);
-  const posts = new SqlitePostRepo(db);
-  const candidates = new SqliteCandidateRepo(db);
-  const results = new SqliteResultRepo(db);
-  const publications = new SqlitePublicationRepo(db);
+  const sourceRepo = new SqliteSourceRepo(db);
+  const postRepo = new SqlitePostRepo(db);
+  const candidateRepo = new SqliteCandidateRepo(db);
+  const resultRepo = new SqliteResultRepo(db);
+  const publicationRepo = new SqlitePublicationRepo(db);
   const hashtags = new SqliteHashtagCache(db);
   const callLog = new SqliteCallLog(db);
   // The Meta usage reading is shared through the database, so every copy of the app pauses at 90%.
@@ -71,33 +73,33 @@ export function buildContainer(config: Config, rt: Runtime) {
     trendOpts.accountPriority = config.trends.accountPriority;
   };
   syncTrends();
-  const sourceStats = new SqliteSourceStatsRepo(db);
-  const trendFetch = new TrendFetcher(sources, posts, feed, clock, trendOpts, sourceStats);
-  const lookup = new PostLookup(publications, results);
+  const sourceStatsRepo = new SqliteSourceStatsRepo(db);
+  const metricsRepo = new SqliteMetricsRepo(db);
+  const trendFetchService = new TrendFetcher(sourceRepo, postRepo, feed, clock, trendOpts, sourceStatsRepo);
+  const postLookupService = new PostLookup(publicationRepo, resultRepo);
   const tuning = new TuningStore(settings, config, syncTrends, clock.now);
-  const cleanup = new CleanupService(results, candidates, publications, files, clock);
-  const container = {
-    runtime: rt.name, log, logs, cleanup,
-    config, db, files, meta, gemini, limiter, hashtags, sourceStats, auth, tuning, persona, models: new ModelCatalog(gemini, clock.now),
-    sources: new SourcesService(sources, posts, clock),
-    trendFetch,
-    trends: new TrendsService(sources, posts, candidates, clock, trendOpts),
-    candidates: new CandidatesService(candidates, posts, results, files, ai, persona, trendFetch, clock, publications),
-    posts: new PostsService(publications, results, candidates, posts, ai, persona, clock, lookup),
-    publishing: new PublishingService(publications, results, files, publishers, clock, lookup),
-    insights: new InsightsService(publications, new MetaInsights(meta), new SqliteMetricsRepo(db), clock),
-    watermark: config.features.watermarkRemoval ? (rt.watermark ?? null) : null,
+  const cleanupService = new CleanupService(resultRepo, candidateRepo, publicationRepo, files, clock);
+  const sourcesService = new SourcesService(sourceRepo, postRepo, clock);
+  const trendsService = new TrendsService(sourceRepo, postRepo, candidateRepo, clock, trendOpts);
+  const candidatesService = new CandidatesService(candidateRepo, postRepo, resultRepo, files, ai, persona, trendFetchService, clock, publicationRepo);
+  const postsService = new PostsService(publicationRepo, resultRepo, candidateRepo, postRepo, ai, persona, clock, postLookupService);
+  const publishingService = new PublishingService(publicationRepo, resultRepo, files, publishers, clock, postLookupService);
+  const insightsService = new InsightsService(publicationRepo, new MetaInsights(meta), metricsRepo, clock);
+  return {
+    runtime: rt.name, log, logRepo, cleanupService,
+    config, db, files, meta, gemini, limiter, hashtags, sourceStatsRepo, auth, tuning, persona, models: new ModelCatalog(gemini, clock.now),
+    sourcesService, trendFetchService, trendsService, candidatesService, postsService, publishingService, insightsService,
+    watermark: rt.watermark ?? null,
     /** Hourly on both runtimes: old trend posts, discarded Flow images (all images past mediaMaxAgeDays on KV), rows past RETENTION_DAYS. */
     housekeeping: async () => {
       const ago = (days: number) => clock.now() - days * DAY;
-      await trendFetch.prune();
-      await cleanup.discardedImages(log);
-      if (rt.mediaMaxAgeDays !== null) await cleanup.staleImages(rt.mediaMaxAgeDays, log);
-      await logs.prune(ago(RETENTION_DAYS.logs));
+      await trendFetchService.prune();
+      await cleanupService.discardedImages(log);
+      if (rt.mediaMaxAgeDays !== null) await cleanupService.staleImages(rt.mediaMaxAgeDays, log);
+      await logRepo.prune(ago(RETENTION_DAYS.logs));
       await callLog.prune(ago(RETENTION_DAYS.apiCalls));
-      await sourceStats.prune(ago(RETENTION_DAYS.sourceStats));
+      await sourceStatsRepo.prune(ago(RETENTION_DAYS.sourceStats));
     },
   };
-  return container;
 }
 

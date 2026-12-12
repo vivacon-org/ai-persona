@@ -1,18 +1,164 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { basename, dirname, join } from "node:path";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { WatermarkTab } from "../src/watermark/client/WatermarkTab";
+import { loadConfig } from "../src/infra/config-node";
 import type {
-  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaSlice, WatermarkRunner, WatermarkStatusView,
+  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaSlice, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView,
 } from "../src/watermark/types";
 import { classifyWatermarkMedia, cleanUploadFilename, validateMediaUrl, WatermarkService } from "../src/watermark/service";
 import { LocalWatermarkRunner } from "../src/watermark/runner-node";
+import * as acp from "../src/watermark/acp";
+import * as customRunner from "../src/watermark/custom-runner-node";
 import { matchesPythonScript, spawnBinSync } from "../src/watermark/acp";
 import { createWatermarkFeature } from "../src/watermark/local";
 import { makeApp } from "../src/server/app";
 import { buildContainer } from "../src/server/build";
 import { macRuntime } from "../src/server/container";
 import { testConfig } from "./helpers";
+
+const testProfile = vi.hoisted(() => ({ path: null as string | null }));
+vi.mock("node:os", async (importOriginal) => {
+  const os = await importOriginal<typeof import("node:os")>();
+  return { ...os, homedir: () => testProfile.path ?? os.homedir() };
+});
+
+it.for(["save output", "cancel", "invalid session ID"])("cleans the OAuth conversation only after saving output (%s)", async (outcome, { onTestFinished }) => {
+  const cwd = mkdtempSync(join(tmpdir(), "aip-wm-context-"));
+  const actualSessionId = "1e305286-85a7-44d2-b5d1-40bdfe2ea627";
+  const sessionId = outcome === "invalid session ID" ? "--older-than" : actualSessionId;
+  const cleanupLog = join(cwd, "cleanup.json");
+  testProfile.path = cwd;
+  vi.stubEnv("ANTIGRAVITY_CLI", process.execPath);
+  onTestFinished(() => {
+    testProfile.path = null;
+    vi.unstubAllEnvs();
+    acp.safeRm(cwd);
+  });
+
+  writeFileSync(join(cwd, "acp"), `
+    const fs = require("node:fs");
+    const input = require("node:readline").createInterface({ input: process.stdin });
+    input.on("line", (line) => {
+      const request = JSON.parse(line);
+      const result = request.method === "session/new" ? { sessionId: ${JSON.stringify(sessionId)} } : {};
+      process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: request.id, result }) + "\\n");
+    });
+    input.on("close", () => fs.writeFileSync("session-exited", ""));
+  `);
+  writeFileSync(join(cwd, "conversations"), `
+    const fs = require("node:fs");
+    if (!fs.existsSync("session-exited") || fs.existsSync("cleanup.json")) process.exit(1);
+    fs.writeFileSync("cleanup.json", JSON.stringify(process.argv.slice(2)));
+  `);
+
+  const controller = new AbortController();
+  const handle = await acp.openAcpSession({ cwd, authMode: "oauth", apiKey: "", signal: controller.signal, retainFailedContext: true, timeoutMs: 5_000 });
+  if (outcome === "cancel") controller.abort();
+  const closeOutcome = outcome === "cancel" ? undefined : "output-saved";
+  await Promise.all([handle.close(closeOutcome), handle.close(closeOutcome)]);
+
+  if (outcome !== "save output") expect(existsSync(cleanupLog)).toBe(false);
+  else expect(JSON.parse(readFileSync(cleanupLog, "utf8"))).toEqual(["clean", "--yes", actualSessionId]);
+});
+
+it.for([
+  { authMode: "oauth", outcome: "saved" },
+  { authMode: "oauth", outcome: "invalid" },
+  { authMode: "oauth", outcome: "copy fails" },
+  { authMode: "api-key", outcome: "saved" },
+  { authMode: "api-key", outcome: "invalid" },
+] as const)("handles a $outcome watermark output in $authMode mode", async ({ authMode, outcome }, { onTestFinished }) => {
+  const profile = mkdtempSync(join(tmpdir(), "aip-wm-late-turn-"));
+  const sessionId = "44ad585d-7107-4408-bf87-0774a6016ea4";
+  const scratch = join(profile, ".gemini", "antigravity-cli", "brain", sessionId, "scratch");
+  const preload = join(profile, "fake-cli.cjs");
+  const cleanupLog = join(profile, "cleanup.json");
+  const isolatedProfileLog = join(profile, "isolated-profile.txt");
+  const source = join(profile, "original.mp4");
+  const output = join(profile, "clean.mp4");
+  onTestFinished(() => {
+    testProfile.path = null;
+    vi.unstubAllEnvs();
+    if (existsSync(isolatedProfileLog)) acp.safeRm(readFileSync(isolatedProfileLog, "utf8"));
+    acp.safeRm(profile);
+  });
+  mkdirSync(scratch, { recursive: true });
+  writeFileSync(source, "original");
+  const cli = `
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const dirArg = process.argv.indexOf("--gemini-dir");
+    const isolatedProfile = dirArg >= 0 ? process.argv[dirArg + 1] : null;
+    const scratch = isolatedProfile
+      ? path.join(isolatedProfile, "antigravity-cli", "brain", ${JSON.stringify(sessionId)}, "scratch")
+      : ${JSON.stringify(scratch)};
+    if (isolatedProfile) {
+      fs.writeFileSync(${JSON.stringify(isolatedProfileLog)}, isolatedProfile);
+      fs.mkdirSync(scratch, { recursive: true });
+    }
+    require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
+      const { id, method } = JSON.parse(line);
+      if (method === "session/prompt") {
+        const staging = path.join(scratch, fs.readdirSync(scratch)[0]);
+        fs.writeFileSync(path.join(staging, "studio-write-ready"), "ready");
+        fs.writeFileSync(path.join(staging, "candidate.partial.mp4"), ${JSON.stringify(outcome === "invalid" ? "broken" : "rendered")});
+        fs.renameSync(path.join(staging, "candidate.partial.mp4"), path.join(staging, "candidate.mp4"));
+        // A successful render may leave the ACP turn open with no tool-completed event.
+        if (${JSON.stringify(outcome !== "invalid")}) return;
+      }
+      const result = method === "session/new" ? {
+        sessionId: ${JSON.stringify(sessionId)},
+        modes: { availableModes: [{ id: "accept-edits" }] },
+        models: { availableModels: [{ modelId: "test", name: "Test" }] },
+      } : {};
+      process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id, result }) + "\\n");
+    });
+  `;
+  const cleanup = `require("node:fs").writeFileSync(${JSON.stringify(cleanupLog)}, JSON.stringify(process.argv.slice(2)));`;
+  // Node stands in for agy. Its preload seeds each entry script in the runner's temporary cwd.
+  writeFileSync(preload, `
+    const { basename } = require("node:path");
+    const { writeFileSync } = require("node:fs");
+    if (basename(process.cwd()).startsWith("aip-wm-agy-")) {
+      if (basename(process.argv[1] || "") === "acp") writeFileSync("acp", ${JSON.stringify(cli)});
+      if (basename(process.argv[1] || "") === "conversations") writeFileSync("conversations", ${JSON.stringify(cleanup)});
+    }
+  `);
+  testProfile.path = profile;
+  vi.stubEnv("ANTIGRAVITY_CLI", process.execPath);
+  vi.stubEnv("WATERMARK_PYTHON", process.execPath);
+  vi.stubEnv("NODE_OPTIONS", `--require "${preload.replace(/\\/g, "/")}"`);
+
+  if (outcome === "copy fails") mkdirSync(output);
+  const onOutputReady = vi.fn(() => expect(existsSync(cleanupLog)).toBe(false));
+  const validateOutput = vi.fn((candidate: string) => readFileSync(candidate, "utf8") === "rendered");
+  const run = acp.runAntigravityRemoval({
+    sourcePath: source, outputPath: output, kind: "video", authMode, apiKey: authMode === "api-key" ? "test-key" : "", model: "test",
+    effort: null, referenceImages: [], frameSize: null, deadlineMs: Date.now() + 3_000,
+    signal: new AbortController().signal, onPhase: () => {}, onLog: () => {}, onOutputReady, validateOutput,
+  });
+  if (outcome === "saved") {
+    await run;
+    expect(onOutputReady).toHaveBeenCalledOnce();
+    expect(readFileSync(output, "utf8")).toBe("rendered");
+  } else {
+    await expect(run).rejects.toThrow(outcome === "invalid" ? /could not be decoded/ : /copyfile/i);
+    expect(onOutputReady).not.toHaveBeenCalled();
+  }
+  expect(validateOutput).toHaveBeenCalledOnce();
+  if (authMode === "oauth" && outcome === "saved") {
+    expect(JSON.parse(readFileSync(cleanupLog, "utf8"))).toEqual(["clean", "--yes", sessionId]);
+  } else {
+    expect(existsSync(cleanupLog)).toBe(false);
+  }
+  if (authMode === "api-key") {
+    expect(existsSync(readFileSync(isolatedProfileLog, "utf8"))).toBe(outcome !== "saved");
+  }
+});
 
 class FakeWatermarkRunner implements WatermarkRunner {
   account: AntigravityAccountStatus = {
@@ -28,9 +174,11 @@ class FakeWatermarkRunner implements WatermarkRunner {
   };
   items: WatermarkItemView[] = [];
   logsByItem = new Map<string, string[]>();
-  startedOpts: { model: string; effort?: string | null; minutes: number | null } | null = null;
+  startedOpts: WatermarkRunOptions | null = null;
+  startedItemId: string | undefined;
   authActions: string[] = [];
   stopped = false;
+  stoppedItemId: string | undefined;
   bytes = new TextEncoder().encode("0123456789");
   seq = 0;
 
@@ -118,12 +266,14 @@ class FakeWatermarkRunner implements WatermarkRunner {
     this.items = ids.map((id) => map.get(id)).filter((x): x is WatermarkItemView => Boolean(x));
     return this.items;
   }
-  async start(opts: { model: string; effort?: string | null; minutes: number | null }) {
+  async start(opts: WatermarkRunOptions, itemId?: string) {
     this.startedOpts = opts;
-    return { started: true as const, count: this.items.length || 1 };
+    this.startedItemId = itemId;
+    return { started: true as const, count: itemId === undefined ? this.items.length || 1 : 1 };
   }
-  async stop() {
-    this.stopped = true;
+  async stop(itemId?: string) {
+    if (itemId === undefined) this.stopped = true;
+    else this.stoppedItemId = itemId;
     return { stopping: true };
   }
   async readThumb(itemId: string): Promise<{ bytes: Uint8Array; mime: string } | null> {
@@ -170,11 +320,16 @@ describe("watermark domain rules", () => {
     expect(fake.startedOpts).toEqual({ model: "gemini-4-neon", effort: "high", minutes: null });
   });
 
-  it("completely disables watermark routes when FEATURE_WATERMARK_REMOVAL is false", async () => {
+  it("keeps Custom available when the legacy flag disables the General watermark tab", async ({ onTestFinished }) => {
     const dir = mkdtempSync(join(tmpdir(), "aip-wm-off-"));
-    const cfg = { ...testConfig(dir), features: { watermarkRemoval: false } };
+    onTestFinished(() => acp.safeRm(dir));
+    writeFileSync(join(dir, ".env"), "FEATURE_WATERMARK_REMOVAL=false\n");
+    const features = loadConfig({ AI_PERSONA_ROOT: dir }).features;
+    expect(loadConfig({ AI_PERSONA_ROOT: dir, FEATURE_WATERMARK_GENERAL_TAB: "true" }).features.watermarkGeneralTab).toBe(true);
+    const cfg = { ...testConfig(dir), features };
     const rt = await macRuntime(cfg, ":memory:");
-    expect(rt.watermark).toBeNull();
+    expect(rt.watermark?.generalAvailable).toBe(false);
+    expect(rt.watermark?.customAvailable).toBe(true);
     const c = buildContainer(cfg, rt);
     await c.tuning.load();
     await c.auth.setAccount("owner@example.com", "correct horse");
@@ -182,8 +337,18 @@ describe("watermark domain rules", () => {
     const login = await appOff.request("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }), headers: { "Content-Type": "application/json" } });
     const ck = login.headers.get("set-cookie")!.split(";")[0];
     expect((await appOff.request("/api/watermark/status", { headers: { cookie: ck } })).status).toBe(404);
+    expect((await appOff.request("/api/watermark/account", { headers: { cookie: ck } })).status).toBe(404);
+    const custom = await appOff.request("/api/watermark/custom/status", { headers: { cookie: ck } });
+    expect(custom.status).toBe(200);
+    expect(await custom.json()).toMatchObject({ supported: true, items: [] });
     const st = await (await appOff.request("/api/status", { headers: { cookie: ck } })).json();
-    expect(st.features.watermarkRemoval).toBe(false);
+    expect(st.features).toEqual({ watermarkGeneralTab: false, watermarkCustomAvailable: true });
+    const markup = renderToStaticMarkup(createElement(WatermarkTab, {
+      status: st, active: true, counts: null, notify: () => {}, go: () => {}, refresh: () => {},
+    }));
+    expect(markup).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Custom</);
+    expect(markup).toContain("Watermark type");
+    expect(markup).not.toContain(">General</button>");
   });
 
   it("defaults to OAuth and blocks api-key mode when ANTIGRAVITY_API_KEY is empty", async () => {
@@ -213,16 +378,133 @@ describe("watermark domain rules", () => {
   });
 });
 
+it("stops and retries items individually while the rest of the batch continues", async ({ onTestFinished }) => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=", "base64");
+  const runner = new LocalWatermarkRunner(mkdtempSync(join(tmpdir(), "aip-wm-stop-")), "");
+  const first = await runner.uploadFile("first.png", png);
+  const second = await runner.uploadFile("second.png", png);
+  const third = await runner.uploadFile("third.png", png);
+  const run = vi.spyOn(acp, "runAntigravityRemoval");
+  onTestFinished(() => { run.mockRestore(); });
+  const complete = async ({ outputPath }: { outputPath: string }) => {
+    mkdirSync(dirname(outputPath), { recursive: true });
+    writeFileSync(outputPath, png);
+  };
+  run.mockImplementationOnce(({ signal }) => new Promise<void>((resolve) => {
+    signal?.addEventListener("abort", () => resolve(), { once: true });
+  }));
+  run.mockImplementationOnce(complete);
+
+  await runner.start({ model: "test-model", minutes: null });
+  expect(await runner.stop(second.id)).toEqual({ stopping: true });
+  expect((await runner.status()).items.map((item) => item.status)).toEqual(["running", "cancelled", "queued"]);
+  expect(await runner.stop(first.id)).toEqual({ stopping: true });
+  await vi.waitFor(async () => {
+    const status = await runner.status();
+    expect(status.running).toBe(false);
+    expect(status.items.map((item) => item.status)).toEqual(["cancelled", "cancelled", "completed"]);
+  });
+  expect(run).toHaveBeenCalledTimes(2);
+  expect(await runner.stop(third.id)).toEqual({ stopping: false });
+
+  let finishFirstRetry!: () => void;
+  const firstRetry = new Promise<void>((resolve) => { finishFirstRetry = resolve; });
+  run.mockImplementationOnce(async (opts) => {
+    await firstRetry;
+    await complete(opts);
+  });
+  run.mockImplementationOnce(complete);
+
+  const retry = { model: "retry-model", effort: "high", minutes: 1 };
+  try {
+    expect(await runner.start(retry, first.id)).toEqual({ started: true, count: 1 });
+    expect((await runner.status()).items.map((item) => item.status)).toEqual(["running", "cancelled", "completed"]);
+    expect(await runner.start(retry, second.id)).toEqual({ started: true, count: 1 });
+    expect((await runner.status()).items.map((item) => item.status)).toEqual(["running", "queued", "completed"]);
+    await expect(runner.start(retry, second.id)).rejects.toThrow("Only stopped items can be retried.");
+  } finally {
+    finishFirstRetry();
+  }
+  await vi.waitFor(async () => {
+    const status = await runner.status();
+    expect(status.running).toBe(false);
+    expect(status.items.map((item) => item.status)).toEqual(["completed", "completed", "completed"]);
+  });
+  expect(run).toHaveBeenCalledTimes(4);
+  expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ model: "retry-model", effort: "high" }));
+});
+
+it("starts only ready, failed, and stopped items in list order and preserves done items", async ({ onTestFinished }) => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=", "base64");
+  const root = mkdtempSync(join(tmpdir(), "aip-wm-queue-"));
+  const runner = new LocalWatermarkRunner(root, "");
+  const completeRepair = async ({ outputPath }: { outputPath: string }) => {
+    mkdirSync(dirname(outputPath), { recursive: true });
+    writeFileSync(outputPath, png);
+  };
+  const run = vi.spyOn(acp, "runAntigravityRemoval").mockImplementation(completeRepair);
+  onTestFinished(() => { run.mockRestore(); acp.safeRm(root); });
+
+  await runner.uploadFile("done.png", png);
+  await runner.uploadFile("failed.png", png);
+  const stopped = await runner.uploadFile("stopped.png", png);
+  run.mockImplementationOnce(completeRepair);
+  run.mockRejectedValueOnce(new Error("Simulated repair failure"));
+  run.mockImplementationOnce(({ signal }) => new Promise<void>((resolve) => {
+    signal?.addEventListener("abort", () => resolve(), { once: true });
+  }));
+
+  const options = { model: "test-model", minutes: null };
+  await runner.start(options);
+  await vi.waitFor(async () => expect((await runner.status()).activeItemId).toBe(stopped.id));
+  await runner.stop(stopped.id);
+  await vi.waitFor(async () => expect((await runner.status()).running).toBe(false));
+  await runner.uploadFile("ready.png", png);
+  const before = (await runner.status()).items;
+  expect(before.map((item) => item.status)).toEqual(["completed", "failed", "cancelled", "ready"]);
+
+  run.mockClear();
+  expect(await runner.start(options)).toEqual({ started: true, count: 3 });
+  await vi.waitFor(async () => expect((await runner.status()).running).toBe(false));
+  expect(run.mock.calls.map(([item]) => basename(item.sourcePath))).toEqual(["failed.png", "stopped.png", "ready.png"]);
+  expect((await runner.status()).items[0]).toEqual(before[0]);
+  await expect(runner.start(options)).rejects.toThrow("No ready, failed, or stopped media");
+});
+
+it("accepts and processes image uploads in custom watermark mode with matching image extension", async ({ onTestFinished }) => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=", "base64");
+  const root = mkdtempSync(join(tmpdir(), "aip-wm-custom-img-"));
+  const runner = new LocalWatermarkRunner(root, "", fetch, "custom");
+  const runScript = vi.spyOn(customRunner, "runCustomWatermarkScript").mockImplementation(async ({ outputPath }) => {
+    expect(outputPath.endsWith(".png")).toBe(true);
+    mkdirSync(dirname(outputPath), { recursive: true });
+    writeFileSync(outputPath, png);
+  });
+  onTestFinished(() => { runScript.mockRestore(); acp.safeRm(root); });
+
+  const uploaded = await runner.uploadFile("Woman_walking_in_gym_19a8e90b.png", png);
+  expect(uploaded.media.kind).toBe("image");
+  expect(uploaded.media.mime).toBe("image/png");
+
+  await runner.start({ scriptId: "01", minutes: 5 });
+  await vi.waitFor(async () => expect((await runner.status()).running).toBe(false));
+  const [done] = (await runner.status()).items;
+  expect(done.status).toBe("completed");
+  expect(done.result).toMatchObject({ name: "Woman_walking_in_gym_19a8e90b_clean.png", kind: "image", mime: "image/png" });
+  expect(runScript).toHaveBeenCalledOnce();
+});
+
 describe("watermark API routes", () => {
   const root = mkdtempSync(join(tmpdir(), "aip-wm-"));
   const fake = new FakeWatermarkRunner();
+  const custom = new FakeWatermarkRunner();
   let raw: ReturnType<typeof makeApp>;
   let cookie = "";
   const app = { request: (path: string, init: RequestInit = {}) => raw.request(path, { ...init, headers: { ...(init.headers as Record<string, string>), cookie } }) };
 
   beforeAll(async () => {
-    const cfg = { ...testConfig(root), features: { watermarkRemoval: true } };
-    const rt = { ...(await macRuntime(cfg, ":memory:")), watermark: createWatermarkFeature(fake, "") };
+    const cfg = { ...testConfig(root), features: { watermarkGeneralTab: true } };
+    const rt = { ...(await macRuntime(cfg, ":memory:")), watermark: createWatermarkFeature(fake, "", custom) };
     const c = buildContainer(cfg, rt);
     await c.tuning.load();
     raw = makeApp(c);
@@ -234,6 +516,35 @@ describe("watermark API routes", () => {
   it("requires login for all /api/watermark endpoints", async () => {
     expect((await raw.request("/api/watermark/status")).status).toBe(401);
     expect((await raw.request("/api/watermark/account")).status).toBe(401);
+    expect((await raw.request("/api/watermark/custom/status")).status).toBe(401);
+  });
+
+  it("routes the Custom queue to an allowlisted script without requesting an Antigravity account", async ({ onTestFinished }) => {
+    const accountStatus = vi.spyOn(custom, "accountStatus");
+    onTestFinished(() => accountStatus.mockRestore());
+    const base = "/api/watermark/custom";
+    const upload = await app.request(`${base}/upload`, {
+      method: "POST",
+      headers: { "x-file-name": "flow.mp4", "content-type": "application/octet-stream" },
+      body: new Uint8Array([1, 2, 3, 4]),
+    });
+    expect(upload.status).toBe(200);
+    const item = (await upload.json()) as WatermarkItemView;
+    expect((await (await app.request(`${base}/status`)).json()).items).toEqual([item]);
+    const generalStatus = await (await app.request("/api/watermark/status")).json();
+    expect(generalStatus.items.some((entry: WatermarkItemView) => entry.media.name === "flow.mp4")).toBe(false);
+
+    const start = (scriptId: string) => app.request(`${base}/start`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scriptId, minutes: 5 }),
+    });
+    expect((await start("../../other-script.mjs")).status).toBe(400);
+    expect(custom.startedOpts).toBeNull();
+    expect((await start("01")).status).toBe(200);
+    expect(custom.startedOpts).toEqual({ scriptId: "01", minutes: 5 });
+    expect(accountStatus).not.toHaveBeenCalled();
+    expect((await app.request(`${base}/media/${item.id}/before`)).status).toBe(200);
   });
 
   it("supports combined upload+URL queue, thumbs, reorder, remove, per-item logs, auth, and range preview", async () => {
@@ -286,6 +597,20 @@ describe("watermark API routes", () => {
     });
     expect(start.status).toBe(200);
     expect((await start.json()).count).toBe(2);
+
+    const stopItem = await app.request(`/api/watermark/items/${item2.id}/stop`, { method: "POST" });
+    expect(stopItem.status).toBe(200);
+    expect(fake.stoppedItemId).toBe(item2.id);
+    expect(fake.stopped).toBe(false);
+
+    const retry = await app.request(`/api/watermark/items/${item2.id}/retry`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model: "gemini-4-neon", minutes: null }),
+    });
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toEqual({ started: true, count: 1 });
+    expect(fake.startedItemId).toBe(item2.id);
 
     const partial = await app.request(`/api/watermark/media/${item1.id}/after`, { headers: { range: "bytes=2-5" } });
     expect(partial.status).toBe(206);

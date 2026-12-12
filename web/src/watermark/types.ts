@@ -1,4 +1,9 @@
 export type WatermarkMediaKind = "video" | "image";
+export type WatermarkMode = "general" | "custom";
+
+export type WatermarkRunOptions =
+  | { model: string; effort?: string | null; minutes: number | null }
+  | { scriptId: string; minutes: number | null };
 
 export interface WatermarkMediaInfo {
   name: string;
@@ -49,7 +54,18 @@ export interface AntigravityAccountStatus {
   quota?: { groups?: AntigravityQuotaGroup[]; error?: string; updatedAt?: number };
 }
 
-export type WatermarkItemStatus = "ready" | "queued" | "running" | "completed" | "failed" | "cancelled";
+export enum WatermarkItemStatus {
+  READY = "ready",
+  QUEUED = "queued",
+  RUNNING = "running",
+  COMPLETED = "completed",
+  FAILED = "failed",
+  CANCELLED = "cancelled",
+}
+
+export function canStartWatermarkItem(status: `${WatermarkItemStatus}`): boolean {
+  return status === WatermarkItemStatus.READY || status === WatermarkItemStatus.FAILED || status === WatermarkItemStatus.CANCELLED;
+}
 
 export interface WatermarkJobResult {
   name: string;
@@ -62,8 +78,9 @@ export interface WatermarkItemView {
   id: string;
   media: WatermarkMediaInfo;
   hasThumb: boolean;
-  status: WatermarkItemStatus;
+  status: `${WatermarkItemStatus}`;
   model: string | null;
+  scriptId?: string;
   effort: string | null;
   started: number | null;
   finished: number | null;
@@ -101,7 +118,7 @@ export interface WatermarkMediaSlice {
   name: string;
 }
 
-/** Local Antigravity watermark removal runner (only active when FEATURE_WATERMARK_REMOVAL is enabled). */
+/** Queue and processing operations for a watermark workspace. */
 export interface WatermarkRunner {
   accountStatus(forceRefresh?: boolean): Promise<AntigravityAccountStatus>;
   setAuthMode(mode: AntigravityAuthMode): Promise<AntigravityAccountStatus>;
@@ -111,8 +128,8 @@ export interface WatermarkRunner {
   fetchFromUrl(url: string): Promise<WatermarkItemView>;
   removeItem(itemId: string): Promise<void>;
   reorderItems(ids: string[]): Promise<WatermarkItemView[]>;
-  start(opts: { model: string; effort?: string | null; minutes: number | null }): Promise<{ started: true; count: number }>;
-  stop(): Promise<{ stopping: boolean }>;
+  start(opts: WatermarkRunOptions, itemId?: string): Promise<{ started: true; count: number }>;
+  stop(itemId?: string): Promise<{ stopping: boolean }>;
   readThumb(itemId: string): Promise<{ bytes: Uint8Array; mime: string } | null>;
   readMedia(itemId: string, which: "before" | "after", rangeHeader?: string | null): Promise<WatermarkMediaSlice | null>;
 }

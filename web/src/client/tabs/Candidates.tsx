@@ -1,6 +1,7 @@
+import { CandidateStatus } from "../../domain/model";
 import { useEffect, useState } from "react";
 import { api, type CandidateView, type Publication } from "../api";
-import { stageOf, type Stage } from "../stage";
+import { stageOf, Stage } from "../stage";
 import type { TabProps } from "../App";
 import { StudioWindow } from "./studio/StudioWindow";
 import { StudioTile } from "./studio/StudioTile";
@@ -8,7 +9,7 @@ import { StudioTile } from "./studio/StudioTile";
 export const FLOW_URL = "https://labs.google/fx/tools/flow";
 
 const STAGES: [Stage | "all", string][] = [
-  ["all", "All"], ["prompt", "Needs prompt"], ["images", "Waiting for Flow images"], ["review", "To review"], ["ready", "Ready to post"],
+  ["all", "All"], [Stage.PROMPT, "Needs prompt"], [Stage.IMAGES, "Waiting for Flow images"], [Stage.REVIEW, "To review"], [Stage.READY, "Ready to post"],
 ];
 
 /** The step a post idea needs next. */
@@ -51,9 +52,9 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
   };
 
   const inPost = new Set(pubs.flatMap((p) => p.resultIds));
-  const open = (items ?? []).filter((c) => c.status !== "discarded").map((c) => ({ c, stage: stageOf(c, inPost) }));
-  const count = (s: Stage | "all") => (s === "all" ? open.filter((x) => x.stage !== "posted").length : open.filter((x) => x.stage === s).length);
-  const shown = open.filter((x) => (filter === "all" ? x.stage !== "posted" : x.stage === filter));
+  const open = (items ?? []).filter((c) => c.status !== CandidateStatus.DISCARDED).map((c) => ({ c, stage: stageOf(c, inPost) }));
+  const count = (s: Stage | "all") => (s === "all" ? open.filter((x) => x.stage !== Stage.POSTED).length : open.filter((x) => x.stage === s).length);
+  const shown = open.filter((x) => (filter === "all" ? x.stage !== Stage.POSTED : x.stage === filter));
   const current = openId ? open.find((x) => x.c.id === openId) : null;
   // Prev / next move inside the list on screen (or all, when the open post is not in it).
   const ring = current && shown.some((x) => x.c.id === current.c.id) ? shown : open;
@@ -71,14 +72,14 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
       <div className="chips filters" role="tablist">
         {STAGES.map(([s, label]) => (
           <button key={s} type="button" role="tab" aria-selected={filter === s} className={"chip action" + (filter === s ? " on" : "")} onClick={() => setFilter(s)}>
-            {label} <b>{count(s)}</b>
+            {s === "all" ? label : <span className="status-label">{label}</span>} <b>{count(s)}</b>
           </button>
         ))}
-        {count("posted") > 0 && (
-          <button type="button" className={"chip action" + (filter === "posted" ? " on" : "")} onClick={() => setFilter("posted")}>In a post <b>{count("posted")}</b></button>
+        {count(Stage.POSTED) > 0 && (
+          <button type="button" className={"chip action status-label" + (filter === Stage.POSTED ? " on" : "")} onClick={() => setFilter(Stage.POSTED)}>In a post <b>{count(Stage.POSTED)}</b></button>
         )}
       </div>
-      {!items ? <p className="muted">Loading…</p> : shown.length === 0 ? (
+      {!items ? <p className="muted status-label">Loading…</p> : shown.length === 0 ? (
         <p className="muted">{filter === "all" ? <>Nothing here. <button className="link" onClick={() => go("trends")}>Pick a post in Trends</button>.</> : "Nothing in this step."}</p>
       ) : (
         <div className="grid studio-grid">
@@ -94,7 +95,7 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
       )}
       {current && (
         <StudioWindow key={current.c.id} c={current.c} stage={current.stage} inPost={inPost} notify={notify} go={go}
-          autoPublish={!!status?.autoPublish} watermarkEnabled={__FEATURE_WATERMARK__ && status?.features?.watermarkRemoval !== false}
+          autoPublish={!!status?.autoPublish} watermarkEnabled={status?.features?.watermarkGeneralTab === true}
           position={`${at + 1}/${ring.length}`} onPrev={neighbour(-1) ? () => switchPost(neighbour(-1)!) : null}
           onNext={neighbour(1) ? () => switchPost(neighbour(1)!) : null} onClose={closePost} onChanged={after} />
       )}

@@ -1,4 +1,4 @@
-import { DomainError, MAX_UPLOAD_BYTES, QuotaExhausted, imageUrlOf, promptKindOf, type Candidate, type FlowResult, type Post } from "../model";
+import { CandidateStatus, DomainError, MAX_UPLOAD_BYTES, QuotaExhausted, ResultStatus, imageUrlOf, promptKindOf, type Candidate, type FlowResult, type Post } from "../model";
 import type { AiWriter, CandidateRepo, Clock, MediaStore, PersonaInfo, PostRepo, PublicationRepo, ResultRepo } from "../ports";
 import { flowPrompt } from "../prompt";
 import { cleanDraft } from "./post-rules";
@@ -12,28 +12,28 @@ export interface PostRefresher {
 /** Studio: post ideas, their prompts (one per image) and the Flow images uploaded for them. */
 export class CandidatesService {
   constructor(
-    private candidates: CandidateRepo,
-    private posts: PostRepo,
-    private results: ResultRepo,
-    private files: MediaStore,
+    private candidateRepo: CandidateRepo,
+    private postRepo: PostRepo,
+    private resultRepo: ResultRepo,
+    private mediaStore: MediaStore,
     private ai: AiWriter,
     private persona: PersonaInfo,
     private refresher: PostRefresher,
     private clock: Clock,
-    private publications?: PublicationRepo,
+    private publicationRepo?: PublicationRepo,
   ) {}
 
   async list() {
-    const all = (await this.candidates.list()).filter((c) => c.status !== "discarded");
+    const all = (await this.candidateRepo.list()).filter((c) => c.status !== CandidateStatus.DISCARDED);
     if (!all.length) return [];
     const [results, postsById] = await Promise.all([
-      this.results.list(),
-      this.posts.findMany(all.map((c) => c.postId)),
+      this.resultRepo.list(),
+      this.postRepo.findMany(all.map((c) => c.postId)),
     ]);
     return all.map((c) => ({
       ...c,
       post: postsById.get(c.postId) ?? null,
-      results: results.filter((r) => r.candidateId === c.id && r.status !== "discarded"),
+      results: results.filter((r) => r.candidateId === c.id && r.status !== ResultStatus.DISCARDED),
     }));
   }
 
@@ -44,7 +44,7 @@ export class CandidatesService {
     if (!Number.isInteger(frame) || frame < 0 || frame >= 10) throw new DomainError("Invalid frame index");
     if (bytes.length > MAX_UPLOAD_BYTES) throw new DomainError("Frame is too large");
     const key = `frames/${c.id}/${mediaIndex}/${frame}.jpg`;
-    await this.files.put(key, bytes);
+    await this.mediaStore.put(key, bytes);
     return { key };
   }
 
@@ -53,12 +53,12 @@ export class CandidatesService {
     let c = await this.require(id);
     const index = c.mediaIndex;
     const kind = promptKindOf(c.media[index]); // a Reel gets a video prompt
-    const post = await this.posts.find(c.postId);
+    const post = await this.postRepo.find(c.postId);
     const frameCount = kind === "video" ? Math.min(Math.max(Math.trunc(opts.frameCount ?? 0), 0), 10) : 0;
     const frameKeys = Array.from({ length: frameCount }, (_, i) => `frames/${c.id}/${index}/${i}.jpg`);
     try {
       const frames = frameKeys.length
-        ? (await Promise.all(frameKeys.map((k) => this.files.read(k).catch(() => null)))).filter((b): b is Uint8Array => !!b?.length)
+        ? (await Promise.all(frameKeys.map((k) => this.mediaStore.read(k).catch(() => null)))).filter((b): b is Uint8Array => !!b?.length)
         : [];
       let mediaInput: Uint8Array | Uint8Array[];
       if (frames.length > 0) {
@@ -78,23 +78,23 @@ export class CandidatesService {
       ].filter(Boolean).join("\n"), await this.persona.profile(), kind);
       const ideas = [...c.ideas];
       ideas[index] = { brief, kind, prompt: flowPrompt(brief, await this.persona.characterName(), kind), draft: cleanDraft(draft), at: this.clock.now() };
-      const updated: Candidate = { ...c, ideas, status: c.status === "done" ? "done" : "prompted", error: null };
-      await this.candidates.save(updated);
+      const updated: Candidate = { ...c, ideas, status: c.status === CandidateStatus.DONE ? CandidateStatus.DONE : CandidateStatus.PROMPTED, error: null };
+      await this.candidateRepo.save(updated);
       return updated;
     } catch (e) {
       const msg = e instanceof QuotaExhausted ? `AI quota used up: ${e.message}` : (e as Error).message;
-      await this.candidates.save({ ...c, error: msg });
+      await this.candidateRepo.save({ ...c, error: msg });
       throw e;
     } finally {
-      if (frameKeys.length) await Promise.allSettled(frameKeys.map((k) => this.files.remove(k)));
+      if (frameKeys.length) await Promise.allSettled(frameKeys.map((k) => this.mediaStore.remove(k)));
     }
   }
 
   /** Variety guard: outfit and setting of prompts written in the last 14 days (other candidates), so posts do not look alike. */
   private async recentLooks(exceptId: string): Promise<string[]> {
     const since = this.clock.now() - 14 * DAY;
-    return (await this.candidates.list())
-      .filter((x) => x.id !== exceptId && x.status !== "discarded")
+    return (await this.candidateRepo.list())
+      .filter((x) => x.id !== exceptId && x.status !== CandidateStatus.DISCARDED)
       .flatMap((x) => x.ideas.filter((i): i is NonNullable<typeof i> => !!i && i.at >= since))
       .sort((a, b) => b.at - a.at)
       .slice(0, 6)
@@ -106,7 +106,7 @@ export class CandidatesService {
     const url = imageUrlOf(c.media[index]);
     if (url) {
       try {
-        return { image: await this.files.fetchRemote(url), candidate: c };
+        return { image: await this.mediaStore.fetchRemote(url), candidate: c };
       } catch {
         // expired link: refresh below
       }
@@ -117,8 +117,8 @@ export class CandidatesService {
       throw new DomainError("The Instagram image link expired and Meta no longer lists this post. Open the original post instead.", "unavailable");
     }
     const updated = { ...c, media: post.media };
-    await this.candidates.save(updated);
-    return { image: await this.files.fetchRemote(fresh), candidate: updated };
+    await this.candidateRepo.save(updated);
+    return { image: await this.mediaStore.fetchRemote(fresh), candidate: updated };
   }
 
   /** Switch the image shown (its own prompt comes with it), or edit the prompt of the image shown. */
@@ -133,22 +133,22 @@ export class CandidatesService {
       ideas[mediaIndex] = { ...idea, prompt: patch.prompt };
     }
     const updated = { ...c, mediaIndex, ideas };
-    await this.candidates.save(updated);
+    await this.candidateRepo.save(updated);
     return updated;
   }
 
   async discard(id: string) {
     const c = await this.require(id);
-    if (this.publications) {
-      const myResults = new Set((await this.results.list()).filter((r) => r.candidateId === c.id).map((r) => r.id));
-      const pubs = await this.publications.list();
+    if (this.publicationRepo) {
+      const myResults = new Set((await this.resultRepo.list()).filter((r) => r.candidateId === c.id).map((r) => r.id));
+      const pubs = await this.publicationRepo.list();
       if (pubs.some((p) => p.resultIds.some((rid) => myResults.has(rid)))) {
         throw new DomainError("This idea is in a post. Discard the post in Posts first.", "conflict");
       }
     }
-    await this.candidates.save({ ...c, status: "discarded" });
-    const p = await this.posts.find(c.postId);
-    if (p && p.status === "picked") await this.posts.save({ ...p, status: "new" });
+    await this.candidateRepo.save({ ...c, status: "discarded" });
+    const p = await this.postRepo.find(c.postId);
+    if (p && p.status === "picked") await this.postRepo.save({ ...p, status: "new" });
   }
 
   /** Saves an image made in Flow. */
@@ -157,53 +157,53 @@ export class CandidatesService {
     if (!["png", "jpg", "jpeg", "webp", "mp4", "mov"].includes(ext)) throw new DomainError("Use PNG, JPG or WEBP images, or MP4 or MOV videos");
     if (bytes.length > MAX_UPLOAD_BYTES) throw new DomainError(`The file is ${(bytes.length / 1024 / 1024).toFixed(1)} MB: 25 MB at most`);
     const id = newId();
-    const file = await this.files.put(`results/${id}.${ext === "jpeg" ? "jpg" : ext}`, bytes);
+    const file = await this.mediaStore.put(`results/${id}.${ext === "jpeg" ? "jpg" : ext}`, bytes);
     const r: FlowResult = {
-      id, candidateId: c.id, mediaIndex: c.mediaIndex, file, status: "pending", createdAt: this.clock.now(),
+      id, candidateId: c.id, mediaIndex: c.mediaIndex, file, status: ResultStatus.PENDING, createdAt: this.clock.now(),
       width: size.width ?? null, height: size.height ?? null, bytes: bytes.length,
     };
-    await this.results.save(r);
+    await this.resultRepo.save(r);
     return r;
   }
 
   async listResults() {
-    const all = await this.results.list();
-    return all.filter((r) => r.status !== "discarded");
+    const all = await this.resultRepo.list();
+    return all.filter((r) => r.status !== ResultStatus.DISCARDED);
   }
 
   /** "Approve" sends the image to Publish; discard hides it. */
-  async setResult(id: string, status: "good" | "discarded" | "pending") {
-    const r = await this.results.find(id);
+  async setResult(id: string, status: FlowResult["status"]) {
+    const r = await this.resultRepo.find(id);
     if (!r) throw new DomainError("Image not found", "not_found");
-    if (status !== "good" && this.publications) {
-      const pubs = await this.publications.list();
+    if (status !== ResultStatus.GOOD && this.publicationRepo) {
+      const pubs = await this.publicationRepo.list();
       if (pubs.some((p) => p.resultIds.includes(id))) {
         throw new DomainError("This image is in a post. Discard the post in Posts first.", "conflict");
       }
     }
-    await this.results.save({ ...r, status, statusAt: this.clock.now() });
-    if (status === "good") {
-      const c = await this.candidates.find(r.candidateId);
-      if (c && c.status !== "done") await this.candidates.save({ ...c, status: "done" });
+    await this.resultRepo.save({ ...r, status, statusAt: this.clock.now() });
+    if (status === ResultStatus.GOOD) {
+      const c = await this.candidateRepo.find(r.candidateId);
+      if (c && c.status !== CandidateStatus.DONE) await this.candidateRepo.save({ ...c, status: CandidateStatus.DONE });
     }
   }
 
   /** Permanently deletes an uploaded Flow image/video (if not used by any post). */
   async removeResult(id: string) {
-    const r = await this.results.find(id);
+    const r = await this.resultRepo.find(id);
     if (!r) throw new DomainError("Image not found", "not_found");
-    if (this.publications) {
-      const pubs = await this.publications.list();
+    if (this.publicationRepo) {
+      const pubs = await this.publicationRepo.list();
       if (pubs.some((p) => p.resultIds.includes(id))) {
         throw new DomainError("This image is in a post. Discard the post in Posts first.", "conflict");
       }
     }
-    await this.files.remove(r.file);
-    await this.results.remove(id);
+    await this.mediaStore.remove(r.file);
+    await this.resultRepo.remove(id);
   }
 
   private async require(id: string) {
-    const c = await this.candidates.find(id);
+    const c = await this.candidateRepo.find(id);
     if (!c) throw new DomainError("Candidate not found", "not_found");
     return c;
   }

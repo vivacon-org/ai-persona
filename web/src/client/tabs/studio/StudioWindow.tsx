@@ -1,3 +1,4 @@
+import { ResultStatus } from "../../../domain/model";
 import { useEffect, useState } from "react";
 import {
   api, mediaUrl, prepareUpload, typing as isTyping, type CandidateView, type FlowResult, type MetricsRow, type Publication,
@@ -32,7 +33,7 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, waterm
   const err = (m: string) => notify(m, "error");
   const working = busy === "prompt";
   const n = c.media.length;
-  const good = c.results.filter((r) => r.status === "good");
+  const good = c.results.filter((r) => r.status === ResultStatus.GOOD);
   const goodFree = good.filter((r) => !inPost.has(r.id));
 
   // J / K: previous / next post idea (not while typing or while another window is on top).
@@ -160,7 +161,7 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, waterm
     run(rid, async () => {
       await api(`/api/results/${rid}/${s}`, { method: "POST" });
       await onChanged();
-      if (s === "discarded") notify("Image discarded", "ok", { label: "Undo", run: () => setStatus(rid, "pending") });
+      if (s === ResultStatus.DISCARDED) notify("Image discarded", "ok", { label: "Undo", run: () => setStatus(rid, ResultStatus.PENDING) });
     }, err);
   const removeResult = (rid: string) => {
     if (!confirm("Permanently delete this file?")) return;
@@ -177,7 +178,7 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, waterm
         api<Publication>("/api/publications", { json: { resultIds: ids } }),
         api<FlowResult[]>("/api/results"), api<Publication[]>("/api/publications"), api<MetricsRow[]>("/api/insights"),
       ]);
-      setEditing({ pub, results: results.filter((r) => r.status === "good"), bestHours: bestHoursOf(all, metrics) });
+      setEditing({ pub, results: results.filter((r) => r.status === ResultStatus.GOOD), bestHours: bestHoursOf(all, metrics) });
     }, err);
 
   return (
@@ -288,7 +289,7 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, waterm
                         </button>
                         {r.mediaIndex !== null && n > 1 && <span className="from">from image {r.mediaIndex + 1}</span>}
                         {!shapeOk(r) && <span className="shape" title="Instagram needs 4:5 to 1.91:1">{r.width}×{r.height}</span>}
-                        {inPost.has(r.id) && <span className="from in-post">in a post</span>}
+                        {inPost.has(r.id) && <span className="from in-post status-label">in a post</span>}
                         <figcaption className="col" style={{ gap: 6 }}>
                           <div className="row"><ResultButtons r={r} busy={busy === r.id} inPost={inPost.has(r.id)} onStatus={(s) => setStatus(r.id, s)} onRemove={() => removeResult(r.id)} /></div>
                           {watermarkEnabled && (
@@ -317,7 +318,7 @@ export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, waterm
                     {good.map((r) => (
                       <figure key={r.id} className="result good">
                         <ResultMedia file={r.file} alt="Good Flow result" />
-                        {inPost.has(r.id) && <span className="from in-post">in a post</span>}
+                        {inPost.has(r.id) && <span className="from in-post status-label">in a post</span>}
                       </figure>
                     ))}
                   </div>

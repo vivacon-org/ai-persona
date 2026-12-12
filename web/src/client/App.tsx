@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type AuthStatus, type CandidateView, type FlowResult, type Publication, type Status } from "./api";
+import { api, type AuthStatus, type Status } from "./api";
 import { Login } from "./Login";
 import { TodayTab } from "./tabs/Today";
 import { TrendsTab } from "./tabs/Trends";
 import { CandidatesTab } from "./tabs/Candidates";
-import { WatermarkTab } from "@watermark-tab";
+import { WatermarkTab } from "../watermark/client/WatermarkTab";
 import { PublishTab } from "./tabs/Publish";
 import { SetupTab } from "./tabs/Setup";
 import { Icon } from "./icons";
-import { stagesOf } from "./stage";
 
-const ALL_TABS = [
+const TABS = [
   ["today", "Today"],
   ["trends", "Trends"],
   ["candidates", "Studio"],
@@ -18,10 +17,9 @@ const ALL_TABS = [
   ["publish", "Posts"],
   ["setup", "Settings"],
 ] as const;
-const TABS = ALL_TABS.filter(([id]) => id !== "watermark" || __FEATURE_WATERMARK__);
 /** The daily workflow in the main menu; Settings sits at the bottom of the menu. */
 const MAIN_TABS = TABS.filter(([id]) => id !== "setup");
-export type Tab = (typeof ALL_TABS)[number][0];
+export type Tab = (typeof TABS)[number][0];
 const isTab = (s: string): s is Tab => TABS.some(([id]) => id === s);
 const tabFromHash = (): Tab => {
   const raw = location.hash.slice(1).split("/")[0]; // "candidates/<id>" opens one post in Studio
@@ -106,12 +104,6 @@ function Shell() {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
-  const watermarkEnabled = __FEATURE_WATERMARK__ && status?.features?.watermarkRemoval !== false;
-  const visibleMainTabs = MAIN_TABS.filter(([id]) => id !== "watermark" || watermarkEnabled);
-  useEffect(() => {
-    if (tab === "watermark" && !watermarkEnabled) go("today");
-  }, [tab, watermarkEnabled]);
-
   // Tabs stay mounted (hidden when not shown), so they keep scroll position, loaded pages and typed text.
   const props = (id: Tab) => ({ notify, go, status, counts, refresh, active: tab === id });
   return (
@@ -121,7 +113,7 @@ function Shell() {
           <div className="logo" aria-hidden="true">C</div>
           <div><b>AI Persona</b><span>@melitaceline.mt</span></div>
         </div>
-        {visibleMainTabs.map(([id, label]) => {
+        {MAIN_TABS.map(([id, label]) => {
           const n = badgeOf(id, counts);
           return (
             <button key={id} className={tab === id ? "active" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
@@ -133,9 +125,9 @@ function Shell() {
         })}
         <div className="nav-spacer" />
         <button type="button" className="nav-foot" aria-label="Connections: open Settings" title="Open Settings" onClick={() => go("setup")}>
-          <span><i className={"dot " + (status ? (status.meta && !status.metaPausedUntil ? "on" : "off") : "")} />Meta{status?.metaPausedUntil ? " paused" : ""}</span>
+          <span><i className={"dot " + (status ? (status.meta && !status.metaPausedUntil ? "on" : "off") : "")} />Meta{status?.metaPausedUntil ? " PAUSED" : ""}</span>
           <span><i className={"dot " + (status ? (status.gemini ? "on" : "off") : "")} />Gemini</span>
-          <span><i className={"dot " + (status?.autoPublish ? "on" : "")} />Auto-publish {status?.autoPublish ? "on" : "off"}</span>
+          <span><i className={"dot " + (status?.autoPublish ? "on" : "")} />Auto-publish {status?.autoPublish ? "ON" : "OFF"}</span>
         </button>
         <button className={"settings" + (tab === "setup" ? " active" : "")} aria-current={tab === "setup" ? "page" : undefined} onClick={() => go("setup")}>
           <Icon name="setup" />
@@ -146,7 +138,7 @@ function Shell() {
         <div hidden={tab !== "today"}><TodayTab {...props("today")} /></div>
         <div hidden={tab !== "trends"}><TrendsTab {...props("trends")} /></div>
         <div hidden={tab !== "candidates"}><CandidatesTab {...props("candidates")} /></div>
-        {watermarkEnabled && <div hidden={tab !== "watermark"}><WatermarkTab {...props("watermark")} /></div>}
+        <div hidden={tab !== "watermark"}><WatermarkTab {...props("watermark")} /></div>
         <div hidden={tab !== "publish"}><PublishTab {...props("publish")} /></div>
         <div hidden={tab !== "setup"}><SetupTab {...props("setup")} /></div>
       </main>

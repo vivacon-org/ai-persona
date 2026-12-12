@@ -3,8 +3,10 @@ import type { MediaStore } from "../domain/ports";
 import type { LogSink } from "../infra/log";
 import type { Sql } from "../infra/sqlite";
 
-/** Optional self-contained watermark removal plugin (enabled locally via FEATURE_WATERMARK_REMOVAL; null on Cloudflare & CI). */
+/** Watermark routes provided by the current runtime. */
 export interface WatermarkFeature {
+  readonly generalAvailable: boolean;
+  readonly customAvailable: boolean;
   mount(app: Hono): void;
   check(): Promise<{ ok: boolean; message: string }>;
 }
@@ -26,6 +28,6 @@ export interface Runtime {
   logSinks: LogSink[];
   /** PBKDF2 rounds for password hashes (lighter on Cloudflare's free plan: 10 ms CPU per request). */
   passwordRounds: number;
-  /** Optional watermark removal feature (loaded only when FEATURE_WATERMARK_REMOVAL is enabled). */
+  /** Optional watermark processing backend. */
   watermark?: WatermarkFeature | null;
 }

@@ -41,7 +41,7 @@ export function KeysPanel({ notify, active }: Pick<TabProps, "notify" | "refresh
             </div>
             {keys.filter((k) => k.group === g).map((k) => (
               <div key={k.name} className="key-row">
-                <div className="key-label"><b>{k.label}</b><span className={"badge " + (k.set ? "published" : "failed")}>{k.set ? "set" : "not set"}</span></div>
+                <div className="key-label"><b>{k.label}</b><span className={"badge status-label " + (k.set ? "published" : "failed")}>{k.set ? "set" : "not set"}</span></div>
                 <div className="key-label"><code className="small">{k.name}</code>{k.hint && <span className="small muted">{k.hint}</span>}</div>
               </div>
             ))}

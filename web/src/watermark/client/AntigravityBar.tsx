@@ -5,6 +5,7 @@ const pct = new Intl.NumberFormat(undefined, { style: "percent", maximumFraction
 const resetFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const GROUP_LABELS: Record<string, string> = { "Gemini Models": "Gemini", "Claude and GPT models": "Claude / GPT" };
 const WIN_LABELS: Record<string, string> = { "Five Hour Limit Remaining": "5h", "Weekly Limit Remaining": "Weekly" };
+const AUTH_METHODS: [AntigravityAuthMode, string][] = [["oauth", "OAuth"], ["api-key", "API key"]];
 
 interface Props {
   account: AntigravityAccountStatus | null;
@@ -20,7 +21,7 @@ interface Props {
   notify: (msg: string, kind?: "ok" | "error") => void;
 }
 
-/** Shows Antigravity auth switch (OAuth default ↔ API key), in-web Google sign-in flow, and OAuth quota windows. */
+/** Shows the Antigravity authentication methods, Google sign-in, and OAuth quota windows. */
 export function AntigravityBar({
   account, busy, authBusy, modeBusy, onModeChange, onAuth, onSubmitCode, onCancelAuth, onRefresh, onOpenSettings, notify,
 }: Props) {
@@ -33,7 +34,7 @@ export function AntigravityBar({
 
   const badgeClass = pending || !account ? "scheduled" : account.available ? "published" : "failed";
   const badgeText = modeBusy
-    ? "Switching…"
+    ? "Changing method…"
     : pendingAuth
       ? "Signing in…"
       : pending
@@ -70,7 +71,7 @@ export function AntigravityBar({
     <section className="panel wm-account" aria-label="Antigravity connection">
       <div className="row" style={{ gap: 10 }}>
         <h2 style={{ margin: 0 }}>Antigravity</h2>
-        <span className={"badge " + badgeClass}>{badgeText}</span>
+        <span className={"badge status-label " + badgeClass}>{badgeText}</span>
         {account?.available && (
           <span className="small muted">
             {account.models.length} model{account.models.length === 1 ? "" : "s"}
@@ -78,21 +79,16 @@ export function AntigravityBar({
         )}
         <span className="grow" />
 
-        <div className="wm-switch-wrap" title="Switch between Google OAuth (Antigravity CLI) and ANTIGRAVITY_API_KEY (.env)">
-          <span className={"small " + (isOAuth ? "wm-switch-on" : "muted")}>OAuth</span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={!isOAuth}
-            aria-label="Use API key instead of OAuth"
-            className={"wm-switch" + (!isOAuth ? " on" : "")}
-            disabled={busy || pending || account?.supported === false}
-            onClick={() => onModeChange(isOAuth ? "api-key" : "oauth")}
-          >
-            <span className="wm-switch-thumb" />
-          </button>
-          <span className={"small " + (!isOAuth ? "wm-switch-on" : "muted")}>API key</span>
-        </div>
+        <fieldset className="wm-auth-methods" aria-label="Antigravity authentication method"
+          disabled={busy || pending || account?.supported === false}>
+          {AUTH_METHODS.map(([authMode, label]) => (
+            <label key={authMode}>
+              <input type="radio" name="antigravity-auth-mode" value={authMode} checked={mode === authMode}
+                onChange={() => onModeChange(authMode)} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
 
         <button type="button" onClick={onRefresh} disabled={busy || pending}>Refresh models</button>
         {isOAuth ? (

@@ -1,6 +1,7 @@
 import { DomainError } from "../domain/model";
+import { findCustomWatermarkScript } from "./custom-scripts";
 import type {
-  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaKind, WatermarkMediaSlice, WatermarkRunner, WatermarkStatusView,
+  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunner, WatermarkStatusView,
 } from "./types";
 
 export const VIDEO_EXTENSIONS = new Set([".mp4", ".mov", ".mkv", ".avi", ".m4v", ".webm"]);
@@ -79,14 +80,15 @@ export function validateMediaUrl(raw: string): string {
 }
 
 export interface StartWatermarkOptions {
-  model: string;
+  model?: string;
+  scriptId?: string;
   effort?: string | null;
   minutes?: number | null;
 }
 
 /** Coordinates watermark removal requests and validates inputs before invoking the runtime runner. */
 export class WatermarkService {
-  constructor(private runner: WatermarkRunner) {}
+  constructor(private runner: WatermarkRunner, private mode: WatermarkMode = "general") {}
 
   accountStatus(forceRefresh = false): Promise<AntigravityAccountStatus> {
     return this.runner.accountStatus(forceRefresh);
@@ -141,10 +143,15 @@ export class WatermarkService {
     return this.runner.reorderItems(ids);
   }
 
-  async start(opts: StartWatermarkOptions): Promise<{ started: true; count: number }> {
+  async start(opts: StartWatermarkOptions, itemId?: string): Promise<{ started: true; count: number }> {
     const minutes = opts.minutes === undefined ? 15 : opts.minutes;
     if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 60)) {
       throw new DomainError("Time limit must be 1-60 minutes or No limit.", "invalid");
+    }
+    if (this.mode === "custom") {
+      const script = typeof opts.scriptId === "string" && findCustomWatermarkScript(opts.scriptId);
+      if (!script) throw new DomainError("Select a supported watermark type before starting.", "invalid");
+      return this.runner.start({ scriptId: script.id, minutes }, itemId);
     }
     const model = typeof opts.model === "string" ? opts.model.trim() : "";
     if (!model) throw new DomainError("Select an Antigravity model before starting.", "invalid");
@@ -164,11 +171,11 @@ export class WatermarkService {
     if (effort && chosen.efforts.length && !chosen.efforts.includes(effort)) {
       throw new DomainError("The selected effort level is not available for this model.", "invalid");
     }
-    return this.runner.start({ model, effort, minutes });
+    return this.runner.start({ model, effort, minutes }, itemId);
   }
 
-  stop(): Promise<{ stopping: boolean }> {
-    return this.runner.stop();
+  stop(itemId?: string): Promise<{ stopping: boolean }> {
+    return this.runner.stop(itemId);
   }
 
   readThumb(itemId: string): Promise<{ bytes: Uint8Array; mime: string } | null> {

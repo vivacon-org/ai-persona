@@ -1,12 +1,13 @@
+import { PublicationFormat, PublicationStatus } from "../model";
 import { quietLog, type Log } from "../ports";
 import type { Clock, InsightsFeed, MetricsRepo, MetricsRow, PublicationRepo } from "../ports";
 
 /** Numbers of her published posts (reach, likes, saves…), read a few times after posting. */
 export class InsightsService {
   constructor(
-    private publications: PublicationRepo,
+    private publicationRepo: PublicationRepo,
     private insights: InsightsFeed,
-    private metrics: MetricsRepo,
+    private metricsRepo: MetricsRepo,
     private clock: Clock,
   ) {}
 
@@ -16,10 +17,10 @@ export class InsightsService {
   /** IDs of published Instagram posts that reached their next check time. */
   async dueIds(): Promise<string[]> {
     const now = this.clock.now();
-    const rows = await this.metrics.list();
+    const rows = await this.metricsRepo.list();
     const ids: string[] = [];
-    for (const p of await this.publications.list()) {
-      if (p.status !== "published" || !p.publishedAt || !p.platforms.includes("instagram")) continue;
+    for (const p of await this.publicationRepo.list()) {
+      if (p.status !== PublicationStatus.PUBLISHED || p.format === PublicationFormat.STORY || !p.publishedAt || !p.platforms.includes("instagram")) continue;
       const lastAt = rows.filter((r) => r.publicationId === p.id).at(-1)?.at ?? 0;
       const due = InsightsService.METRIC_CHECKS.some((h) => {
         const t = p.publishedAt! + h * 3_600_000;
@@ -32,10 +33,10 @@ export class InsightsService {
 
   /** Collects metrics for one published Instagram post. Returns true if a reading was recorded. */
   async collectOne(publicationId: string, log: Log = quietLog): Promise<boolean> {
-    const p = await this.publications.find(publicationId);
-    if (!p || p.status !== "published" || !p.publishedAt || !p.platforms.includes("instagram")) return false;
+    const p = await this.publicationRepo.find(publicationId);
+    if (!p || p.status !== PublicationStatus.PUBLISHED || p.format === PublicationFormat.STORY || !p.publishedAt || !p.platforms.includes("instagram")) return false;
     const now = this.clock.now();
-    const mine = (await this.metrics.list()).filter((r) => r.publicationId === p.id);
+    const mine = (await this.metricsRepo.list()).filter((r) => r.publicationId === p.id);
     const ig = p.results.find((r) => r.platform === "instagram");
     let mediaId = mine.find((r) => r.mediaId)?.mediaId ?? ig?.id ?? null;
     const row: MetricsRow = {
@@ -48,7 +49,7 @@ export class InsightsService {
     } catch (e) {
       row.error = (e as Error).message;
     }
-    await this.metrics.add(row);
+    await this.metricsRepo.add(row);
     if (row.error) log.warn(`Insights for ${p.id}: ${row.error}`, { publication: p.id });
     else log.info(`Insights for ${p.id}: reach ${row.reach}, likes ${row.likes}`, { publication: p.id });
     return true;
@@ -64,6 +65,6 @@ export class InsightsService {
   }
 
   listMetrics() {
-    return this.metrics.list();
+    return this.metricsRepo.list();
   }
 }

@@ -1,4 +1,4 @@
-import { DomainError, type Candidate, type RankedPost } from "../model";
+import { CandidateStatus, DomainError, PostStatus, type Candidate, type Post, type RankedPost } from "../model";
 import type { CandidateRepo, Clock, PostRepo, SourceRepo } from "../ports";
 import { rank } from "../scoring";
 import { DAY, newId } from "./shared";
@@ -13,9 +13,9 @@ export interface TrendQuery {
 /** The Trends list: ranking by growth, filters, and pick / skip. */
 export class TrendsService {
   constructor(
-    private sources: SourceRepo,
-    private posts: PostRepo,
-    private candidates: CandidateRepo,
+    private sourceRepo: SourceRepo,
+    private postRepo: PostRepo,
+    private candidateRepo: CandidateRepo,
     private clock: Clock,
     private opts: TrendOptions = DEFAULT_TREND_OPTIONS,
   ) {}
@@ -24,17 +24,17 @@ export class TrendsService {
     const now = this.clock.now();
     const maxAge = (q.maxAgeDays ?? 14) * DAY;
     const since = now - 45 * DAY;
-    const posts = (await this.posts.listSince(since)).filter((p) => now - p.postedAt <= maxAge);
+    const posts = (await this.postRepo.listSince(since)).filter((p) => now - p.postedAt <= maxAge);
     // Rank inside each source using all its recent posts, then filter what is shown.
-    const snaps = await this.posts.snapshotsSince(since);
+    const snaps = await this.postRepo.snapshotsSince(since);
     // Only sources you watch now: paused or removed sources disappear from Trends at once (paused ones come back on resume).
-    const allSources = await this.sources.list();
+    const allSources = await this.sourceRepo.list();
     const watched = new Set(allSources.filter((s) => s.active).map((s) => s.id));
     const kindOf = new Map(allSources.map((s) => [s.id, s.kind]));
     // Accounts you chose come first: their score counts accountPriority times. The badge still shows the real boost.
     const weight = (p: RankedPost) => p.boost * (kindOf.get(p.sourceId) === "account" ? this.opts.accountPriority : 1);
     let ranked = rank(posts, snaps, now)
-      .filter((p) => p.status === "new" && watched.has(p.sourceId))
+      .filter((p) => p.status === PostStatus.NEW && watched.has(p.sourceId))
       .sort((a, b) => weight(b) - weight(a) || b.perHour - a.perHour || b.postedAt - a.postedAt || a.id.localeCompare(b.id));
     if (q.sourceId === "kind:account" || q.sourceId === "kind:hashtag") {
       const kind = q.sourceId.slice(5);
@@ -48,23 +48,23 @@ export class TrendsService {
 
   /** Moves the post to Candidates. Only the Instagram links are kept, no image files. */
   async pick(postId: string, mediaIndex = 0): Promise<Candidate> {
-    const post = await this.posts.find(postId);
+    const post = await this.postRepo.find(postId);
     if (!post) throw new DomainError("Post not found", "not_found");
-    if (post.status === "picked") throw new DomainError("Already picked", "conflict");
+    if (post.status === PostStatus.PICKED) throw new DomainError("Already picked", "conflict");
     if (!post.media.length) throw new DomainError("This post has no image link. Fetch trends again and retry.");
     const candidate: Candidate = {
       id: newId(), postId, mediaIndex: Math.min(Math.max(0, mediaIndex), post.media.length - 1), media: post.media,
-      ideas: post.media.map(() => null), status: "waiting", error: null, createdAt: this.clock.now(),
+      ideas: post.media.map(() => null), status: CandidateStatus.WAITING, error: null, createdAt: this.clock.now(),
     };
-    await this.candidates.save(candidate);
-    await this.posts.save({ ...post, status: "picked" });
+    await this.candidateRepo.save(candidate);
+    await this.postRepo.save({ ...post, status: PostStatus.PICKED });
     return candidate;
   }
 
-  async setStatus(postId: string, status: "new" | "skipped") {
-    const post = await this.posts.find(postId);
+  async setStatus(postId: string, status: Exclude<Post["status"], `${PostStatus.PICKED}`>) {
+    const post = await this.postRepo.find(postId);
     if (!post) throw new DomainError("Post not found", "not_found");
-    if (post.status === "picked") throw new DomainError("Picked posts are managed in Candidates", "conflict");
-    await this.posts.save({ ...post, status });
+    if (post.status === PostStatus.PICKED) throw new DomainError("Picked posts are managed in Candidates", "conflict");
+    await this.postRepo.save({ ...post, status });
   }
 }

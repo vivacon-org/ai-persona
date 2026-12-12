@@ -18,7 +18,7 @@ export interface Status {
   hashtagEveryHours: number;
   accountPriority: number;
   quotaResetsAt: number;
-  features?: { watermarkRemoval?: boolean };
+  features?: { watermarkGeneralTab?: boolean; watermarkCustomAvailable?: boolean };
 }
 
 export interface AuthStatus {

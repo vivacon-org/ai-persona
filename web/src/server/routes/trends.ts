@@ -1,42 +1,42 @@
 import type { Hono } from "hono";
 import type { Container } from "../build";
-import { DomainError } from "../../domain/model";
+import { DomainError, PostStatus } from "../../domain/model";
 import { body } from "./http";
 
 /** Watched sources and the Trends list (fetch, load more, pick, skip). */
 export function trendRoutes(app: Hono, c: Container, opts: { onFetch?: (ids: string[]) => Promise<unknown>; fetchProgress?: () => unknown }) {
   // Sources
-  app.get("/api/sources", async (ctx) => ctx.json(await c.sources.list()));
+  app.get("/api/sources", async (ctx) => ctx.json(await c.sourcesService.list()));
   app.post("/api/sources", async (ctx) => {
     const b = await body<{ kind: "account" | "hashtag"; name: string }>(ctx);
     if (b.kind !== "account" && b.kind !== "hashtag") throw new DomainError("kind must be account or hashtag");
-    const s = await c.sources.add(b.kind, String(b.name ?? ""));
+    const s = await c.sourcesService.add(b.kind, String(b.name ?? ""));
     if (s.active && s.lastFetchedAt === null && opts.onFetch) await opts.onFetch([s.id]);
     return ctx.json(s);
   });
   app.patch("/api/sources/:id", async (ctx) => {
-    await c.sources.setActive(ctx.req.param("id"), !!(await body<{ active: boolean }>(ctx)).active);
+    await c.sourcesService.setActive(ctx.req.param("id"), !!(await body<{ active: boolean }>(ctx)).active);
     return ctx.json({ ok: true });
   });
   app.delete("/api/sources/:id", async (ctx) => {
-    return ctx.json(await c.sources.remove(ctx.req.param("id")));
+    return ctx.json(await c.sourcesService.remove(ctx.req.param("id")));
   });
 
   // Trends
-  app.post("/api/trends/clear", async (ctx) => ctx.json(await c.trendFetch.clear()));
+  app.post("/api/trends/clear", async (ctx) => ctx.json(await c.trendFetchService.clear()));
   app.post("/api/trends/more", async (ctx) =>
-    ctx.json(await c.trendFetch.loadMore((await body<{ source?: string }>(ctx)).source || undefined)));
+    ctx.json(await c.trendFetchService.loadMore((await body<{ source?: string }>(ctx)).source || undefined)));
   app.get("/api/trends/progress", (ctx) => ctx.json(opts.fetchProgress?.() ?? { running: false }));
   // Refresh reads only sources not read in the last 15 min; {all: true} (Start fresh) reads every active source.
   app.post("/api/trends/fetch", async (ctx) => {
     const mode = (await body<{ all?: boolean }>(ctx)).all ? "all" : "refresh";
-    const ids = await c.trendFetch.fetchPlan(mode, c.meta.usage >= 75);
+    const ids = await c.trendFetchService.fetchPlan(mode, c.meta.usage >= 75);
     if (!ids.length) return ctx.json({ started: false, skipped: true });
-    return ctx.json(opts.onFetch ? await opts.onFetch(ids) : await c.trendFetch.fetchAll(undefined, undefined, ids));
+    return ctx.json(opts.onFetch ? await opts.onFetch(ids) : await c.trendFetchService.fetchAll(undefined, undefined, ids));
   });
   app.get("/api/trends", async (ctx) => {
     const q = ctx.req.query();
-    return ctx.json(await c.trends.list({
+    return ctx.json(await c.trendsService.list({
       maxAgeDays: q.days ? Number(q.days) : undefined,
       sourceId: q.source || undefined,
       type: (q.type as "image" | "carousel" | "video") || undefined,
@@ -45,8 +45,8 @@ export function trendRoutes(app: Hono, c: Container, opts: { onFetch?: (ids: str
   app.get("/api/trends/view", async (ctx) => {
     const q = ctx.req.query();
     const [sources, trends] = await Promise.all([
-      c.sources.list(),
-      c.trends.list({
+      c.sourcesService.list(),
+      c.trendsService.list({
         maxAgeDays: q.days ? Number(q.days) : undefined,
         sourceId: q.source || undefined,
         type: (q.type as "image" | "carousel" | "video") || undefined,
@@ -56,22 +56,22 @@ export function trendRoutes(app: Hono, c: Container, opts: { onFetch?: (ids: str
   });
   app.get("/api/today", async (ctx) => {
     const [trends, publications, insights] = await Promise.all([
-      c.trends.list({ maxAgeDays: 2 }),
-      c.posts.list(),
-      c.insights.listMetrics(),
+      c.trendsService.list({ maxAgeDays: 2 }),
+      c.postsService.list(),
+      c.insightsService.listMetrics(),
     ]);
     return ctx.json({ trends, publications, insights });
   });
   app.post("/api/trends/:id/pick", async (ctx) => {
     const b = await body<{ mediaIndex?: number }>(ctx);
-    return ctx.json(await c.trends.pick(ctx.req.param("id"), b.mediaIndex ?? 0));
+    return ctx.json(await c.trendsService.pick(ctx.req.param("id"), b.mediaIndex ?? 0));
   });
   app.post("/api/trends/:id/skip", async (ctx) => {
-    await c.trends.setStatus(ctx.req.param("id"), "skipped");
+    await c.trendsService.setStatus(ctx.req.param("id"), PostStatus.SKIPPED);
     return ctx.json({ ok: true });
   });
   app.post("/api/trends/:id/unskip", async (ctx) => {
-    await c.trends.setStatus(ctx.req.param("id"), "new");
+    await c.trendsService.setStatus(ctx.req.param("id"), PostStatus.NEW);
     return ctx.json({ ok: true });
   });
 }
