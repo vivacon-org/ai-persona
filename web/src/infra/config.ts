@@ -20,7 +20,7 @@ export interface Config {
   /** Local server only: run the background jobs (fetch, publish scheduled posts, insights, cleanup). LOCAL_JOBS=off when Cloudflare runs them. */
   localJobs: boolean;
   meta: { token: string; igUserId: string; pageId: string; version: string };
-  gemini: { apiKey: string; textModels: string[]; limits: Record<string, { rpm: number; rpd: number }> };
+  gemini: { apiKey: string; baseUrl?: string; gatewayToken?: string; textModels: string[]; limits: Record<string, { rpm: number; rpd: number }> };
   antigravity: { apiKey: string };
   features: { watermarkRemoval: boolean };
   trends: {
@@ -62,7 +62,13 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
     localJobs: v("LOCAL_JOBS").toLowerCase() !== "off",
     meta: { token: v("META_ACCESS_TOKEN"), igUserId: v("META_IG_USER_ID"), pageId: v("META_PAGE_ID"), version: v("META_GRAPH_VERSION") || "v21.0" },
     // Order tried. flash-lite first: measured about 2 s per call, flash took 11-20 s on the free tier.
-    gemini: { apiKey: v("GEMINI_API_KEY"), textModels: [...DEFAULT_MODELS], limits: structuredClone(DEFAULT_LIMITS) },
+    gemini: {
+      apiKey: v("GEMINI_API_KEY"),
+      baseUrl: v("GEMINI_BASE_URL") || undefined,
+      gatewayToken: v("CF_AIG_TOKEN") || undefined,
+      textModels: [...DEFAULT_MODELS],
+      limits: structuredClone(DEFAULT_LIMITS),
+    },
     antigravity: { apiKey: v("ANTIGRAVITY_API_KEY") },
     features: { watermarkRemoval: parseBoolFlag(v("FEATURE_WATERMARK_REMOVAL"), false) },
     trends: { accountPage: 12, hashtagPage: 8, accountEveryHours: 1, hashtagEveryHours: 3, accountPriority: 2 },

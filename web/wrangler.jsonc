@@ -4,6 +4,8 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Smart Placement runs the Worker closer to D1; Cache is enabled by default (no "no_cache" flag).
+  "placement": { "mode": "smart" },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -46,7 +48,9 @@
     // Watermark removal requires local CLI tools (agy + ffmpeg + python), so it stays off on Cloudflare.
     "FEATURE_WATERMARK_REMOVAL": "false",
     // After the first deploy: the app's address, e.g. https://ai-persona.<you>.workers.dev (crons need it to publish).
-    "PUBLIC_BASE_URL": "https://ai-persona.celinestudio.workers.dev"
+    "PUBLIC_BASE_URL": "https://ai-persona.celinestudio.workers.dev",
+    // Optional Cloudflare AI Gateway (create gateway "ai-persona" in Dashboard -> AI -> AI Gateway, then uncomment):
+    "GEMINI_BASE_URL": "https://gateway.ai.cloudflare.com/v1/9c6afe4e0eba6dd76aa29776ef86c203/ai-persona/google-ai-studio"
   }
   // Secrets (never in this file): npm run cf:secrets (APP_SECRET, META_ACCESS_TOKEN, GEMINI_API_KEY from ~/ai-persona/.env)
 }

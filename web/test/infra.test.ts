@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseEnv } from "../src/infra/config";
-import { pacificDayStart, RateLimiter } from "../src/infra/gemini";
+import { GeminiClient, pacificDayStart, RateLimiter } from "../src/infra/gemini";
 import { InstagramPublisher, MetaGraph, MetaTrendFeed, parsePost, MetaInsights } from "../src/infra/meta";
 import { parseName } from "../src/infra/persona";
 import { SqliteCallLog, SqliteHashtagCache, SqlitePostRepo, SqliteSourceStatsRepo, type Sql } from "../src/infra/sqlite";
@@ -179,6 +179,27 @@ describe("rate limiter", () => {
     expect(waits.length).toBe(1);
     await expect(limiter.acquire("m")).rejects.toBeInstanceOf(QuotaExhausted);
     await limiter.acquire("other"); // no limit set
+  });
+
+  it("GeminiClient routes through custom AI Gateway baseUrl and sends cf-aig-authorization when set", async () => {
+    const db = await openNodeSql(":memory:");
+    const lim = new RateLimiter(new SqliteCallLog(db), {});
+    const seen: { url: string; headers: Record<string, string> }[] = [];
+    const http = (async (url: string, init?: RequestInit) => {
+      seen.push({ url, headers: (init?.headers ?? {}) as Record<string, string> });
+      return new Response(JSON.stringify({ models: [{ name: "models/gemini-3.5-flash", supportedGenerationMethods: ["generateContent"] }] }));
+    }) as unknown as typeof fetch;
+
+    const direct = new GeminiClient("g-key", lim, http);
+    await direct.check();
+    expect(seen[0].url).toBe("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1");
+    expect(seen[0].headers["cf-aig-authorization"]).toBeUndefined();
+
+    const gw = new GeminiClient("g-key", lim, http, "https://gateway.ai.cloudflare.com/v1/acc/ai-persona/google-ai-studio/", "aig-tok");
+    await gw.listModels();
+    expect(seen[1].url).toBe("https://gateway.ai.cloudflare.com/v1/acc/ai-persona/google-ai-studio/v1beta/models?pageSize=200");
+    expect(seen[1].headers["x-goog-api-key"]).toBe("g-key");
+    expect(seen[1].headers["cf-aig-authorization"]).toBe("Bearer aig-tok");
   });
 });
 

@@ -47,12 +47,28 @@ export class RateLimiter {
   }
 }
 
+const DEFAULT_GEMINI_BASE = "https://generativelanguage.googleapis.com";
+
 export class GeminiClient {
   constructor(
     private apiKey: string,
     private limiter: RateLimiter,
     private http: Fetch = ((input, init) => fetch(input, init)) as Fetch, // wrapped: Workers reject a detached fetch
+    private baseUrl: string = DEFAULT_GEMINI_BASE,
+    private gatewayToken?: string,
   ) {}
+
+  private url(path: string) {
+    return `${(this.baseUrl || DEFAULT_GEMINI_BASE).replace(/\/$/, "")}${path}`;
+  }
+
+  private headers(extra: Record<string, string> = {}): Record<string, string> {
+    return {
+      "x-goog-api-key": this.apiKey,
+      ...(this.gatewayToken ? { "cf-aig-authorization": `Bearer ${this.gatewayToken}` } : {}),
+      ...extra,
+    };
+  }
 
   get configured() {
     return !!this.apiKey;
@@ -61,7 +77,7 @@ export class GeminiClient {
   /** Text models this key can use (free call). Sorted by name. */
   async listModels(): Promise<string[]> {
     if (!this.apiKey) return [];
-    const res = await this.http("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": this.apiKey } });
+    const res = await this.http(this.url("/v1beta/models?pageSize=200"), { headers: this.headers() });
     if (!res.ok) throw new Error(`Gemini models: HTTP ${res.status}`);
     const body = (await res.json()) as { models?: { name: string; supportedGenerationMethods?: string[] }[] };
     return (body.models ?? [])
@@ -74,7 +90,7 @@ export class GeminiClient {
   /** Free check that the key works: lists one model. */
   async check(): Promise<string> {
     if (!this.apiKey) throw new Error("No key set");
-    const res = await this.http("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", { headers: { "x-goog-api-key": this.apiKey } });
+    const res = await this.http(this.url("/v1beta/models?pageSize=1"), { headers: this.headers() });
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
       throw new Error(body.error?.message ?? `HTTP ${res.status}`);
@@ -100,9 +116,9 @@ export class GeminiClient {
   private async once(model: string, system: string, text: string, images: Uint8Array[], schema: Schema, temperature: number): Promise<Json> {
     for (let attempt = 0; attempt < 3; attempt++) {
       await this.limiter.acquire(model);
-      const res = await this.http(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      const res = await this.http(this.url(`/v1beta/models/${model}:generateContent`), {
         method: "POST",
-        headers: { "x-goog-api-key": this.apiKey, "Content-Type": "application/json" },
+        headers: this.headers({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: "user", parts: [{ text }, ...images.map((b) => ({ inline_data: { mime_type: sniff(b), data: base64(b) } }))] }],

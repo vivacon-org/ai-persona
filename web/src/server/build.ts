@@ -55,7 +55,7 @@ export function buildContainer(config: Config, rt: Runtime) {
   });
   const feed = new MetaTrendFeed(meta, hashtags);
   const limiter = new RateLimiter(callLog, config.gemini.limits);
-  const gemini = new GeminiClient(config.gemini.apiKey, limiter);
+  const gemini = new GeminiClient(config.gemini.apiKey, limiter, undefined, config.gemini.baseUrl, config.gemini.gatewayToken);
   const ai = new GeminiWriter(gemini, config.gemini.textModels);
   const publishers = [new InstagramPublisher(meta), new FacebookPublisher(meta, config.meta.pageId)];
 
