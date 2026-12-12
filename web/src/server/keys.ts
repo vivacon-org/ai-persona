@@ -30,7 +30,7 @@ export function keyList(config: Config): KeyInfo[] {
     GEMINI_API_KEY: config.gemini.apiKey,
     ANTIGRAVITY_API_KEY: config.antigravity.apiKey,
   };
-  return KEY_DEFS.filter((d) => d.group !== "antigravity" || config.features.watermarkRemoval).map((d) => {
+  return KEY_DEFS.filter((d) => d.group !== "antigravity" || config.features.watermarkGeneralTab).map((d) => {
     const v = values[d.name] ?? "";
     return { name: d.name, label: d.label, secret: d.secret, group: d.group, set: !!v, hint: !v ? "" : d.secret ? (v.length > 12 ? "…" + v.slice(-4) : "set") : v };
   });
@@ -41,7 +41,7 @@ export async function testKeys(c: Container, group: KeyGroup): Promise<{ ok: boo
   try {
     if (group === "gemini") return { ok: true, message: await c.gemini.check() };
     if (group === "antigravity") {
-      if (!c.watermark) return { ok: false, message: "Watermark removal feature is disabled" };
+      if (!c.watermark?.generalAvailable) return { ok: false, message: "General watermark removal is disabled." };
       return await c.watermark.check();
     }
     const m = c.config.meta;

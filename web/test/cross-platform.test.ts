@@ -27,11 +27,11 @@ describe("cross-platform build and deploy scripts", () => {
     expect(existsSync(join(WEB, "scripts", "cf-check.mjs"))).toBe(true);
   });
 
-  it("wrangler.jsonc configures Cloudflare Worker entry and disables watermark removal", () => {
+  it("wrangler.jsonc configures the Worker and disables the General watermark tab", () => {
     const raw = readFileSync(join(WEB, "wrangler.jsonc"), "utf8");
     expect(raw).toContain('"main": "src/worker/index.ts"');
     expect(raw).toContain('"directory": "./dist"');
-    expect(raw).toContain('"FEATURE_WATERMARK_REMOVAL": "false"');
+    expect(raw).toContain('"FEATURE_WATERMARK_GENERAL_TAB": "false"');
     expect(existsSync(join(WEB, "src", "worker", "index.ts"))).toBe(true);
   });
 });

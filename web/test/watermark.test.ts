@@ -2,6 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { WatermarkTab } from "../src/watermark/client/WatermarkTab";
+import { loadConfig } from "../src/infra/config-node";
 import type {
   AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaSlice, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView,
 } from "../src/watermark/types";
@@ -316,11 +320,16 @@ describe("watermark domain rules", () => {
     expect(fake.startedOpts).toEqual({ model: "gemini-4-neon", effort: "high", minutes: null });
   });
 
-  it("completely disables watermark routes when FEATURE_WATERMARK_REMOVAL is false", async () => {
+  it("keeps Custom available when the legacy flag disables the General watermark tab", async ({ onTestFinished }) => {
     const dir = mkdtempSync(join(tmpdir(), "aip-wm-off-"));
-    const cfg = { ...testConfig(dir), features: { watermarkRemoval: false } };
+    onTestFinished(() => acp.safeRm(dir));
+    writeFileSync(join(dir, ".env"), "FEATURE_WATERMARK_REMOVAL=false\n");
+    const features = loadConfig({ AI_PERSONA_ROOT: dir }).features;
+    expect(loadConfig({ AI_PERSONA_ROOT: dir, FEATURE_WATERMARK_GENERAL_TAB: "true" }).features.watermarkGeneralTab).toBe(true);
+    const cfg = { ...testConfig(dir), features };
     const rt = await macRuntime(cfg, ":memory:");
-    expect(rt.watermark).toBeNull();
+    expect(rt.watermark?.generalAvailable).toBe(false);
+    expect(rt.watermark?.customAvailable).toBe(true);
     const c = buildContainer(cfg, rt);
     await c.tuning.load();
     await c.auth.setAccount("owner@example.com", "correct horse");
@@ -328,8 +337,18 @@ describe("watermark domain rules", () => {
     const login = await appOff.request("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }), headers: { "Content-Type": "application/json" } });
     const ck = login.headers.get("set-cookie")!.split(";")[0];
     expect((await appOff.request("/api/watermark/status", { headers: { cookie: ck } })).status).toBe(404);
+    expect((await appOff.request("/api/watermark/account", { headers: { cookie: ck } })).status).toBe(404);
+    const custom = await appOff.request("/api/watermark/custom/status", { headers: { cookie: ck } });
+    expect(custom.status).toBe(200);
+    expect(await custom.json()).toMatchObject({ supported: true, items: [] });
     const st = await (await appOff.request("/api/status", { headers: { cookie: ck } })).json();
-    expect(st.features.watermarkRemoval).toBe(false);
+    expect(st.features).toEqual({ watermarkGeneralTab: false, watermarkCustomAvailable: true });
+    const markup = renderToStaticMarkup(createElement(WatermarkTab, {
+      status: st, active: true, counts: null, notify: () => {}, go: () => {}, refresh: () => {},
+    }));
+    expect(markup).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Custom</);
+    expect(markup).toContain("Watermark type");
+    expect(markup).not.toContain(">General</button>");
   });
 
   it("defaults to OAuth and blocks api-key mode when ANTIGRAVITY_API_KEY is empty", async () => {
@@ -484,7 +503,7 @@ describe("watermark API routes", () => {
   const app = { request: (path: string, init: RequestInit = {}) => raw.request(path, { ...init, headers: { ...(init.headers as Record<string, string>), cookie } }) };
 
   beforeAll(async () => {
-    const cfg = { ...testConfig(root), features: { watermarkRemoval: true } };
+    const cfg = { ...testConfig(root), features: { watermarkGeneralTab: true } };
     const rt = { ...(await macRuntime(cfg, ":memory:")), watermark: createWatermarkFeature(fake, "", custom) };
     const c = buildContainer(cfg, rt);
     await c.tuning.load();

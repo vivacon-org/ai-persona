@@ -1,10 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "paths": {
-      "@watermark-tab": ["./src/client/empty-tab.tsx"]
-    }
-  },
   "exclude": [
     "src/watermark",
     "test/watermark.test.ts"
