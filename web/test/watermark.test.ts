@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type {
   AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaSlice, WatermarkRunner, WatermarkStatusView,
@@ -14,6 +14,146 @@ import { makeApp } from "../src/server/app";
 import { buildContainer } from "../src/server/build";
 import { macRuntime } from "../src/server/container";
 import { testConfig } from "./helpers";
+
+const testProfile = vi.hoisted(() => ({ path: null as string | null }));
+vi.mock("node:os", async (importOriginal) => {
+  const os = await importOriginal<typeof import("node:os")>();
+  return { ...os, homedir: () => testProfile.path ?? os.homedir() };
+});
+
+it.for(["save output", "cancel", "invalid session ID"])("cleans the OAuth conversation only after saving output (%s)", async (outcome, { onTestFinished }) => {
+  const cwd = mkdtempSync(join(tmpdir(), "aip-wm-context-"));
+  const actualSessionId = "1e305286-85a7-44d2-b5d1-40bdfe2ea627";
+  const sessionId = outcome === "invalid session ID" ? "--older-than" : actualSessionId;
+  const cleanupLog = join(cwd, "cleanup.json");
+  testProfile.path = cwd;
+  vi.stubEnv("ANTIGRAVITY_CLI", process.execPath);
+  onTestFinished(() => {
+    testProfile.path = null;
+    vi.unstubAllEnvs();
+    acp.safeRm(cwd);
+  });
+
+  writeFileSync(join(cwd, "acp"), `
+    const fs = require("node:fs");
+    const input = require("node:readline").createInterface({ input: process.stdin });
+    input.on("line", (line) => {
+      const request = JSON.parse(line);
+      const result = request.method === "session/new" ? { sessionId: ${JSON.stringify(sessionId)} } : {};
+      process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: request.id, result }) + "\\n");
+    });
+    input.on("close", () => fs.writeFileSync("session-exited", ""));
+  `);
+  writeFileSync(join(cwd, "conversations"), `
+    const fs = require("node:fs");
+    if (!fs.existsSync("session-exited") || fs.existsSync("cleanup.json")) process.exit(1);
+    fs.writeFileSync("cleanup.json", JSON.stringify(process.argv.slice(2)));
+  `);
+
+  const controller = new AbortController();
+  const handle = await acp.openAcpSession({ cwd, authMode: "oauth", apiKey: "", signal: controller.signal, retainFailedContext: true, timeoutMs: 5_000 });
+  if (outcome === "cancel") controller.abort();
+  const closeOutcome = outcome === "cancel" ? undefined : "output-saved";
+  await Promise.all([handle.close(closeOutcome), handle.close(closeOutcome)]);
+
+  if (outcome !== "save output") expect(existsSync(cleanupLog)).toBe(false);
+  else expect(JSON.parse(readFileSync(cleanupLog, "utf8"))).toEqual(["clean", "--yes", actualSessionId]);
+});
+
+it.for([
+  { authMode: "oauth", outcome: "saved" },
+  { authMode: "oauth", outcome: "invalid" },
+  { authMode: "oauth", outcome: "copy fails" },
+  { authMode: "api-key", outcome: "saved" },
+  { authMode: "api-key", outcome: "invalid" },
+] as const)("handles a $outcome watermark output in $authMode mode", async ({ authMode, outcome }, { onTestFinished }) => {
+  const profile = mkdtempSync(join(tmpdir(), "aip-wm-late-turn-"));
+  const sessionId = "44ad585d-7107-4408-bf87-0774a6016ea4";
+  const scratch = join(profile, ".gemini", "antigravity-cli", "brain", sessionId, "scratch");
+  const preload = join(profile, "fake-cli.cjs");
+  const cleanupLog = join(profile, "cleanup.json");
+  const isolatedProfileLog = join(profile, "isolated-profile.txt");
+  const source = join(profile, "original.mp4");
+  const output = join(profile, "clean.mp4");
+  onTestFinished(() => {
+    testProfile.path = null;
+    vi.unstubAllEnvs();
+    if (existsSync(isolatedProfileLog)) acp.safeRm(readFileSync(isolatedProfileLog, "utf8"));
+    acp.safeRm(profile);
+  });
+  mkdirSync(scratch, { recursive: true });
+  writeFileSync(source, "original");
+  const cli = `
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const dirArg = process.argv.indexOf("--gemini-dir");
+    const isolatedProfile = dirArg >= 0 ? process.argv[dirArg + 1] : null;
+    const scratch = isolatedProfile
+      ? path.join(isolatedProfile, "antigravity-cli", "brain", ${JSON.stringify(sessionId)}, "scratch")
+      : ${JSON.stringify(scratch)};
+    if (isolatedProfile) {
+      fs.writeFileSync(${JSON.stringify(isolatedProfileLog)}, isolatedProfile);
+      fs.mkdirSync(scratch, { recursive: true });
+    }
+    require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
+      const { id, method } = JSON.parse(line);
+      if (method === "session/prompt") {
+        const staging = path.join(scratch, fs.readdirSync(scratch)[0]);
+        fs.writeFileSync(path.join(staging, "studio-write-ready"), "ready");
+        fs.writeFileSync(path.join(staging, "candidate.partial.mp4"), ${JSON.stringify(outcome === "invalid" ? "broken" : "rendered")});
+        fs.renameSync(path.join(staging, "candidate.partial.mp4"), path.join(staging, "candidate.mp4"));
+        // A successful render may leave the ACP turn open with no tool-completed event.
+        if (${JSON.stringify(outcome !== "invalid")}) return;
+      }
+      const result = method === "session/new" ? {
+        sessionId: ${JSON.stringify(sessionId)},
+        modes: { availableModes: [{ id: "accept-edits" }] },
+        models: { availableModels: [{ modelId: "test", name: "Test" }] },
+      } : {};
+      process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id, result }) + "\\n");
+    });
+  `;
+  const cleanup = `require("node:fs").writeFileSync(${JSON.stringify(cleanupLog)}, JSON.stringify(process.argv.slice(2)));`;
+  // Node stands in for agy. Its preload seeds each entry script in the runner's temporary cwd.
+  writeFileSync(preload, `
+    const { basename } = require("node:path");
+    const { writeFileSync } = require("node:fs");
+    if (basename(process.cwd()).startsWith("aip-wm-agy-")) {
+      if (basename(process.argv[1] || "") === "acp") writeFileSync("acp", ${JSON.stringify(cli)});
+      if (basename(process.argv[1] || "") === "conversations") writeFileSync("conversations", ${JSON.stringify(cleanup)});
+    }
+  `);
+  testProfile.path = profile;
+  vi.stubEnv("ANTIGRAVITY_CLI", process.execPath);
+  vi.stubEnv("WATERMARK_PYTHON", process.execPath);
+  vi.stubEnv("NODE_OPTIONS", `--require "${preload.replace(/\\/g, "/")}"`);
+
+  if (outcome === "copy fails") mkdirSync(output);
+  const onOutputReady = vi.fn(() => expect(existsSync(cleanupLog)).toBe(false));
+  const validateOutput = vi.fn((candidate: string) => readFileSync(candidate, "utf8") === "rendered");
+  const run = acp.runAntigravityRemoval({
+    sourcePath: source, outputPath: output, kind: "video", authMode, apiKey: authMode === "api-key" ? "test-key" : "", model: "test",
+    effort: null, referenceImages: [], frameSize: null, deadlineMs: Date.now() + 3_000,
+    signal: new AbortController().signal, onPhase: () => {}, onLog: () => {}, onOutputReady, validateOutput,
+  });
+  if (outcome === "saved") {
+    await run;
+    expect(onOutputReady).toHaveBeenCalledOnce();
+    expect(readFileSync(output, "utf8")).toBe("rendered");
+  } else {
+    await expect(run).rejects.toThrow(outcome === "invalid" ? /could not be decoded/ : /copyfile/i);
+    expect(onOutputReady).not.toHaveBeenCalled();
+  }
+  expect(validateOutput).toHaveBeenCalledOnce();
+  if (authMode === "oauth" && outcome === "saved") {
+    expect(JSON.parse(readFileSync(cleanupLog, "utf8"))).toEqual(["clean", "--yes", sessionId]);
+  } else {
+    expect(existsSync(cleanupLog)).toBe(false);
+  }
+  if (authMode === "api-key") {
+    expect(existsSync(readFileSync(isolatedProfileLog, "utf8"))).toBe(outcome !== "saved");
+  }
+});
 
 class FakeWatermarkRunner implements WatermarkRunner {
   account: AntigravityAccountStatus = {
@@ -272,6 +412,43 @@ it("stops and retries items individually while the rest of the batch continues",
   });
   expect(run).toHaveBeenCalledTimes(4);
   expect(run).toHaveBeenLastCalledWith(expect.objectContaining({ model: "retry-model", effort: "high" }));
+});
+
+it("starts only ready, failed, and stopped items in list order and preserves done items", async ({ onTestFinished }) => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=", "base64");
+  const root = mkdtempSync(join(tmpdir(), "aip-wm-queue-"));
+  const runner = new LocalWatermarkRunner(root, "");
+  const completeRepair = async ({ outputPath }: { outputPath: string }) => {
+    mkdirSync(dirname(outputPath), { recursive: true });
+    writeFileSync(outputPath, png);
+  };
+  const run = vi.spyOn(acp, "runAntigravityRemoval").mockImplementation(completeRepair);
+  onTestFinished(() => { run.mockRestore(); acp.safeRm(root); });
+
+  await runner.uploadFile("done.png", png);
+  await runner.uploadFile("failed.png", png);
+  const stopped = await runner.uploadFile("stopped.png", png);
+  run.mockImplementationOnce(completeRepair);
+  run.mockRejectedValueOnce(new Error("Simulated repair failure"));
+  run.mockImplementationOnce(({ signal }) => new Promise<void>((resolve) => {
+    signal?.addEventListener("abort", () => resolve(), { once: true });
+  }));
+
+  const options = { model: "test-model", minutes: null };
+  await runner.start(options);
+  await vi.waitFor(async () => expect((await runner.status()).activeItemId).toBe(stopped.id));
+  await runner.stop(stopped.id);
+  await vi.waitFor(async () => expect((await runner.status()).running).toBe(false));
+  await runner.uploadFile("ready.png", png);
+  const before = (await runner.status()).items;
+  expect(before.map((item) => item.status)).toEqual(["completed", "failed", "cancelled", "ready"]);
+
+  run.mockClear();
+  expect(await runner.start(options)).toEqual({ started: true, count: 3 });
+  await vi.waitFor(async () => expect((await runner.status()).running).toBe(false));
+  expect(run.mock.calls.map(([item]) => basename(item.sourcePath))).toEqual(["failed.png", "stopped.png", "ready.png"]);
+  expect((await runner.status()).items[0]).toEqual(before[0]);
+  await expect(runner.start(options)).rejects.toThrow("No ready, failed, or stopped media");
 });
 
 describe("watermark API routes", () => {

@@ -175,8 +175,32 @@ interface AcpSessionHandle {
   geminiDir: string | null;
   call: (method: string, params: Record<string, unknown>, onUpdate?: (u: Record<string, unknown>) => void, timeoutMs?: number) => Promise<Record<string, unknown>>;
   setPermission: (fn: ((req: Record<string, unknown>) => string | null) | null) => void;
-  close: () => Promise<void>;
+  close: (outcome?: "output-saved") => Promise<void>;
   proc: ChildProcess;
+}
+
+/** Discard only the conversation created for this repair. The CLI manages its own conversation storage. */
+function discardAcpConversation(exe: string, sessionId: string, cwd: string, env: NodeJS.ProcessEnv): Promise<boolean> {
+  if (!UUID_RE.test(sessionId)) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let cleanup: ChildProcess;
+    try {
+      cleanup = spawnBin(exe, ["conversations", "clean", "--yes", sessionId], { cwd, env, stdio: "ignore", windowsHide: true });
+    } catch {
+      resolve(false);
+      return;
+    }
+    const finish = (ok: boolean) => {
+      clearTimeout(timer);
+      resolve(ok);
+    };
+    const timer = setTimeout(() => {
+      try { cleanup.kill(); } catch {}
+      finish(false);
+    }, 10_000);
+    cleanup.once("error", () => finish(false));
+    cleanup.once("close", (code) => finish(code === 0));
+  });
 }
 
 export async function openAcpSession(opts: {
@@ -186,6 +210,7 @@ export async function openAcpSession(opts: {
   onLog?: (line: string) => void;
   timeoutMs?: number;
   signal?: AbortSignal;
+  retainFailedContext?: boolean;
 }): Promise<AcpSessionHandle> {
   const exe = findAgyExecutable();
   if (!exe) throw new Error("Antigravity CLI (agy) was not found on PATH.");
@@ -200,6 +225,8 @@ export async function openAcpSession(opts: {
 
   let seq = 0;
   let closed = false;
+  let closePromise: Promise<void> | undefined;
+  let sessionId: string | undefined;
   let permHandler: ((req: Record<string, unknown>) => string | null) | null = null;
   const pending = new Map<number, {
     resolve: (v: Record<string, unknown>) => void;
@@ -297,36 +324,53 @@ export async function openAcpSession(opts: {
     if (!closed) failAll(new Error("Antigravity CLI exited before completing the request."));
   });
 
-  const close = async () => {
-    if (closed) return;
+  const closeSession = async (outcome?: "output-saved") => {
     closed = true;
+    opts.signal?.removeEventListener("abort", onAbort);
     failAll(new Error("Antigravity session closed."));
     try { proc.stdin?.end(); } catch {}
     if (proc.exitCode === null && proc.signalCode === null) {
       await new Promise<void>((resolveExit) => {
         const done = () => {
+          clearTimeout(killTimer);
           clearTimeout(timer);
+          proc.off("exit", done);
           resolveExit();
         };
         const timer = setTimeout(done, 4_000);
+        const killTimer = setTimeout(() => {
+          try { proc.kill(); } catch { done(); }
+        }, 500);
         proc.once("exit", done);
-        try { proc.kill(); } catch { done(); }
       });
     }
     rlOut.close();
     rlErr.close();
-    envSetup.cleanup();
+    try {
+      if (outcome === "output-saved" && sessionId && opts.authMode === "oauth") {
+        const stopped = proc.exitCode !== null || proc.signalCode !== null;
+        if (!stopped || !await discardAcpConversation(exe, sessionId, opts.cwd, envSetup.env)) {
+          emit("could not clear this repair's saved conversation");
+        }
+      }
+    } finally {
+      // API-key repairs keep their isolated profile until output is saved.
+      if (outcome === "output-saved" || !opts.retainFailedContext) envSetup.cleanup();
+    }
   };
+  const close = (outcome?: "output-saved") => closePromise ??= closeSession(outcome);
+  const onAbort = () => { void close(); };
 
   if (opts.signal) {
     if (opts.signal.aborted) {
       await close();
       throw new Error("Operation cancelled.");
     }
-    opts.signal.addEventListener("abort", () => { void close(); }, { once: true });
+    opts.signal.addEventListener("abort", onAbort, { once: true });
   }
 
   const call = (method: string, params: Record<string, unknown>, onUpdate?: (u: Record<string, unknown>) => void, timeoutMs = opts.timeoutMs ?? 30_000) => {
+    if (closed) return Promise.reject(new Error("Antigravity session closed."));
     seq += 1;
     const id = seq;
     emit("request · " + method);
@@ -348,6 +392,7 @@ export async function openAcpSession(opts: {
   try {
     const info = await call("initialize", { protocolVersion: 1, clientCapabilities: {} });
     const session = await call("session/new", { cwd: opts.cwd, mcpServers: [] });
+    if (typeof session.sessionId === "string") sessionId = session.sessionId;
     return {
       session,
       info,
@@ -694,10 +739,6 @@ function editorPermission(
   return null;
 }
 
-class CandidateReadySignal extends Error {
-  constructor() { super("candidate_ready"); }
-}
-
 export interface RunAntigravityRemovalOpts {
   sourcePath: string;
   kind: WatermarkMediaKind;
@@ -712,6 +753,7 @@ export interface RunAntigravityRemovalOpts {
   signal: AbortSignal;
   onPhase: (phase: string) => void;
   onLog: (line: string) => void;
+  onOutputReady?: () => void;
   validateOutput: (candidatePath: string) => boolean;
 }
 
@@ -726,6 +768,7 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
   const initialDir = realpathSync(mkdtempSync(join(tmpdir(), "aip-wm-agy-")));
   let handle: AcpSessionHandle | null = null;
   let staging: string | null = null;
+  let outcome: "output-saved" | undefined;
   try {
     handle = await openAcpSession({
       cwd: initialDir,
@@ -734,6 +777,7 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
       onLog: opts.onLog,
       timeoutMs: 30_000,
       signal: opts.signal,
+      retainFailedContext: true,
     });
     const sessionId = String(handle.session.sessionId ?? "");
     const scratch = findNativeScratch(sessionId, handle.geminiDir);
@@ -853,10 +897,36 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
     opts.onPhase(`Antigravity is removing watermark from your ${opts.kind}`);
     opts.onLog(`PHASE Antigravity is editing and rendering the ${opts.kind}`);
 
-    const promptTimeoutMs = opts.deadlineMs ? Math.max(30_000, opts.deadlineMs - Date.now()) : 30 * 60_000;
-    let stopReason = "unknown";
+    const promptTimeoutMs = opts.deadlineMs ? Math.max(1, opts.deadlineMs - Date.now()) : 30 * 60_000;
+    let rejectedCandidateVersion: string | undefined;
+    const findValidatedCandidate = () => {
+      const candidate = regularJobFile(staging!, candidateName);
+      if (!candidate || !syncProbeDone()) return null;
+      const stat = statSync(candidate, { throwIfNoEntry: false });
+      if (!stat?.size) return null;
+      const version = `${stat.ino}:${stat.ctimeMs}:${stat.mtimeMs}:${stat.size}`;
+      if (version === rejectedCandidateVersion) return null;
+      if (opts.validateOutput(candidate)) return candidate;
+      rejectedCandidateVersion = version;
+      return null;
+    };
+
+    let outputPoll: ReturnType<typeof setInterval> | undefined;
+    const outputReady = new Promise<string>((resolve, reject) => {
+      // A finished file may already exist while ACP is still waiting on a tool update.
+      outputPoll = setInterval(() => {
+        try {
+          const candidate = findValidatedCandidate();
+          if (candidate) resolve(candidate);
+        } catch (error) {
+          reject(error);
+        }
+      }, 500);
+    });
+    let stopReason: string;
+    let validatedCandidate: string | null = null;
     try {
-      const res = await handle.call("session/prompt", { sessionId, prompt: content }, (update) => {
+      const turn = handle.call("session/prompt", { sessionId, prompt: content }, (update) => {
         const kind = update.sessionUpdate;
         if (kind === "agent_message_chunk") {
           const blk = (update.content ?? {}) as Record<string, unknown>;
@@ -880,22 +950,17 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
               syncProbeDone();
             }
           }
-          if (probeCompleted && st === "completed") {
-            const isRepair = Boolean(cmd && matchesPythonScript(cmd, repairCommand, pythonExe, staging!, "repair.py", initialDir));
-            if (isRepair || regularJobFile(staging!, candidateName)) {
-              const cand = regularJobFile(staging!, candidateName);
-              if (cand && statSync(cand).size > 0 && opts.validateOutput(cand)) {
-                opts.onLog(`IMPLEMENTATION_CLI Antigravity: complete ${opts.kind} ready`);
-                throw new CandidateReadySignal();
-              }
-            }
-          }
         }
       }, promptTimeoutMs);
-      stopReason = String(res.stopReason ?? "end_turn");
-    } catch (err) {
-      if (err instanceof CandidateReadySignal) stopReason = "candidate_ready";
-      else throw err;
+      const result = await Promise.race([turn, outputReady]);
+      if (typeof result === "string") {
+        validatedCandidate = result;
+        stopReason = "candidate_ready";
+      } else {
+        stopReason = String(result.stopReason ?? "end_turn");
+      }
+    } finally {
+      clearInterval(outputPoll);
     }
 
     syncProbeDone();
@@ -911,7 +976,8 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
           : `Antigravity did not complete the sandbox write probe (stop reason: ${stopReason}). The repair was not started.`,
       );
     }
-    const candidate = regularJobFile(staging, candidateName);
+    opts.signal.throwIfAborted();
+    const candidate = validatedCandidate ?? regularJobFile(staging, candidateName);
     if (!candidate || statSync(candidate).size === 0) {
       throw new Error(
         note
@@ -919,14 +985,16 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
           : `Antigravity did not write ${candidateName} (stop reason: ${stopReason}).`,
       );
     }
-    if (!opts.validateOutput(candidate)) {
+    if (!validatedCandidate && !opts.validateOutput(candidate)) {
       throw new Error(`The repaired ${opts.kind} did not match the original dimensions or could not be decoded.`);
     }
     mkdirSync(resolve(opts.outputPath, ".."), { recursive: true });
     copyFileSync(candidate, opts.outputPath);
+    outcome = "output-saved";
+    opts.onOutputReady?.();
   } finally {
     handle?.setPermission(null);
-    if (handle) await handle.close();
+    if (handle) await handle.close(outcome);
     if (staging) safeRm(staging);
     safeRm(initialDir);
   }

@@ -1,4 +1,4 @@
-import { WatermarkItemStatus } from "./types";
+import { canStartWatermarkItem, WatermarkItemStatus } from "./types";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, openSync, closeSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -831,9 +831,9 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       if (!this.items.length) {
         throw new DomainError("Upload a video/image or fetch a URL first.", "invalid");
       }
-      targets = this.items.filter((e) => e.status !== WatermarkItemStatus.COMPLETED && existsSync(e.sourcePath));
+      targets = this.items.filter((entry) => canStartWatermarkItem(entry.status) && existsSync(entry.sourcePath));
       if (!targets.length) {
-        throw new DomainError("All items in the list are already done. Add more media to process.", "invalid");
+        throw new DomainError("No ready, failed, or stopped media with an available source file.", "invalid");
       }
     }
 
@@ -902,7 +902,8 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     entry.progress = null;
     entry.cancel = false;
     entry.error = null;
-    entry.abort = new AbortController();
+    const controller = new AbortController();
+    entry.abort = controller;
     entry.logs = [`Starting watermark removal with Antigravity (${model}${effort ? ` · ${effort}` : ""})…`];
 
     let deadlineTimer: ReturnType<typeof setTimeout> | null = null;
@@ -942,13 +943,21 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         referenceImages: refs,
         frameSize,
         deadlineMs: entry.deadline,
-        signal: entry.abort.signal,
+        signal: controller.signal,
         onPhase: (phase) => { entry.phase = phase; },
+        onOutputReady: () => {
+          if (deadlineTimer) clearTimeout(deadlineTimer);
+          entry.abort = null;
+          entry.progress = 99;
+          entry.phase = "Finalizing output and clearing Antigravity context";
+          entry.logs.push(`PHASE ${entry.phase}`);
+        },
         onLog: (line) => {
           entry.logs.push(line);
           const m = /^PROGRESS\s+(\d+)\s+(.+)$/.exec(line);
-          if (m) {
-            entry.progress = Math.max(0, Math.min(100, Number(m[1])));
+          const nextProgress = m ? Math.min(98, Number(m[1])) : 0;
+          if (m && nextProgress >= (entry.progress ?? 0)) {
+            entry.progress = nextProgress;
             entry.phase = m[2];
           }
         },
@@ -963,7 +972,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         },
       });
 
-      entry.abort.signal.throwIfAborted();
+      controller.signal.throwIfAborted();
       const outStats = statSync(outPath);
       entry.outputPath = outPath;
       entry.result = {
@@ -996,11 +1005,13 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     }
   }
 
-  private requestItemStop(entry: QueueEntry): void {
-    if (entry.cancel) return;
+  private requestItemStop(entry: QueueEntry): boolean {
+    if (entry.cancel) return true;
+    if (!entry.abort) return false;
     entry.cancel = true;
     entry.logs.push("STOP REQUESTED: stopping Antigravity watermark removal…");
-    entry.abort?.abort(new Error("Stopped by user."));
+    entry.abort.abort(new Error("Stopped by user."));
+    return true;
   }
 
   async stop(itemId?: string): Promise<{ stopping: boolean }> {
@@ -1016,8 +1027,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         return { stopping: true };
       }
       if (entry.status !== WatermarkItemStatus.RUNNING) return { stopping: false };
-      this.requestItemStop(entry);
-      return { stopping: true };
+      return { stopping: this.requestItemStop(entry) };
     }
 
     if (!this.batchRunning) return { stopping: false };
