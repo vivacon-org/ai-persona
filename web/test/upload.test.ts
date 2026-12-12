@@ -115,15 +115,15 @@ describe("upload Flow videos (25 MB at most)", () => {
       method: "POST", body: new Uint8Array(MAX_UPLOAD_BYTES + 1), headers: { "Content-Type": "video/mp4", "Content-Length": String(MAX_UPLOAD_BYTES + 1) }, // as a browser sends
     });
     expect(big.status).toBe(413);
-    const before = (await cont.candidates.listResults()).length;
+    const before = (await cont.candidatesService.listResults()).length;
     const max = await send("/api/candidates/reel/results", { method: "POST", body: new Uint8Array(MAX_UPLOAD_BYTES), headers: { "Content-Type": "video/mp4" } });
     expect(max.status).toBe(200);
-    expect((await cont.candidates.listResults()).length).toBe(before + 1);
+    expect((await cont.candidatesService.listResults()).length).toBe(before + 1);
   });
 
   it("the service refuses over 25 MB too (a request without a length header, or the old form upload)", async () => {
-    await expect(cont.candidates.addResult("reel", new Uint8Array(MAX_UPLOAD_BYTES + 1), "mp4")).rejects.toThrow("25 MB at most");
-    await expect(cont.candidates.addResult("reel", mp4, "avi")).rejects.toThrow("MP4 or MOV");
+    await expect(cont.candidatesService.addResult("reel", new Uint8Array(MAX_UPLOAD_BYTES + 1), "mp4")).rejects.toThrow("25 MB at most");
+    await expect(cont.candidatesService.addResult("reel", mp4, "avi")).rejects.toThrow("MP4 or MOV");
   });
 
   it("uploads raw-byte video frames for a Reel and rejects non-image frame types", async () => {

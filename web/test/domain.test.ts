@@ -117,12 +117,11 @@ describe("Flow results: images and videos", () => {
     expect(flowPrompt(brief, "Celine", "video")).not.toContain("8 seconds");
   });
 
-  it("a video in a post blocks auto-publishing with a clear reason; manual posting is the way", () => {
+  it("infers a Reel for one video and skips photo-only checks", () => {
     const p = { resultIds: ["v"], caption: "Hi #aigenerated", hashtags: [], platforms: ["instagram"] } as unknown as Publication;
     const issues = checkPost(p, [{ file: "results/v.mp4", width: 1080, height: 1920, bytes: 5_000_000 }], new Set());
     const errors = issues.filter((i) => i.level === "error").map((i) => i.text);
-    expect(errors.some((t) => t.includes("is a video") && t.includes("Manual"))).toBe(true);
-    expect(errors.some((t) => t.includes("not a JPEG"))).toBe(false); // one clear reason, not two
+    expect(errors).toEqual([]);
   });
 
   it("samples evenly spaced video frame timestamps and handles short or invalid durations", () => {

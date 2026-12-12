@@ -5,8 +5,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { D1Sql, type D1Database } from "../src/infra/cloudflare";
 import { loadMigrations } from "../src/infra/node-db";
 import { PASSWORD_ROUNDS } from "../src/infra/secrets";
-import { SqliteCandidateRepo, SqliteSettings } from "../src/infra/sqlite";
-import type { Candidate } from "../src/domain/model";
+import { SqliteCandidateRepo, SqlitePublicationRepo, SqliteSettings } from "../src/infra/sqlite";
+import { PublicationStatus, type Candidate, type Publication } from "../src/domain/model";
 import { Auth } from "../src/server/auth";
 
 // The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, KV and a queue.
@@ -58,6 +58,12 @@ beforeAll(async () => {
           type: "fetcher",
           handler: (req) => {
             outbound.push(req.url);
+            if (new URL(req.url).searchParams.get("fields")?.includes("business_discovery.username(queue_batch)")) {
+              return Response.json({ business_discovery: { username: "queue_batch", media: { data: [
+                { id: "batch-photo-1", media_type: "IMAGE", media_url: "https://example.test/photo1.jpg", timestamp: new Date().toISOString(), like_count: 5 },
+                { id: "batch-photo-2", media_type: "IMAGE", media_url: "https://example.test/photo2.jpg", timestamp: new Date().toISOString(), like_count: 10 },
+              ] } } }) as never;
+            }
             return new Response("tests have no network", { status: 599 }) as never;
           },
         },
@@ -78,6 +84,19 @@ afterAll(() => mf?.dispose());
 beforeEach(() => void (outbound.length = 0));
 
 describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
+  it("claims a publication atomically in D1", async () => {
+    const publicationRepo = new SqlitePublicationRepo(new D1Sql(db));
+    const draft: Publication = {
+      id: "d1-claim", resultIds: [], caption: "", hashtags: [], altText: "", locationId: null, collaborators: [], platforms: ["instagram"],
+      mode: "manual", scheduledAt: null, status: PublicationStatus.DRAFT, results: [], publishedAt: null, createdAt: 1, updatedAt: 1,
+    };
+    await publicationRepo.save(draft);
+    const publishing = { ...draft, status: PublicationStatus.PUBLISHING, updatedAt: 2 };
+    expect(await publicationRepo.saveIfUnchanged(draft, publishing)).toBe(true);
+    expect(await publicationRepo.saveIfUnchanged(draft, publishing)).toBe(false);
+    await publicationRepo.remove(draft.id);
+  });
+
   it("health needs no login; the API does; the client comes from the assets", async () => {
     expect(await (await mf.dispatchFetch("https://app.test/api/health")).json()).toEqual({ ok: true, runtime: "cloudflare" });
     expect((await mf.dispatchFetch("https://app.test/api/sources")).status).toBe(401);
@@ -125,6 +144,13 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     expect(mp4.status).toBe(200);
     expect(mp4.headers.get("content-type")).toBe("video/mp4");
     expect([...new Uint8Array(await mp4.arrayBuffer())]).toEqual([0, 0, 0, 0x18]);
+    const range = await mf.dispatchFetch("https://app.test/pub/results/v.mp4", { headers: { Range: "bytes=2-" } });
+    expect(range.status).toBe(206);
+    expect(range.headers.get("content-range")).toBe("bytes 2-3/4");
+    expect([...new Uint8Array(await range.arrayBuffer())]).toEqual([0, 0x18]);
+    const head = await mf.dispatchFetch("https://app.test/pub/results/v.mp4", { method: "HEAD" });
+    expect(head.headers.get("content-length")).toBe("4");
+    expect(await head.text()).toBe("");
     expect((await mf.dispatchFetch("https://app.test/pub/results/v.mov")).headers.get("content-type")).toBe("video/quicktime");
   });
 
@@ -197,5 +223,17 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     ]);
     expect(r.outcome).toBe("ok");
     expect(r.explicitAcks).toEqual(expect.arrayContaining(["m-ins", "m-pub"]));
+  });
+
+  it("queue batches page writes in D1 and preserves an existing post's review status", async () => {
+    const { id } = await (await call("/api/sources", { method: "POST", body: JSON.stringify({ kind: "account", name: "queue_batch" }) })).json() as { id: string };
+    const worker = await mf.getWorker();
+    const queuePage = (messageId: string) => worker.queue("ai-persona-fetch", [{ id: messageId, timestamp: new Date(), attempts: 1, body: { sourceId: id } }]);
+    expect((await queuePage("batch-first")).explicitAcks).toContain("batch-first");
+    expect((await db.prepare("SELECT COUNT(*) AS count FROM posts WHERE source_id = ?").bind(id).first())?.count).toBe(2);
+    await db.prepare("UPDATE posts SET status = 'skipped' WHERE id = ?").bind("batch-photo-1").run();
+    expect((await queuePage("batch-repeat")).explicitAcks).toContain("batch-repeat");
+    expect((await db.prepare("SELECT status FROM posts WHERE id = ?").bind("batch-photo-1").first())?.status).toBe("skipped");
+    expect((await db.prepare("SELECT COUNT(*) AS count FROM snapshots WHERE post_id = ?").bind("batch-photo-1").first())?.count).toBeGreaterThan(0);
   });
 });

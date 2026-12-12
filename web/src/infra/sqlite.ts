@@ -18,6 +18,31 @@ function placeholders(n: number): string {
   return Array(n).fill("?").join(",");
 }
 
+const UPDATE_POST_FIELDS = `ON CONFLICT(id) DO UPDATE SET
+  username=excluded.username, permalink=excluded.permalink, media_type=excluded.media_type, product_type=excluded.product_type,
+  caption=excluded.caption, likes=excluded.likes, comments=excluded.comments, last_seen_at=excluded.last_seen_at,`;
+const INSERT_SNAPSHOT = "INSERT OR REPLACE INTO snapshots VALUES (?,?,?,?)";
+const TRIM_SNAPSHOTS = `DELETE FROM snapshots WHERE post_id = ? AND at < (SELECT MAX(at) FROM snapshots WHERE post_id = ?
+  AND at <= (SELECT MAX(at) FROM snapshots WHERE post_id = ?) - ?)`;
+const FETCHED_POST_COLUMNS = [
+  "id", "sourceId", "username", "permalink", "mediaType", "productType", "caption", "postedAt", "media",
+  "likes", "comments", "firstSeenAt", "lastSeenAt", "status",
+].map((field) => `json_extract(value, '$.${field}')`).join(", ");
+const WRITE_FETCHED_POSTS = `INSERT INTO posts SELECT ${FETCHED_POST_COLUMNS} FROM json_each(?) WHERE true
+  ${UPDATE_POST_FIELDS} media=CASE WHEN excluded.media = '[]' THEN posts.media ELSE excluded.media END
+  WHERE excluded.last_seen_at >= posts.last_seen_at`;
+const WRITE_FETCHED_SNAPSHOTS = `INSERT OR REPLACE INTO snapshots
+  SELECT json_extract(value, '$.id'), json_extract(value, '$.lastSeenAt'), json_extract(value, '$.likes'), json_extract(value, '$.comments')
+  FROM json_each(?)`;
+const TRIM_FETCHED_SNAPSHOTS = `DELETE FROM snapshots WHERE post_id IN (SELECT value FROM json_each(?))
+  AND at < (SELECT MAX(older.at) FROM snapshots older WHERE older.post_id = snapshots.post_id
+    AND older.at <= (SELECT MAX(newest.at) FROM snapshots newest WHERE newest.post_id = snapshots.post_id) - ?)`;
+
+function postParams(post: Post): unknown[] {
+  return [post.id, post.sourceId, post.username, post.permalink, post.mediaType, post.productType, post.caption, post.postedAt,
+    JSON.stringify(post.media), post.likes, post.comments, post.firstSeenAt, post.lastSeenAt, post.status];
+}
+
 /**
  * Applies missing migrations (the files in web/migrations, in order, loaded by node-db.ts) to the Mac database.
  * Tracked in schema_version. On Cloudflare, wrangler applies the same files before deploy (npm run cf:deploy).
@@ -84,14 +109,8 @@ export class SqlitePostRepo implements PostRepo {
     return (await this.db.all("SELECT * FROM posts WHERE first_seen_at >= ? ORDER BY id", since) as Row[]).map(toPost);
   }
   private saveStmt(p: Post) {
-    return {
-      sql: `INSERT INTO posts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
-        username=excluded.username, permalink=excluded.permalink, media_type=excluded.media_type, product_type=excluded.product_type,
-        caption=excluded.caption, media=excluded.media, likes=excluded.likes, comments=excluded.comments,
-        last_seen_at=excluded.last_seen_at, status=excluded.status`,
-      params: [p.id, p.sourceId, p.username, p.permalink, p.mediaType, p.productType, p.caption, p.postedAt, JSON.stringify(p.media),
-        p.likes, p.comments, p.firstSeenAt, p.lastSeenAt, p.status],
-    };
+    return { sql: `INSERT INTO posts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ${UPDATE_POST_FIELDS} media=excluded.media, status=excluded.status`,
+      params: postParams(p) };
   }
   async save(p: Post) {
     const s = this.saveStmt(p);
@@ -100,6 +119,19 @@ export class SqlitePostRepo implements PostRepo {
   async saveMany(posts: Post[]) {
     await this.db.batch(posts.map((p) => this.saveStmt(p)));
   }
+  async recordFetchedPosts(posts: Post[]) {
+    if (!posts.length) return 0;
+    const ids = [...new Set(posts.map((post) => post.id))];
+    const idsJson = JSON.stringify(ids);
+    const existing = await this.db.get("SELECT COUNT(*) AS count FROM posts WHERE id IN (SELECT value FROM json_each(?))", idsJson);
+    const pageJson = JSON.stringify(posts);
+    await this.db.batch([
+      { sql: WRITE_FETCHED_POSTS, params: [pageJson] },
+      { sql: WRITE_FETCHED_SNAPSHOTS, params: [pageJson] },
+      { sql: TRIM_FETCHED_SNAPSHOTS, params: [idsJson, RATE_GAP_MS] },
+    ]);
+    return ids.length - Number(existing?.count ?? 0);
+  }
   /**
    * Saves the counts, then deletes the snapshots the ranking can never use again: it reads only the latest one and the newest
    * one at least RATE_GAP_MS older. Kept: everything in the last RATE_GAP_MS plus that one older snapshot (a few rows per post),
@@ -107,10 +139,9 @@ export class SqlitePostRepo implements PostRepo {
    */
   private snapshotStmts(s: Snapshot) {
     return [
-      { sql: "INSERT OR REPLACE INTO snapshots VALUES (?,?,?,?)", params: [s.postId, s.at, s.likes, s.comments] },
+      { sql: INSERT_SNAPSHOT, params: [s.postId, s.at, s.likes, s.comments] },
       {
-        sql: `DELETE FROM snapshots WHERE post_id = ? AND at < (SELECT MAX(at) FROM snapshots WHERE post_id = ?
-        AND at <= (SELECT MAX(at) FROM snapshots WHERE post_id = ?) - ?)`,
+        sql: TRIM_SNAPSHOTS,
         params: [s.postId, s.postId, s.postId, RATE_GAP_MS],
       },
     ];
@@ -225,6 +256,11 @@ export class SqlitePublicationRepo implements PublicationRepo {
   }
   async save(p: Publication) {
     await this.db.run("INSERT OR REPLACE INTO publications VALUES (?,?,?,?)", p.id, JSON.stringify(p), p.status, p.createdAt);
+  }
+  async saveIfUnchanged(previous: Publication, next: Publication) {
+    const row = await this.db.get("UPDATE publications SET data = ?, status = ? WHERE id = ? AND data = ? RETURNING id",
+      JSON.stringify(next), next.status, previous.id, JSON.stringify(previous));
+    return Boolean(row);
   }
   async remove(id: string) {
     await this.db.run("DELETE FROM publications WHERE id = ?", id);

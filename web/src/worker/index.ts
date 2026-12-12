@@ -1,9 +1,10 @@
 import { makeApp } from "../server/app";
 import { buildContainer, type Container } from "../server/build";
 import { configFrom } from "../infra/config";
-import { contentType, type D1Database } from "../infra/cloudflare";
+import type { D1Database } from "../infra/cloudflare";
 import { AppLogger, ConsoleSink } from "../infra/log";
 import { cloudflareMedia, cloudflareRuntime, type MediaBindings } from "./runtime";
+import { servePublicMedia } from "./public-media";
 
 // Cloudflare Worker: same API and web client as the Mac; only the runtime (worker/runtime.ts) differs.
 // Cron "0 * * * *": one queue message per due source, insights, housekeeping. Cron "* * * * *": publish scheduled posts.
@@ -103,17 +104,10 @@ export default {
 };
 
 async function handle(req: Request, url: URL, env: Env, ctx: Ctx, onRoute: (route: string) => void): Promise<Response> {
-  // Public, no login: only finished Flow images, so Meta can download them when publishing.
+  // Public, no login: only finished Flow results, so Meta can download them when publishing.
   if (url.pathname.startsWith("/pub/results/")) {
     onRoute("/pub/results/:file");
-    const key = decodeURIComponent(url.pathname.slice("/pub/".length));
-    let bytes: Uint8Array<ArrayBuffer>;
-    try {
-      bytes = new Uint8Array(await cloudflareMedia(env, null).media.read(key));
-    } catch {
-      return new Response("Not found", { status: 404 });
-    }
-    return new Response(bytes, { headers: { "Content-Type": contentType(key), "Cache-Control": "public, max-age=86400" } });
+    return servePublicMedia(req, url.pathname, cloudflareMedia(env, null).media);
   }
   if (url.pathname.startsWith("/pub/")) return new Response("Not found", { status: 404 }); // nothing else is public
   const c = await container(env, url.origin);
@@ -126,14 +120,14 @@ async function runCron(event: { cron: string }, env: Env): Promise<boolean> {
   const c = await container(env);
   try {
     if (event.cron === "* * * * *") {
-      const dueIds = await c.publishing.dueIds(c.log);
+      const dueIds = await c.publishingService.dueIds(c.log);
       await enqueueJobs(env, dueIds.map((id) => ({ publishId: id })));
       return dueIds.length > 0;
     }
     await Promise.all([c.tuning.refresh(), c.meta.sync(true)]);
     const [sourceIds, insightIds] = await Promise.all([
-      c.trendFetch.fetchPlan("due", c.meta.usage >= 75),
-      c.insights.dueIds(),
+      c.trendFetchService.fetchPlan("due", c.meta.usage >= 75),
+      c.insightsService.dueIds(),
     ]);
     await enqueueJobs(env, [
       ...sourceIds.map((id) => ({ sourceId: id })),
@@ -156,13 +150,13 @@ async function runQueue(batch: { messages: { body: QueueJob; ack(): void }[] }, 
   for (const m of batch.messages) {
     const job = m.body;
     if ("sourceId" in job) {
-      const r = await c.trendFetch.fetchSource(job.sourceId);
+      const r = await c.trendFetchService.fetchSource(job.sourceId);
       if (r.error) c.log.warn(`${job.sourceId}: ${r.error}`, { source: job.sourceId });
       else if (r.newPosts > 0) c.log.info(`${job.sourceId}: ${r.posts} posts, ${r.newPosts} new`, { source: job.sourceId });
     } else if ("insightPubId" in job) {
-      await c.insights.collectOne(job.insightPubId, c.log);
+      await c.insightsService.collectOne(job.insightPubId, c.log);
     } else if ("publishId" in job) {
-      await c.publishing.publishOne(job.publishId, c.log);
+      await c.publishingService.publishOne(job.publishId, c.log);
     }
     m.ack();
   }

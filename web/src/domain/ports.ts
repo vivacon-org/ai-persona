@@ -1,5 +1,5 @@
 import type {
-  Brief, Candidate, FlowResult, PostDraft, MediaItem, Platform, PlatformResult, Post, PromptKind, Publication, Snapshot, Source,
+  Brief, Candidate, FlowResult, PostDraft, MediaItem, Platform, PlatformResult, Post, PromptKind, Publication, PublicationFormat, Snapshot, Source,
 } from "./model";
 
 // Ports: what the domain needs. Local (Node + SQLite + files) and later Cloudflare (D1 + R2) implement them.
@@ -20,6 +20,8 @@ export interface PostRepo {
   listSince(since: number): Promise<Post[]>;
   save(post: Post): Promise<void>;
   saveMany(posts: Post[]): Promise<void>;
+  /** Records one fetched page and snapshots, preserving existing workflow state. Returns the number of new posts. */
+  recordFetchedPosts(posts: Post[]): Promise<number>;
   /** Saves counts; may drop older snapshots the ranking (scoring.ts perHour) can no longer use. */
   addSnapshot(s: Snapshot): Promise<void>;
   addSnapshots(snaps: Snapshot[]): Promise<void>;
@@ -50,6 +52,7 @@ export interface PublicationRepo {
   find(id: string): Promise<Publication | null>;
   list(): Promise<Publication[]>;
   save(p: Publication): Promise<void>;
+  saveIfUnchanged(previous: Publication, next: Publication): Promise<boolean>;
   remove(id: string): Promise<void>;
 }
 
@@ -107,7 +110,8 @@ export interface PersonaInfo {
 }
 
 export interface PublishRequest {
-  imageUrls: string[];
+  format: PublicationFormat;
+  media: { url: string; kind: "image" | "video" }[];
   caption: string;
   altText: string;
   locationId: string | null;

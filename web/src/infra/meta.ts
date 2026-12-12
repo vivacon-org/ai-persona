@@ -1,5 +1,5 @@
-import type { MediaItem, PlatformResult } from "../domain/model";
-import type { AccountProfile, FeedPage, FetchedPost, InsightsFeed, MediaMetrics, PublishRequest, Publisher, TrendFeed } from "../domain/ports";
+import type { MediaItem } from "../domain/model";
+import type { AccountProfile, FeedPage, FetchedPost, InsightsFeed, MediaMetrics, TrendFeed } from "../domain/ports";
 import type { SqliteHashtagCache } from "./sqlite";
 
 const HOUR = 3_600_000;
@@ -61,6 +61,15 @@ export class MetaGraph {
 
   async post(path: string, body: Record<string, string>, token = this.token): Promise<Json> {
     return this.call("POST", path, body, token);
+  }
+
+  async uploadHostedVideo(videoId: string, mediaUrl: string, pageToken: string): Promise<void> {
+    const url = `https://rupload.facebook.com/video-upload/${this.version}/${encodeURIComponent(videoId)}`;
+    const response = await this.http(url, {
+      method: "POST", redirect: "error", headers: { Authorization: `OAuth ${pageToken}`, file_url: mediaUrl },
+    });
+    const payload = (await response.json().catch(() => ({}))) as Json;
+    if (!response.ok || payload.success !== true) throw new MetaError(`Facebook could not upload the hosted video (HTTP ${response.status}).`);
   }
 
   private async call(method: string, path: string, params: Record<string, string>, token: string): Promise<Json> {
@@ -184,7 +193,6 @@ export class MetaTrendFeed implements TrendFeed {
   }
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Insights of her own Instagram posts. */
 export class MetaInsights implements InsightsFeed {
@@ -216,83 +224,5 @@ export class MetaInsights implements InsightsFeed {
     const key = (u: string) => u.split("?")[0].replace(/\/$/, "").replace(/^https?:\/\/(www\.)?/, "");
     const r = await this.meta.get(`${this.meta.igUserId}/media`, { fields: "id,permalink", limit: "50" });
     return (r.data ?? []).find((x: Json) => x.permalink && key(x.permalink) === key(permalink))?.id ?? null;
-  }
-}
-
-/** Publishes to her Instagram account. Meta downloads each image from its public URL. */
-export class InstagramPublisher implements Publisher {
-  readonly platform = "instagram" as const;
-  constructor(private meta: MetaGraph, private wait = sleep) {}
-
-  async publish(req: PublishRequest): Promise<PlatformResult> {
-    const ig = this.meta.igUserId;
-    const common: Record<string, string> = { caption: req.caption };
-    if (req.locationId) common.location_id = req.locationId;
-    if (req.collaborators.length) common.collaborators = JSON.stringify(req.collaborators);
-    let creationId: string;
-    if (req.imageUrls.length === 1) {
-      const c = await this.meta.post(`${ig}/media`, { ...common, image_url: req.imageUrls[0], ...(req.altText ? { alt_text: req.altText } : {}) });
-      creationId = c.id;
-    } else {
-      const children: string[] = [];
-      for (const url of req.imageUrls) {
-        const c = await this.meta.post(`${ig}/media`, { image_url: url, is_carousel_item: "true", ...(req.altText ? { alt_text: req.altText } : {}) });
-        children.push(c.id);
-      }
-      await this.ready(...children);
-      const c = await this.meta.post(`${ig}/media`, { ...common, media_type: "CAROUSEL", children: children.join(",") });
-      creationId = c.id;
-    }
-    await this.ready(creationId);
-    const published = await this.meta.post(`${ig}/media_publish`, { creation_id: creationId });
-    const info = await this.meta.get(published.id, { fields: "permalink" }).catch(() => ({}) as Json);
-    return { platform: "instagram", ok: true, id: published.id, permalink: info.permalink };
-  }
-
-  /**
-   * Waits until Instagram has processed the containers. One GET per container still processing, in parallel; finished ones are
-   * not asked again (fewer Worker subrequests). Meta removed the batch form (?ids=a,b,c) in Graph API v26.
-   */
-  private async ready(...ids: string[]) {
-    let pending = [...ids];
-    for (let i = 0; i < 10; i++) {
-      if (i) await this.wait(4000);
-      const codes = await Promise.all(pending.map(async (id) => (await this.meta.get(id, { fields: "status_code" })).status_code as string | undefined));
-      const bad = codes.find((c) => c === "ERROR" || c === "EXPIRED");
-      if (bad) throw new MetaError(`Instagram could not process an image (${bad}). Use a JPEG between 4:5 and 1.91:1.`);
-      pending = pending.filter((_, k) => codes[k] !== "FINISHED");
-      if (!pending.length) return;
-    }
-    throw new MetaError("Instagram took too long to process the images");
-  }
-}
-
-/** Publishes to her Facebook Page with the Page's own token. */
-export class FacebookPublisher implements Publisher {
-  readonly platform = "facebook" as const;
-  constructor(private meta: MetaGraph, private pageId: string) {}
-
-  async publish(req: PublishRequest): Promise<PlatformResult> {
-    if (!this.pageId) return { platform: "facebook", ok: false, error: "META_PAGE_ID is empty" };
-    const page = await this.meta.get(this.pageId, { fields: "access_token" });
-    const token: string = page.access_token;
-    let postId: string;
-    if (req.imageUrls.length === 1) {
-      const r = await this.meta.post(`${this.pageId}/photos`, { url: req.imageUrls[0], message: req.caption }, token);
-      postId = r.post_id ?? r.id;
-    } else {
-      const ids: string[] = [];
-      for (const url of req.imageUrls) {
-        ids.push((await this.meta.post(`${this.pageId}/photos`, { url, published: "false" }, token)).id);
-      }
-      const r = await this.meta.post(
-        `${this.pageId}/feed`,
-        { message: req.caption, attached_media: JSON.stringify(ids.map((media_fbid) => ({ media_fbid }))) },
-        token,
-      );
-      postId = r.id;
-    }
-    const info = await this.meta.get(postId, { fields: "permalink_url" }, token).catch(() => ({}) as Json);
-    return { platform: "facebook", ok: true, id: postId, permalink: info.permalink_url };
   }
 }

@@ -311,7 +311,7 @@ describe("publishing", () => {
     expect(await t.publishing.publishDue()).toBe(0);
     t.clock.advance(HOUR);
     expect(await t.publishing.publishDue()).toBe(1);
-    expect(t.ig.requests[0]).toMatchObject({ imageUrls: [`https://media.example/results/${r.id}.jpg`], caption: "Hello\n\n#a" });
+    expect(t.ig.requests[0]).toMatchObject({ media: [{ url: `https://media.example/results/${r.id}.jpg`, kind: "image" }], caption: "Hello\n\n#a" });
     const after = (await t.posts.list())[0];
     expect(after.status).toBe("failed");
     expect(after.results.find((x) => x.platform === "facebook")?.error).toBe("page token expired");
@@ -324,6 +324,15 @@ describe("publishing", () => {
     const done = await t.publishing.submit(p.id, "now", null);
     expect(done.status).toBe("published");
     expect(done.results[0].permalink).toBe("https://instagram.com/p/x");
+  });
+
+  it("only one concurrent submit claims the same publication", async () => {
+    const t = await setup("https://media.example");
+    const { r } = await goodImage(t);
+    const post = await t.posts.create([r.id]);
+    const outcomes = await Promise.allSettled([t.publishing.submit(post.id, "now", null), t.publishing.submit(post.id, "now", null)]);
+    expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
+    expect(t.ig.requests).toHaveLength(1);
   });
 
   it("a retry after a partial failure only posts to the platform that failed (no double post)", async () => {

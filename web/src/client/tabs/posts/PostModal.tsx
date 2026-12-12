@@ -1,4 +1,4 @@
-import { PublicationStatus } from "../../../domain/model";
+import { PublicationFormat, PublicationStatus } from "../../../domain/model";
 import { useEffect, useState } from "react";
 import { api, fullCaption, mediaUrl, type Check, type FlowResult, type Platform, type Publication, type PublishMode } from "../../api";
 import { Modal, ResultMedia, Working, copy, useBusy } from "../../components";
@@ -7,7 +7,7 @@ import type { Notify } from "../../App";
 
 export const PLATFORMS: [Platform, string][] = [["instagram", "Instagram"], ["facebook", "Facebook Page"]];
 
-export const EDITABLE = ["resultIds", "caption", "hashtags", "altText", "locationId", "collaborators", "platforms"] as const;
+export const EDITABLE = ["resultIds", "format", "caption", "hashtags", "altText", "locationId", "collaborators", "platforms"] as const;
 
 export function toLocalInput(ms: number) {
   const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000);
@@ -47,7 +47,7 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
   const save = async () =>
     setP(await api<Publication>(`/api/publications/${p.id}`, {
       method: "PATCH",
-      json: { resultIds: p.resultIds, caption: p.caption, hashtags: p.hashtags, altText: p.altText, locationId: p.locationId || null,
+      json: { resultIds: p.resultIds, format: p.format ?? null, caption: p.caption, hashtags: p.hashtags, altText: p.altText, locationId: p.locationId || null,
         collaborators: p.collaborators, platforms: p.platforms },
     }));
   /** Closing never loses edits: they are saved first. If saving fails, the editor stays open. */
@@ -87,7 +87,16 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
         </header>
         <div className="modal-body">
           <div className="col images">
-            <label>Images ({p.resultIds.length}/10){p.resultIds.length > 1 ? " · carousel" : ""}</label>
+            <label htmlFor="publication-format">Post format</label>
+            <select id="publication-format" disabled={locked} value={p.format ?? ""}
+              onChange={(event) => patch({ format: (event.currentTarget.value || undefined) as PublicationFormat | undefined })}>
+              <option value="">Automatic</option>
+              <option value={PublicationFormat.PHOTO}>Photo</option>
+              <option value={PublicationFormat.REEL}>Reel</option>
+              <option value={PublicationFormat.STORY}>Story</option>
+              <option value={PublicationFormat.CAROUSEL}>Carousel</option>
+            </select>
+            <label>Media ({p.resultIds.length}/10)</label>
             {p.resultIds.map((id, i) => (
               <div key={id} className="img-row">
                 {fileOf(id) && <ResultMedia file={fileOf(id)!} />}
@@ -103,7 +112,7 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
             {!locked && ready.filter((r) => !p.resultIds.includes(r.id)).length > 0 && p.resultIds.length < 10 && (
               <select value="" onChange={(e) => e.target.value && patch({ resultIds: [...p.resultIds, e.target.value] })}>
                 <option value="">+ Add image…</option>
-                {ready.filter((r) => !p.resultIds.includes(r.id)).map((r, i) => <option key={r.id} value={r.id}>Ready image {i + 1}</option>)}
+                {ready.filter((r) => !p.resultIds.includes(r.id)).map((r, i) => <option key={r.id} value={r.id}>{isVideoFile(r.file) ? "Video" : "Image"} {i + 1}</option>)}
               </select>
             )}
           </div>

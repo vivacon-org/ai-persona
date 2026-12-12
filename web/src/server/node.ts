@@ -18,7 +18,7 @@ let progress: (FetchProgress & { running: boolean; startedAt: number; summary: F
 };
 function fetchTrends(only?: string[]) {
   if (!fetching) progress = { running: true, done: 0, total: 0, startedAt: Date.now(), summary: null };
-  fetching ??= c.trendFetch
+  fetching ??= c.trendFetchService
     .fetchAll(log, (p) => (progress = { ...progress, ...p }), only)
     .then((s) => {
       log.info(`Trends: ${s.posts} posts (${s.newPosts} new) from ${s.sources} sources, ${s.errors.length} errors`);
@@ -61,17 +61,17 @@ function startJobs() {
     if (fetching) return;
     const busy = c.meta.usage >= 75;
     if (busy) log.warn(`Meta usage ${c.meta.usage}%: this round reads accounts only`);
-    const ids = await c.trendFetch.fetchPlan("due", busy);
+    const ids = await c.trendFetchService.fetchPlan("due", busy);
     if (ids.length) await fetchTrends(ids).catch((e) => log.error(`Fetch failed: ${e.message}`));
   };
   setTimeout(due, 5_000);
   setInterval(due, 10 * 60_000);
   // Hourly: insights of her posts (1 h, 1 day, 3 days, 7 days after posting), then housekeeping (old posts, discarded images, old logs).
   const hourly = async () => {
-    await c.insights.collectMetrics(log).catch((e) => log.error(`Insights: ${e.message}`));
+    await c.insightsService.collectMetrics(log).catch((e) => log.error(`Insights: ${e.message}`));
     await c.housekeeping().catch((e) => log.error(`Housekeeping: ${e.message}`));
   };
   setTimeout(hourly, 60_000);
   setInterval(hourly, 60 * 60_000);
-  setInterval(() => c.publishing.publishDue(log).catch((e) => log.error(`Scheduler: ${e.message}`)), 60_000);
+  setInterval(() => c.publishingService.publishDue(log).catch((e) => log.error(`Scheduler: ${e.message}`)), 60_000);
 }
