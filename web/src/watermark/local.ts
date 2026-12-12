@@ -6,12 +6,16 @@ import { WatermarkService } from "./service";
 import type { WatermarkRunner } from "./types";
 
 /** Wraps a WatermarkRunner as a self-contained feature plugin for the server. */
-export function createWatermarkFeature(runner: WatermarkRunner, apiKey: string): WatermarkFeature {
-  const service = new WatermarkService(runner);
+export function createWatermarkFeature(runner: WatermarkRunner, apiKey: string, customRunner?: WatermarkRunner): WatermarkFeature {
+  const watermarkService = new WatermarkService(runner);
+  const customWatermarkService = customRunner && new WatermarkService(customRunner, "custom");
   return {
-    mount: (app: Hono) => watermarkRoutes(app, service),
+    mount: (app: Hono) => {
+      watermarkRoutes(app, watermarkService);
+      if (customWatermarkService) watermarkRoutes(app, customWatermarkService, "custom");
+    },
     check: async () => {
-      const st = await service.accountStatus(true);
+      const st = await watermarkService.accountStatus(true);
       if (st.authMode === "api-key") {
         if (!apiKey) return { ok: false, message: "ANTIGRAVITY_API_KEY is not set in .env" };
         const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", {
@@ -31,5 +35,9 @@ export function createWatermarkFeature(runner: WatermarkRunner, apiKey: string):
 
 /** Local Node watermark feature (loaded only when FEATURE_WATERMARK_REMOVAL is enabled). */
 export function createLocalWatermarkFeature(dataDir: string, apiKey: string): WatermarkFeature {
-  return createWatermarkFeature(new LocalWatermarkRunner(dataDir, apiKey), apiKey);
+  return createWatermarkFeature(
+    new LocalWatermarkRunner(dataDir, apiKey),
+    apiKey,
+    new LocalWatermarkRunner(dataDir, "", undefined, "custom"),
+  );
 }

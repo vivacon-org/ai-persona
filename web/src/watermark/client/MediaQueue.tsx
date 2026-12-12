@@ -1,5 +1,5 @@
 import { WatermarkItemStatus } from "../types";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { WatermarkItemView } from "../types";
 
 function formatBytes(n: number): string {
@@ -23,6 +23,8 @@ const ITEM_BADGE: Record<WatermarkItemView["status"], { label: string; cls: stri
 };
 
 interface Props {
+  endpoint: string;
+  videoOnly?: boolean;
   items: WatermarkItemView[];
   selectedId: string | null;
   onSelect: (id: string) => void;
@@ -34,7 +36,9 @@ interface Props {
 }
 
 /** Separate left-column section listing all uploaded & URL videos/images with thumbnails, status, drag-to-sort, and confirmed remove. */
-export function MediaQueue({ items, selectedId, onSelect, onStop, canRetry, onRetry, onRemove, onReorder }: Props) {
+export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, onStop, canRetry, onRetry, onRemove, onReorder }: Props) {
+  const titleId = useId();
+  const confirmTitleId = useId();
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const [confirmItem, setConfirmItem] = useState<WatermarkItemView | null>(null);
@@ -73,9 +77,9 @@ export function MediaQueue({ items, selectedId, onSelect, onStop, canRetry, onRe
   };
 
   return (
-    <section className="panel wm-queue-panel" aria-labelledby="wm-queue-title">
+    <section className="panel wm-queue-panel" aria-labelledby={titleId}>
       <div className="row" style={{ marginBottom: 10 }}>
-        <h2 id="wm-queue-title" style={{ margin: 0 }}>2. Media list</h2>
+        <h2 id={titleId} style={{ margin: 0 }}>2. Media list</h2>
         <span className="badge">{items.length}</span>
         <span className="grow" />
         {items.length > 1 && <span className="small muted">Drag to sort</span>}
@@ -83,7 +87,7 @@ export function MediaQueue({ items, selectedId, onSelect, onStop, canRetry, onRe
 
       {!items.length ? (
         <p className="small muted" style={{ margin: 0 }}>
-          No videos or images yet. Upload local files or add URLs above to build your queue.
+          No {videoOnly ? "videos" : "videos or images"} yet. Upload files or add URLs above.
         </p>
       ) : (
         <div className="wm-queue" role="list">
@@ -133,7 +137,7 @@ export function MediaQueue({ items, selectedId, onSelect, onStop, canRetry, onRe
 
                 <div className="wm-q-thumb">
                   {item.hasThumb ? (
-                    <img src={`/api/watermark/items/${encodeURIComponent(item.id)}/thumb`} alt="" loading="lazy" />
+                    <img src={`${endpoint}/items/${encodeURIComponent(item.id)}/thumb`} alt="" loading="lazy" />
                   ) : (
                     <span className="small muted">{item.media.kind === "video" ? "VID" : "IMG"}</span>
                   )}
@@ -221,12 +225,12 @@ export function MediaQueue({ items, selectedId, onSelect, onStop, canRetry, onRe
           className="modal-bg"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="wm-confirm-title"
+          aria-labelledby={confirmTitleId}
           onClick={(e) => { if (e.target === e.currentTarget && !removing) setConfirmItem(null); }}
         >
           <div className="modal" style={{ width: "min(440px, 92vw)" }}>
             <header className="bar">
-              <h2 id="wm-confirm-title">Remove item?</h2>
+              <h2 id={confirmTitleId}>Remove item?</h2>
               <span className="grow" />
               <button type="button" className="close" aria-label="Close" disabled={removing} onClick={() => setConfirmItem(null)}>✕</button>
             </header>

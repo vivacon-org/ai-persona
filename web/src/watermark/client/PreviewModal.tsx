@@ -7,14 +7,15 @@ function clock(seconds: number): string {
 }
 
 interface Props {
+  endpoint: string;
   item: WatermarkItemView;
   onClose: () => void;
 }
 
 /** Before / After comparison modal: synchronized video comparison for videos, side-by-side comparison for images. */
-export function PreviewModal({ item, onClose }: Props) {
-  const beforeUrl = `/api/watermark/media/${encodeURIComponent(item.id)}/before`;
-  const afterUrl = `/api/watermark/media/${encodeURIComponent(item.id)}/after`;
+export function PreviewModal({ endpoint, item, onClose }: Props) {
+  const beforeUrl = `${endpoint}/media/${encodeURIComponent(item.id)}/before`;
+  const afterUrl = `${endpoint}/media/${encodeURIComponent(item.id)}/after`;
   const downloadUrl = `${afterUrl}?download=1`;
   const outName = item.result?.name ?? item.media.name;
 

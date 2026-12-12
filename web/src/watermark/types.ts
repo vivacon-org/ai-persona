@@ -1,4 +1,9 @@
 export type WatermarkMediaKind = "video" | "image";
+export type WatermarkMode = "general" | "custom";
+
+export type WatermarkRunOptions =
+  | { model: string; effort?: string | null; minutes: number | null }
+  | { scriptId: string; minutes: number | null };
 
 export interface WatermarkMediaInfo {
   name: string;
@@ -75,6 +80,7 @@ export interface WatermarkItemView {
   hasThumb: boolean;
   status: `${WatermarkItemStatus}`;
   model: string | null;
+  scriptId?: string;
   effort: string | null;
   started: number | null;
   finished: number | null;
@@ -122,7 +128,7 @@ export interface WatermarkRunner {
   fetchFromUrl(url: string): Promise<WatermarkItemView>;
   removeItem(itemId: string): Promise<void>;
   reorderItems(ids: string[]): Promise<WatermarkItemView[]>;
-  start(opts: { model: string; effort?: string | null; minutes: number | null }, itemId?: string): Promise<{ started: true; count: number }>;
+  start(opts: WatermarkRunOptions, itemId?: string): Promise<{ started: true; count: number }>;
   stop(itemId?: string): Promise<{ stopping: boolean }>;
   readThumb(itemId: string): Promise<{ bytes: Uint8Array; mime: string } | null>;
   readMedia(itemId: string, which: "before" | "after", rangeHeader?: string | null): Promise<WatermarkMediaSlice | null>;
