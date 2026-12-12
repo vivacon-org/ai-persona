@@ -12,14 +12,13 @@ import type { Runtime, WatermarkFeature } from "./runtime";
 
 export type { Container };
 
-/** Loads src/watermark/local dynamically only when FEATURE_WATERMARK_REMOVAL is enabled (so CI/Cloudflare can ignore src/watermark/). */
-async function loadLocalWatermark(config: Config): Promise<WatermarkFeature | null> {
-  if (!config.features.watermarkRemoval) return null;
+/** Loads the local watermark plugin without pulling its Node runner into the Worker. */
+async function loadLocalWatermark(config: Config): Promise<WatermarkFeature> {
   const modPath = "../watermark/local";
   const mod = (await import(/* @vite-ignore */ modPath)) as {
-    createLocalWatermarkFeature: (dataDir: string, apiKey: string) => WatermarkFeature;
+    createLocalWatermarkFeature: (dataDir: string, apiKey: string, generalEnabled: boolean) => WatermarkFeature;
   };
-  return mod.createLocalWatermarkFeature(config.dataDir, config.antigravity.apiKey);
+  return mod.createLocalWatermarkFeature(config.dataDir, config.antigravity.apiKey, config.features.watermarkGeneralTab);
 }
 
 /** The Mac runtime: SQLite file, media folder, logs to the console and ~/ai-persona/logs/app-<day>.log. */

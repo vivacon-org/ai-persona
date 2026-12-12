@@ -2,6 +2,8 @@
 
 The local **Watermark** screen has two tabs. **General** uses Antigravity CLI, FFmpeg/FFprobe, Python 3.12 or newer, and the packages in `web/requirements-watermark.txt`. **Custom** offers a [Gemini script](GOOGLE-FLOW-WATERMARK-SCRIPT.md) for Google Flow videos and uses Node.js and FFmpeg/FFprobe.
 
+Set `FEATURE_WATERMARK_GENERAL_TAB=false` in the project `.env` to hide General and disable its API routes. Custom remains available on the local server. The legacy `FEATURE_WATERMARK_REMOVAL` setting is used when the new flag is absent.
+
 From `web/`, use `npm run watermark:setup` or run `.\scripts\setup-watermark.ps1` on Windows. Check readiness with `npm run watermark:check`, then run `yarn start` to rebuild the client and start the app.
 
 Sign in through the Watermark tab with Google OAuth, or use the API key mode with `ANTIGRAVITY_API_KEY` in the project environment.

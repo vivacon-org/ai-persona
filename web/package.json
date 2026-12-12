@@ -18,7 +18,7 @@
     "cf:check": "node scripts/cf-check.mjs",
     "typecheck": "tsc --noEmit",
     "typecheck:ci": "tsc -p tsconfig.ci.json --noEmit",
-    "cf:dev": "npm run build:cf && wrangler d1 migrations apply ai-persona --local && wrangler dev --local --port 8788 --test-scheduled --var APP_SECRET:local-test-only --var FEATURE_WATERMARK_REMOVAL:false",
+    "cf:dev": "npm run build:cf && wrangler d1 migrations apply ai-persona --local && wrangler dev --local --port 8788 --test-scheduled --var APP_SECRET:local-test-only --var FEATURE_WATERMARK_GENERAL_TAB:false",
     "cf:deploy": "npm run build:cf && wrangler d1 migrations apply ai-persona --remote && wrangler deploy",
     "cf:secrets": "tsx src/server/cf-secrets.ts",
     "cf:migrate": "tsx src/server/cf-migrate.ts",

@@ -19,9 +19,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   } catch {
     // no .env yet
   }
-  // Watermark removal is ON by default locally unless FEATURE_WATERMARK_REMOVAL=false.
-  return configFrom(
-    { FEATURE_WATERMARK_REMOVAL: "true", ...file, ...Object.fromEntries(Object.entries(env).filter(([, x]) => x)) } as Record<string, string>,
-    root,
-  );
+  const values = { ...file };
+  for (const [name, value] of Object.entries(env)) {
+    if (value) values[name] = value;
+  }
+  values.FEATURE_WATERMARK_GENERAL_TAB =
+    values.FEATURE_WATERMARK_GENERAL_TAB?.trim() || values.FEATURE_WATERMARK_REMOVAL?.trim() || "true";
+  return configFrom(values, root);
 }

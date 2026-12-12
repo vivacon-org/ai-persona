@@ -6,15 +6,18 @@ import { WatermarkService } from "./service";
 import type { WatermarkRunner } from "./types";
 
 /** Wraps a WatermarkRunner as a self-contained feature plugin for the server. */
-export function createWatermarkFeature(runner: WatermarkRunner, apiKey: string, customRunner?: WatermarkRunner): WatermarkFeature {
-  const watermarkService = new WatermarkService(runner);
+export function createWatermarkFeature(runner: WatermarkRunner | null, apiKey: string, customRunner?: WatermarkRunner): WatermarkFeature {
+  const watermarkService = runner && new WatermarkService(runner);
   const customWatermarkService = customRunner && new WatermarkService(customRunner, "custom");
   return {
+    generalAvailable: Boolean(watermarkService),
+    customAvailable: Boolean(customWatermarkService),
     mount: (app: Hono) => {
-      watermarkRoutes(app, watermarkService);
+      if (watermarkService) watermarkRoutes(app, watermarkService);
       if (customWatermarkService) watermarkRoutes(app, customWatermarkService, "custom");
     },
     check: async () => {
+      if (!watermarkService) return { ok: false, message: "General watermark removal is disabled." };
       const st = await watermarkService.accountStatus(true);
       if (st.authMode === "api-key") {
         if (!apiKey) return { ok: false, message: "ANTIGRAVITY_API_KEY is not set in .env" };
@@ -33,10 +36,10 @@ export function createWatermarkFeature(runner: WatermarkRunner, apiKey: string, 
   };
 }
 
-/** Local Node watermark feature (loaded only when FEATURE_WATERMARK_REMOVAL is enabled). */
-export function createLocalWatermarkFeature(dataDir: string, apiKey: string): WatermarkFeature {
+/** The local runner always provides Custom, with General controlled by configuration. */
+export function createLocalWatermarkFeature(dataDir: string, apiKey: string, generalEnabled: boolean): WatermarkFeature {
   return createWatermarkFeature(
-    new LocalWatermarkRunner(dataDir, apiKey),
+    generalEnabled ? new LocalWatermarkRunner(dataDir, apiKey) : null,
     apiKey,
     new LocalWatermarkRunner(dataDir, "", undefined, "custom"),
   );

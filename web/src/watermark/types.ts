@@ -118,7 +118,7 @@ export interface WatermarkMediaSlice {
   name: string;
 }
 
-/** Local Antigravity watermark removal runner (only active when FEATURE_WATERMARK_REMOVAL is enabled). */
+/** Queue and processing operations for a watermark workspace. */
 export interface WatermarkRunner {
   accountStatus(forceRefresh?: boolean): Promise<AntigravityAccountStatus>;
   setAuthMode(mode: AntigravityAuthMode): Promise<AntigravityAccountStatus>;

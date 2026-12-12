@@ -23,7 +23,7 @@ export function cloudflareMedia(env: MediaBindings, publicBase: string | null): 
 /**
  * The Cloudflare runtime: D1, R2 or KV, logs as JSON lines (Workers Logs), light password hashing (free plan CPU).
  * Tables come from web/migrations, applied by wrangler before the Worker runs (npm run cf:deploy, cf:dev), not here.
- * Watermark removal is disabled on Cloudflare (FEATURE_WATERMARK_REMOVAL=false), so zero watermark code is bundled.
+ * The Worker has no video watermark processing backend.
  */
 export async function cloudflareRuntime(env: { DB: D1Database } & MediaBindings, config: Config): Promise<Runtime> {
   const { media, maxAgeDays } = cloudflareMedia(env, config.publicMediaBaseUrl);

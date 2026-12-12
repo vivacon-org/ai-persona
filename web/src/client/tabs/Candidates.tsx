@@ -95,7 +95,7 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
       )}
       {current && (
         <StudioWindow key={current.c.id} c={current.c} stage={current.stage} inPost={inPost} notify={notify} go={go}
-          autoPublish={!!status?.autoPublish} watermarkEnabled={__FEATURE_WATERMARK__ && status?.features?.watermarkRemoval !== false}
+          autoPublish={!!status?.autoPublish} watermarkEnabled={status?.features?.watermarkGeneralTab === true}
           position={`${at + 1}/${ring.length}`} onPrev={neighbour(-1) ? () => switchPost(neighbour(-1)!) : null}
           onNext={neighbour(1) ? () => switchPost(neighbour(1)!) : null} onClose={closePost} onChanged={after} />
       )}

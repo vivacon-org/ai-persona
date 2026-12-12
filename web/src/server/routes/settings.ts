@@ -72,7 +72,10 @@ export function settingsRoutes(app: Hono, c: Container) {
       hashtagEveryHours: c.config.trends.hashtagEveryHours,
       accountPriority: c.config.trends.accountPriority,
       quotaResetsAt: pacificDayStart(Date.now()) + 86_400_000,
-      features: { watermarkRemoval: Boolean(c.watermark) },
+      features: {
+        watermarkGeneralTab: c.watermark?.generalAvailable ?? false,
+        watermarkCustomAvailable: c.watermark?.customAvailable ?? false,
+      },
       counts,
     });
   });
