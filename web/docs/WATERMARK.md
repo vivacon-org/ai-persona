@@ -1,8 +1,8 @@
 # Local watermark tools
 
-The main app's local **Watermark** tab uses Antigravity CLI (`agy`), FFmpeg/FFprobe, Python 3.12 or newer, and the packages in `web/requirements-watermark.txt`.
+The local **Watermark** screen has two tabs. **General** uses Antigravity CLI, FFmpeg/FFprobe, Python 3.12 or newer, and the packages in `web/requirements-watermark.txt`. **Custom** offers a [Gemini script](GOOGLE-FLOW-WATERMARK-SCRIPT.md) for Google Flow videos and uses Node.js and FFmpeg/FFprobe.
 
-From `web/`, use `npm run watermark:setup` or run `.\scripts\setup-watermark.ps1` on Windows. Check readiness with `npm run watermark:check`, then start the app with `npm start`.
+From `web/`, use `npm run watermark:setup` or run `.\scripts\setup-watermark.ps1` on Windows. Check readiness with `npm run watermark:check`, then run `yarn start` to rebuild the client and start the app.
 
 Sign in through the Watermark tab with Google OAuth, or use the API key mode with `ANTIGRAVITY_API_KEY` in the project environment.
 

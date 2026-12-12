@@ -1,8 +1,8 @@
 import { WatermarkItemStatus } from "../types";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { WatermarkItemView } from "../types";
+import { parseCustomWatermarkStep, type CustomWatermarkScript } from "../custom-scripts";
 
-type StepId = "prepare" | "connect" | "probe" | "analyze" | "render" | "finalize";
 enum StepState {
   DONE = "done",
   IN_PROGRESS = "in_progress",
@@ -14,7 +14,7 @@ enum StepState {
 type LogTone = "error" | "impl" | "normal";
 
 interface StepDef {
-  id: StepId;
+  id: string;
   title: string;
 }
 
@@ -151,14 +151,27 @@ function classifyStep(
   return { idx: activeIdx, probeNowPassed: probePassed };
 }
 
-function buildSteps(item: WatermarkItemView | null, allLogs: string[]): StepView[] {
-  const buckets: StepLine[][] = STEPS.map(() => []);
-  const details: string[] = STEPS.map(() => "");
+function buildSteps(item: WatermarkItemView | null, allLogs: string[], customScript?: CustomWatermarkScript): StepView[] {
+  const definitions: readonly StepDef[] = customScript?.logCollapses ?? STEPS;
+  const buckets: StepLine[][] = definitions.map(() => []);
+  const details: string[] = definitions.map(() => "");
   let activeIdx = -1;
   let probePassed = false;
 
   for (const raw of allLogs) {
     if (activeIdx < 0) activeIdx = 0;
+    if (customScript) {
+      const event = parseCustomWatermarkStep(raw);
+      if (event) {
+        const index = definitions.findIndex((step) => step.id === event.id);
+        if (index >= activeIdx) {
+          activeIdx = index;
+          details[index] = event.message;
+        }
+      }
+      buckets[activeIdx].push({ text: event?.message ?? raw, tone: logTone(raw) });
+      continue;
+    }
     const { text, json } = parseCliPayload(raw);
     const tone = logTone(raw);
     const next = classifyStep(raw, text, json, activeIdx, probePassed);
@@ -172,13 +185,13 @@ function buildSteps(item: WatermarkItemView | null, allLogs: string[]): StepView
   const started = Boolean(item && item.status !== WatermarkItemStatus.READY && item.status !== WatermarkItemStatus.QUEUED);
   if (started && activeIdx < 0) activeIdx = 0;
 
-  return STEPS.map((def, idx) => {
+  return definitions.map((def, idx) => {
     const hasEvents = buckets[idx].length > 0;
     let state: StepState = StepState.NOT_STARTED;
     if (!item || !started) {
       state = StepState.NOT_STARTED;
     } else if (item.status === WatermarkItemStatus.COMPLETED) {
-      state = hasEvents || idx === STEPS.length - 1 ? StepState.DONE : StepState.SKIPPED;
+      state = hasEvents || idx === definitions.length - 1 ? StepState.DONE : StepState.SKIPPED;
     } else if (idx < activeIdx) {
       state = hasEvents ? StepState.DONE : StepState.SKIPPED;
     } else if (idx === activeIdx) {
@@ -226,6 +239,8 @@ function tabDotClass(status: WatermarkItemView["status"]): string {
 }
 
 interface Props {
+  endpoint: string;
+  customScript?: CustomWatermarkScript;
   items: WatermarkItemView[];
   activeItem: WatermarkItemView | null;
   allLogs: string[];
@@ -235,7 +250,8 @@ interface Props {
 }
 
 /** Right column: per-item tabs, step-by-step collapsible Live activity log, and Clean output card for the selected item. */
-export function ActivityPanel({ items, activeItem, allLogs, onSelectItem, onPreview, notify }: Props) {
+export function ActivityPanel({ endpoint, customScript, items, activeItem, allLogs, onSelectItem, onPreview, notify }: Props) {
+  const titleId = useId();
   const [now, setNow] = useState(Date.now());
   const isRunning = activeItem?.status === WatermarkItemStatus.RUNNING;
 
@@ -245,7 +261,7 @@ export function ActivityPanel({ items, activeItem, allLogs, onSelectItem, onPrev
     return () => clearInterval(t);
   }, [isRunning]);
 
-  const steps = useMemo(() => buildSteps(activeItem, allLogs), [activeItem, allLogs]);
+  const steps = useMemo(() => buildSteps(activeItem, allLogs, customScript), [activeItem, allLogs, customScript]);
   const doneCount = steps.filter((s) => s.state === StepState.DONE).length;
   const skippedCount = steps.filter((s) => s.state === StepState.SKIPPED).length;
   const badge = activeItem ? (ITEM_STATUS_BADGE[activeItem.status] ?? { label: activeItem.status, cls: "draft" }) : { label: "Ready", cls: "draft" };
@@ -257,7 +273,7 @@ export function ActivityPanel({ items, activeItem, allLogs, onSelectItem, onPrev
     : activeItem?.progress !== null && activeItem?.progress !== undefined
       ? activeItem.progress
       : activeItem && activeItem.status !== WatermarkItemStatus.READY && activeItem.status !== WatermarkItemStatus.QUEUED
-        ? Math.max(8, Math.round((doneCount / STEPS.length) * 100))
+        ? Math.max(8, Math.round((doneCount / steps.length) * 100))
         : 0;
 
   const copyLogs = async () => {
@@ -297,9 +313,9 @@ export function ActivityPanel({ items, activeItem, allLogs, onSelectItem, onPrev
         </div>
       )}
 
-      <section className="panel wm-activity" aria-labelledby="wm-activity-title">
+      <section className="panel wm-activity" aria-labelledby={titleId}>
         <div className="row" style={{ marginBottom: 12 }}>
-          <h2 id="wm-activity-title" style={{ margin: 0 }}>
+          <h2 id={titleId} style={{ margin: 0 }}>
             Live activity
           </h2>
           <span className={"badge status-label " + badge.cls}>{badge.label}</span>
@@ -364,7 +380,7 @@ export function ActivityPanel({ items, activeItem, allLogs, onSelectItem, onPrev
           <div className="row small">
             <span className="grow status-label">{activeItem ? (isRunning ? activeItem.phase : badge.label) : "Waiting for media"}</span>
             <span className="muted nowrap">
-              {doneCount}/{STEPS.length} steps{skippedCount ? ` · ${skippedCount} skipped` : ""} · {elapsedStr}
+              {doneCount}/{steps.length} steps{skippedCount ? ` · ${skippedCount} skipped` : ""} · {elapsedStr}
             </span>
           </div>
           <div className="bar-track">
@@ -375,8 +391,8 @@ export function ActivityPanel({ items, activeItem, allLogs, onSelectItem, onPrev
           </div>
           <span className="small muted">
             {activeItem && isRunning
-              ? `Model: ${activeItem.model}${activeItem.effort ? ` (${activeItem.effort})` : ""} · Time limit: ${activeItem.deadline && activeItem.started ? Math.round((activeItem.deadline - activeItem.started) / 60_000) + " min" : "No limit"}`
-              : "Click any step above to inspect its raw Antigravity events."}
+              ? `${customScript ? `Watermark type: ${customScript.name}` : `Model: ${activeItem.model}${activeItem.effort ? ` (${activeItem.effort})` : ""}`} · Time limit: ${activeItem.deadline && activeItem.started ? Math.round((activeItem.deadline - activeItem.started) / 60_000) + " min" : "No limit"}`
+              : "Open a step to see its activity log."}
           </span>
         </div>
       </section>
@@ -399,7 +415,7 @@ export function ActivityPanel({ items, activeItem, allLogs, onSelectItem, onPrev
             </button>
             <a
               className="button primary"
-              href={`/api/watermark/media/${encodeURIComponent(activeItem.id)}/after?download=1`}
+              href={`${endpoint}/media/${encodeURIComponent(activeItem.id)}/after?download=1`}
               download={activeItem.result.name}
             >
               Download ↓

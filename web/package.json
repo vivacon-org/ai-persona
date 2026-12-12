@@ -9,7 +9,7 @@
     "dev": "concurrently -k -n server,client \"tsx watch src/server/node.ts\" \"vite\"",
     "build": "vite build",
     "build:cf": "node scripts/cf-build.mjs",
-    "start": "tsx src/server/node.ts",
+    "start": "vite build && tsx src/server/node.ts",
     "format": "prettier --write",
     "fetch": "tsx src/server/cli.ts fetch",
     "account": "tsx src/server/account.ts",

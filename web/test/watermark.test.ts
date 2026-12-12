@@ -3,11 +3,12 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type {
-  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaSlice, WatermarkRunner, WatermarkStatusView,
+  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaSlice, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView,
 } from "../src/watermark/types";
 import { classifyWatermarkMedia, cleanUploadFilename, validateMediaUrl, WatermarkService } from "../src/watermark/service";
 import { LocalWatermarkRunner } from "../src/watermark/runner-node";
 import * as acp from "../src/watermark/acp";
+import * as customRunner from "../src/watermark/custom-runner-node";
 import { matchesPythonScript, spawnBinSync } from "../src/watermark/acp";
 import { createWatermarkFeature } from "../src/watermark/local";
 import { makeApp } from "../src/server/app";
@@ -169,7 +170,7 @@ class FakeWatermarkRunner implements WatermarkRunner {
   };
   items: WatermarkItemView[] = [];
   logsByItem = new Map<string, string[]>();
-  startedOpts: { model: string; effort?: string | null; minutes: number | null } | null = null;
+  startedOpts: WatermarkRunOptions | null = null;
   startedItemId: string | undefined;
   authActions: string[] = [];
   stopped = false;
@@ -261,7 +262,7 @@ class FakeWatermarkRunner implements WatermarkRunner {
     this.items = ids.map((id) => map.get(id)).filter((x): x is WatermarkItemView => Boolean(x));
     return this.items;
   }
-  async start(opts: { model: string; effort?: string | null; minutes: number | null }, itemId?: string) {
+  async start(opts: WatermarkRunOptions, itemId?: string) {
     this.startedOpts = opts;
     this.startedItemId = itemId;
     return { started: true as const, count: itemId === undefined ? this.items.length || 1 : 1 };
@@ -451,16 +452,40 @@ it("starts only ready, failed, and stopped items in list order and preserves don
   await expect(runner.start(options)).rejects.toThrow("No ready, failed, or stopped media");
 });
 
+it("accepts and processes image uploads in custom watermark mode with matching image extension", async ({ onTestFinished }) => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=", "base64");
+  const root = mkdtempSync(join(tmpdir(), "aip-wm-custom-img-"));
+  const runner = new LocalWatermarkRunner(root, "", fetch, "custom");
+  const runScript = vi.spyOn(customRunner, "runCustomWatermarkScript").mockImplementation(async ({ outputPath }) => {
+    expect(outputPath.endsWith(".png")).toBe(true);
+    mkdirSync(dirname(outputPath), { recursive: true });
+    writeFileSync(outputPath, png);
+  });
+  onTestFinished(() => { runScript.mockRestore(); acp.safeRm(root); });
+
+  const uploaded = await runner.uploadFile("Woman_walking_in_gym_19a8e90b.png", png);
+  expect(uploaded.media.kind).toBe("image");
+  expect(uploaded.media.mime).toBe("image/png");
+
+  await runner.start({ scriptId: "01", minutes: 5 });
+  await vi.waitFor(async () => expect((await runner.status()).running).toBe(false));
+  const [done] = (await runner.status()).items;
+  expect(done.status).toBe("completed");
+  expect(done.result).toMatchObject({ name: "Woman_walking_in_gym_19a8e90b_clean.png", kind: "image", mime: "image/png" });
+  expect(runScript).toHaveBeenCalledOnce();
+});
+
 describe("watermark API routes", () => {
   const root = mkdtempSync(join(tmpdir(), "aip-wm-"));
   const fake = new FakeWatermarkRunner();
+  const custom = new FakeWatermarkRunner();
   let raw: ReturnType<typeof makeApp>;
   let cookie = "";
   const app = { request: (path: string, init: RequestInit = {}) => raw.request(path, { ...init, headers: { ...(init.headers as Record<string, string>), cookie } }) };
 
   beforeAll(async () => {
     const cfg = { ...testConfig(root), features: { watermarkRemoval: true } };
-    const rt = { ...(await macRuntime(cfg, ":memory:")), watermark: createWatermarkFeature(fake, "") };
+    const rt = { ...(await macRuntime(cfg, ":memory:")), watermark: createWatermarkFeature(fake, "", custom) };
     const c = buildContainer(cfg, rt);
     await c.tuning.load();
     raw = makeApp(c);
@@ -472,6 +497,35 @@ describe("watermark API routes", () => {
   it("requires login for all /api/watermark endpoints", async () => {
     expect((await raw.request("/api/watermark/status")).status).toBe(401);
     expect((await raw.request("/api/watermark/account")).status).toBe(401);
+    expect((await raw.request("/api/watermark/custom/status")).status).toBe(401);
+  });
+
+  it("routes the Custom queue to an allowlisted script without requesting an Antigravity account", async ({ onTestFinished }) => {
+    const accountStatus = vi.spyOn(custom, "accountStatus");
+    onTestFinished(() => accountStatus.mockRestore());
+    const base = "/api/watermark/custom";
+    const upload = await app.request(`${base}/upload`, {
+      method: "POST",
+      headers: { "x-file-name": "flow.mp4", "content-type": "application/octet-stream" },
+      body: new Uint8Array([1, 2, 3, 4]),
+    });
+    expect(upload.status).toBe(200);
+    const item = (await upload.json()) as WatermarkItemView;
+    expect((await (await app.request(`${base}/status`)).json()).items).toEqual([item]);
+    const generalStatus = await (await app.request("/api/watermark/status")).json();
+    expect(generalStatus.items.some((entry: WatermarkItemView) => entry.media.name === "flow.mp4")).toBe(false);
+
+    const start = (scriptId: string) => app.request(`${base}/start`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ scriptId, minutes: 5 }),
+    });
+    expect((await start("../../other-script.mjs")).status).toBe(400);
+    expect(custom.startedOpts).toBeNull();
+    expect((await start("01")).status).toBe(200);
+    expect(custom.startedOpts).toEqual({ scriptId: "01", minutes: 5 });
+    expect(accountStatus).not.toHaveBeenCalled();
+    expect((await app.request(`${base}/media/${item.id}/before`)).status).toBe(200);
   });
 
   it("supports combined upload+URL queue, thumbs, reorder, remove, per-item logs, auth, and range preview", async () => {
