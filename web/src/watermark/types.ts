@@ -58,6 +58,10 @@ export enum WatermarkItemStatus {
   CANCELLED = "cancelled",
 }
 
+export function canStartWatermarkItem(status: `${WatermarkItemStatus}`): boolean {
+  return status === WatermarkItemStatus.READY || status === WatermarkItemStatus.FAILED || status === WatermarkItemStatus.CANCELLED;
+}
+
 export interface WatermarkJobResult {
   name: string;
   kind: WatermarkMediaKind;

@@ -6,4 +6,6 @@ From `web/`, use `npm run watermark:setup` or run `.\scripts\setup-watermark.ps1
 
 Sign in through the Watermark tab with Google OAuth, or use the API key mode with `ANTIGRAVITY_API_KEY` in the project environment.
 
+Each repair attempt starts a fresh Antigravity conversation. The agent can revise and rerun its script in that conversation. The app clears the saved OAuth conversation or removes the isolated API-key profile only after validating and saving the output. Failed, timed-out, and stopped attempts retain their saved context.
+
 The [independent Cloudflare image repair service](CLOUDFLARE.md#independent-watermark-worker) is available for small visible image overlays. Video still uses the local runner.

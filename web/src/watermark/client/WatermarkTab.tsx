@@ -1,4 +1,4 @@
-import { WatermarkItemStatus } from "../types";
+import { canStartWatermarkItem } from "../types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../client/api";
 import type { TabProps } from "../../client/App";
@@ -57,6 +57,8 @@ export function WatermarkTab({ notify, go, active }: TabProps) {
 
   const selectedRef = useRef<string | null>(null);
   const logCursor = useRef({ itemId: "", offset: 0 });
+  const statusRequest = useRef(0);
+  const appliedStatus = useRef(0);
 
   const selectItem = useCallback((id: string | null) => {
     selectedRef.current = id;
@@ -77,14 +79,20 @@ export function WatermarkTab({ notify, go, active }: TabProps) {
   }, [notify]);
 
   const loadStatus = useCallback(async (forcedItemId?: string | null) => {
+    const request = ++statusRequest.current;
+    const selection = selectedRef.current;
+    const cursor = logCursor.current;
+    const isStale = () => request < appliedStatus.current || selection !== selectedRef.current;
     try {
-      const wantedId = forcedItemId !== undefined ? forcedItemId : selectedRef.current;
-      const offset = wantedId && wantedId === logCursor.current.itemId ? logCursor.current.offset : 0;
+      const wantedId = forcedItemId !== undefined ? forcedItemId : selection;
+      const offset = wantedId && wantedId === cursor.itemId ? cursor.offset : 0;
       const q = new URLSearchParams({
         ...(wantedId ? { item: wantedId } : {}),
         logOffset: String(offset),
       });
       const st = await api<WatermarkStatusView>("/api/watermark/status?" + q);
+      if (isStale()) return;
+      appliedStatus.current = request;
       if (typeof st?.supported !== "boolean") {
         setApiError("Watermark API is not loaded on the running server. Restart the local Node server (npm start) and reload.");
         return;
@@ -99,7 +107,9 @@ export function WatermarkTab({ notify, go, active }: TabProps) {
         setSelectedTabId(resolvedId);
       }
 
-      if (!st.logsItemId) {
+      if (logCursor.current !== cursor) return;
+      if (!st.logsItemId || st.logOffset < offset) {
+        // A retry cleared the log. Reload it from the beginning on the next poll.
         logCursor.current = { itemId: "", offset: 0 };
         setAllLogs([]);
       } else if (st.logsItemId !== logCursor.current.itemId || st.logOffset !== logCursor.current.offset) {
@@ -110,6 +120,7 @@ export function WatermarkTab({ notify, go, active }: TabProps) {
         setAllLogs((prev) => [...prev, ...st.logs]);
       }
     } catch (e) {
+      if (isStale()) return;
       const msg = (e as Error).message;
       if (msg.includes("404") || msg.toLowerCase().includes("not found")) {
         setApiError("Watermark API is not loaded on the running server. Restart the local Node server (npm start) and reload.");
@@ -161,7 +172,8 @@ export function WatermarkTab({ notify, go, active }: TabProps) {
   const items = status?.items ?? [];
   const activeItem = items.find((x) => x.id === selectedTabId) ?? items[0] ?? null;
   const running = starting || Boolean(status?.running);
-  const pendingCount = items.filter((x) => x.status !== WatermarkItemStatus.COMPLETED).length;
+  const pendingItems = items.filter((item) => canStartWatermarkItem(item.status));
+  const pendingCount = pendingItems.length;
   const busyAdd = uploadPct !== null || fetchingUrl || Boolean(status?.uploading) || Boolean(status?.fetchingUrl);
 
   const handleUploadFiles = async (files: File[]) => {
@@ -293,7 +305,7 @@ export function WatermarkTab({ notify, go, active }: TabProps) {
     if (itemId === undefined ? !canStart : !canRetry) return;
     setStarting(true);
     try {
-      const targetId = itemId ?? items.find((x) => x.status !== WatermarkItemStatus.COMPLETED)?.id;
+      const targetId = itemId ?? pendingItems[0]?.id;
       const path = itemId === undefined ? "/api/watermark/start" : `/api/watermark/items/${encodeURIComponent(itemId)}/retry`;
       const min = minutes === "unlimited" ? null : Number(minutes);
       await api(path, {

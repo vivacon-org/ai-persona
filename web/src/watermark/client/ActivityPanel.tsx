@@ -104,7 +104,7 @@ function classifyStep(
   if (/^(?:ERROR:|STOP REQUESTED:|Job stopped by user\.)/i.test(raw)) {
     return { idx: activeIdx, probeNowPassed: probePassed };
   }
-  if (/^Remove watermark successfully/i.test(raw)) {
+  if (/^Remove watermark successfully|^PHASE\s+Finalizing output/i.test(raw)) {
     return { idx: 5, probeNowPassed: true };
   }
   if (/^Starting watermark removal|^PHASE\s+(?:Extracting video|Preparing image)/i.test(raw)) {
