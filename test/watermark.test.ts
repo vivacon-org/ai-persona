@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { WatermarkTab } from "../watermark/client/WatermarkTab";
-import { loadConfig } from "../src/infra/config-node";
+import { loadConfig } from "../shared/infra/config-node";
 import type {
   AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaSlice, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView,
 } from "../watermark/domain/types";
@@ -15,9 +15,9 @@ import * as acp from "../watermark/infra/acp";
 import * as customRunner from "../watermark/infra/custom-runner-node";
 import { matchesPythonScript, spawnBinSync } from "../watermark/infra/acp";
 import { createWatermarkFeature } from "../watermark/infra/local";
-import { makeApp } from "../src/server/app";
-import { buildContainer } from "../src/server/build";
-import { macRuntime } from "../src/server/container";
+import { makeApp } from "../server/app";
+import { buildContainer } from "../server/build";
+import { macRuntime } from "../server/container";
 import { testConfig } from "./helpers";
 
 const testProfile = vi.hoisted(() => ({ path: null as string | null }));

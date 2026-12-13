@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  CandidatesService, InsightsService, PostLookup, PostsService, PublishingService, SourcesService, TrendFetcher, TrendsService,
-} from "../src/domain/services";
+import { SourcesService, TrendsService, TrendFetcher } from "../modules/trends";
+import { CandidatesService } from "../modules/studio";
+import { PostsService, PostLookup, PublishingService, InsightsService } from "../modules/publishing";
 import {
   SqliteCandidateRepo, SqliteMetricsRepo, SqlitePostRepo, SqlitePublicationRepo, SqliteResultRepo, SqliteSourceRepo,
   SqliteSourceStatsRepo,
-} from "../src/infra/sqlite";
-import type { InsightsFeed } from "../src/domain/ports";
-import { openNodeSql } from "../src/infra/node-db";
+} from "../shared/infra/sqlite";
+import type { InsightsFeed } from "../shared/domain/ports";
+import { openNodeSql } from "../shared/infra/node-db";
 import { FakeAi, FakeClock, FakeFeed, FakePublisher, MemoryStore, fetched, HOUR, persona } from "./helpers";
 
 async function setup(publicBase: string | null = null) {

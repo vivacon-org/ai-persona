@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { MAX_UPLOAD_BYTES, contentTypeOf, isVideoFile, normalizeName, type Post, type Publication } from "../src/domain/model";
-import { checkPost } from "../src/domain/services/post-rules";
-import { frameTimestamps } from "../src/client/video-frames";
-import { median, perHour, rank } from "../src/domain/scoring";
-import { flowPrompt, hashtagsIn } from "../src/domain/prompt";
+import { MAX_UPLOAD_BYTES, contentTypeOf, isVideoFile, normalizeName, type Post, type Publication } from "../shared/domain/model";
+import { checkPost } from "../modules/publishing/domain/post-rules";
+import { frameTimestamps } from "../client/video-frames";
+import { median, perHour, rank } from "../shared/domain/scoring";
+import { flowPrompt, hashtagsIn } from "../modules/studio/domain/prompt";
 import { brief, HOUR } from "./helpers";
 
 const post = (id: string, sourceId: string, over: Partial<Post> = {}): Post => ({

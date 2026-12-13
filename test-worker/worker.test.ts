@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Miniflare } from "miniflare";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { D1Sql, type D1Database } from "../src/infra/cloudflare";
-import { loadMigrations } from "../src/infra/node-db";
-import { PASSWORD_ROUNDS } from "../src/infra/secrets";
-import { SqliteCandidateRepo, SqlitePublicationRepo, SqliteSettings } from "../src/infra/sqlite";
-import { PublicationStatus, type Candidate, type Publication } from "../src/domain/model";
-import { Auth } from "../src/server/auth";
+import { D1Sql, type D1Database } from "../shared/infra/cloudflare";
+import { loadMigrations } from "../shared/infra/node-db";
+import { PASSWORD_ROUNDS } from "../shared/infra/secrets";
+import { SqliteCandidateRepo, SqlitePublicationRepo, SqliteSettings } from "../shared/infra/sqlite";
+import { PublicationStatus, type Candidate, type Publication } from "../shared/domain/model";
+import { Auth } from "../modules/settings/domain/auth";
 
 // The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, KV and a queue.
 // This checks what the Node tests cannot: D1's SQL, KV, the cron and queue handlers, and the migration files on D1.

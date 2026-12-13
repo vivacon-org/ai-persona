@@ -1,6 +1,6 @@
-import type { Config } from "../src/infra/config";
-import type { AccountProfile, AiWriter, FetchedPost, MediaStore, PersonaInfo, Publisher, PublishRequest, TrendFeed } from "../src/domain/ports";
-import type { Brief, PlatformResult } from "../src/domain/model";
+import type { Config } from "../shared/infra/config";
+import type { AccountProfile, AiWriter, FetchedPost, MediaStore, PersonaInfo, Publisher, PublishRequest, TrendFeed } from "../shared/domain/ports";
+import type { Brief, PlatformResult } from "../shared/domain/model";
 
 export const HOUR = 3_600_000;
 

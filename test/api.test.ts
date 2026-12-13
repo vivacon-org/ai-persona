@@ -2,8 +2,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { makeApp } from "../src/server/app";
-import { makeContainer } from "../src/server/container";
+import { makeApp } from "../server/app";
+import { makeContainer } from "../server/container";
 import { testConfig } from "./helpers";
 
 describe("api", () => {

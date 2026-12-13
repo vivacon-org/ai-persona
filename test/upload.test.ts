@@ -2,11 +2,11 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { MAX_UPLOAD_BYTES, type Candidate, type FlowResult } from "../src/domain/model";
-import { LocalMediaStore } from "../src/infra/files";
-import { SqliteCandidateRepo } from "../src/infra/sqlite";
-import { makeApp } from "../src/server/app";
-import { makeContainer } from "../src/server/container";
+import { MAX_UPLOAD_BYTES, type Candidate, type FlowResult } from "../shared/domain/model";
+import { LocalMediaStore } from "../shared/infra/files";
+import { SqliteCandidateRepo } from "../shared/infra/sqlite";
+import { makeApp } from "../server/app";
+import { makeContainer } from "../server/container";
 import { testConfig } from "./helpers";
 
 // Flow image upload: raw bytes, one image per request (little CPU on Cloudflare), and the old form upload still accepted.

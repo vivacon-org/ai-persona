@@ -28,7 +28,11 @@
     }
   },
   "include": [
-    "src",
+    "modules",
+    "shared",
+    "client",
+    "server",
+    "worker",
     "watermark",
     "test",
     "test-worker",

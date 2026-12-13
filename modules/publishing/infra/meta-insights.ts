@@ -1,0 +1,37 @@
+import type { InsightsFeed, MediaMetrics } from "../../../shared/domain/ports";
+import type { MetaGraph } from "../../../shared/infra/meta-graph";
+
+type Json = Record<string, any>;
+
+/** Insights of her own Instagram posts. */
+export class MetaInsights implements InsightsFeed {
+  constructor(private meta: MetaGraph) {}
+
+  async metrics(mediaId: string): Promise<MediaMetrics> {
+    const out: MediaMetrics = { reach: null, likes: null, comments: null, saved: null, shares: null, views: null };
+    // Counts that every post has (cheap, never rejected).
+    const m = await this.meta.get(mediaId, { fields: "like_count,comments_count" });
+    out.likes = m.like_count ?? null;
+    out.comments = m.comments_count ?? null;
+    // Insights: Meta rejects the whole call when one metric is not offered, so fall back to a smaller set.
+    for (const metric of ["reach,saved,shares,views", "reach,saved"]) {
+      try {
+        const r = await this.meta.get(`${mediaId}/insights`, { metric });
+        for (const d of r.data ?? []) {
+          const v = d.values?.[0]?.value ?? d.total_value?.value;
+          if (typeof v === "number" && d.name in out) (out as unknown as Record<string, number>)[d.name] = v;
+        }
+        break;
+      } catch {
+        /* try the smaller set */
+      }
+    }
+    return out;
+  }
+
+  async findMediaId(permalink: string): Promise<string | null> {
+    const key = (u: string) => u.split("?")[0].replace(/\/$/, "").replace(/^https?:\/\/(www\.)?/, "");
+    const r = await this.meta.get(`${this.meta.igUserId}/media`, { fields: "id,permalink", limit: "50" });
+    return (r.data ?? []).find((x: Json) => x.permalink && key(x.permalink) === key(permalink))?.id ?? null;
+  }
+}

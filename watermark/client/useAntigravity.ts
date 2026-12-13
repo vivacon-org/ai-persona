@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api } from "../../src/client/api";
-import type { TabProps } from "../../src/client/App";
+import { api } from "../../client/api";
+import type { TabProps } from "../../client/App";
 import type { AntigravityAccountStatus, AntigravityAuthMode, AntigravityModel } from "../domain/types";
 
 function defaultAntigravityModel(models: AntigravityModel[]): AntigravityModel | undefined {
