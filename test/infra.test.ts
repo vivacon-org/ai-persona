@@ -4,14 +4,15 @@ import { GeminiClient, pacificDayStart, RateLimiter } from "../modules/shared/in
 import { MetaGraph } from "../modules/shared/infra/meta-graph";
 import { MetaTrendFeed, parsePost } from "../modules/trends";
 import { MetaInsights, InstagramPublisher, FacebookPublisher } from "../modules/publishing";
-import { PublicationFormat } from "../modules/shared/domain/model";
+import { PublicationFormat } from "../modules/publishing";
 import { parseName } from "../modules/settings/infra/persona";
-import { SqliteCallLog, SqliteHashtagCache, SqlitePostRepo, SqliteSourceStatsRepo, type Sql } from "../modules/shared/infra/sqlite";
+import { SqliteCallLog, type Sql } from "../modules/shared/infra/sqlite";
+import { SqliteHashtagCache, SqlitePostRepo, SqliteSourceStatsRepo } from "../modules/trends";
 import { loadMigrations } from "../modules/shared/infra/node-db";
-import { perHour } from "../modules/shared/domain/scoring";
-import type { Post, Snapshot } from "../modules/shared/domain/model";
+import { perHour } from "../modules/trends";
+import type { Post, Snapshot } from "../modules/trends";
 import { openNodeSql } from "../modules/shared/infra/node-db";
-import { QuotaExhausted } from "../modules/shared/domain/model";
+import { QuotaExhausted } from "../modules/shared/domain/errors";
 
 describe("config", () => {
   it("parses quotes, comments, export and values with spaces", () => {

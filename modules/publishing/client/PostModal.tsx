@@ -1,8 +1,8 @@
-import { PublicationFormat, PublicationStatus } from "../../shared/domain/model";
+import { PublicationFormat, PublicationStatus } from "../domain/publication";
 import { useEffect, useState } from "react";
 import { api, fullCaption, mediaUrl, type Check, type FlowResult, type Platform, type Publication, type PublishMode } from "../../../client/api";
 import { Modal, ResultMedia, Working, copy, useBusy } from "../../../client/components";
-import { isVideoFile } from "../../shared/domain/model";
+import { isVideoFile } from "../../shared/domain/media";
 import type { Notify } from "../../../client/App";
 
 export const PLATFORMS: [Platform, string][] = [["instagram", "Instagram"], ["facebook", "Facebook Page"]];

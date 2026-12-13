@@ -1,4 +1,4 @@
-import { CandidateStatus } from "../../shared/domain/model";
+import { CandidateStatus } from "../domain/candidate";
 import { useEffect, useState } from "react";
 import { api, type CandidateView, type Publication } from "../../../client/api";
 import { stageOf, Stage } from "../../../client/stage";

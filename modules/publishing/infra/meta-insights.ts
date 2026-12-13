@@ -1,4 +1,4 @@
-import type { InsightsFeed, MediaMetrics } from "../../shared/domain/ports";
+import type { InsightsFeed, MediaMetrics } from "../domain/insights-port";
 import type { MetaGraph } from "../../shared/infra/meta-graph";
 
 type Json = Record<string, any>;

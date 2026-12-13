@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import type { Container } from "../../server/build";
-import { DomainError, PostStatus } from "../shared/domain/model";
+import { DomainError } from "../shared/domain/errors";
+import { PostStatus } from "./domain/post";
 import { body } from "../shared/infra/http";
 
 /** Watched sources and the Trends list (fetch, load more, pick, skip). */

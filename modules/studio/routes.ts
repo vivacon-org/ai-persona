@@ -1,6 +1,8 @@
 import type { Hono } from "hono";
 import type { Container } from "../../server/build";
-import { DomainError, MAX_UPLOAD_BYTES, ResultStatus, UPLOAD_TYPES, contentTypeOf } from "../shared/domain/model";
+import { DomainError } from "../shared/domain/errors";
+import { MAX_UPLOAD_BYTES, UPLOAD_TYPES, contentTypeOf } from "../shared/domain/media";
+import { ResultStatus } from "./domain/flow-result";
 import { body } from "../shared/infra/http";
 
 export async function computeCounts(c: Container) {

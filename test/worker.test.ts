@@ -5,8 +5,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { D1Sql, type D1Database } from "../modules/shared/infra/cloudflare";
 import { loadMigrations } from "../modules/shared/infra/node-db";
 import { PASSWORD_ROUNDS } from "../modules/shared/infra/secrets";
-import { SqliteCandidateRepo, SqlitePublicationRepo, SqliteSettings } from "../modules/shared/infra/sqlite";
-import { PublicationStatus, type Candidate, type Publication } from "../modules/shared/domain/model";
+import { SqliteCandidateRepo } from "../modules/studio";
+import { SqlitePublicationRepo } from "../modules/publishing";
+import { SqliteSettings } from "../modules/settings";
+import { PublicationStatus, type Publication } from "../modules/publishing";
+import type { Candidate } from "../modules/studio";
 import { Auth } from "../modules/settings";
 
 // The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, KV and a queue.

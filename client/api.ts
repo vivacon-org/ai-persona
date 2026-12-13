@@ -1,7 +1,7 @@
-import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "../modules/shared/domain/model";
-import type {
-  Candidate, FlowResult, Platform, Post, Publication, PublishMode, RankedPost, Source,
-} from "../modules/shared/domain/model";
+import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "../modules/shared/domain/media";
+import type { Candidate, FlowResult } from "../modules/studio";
+import type { Platform, Publication, PublishMode } from "../modules/publishing";
+import type { Post, RankedPost, Source } from "../modules/trends";
 
 export type { Candidate, FlowResult, Platform, Post, Publication, PublishMode, RankedPost, Source };
 export type CandidateView = Candidate & { post: Post | null; results: FlowResult[] };

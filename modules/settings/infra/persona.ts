@@ -1,4 +1,5 @@
-import type { PersonaInfo, SettingsStore } from "../../shared/domain/ports";
+import type { PersonaInfo } from "../../shared/domain/persona-info";
+import type { SettingsStore } from "../../shared/domain/settings-store";
 
 export const PERSONA_MAX = 20_000;
 

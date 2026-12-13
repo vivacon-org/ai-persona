@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { MAX_UPLOAD_BYTES, contentTypeOf, isVideoFile, normalizeName, type Post, type Publication } from "../modules/shared/domain/model";
+import { MAX_UPLOAD_BYTES, contentTypeOf, isVideoFile } from "../modules/shared/domain/media";
+import { normalizeName, type Post } from "../modules/trends";
+import type { Publication } from "../modules/publishing";
 import { checkPost } from "../modules/publishing/domain/post-rules";
 import { frameTimestamps } from "../client/video-frames";
-import { median, perHour, rank } from "../modules/shared/domain/scoring";
+import { median, perHour, rank } from "../modules/trends";
 import { flowPrompt, hashtagsIn } from "../modules/studio/domain/prompt";
 import { brief, HOUR } from "./helpers";
 

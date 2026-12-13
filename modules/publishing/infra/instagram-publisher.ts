@@ -1,5 +1,5 @@
-import { PublicationFormat, type PlatformResult } from "../../shared/domain/model";
-import type { PublishRequest, Publisher } from "../../shared/domain/ports";
+import { PublicationFormat, type PlatformResult } from "../domain/publication";
+import type { PublishRequest, Publisher } from "../domain/publisher";
 import { MetaError, type MetaGraph } from "../../shared/infra/meta-graph";
 
 export class InstagramPublisher implements Publisher {

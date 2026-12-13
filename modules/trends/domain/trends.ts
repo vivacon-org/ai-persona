@@ -1,6 +1,11 @@
-import { CandidateStatus, DomainError, PostStatus, type Candidate, type Post, type RankedPost } from "../../shared/domain/model";
-import type { CandidateRepo, Clock, PostRepo, SourceRepo } from "../../shared/domain/ports";
-import { rank } from "../../shared/domain/scoring";
+import { CandidateStatus, type Candidate } from "../../studio";
+import { DomainError } from "../../shared/domain/errors";
+import { PostStatus, type Post, type RankedPost } from "./post";
+import type { CandidateRepo } from "../../studio";
+import type { Clock } from "../../shared/domain/clock";
+import type { PostRepo } from "./post";
+import type { SourceRepo } from "./source";
+import { rank } from "./scoring";
 import { DAY, newId } from "./shared";
 import { DEFAULT_TREND_OPTIONS, type TrendOptions } from "./trend-fetcher";
 

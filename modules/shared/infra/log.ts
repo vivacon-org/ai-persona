@@ -1,5 +1,5 @@
-import type { Logger, LogLevel } from "../domain/ports";
-import type { SqliteLogRepo } from "./sqlite";
+import type { Logger, LogLevel } from "../domain/logger";
+import type { SqliteLogRepo } from "../../settings";
 
 export interface LogEntry {
   at: number;

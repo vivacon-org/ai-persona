@@ -1,4 +1,4 @@
-import type { MediaStore } from "../../modules/shared/domain/ports";
+import type { MediaStore } from "../../modules/shared/domain/media";
 import { contentType } from "../../modules/shared/infra/cloudflare";
 
 /** Public Flow results are the media URLs supplied to the publishing APIs. */
