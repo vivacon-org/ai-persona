@@ -1,0 +1,31 @@
+import type { Sql, SqlRow } from "../../../shared/infra/persistence/sqlite";
+import type { SourceStatsRepo } from "../../domain/port/source-stats-repo";
+
+export class SqliteSourceStatsRepo implements SourceStatsRepo {
+  constructor(private db: Sql) {}
+  async add(sourceId: string, at: number, followers: number): Promise<void> {
+    await this.db.run("INSERT OR REPLACE INTO source_stats VALUES (?,?,?)", sourceId, at, followers);
+  }
+  async prune(before: number): Promise<void> {
+    await this.db.run(`DELETE FROM source_stats WHERE at < ? AND at < (SELECT MAX(s2.at) FROM source_stats s2
+        WHERE s2.source_id = source_stats.source_id AND s2.at < ?)`, before, before);
+  }
+  async growth(since: number): Promise<{ sourceId: string; followers: number; before: number | null; beforeAt: number | null }[]> {
+    const rows = await this.db.all("SELECT source_id, at, followers FROM source_stats ORDER BY source_id, at");
+    const by = new Map<string, SqlRow[]>();
+    for (const r of rows) {
+      const id = r.source_id as string;
+      by.set(id, [...(by.get(id) ?? []), r]);
+    }
+    return [...by.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([sourceId, list]) => {
+      const last = list[list.length - 1];
+      const base = list.find((r) => (r.at as number) >= since && r !== last) ?? (list[0] !== last ? list[0] : null);
+      return {
+        sourceId,
+        followers: last.followers as number,
+        before: (base?.followers as number | null) ?? null,
+        beforeAt: (base?.at as number | null) ?? null,
+      };
+    });
+  }
+}

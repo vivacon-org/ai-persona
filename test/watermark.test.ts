@@ -5,10 +5,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { WatermarkTab } from "../modules/watermark/client/WatermarkTab";
-import { loadConfig } from "../modules/shared/infra/config-node";
-import type {
-  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaSlice, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView,
-} from "../modules/watermark/domain/types";
+import { loadConfig } from "../modules/shared/infra/config/config-node";
+import type { AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaSlice, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView } from "../modules/watermark/domain/types";
 import { classifyWatermarkMedia, cleanUploadFilename, validateMediaUrl, WatermarkService } from "../modules/watermark/domain/service";
 import { LocalWatermarkRunner } from "../modules/watermark/infra/runner-node";
 import * as acp from "../modules/watermark/infra/acp";

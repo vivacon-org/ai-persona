@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../../client/api";
 import type { TabProps } from "../../../client/App";
 
-import type { LogData } from "../../shared/domain/logger";
+import type { LogData } from "../../shared/domain/valueobject/log-level";
 
 interface LogRow {
   at: number;

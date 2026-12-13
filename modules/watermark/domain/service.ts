@@ -1,8 +1,6 @@
-import { DomainError } from "../../shared/domain/domain-error";
+import { DomainError } from "../../shared/domain/valueobject/domain-error";
 import { findCustomWatermarkScript } from "./custom-scripts";
-import type {
-  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunner, WatermarkStatusView,
-} from "./types";
+import type { AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunner, WatermarkStatusView } from "./types";
 
 export const VIDEO_EXTENSIONS = new Set([".mp4", ".mov", ".mkv", ".avi", ".m4v", ".webm"]);
 export const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);

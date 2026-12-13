@@ -1,4 +1,4 @@
-import { ResultStatus } from "../domain/flow-result";
+import { ResultStatus } from "../domain/valueobject/result-status";
 import { useEffect, useState } from "react";
 import {
   api, mediaUrl, prepareUpload, typing as isTyping, type CandidateView, type FlowResult, type MetricsRow, type Publication,

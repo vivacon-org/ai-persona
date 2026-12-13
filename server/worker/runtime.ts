@@ -1,10 +1,13 @@
-import type { MediaStore } from "../../modules/shared/domain/media";
-import type { Config } from "../../modules/shared/infra/config";
-import { D1Sql, type D1Database } from "../../modules/shared/infra/d1-sql";
-import { KV_MAX_AGE_DAYS, KvMediaStore, type KVNamespace } from "../../modules/shared/infra/kv-media-store";
-import { R2MediaStore, type R2Bucket } from "../../modules/shared/infra/r2-media-store";
-import { ConsoleSink } from "../../modules/shared/infra/console-sink";
-import { PASSWORD_ROUNDS } from "../../modules/shared/infra/secrets";
+import type { MediaStore } from "../../modules/shared/domain/port/media-store";
+import type { Config } from "../../modules/shared/domain/valueobject/config";
+import { D1Sql } from "../../modules/shared/infra/persistence/d1-sql";
+import type { D1Database } from "../../modules/shared/infra/persistence/d1-database";
+import { KV_MAX_AGE_DAYS, KvMediaStore } from "../../modules/shared/infra/storage/kv-media-store";
+import type { KVNamespace } from "../../modules/shared/infra/storage/kv-namespace";
+import { R2MediaStore } from "../../modules/shared/infra/storage/r2-media-store";
+import type { R2Bucket } from "../../modules/shared/infra/storage/r2-bucket";
+import { ConsoleSink } from "../../modules/shared/infra/logging/console-sink";
+import { PASSWORD_ROUNDS } from "../../modules/shared/infra/config/secrets";
 import type { Runtime } from "../runtime";
 
 /** The image store bindings: wrangler.jsonc has one of them, R2 (MEDIA) or KV (MEDIA_KV). */

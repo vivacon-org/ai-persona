@@ -6,7 +6,7 @@ import { SqliteCandidateRepo, SqliteResultRepo } from "../modules/studio";
 import { SqliteMetricsRepo, SqlitePublicationRepo } from "../modules/publishing";
 import { SqlitePostRepo, SqliteSourceRepo, SqliteSourceStatsRepo } from "../modules/trends";
 import type { InsightsFeed } from "../modules/publishing";
-import { openNodeSql } from "../modules/shared/infra/node-db";
+import { openNodeSql } from "../modules/shared/infra/persistence/node-db";
 import { FakeAi, FakeClock, FakeFeed, FakePublisher, MemoryStore, fetched, HOUR, persona } from "./helpers";
 
 async function setup(publicBase: string | null = null) {

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { MAX_UPLOAD_BYTES, contentTypeOf, isVideoFile } from "../modules/shared/domain/media";
+import { MAX_UPLOAD_BYTES, contentTypeOf, isVideoFile } from "../modules/shared/domain/valueobject/media-item";
 import { normalizeName, type Post } from "../modules/trends";
 import type { Publication } from "../modules/publishing";
-import { checkPost } from "../modules/publishing/domain/post-rules";
+import { checkPost } from "../modules/publishing";
 import { frameTimestamps } from "../client/video-frames";
 import { median, perHour, rank } from "../modules/trends";
-import { flowPrompt, hashtagsIn } from "../modules/studio/domain/prompt";
+import { flowPrompt, hashtagsIn } from "../modules/studio/domain/service/prompt";
 import { brief, HOUR } from "./helpers";
 
 const post = (id: string, sourceId: string, over: Partial<Post> = {}): Post => ({

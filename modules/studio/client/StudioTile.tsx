@@ -1,4 +1,4 @@
-import { ResultStatus } from "../domain/flow-result";
+import { ResultStatus } from "../domain/valueobject/result-status";
 import { type CandidateView } from "../../../client/api";
 import { IgImage } from "../../../client/components";
 import { Stage } from "../../../client/stage";

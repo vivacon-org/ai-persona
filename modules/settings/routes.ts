@@ -1,8 +1,9 @@
 import type { Hono } from "hono";
 import type { Container } from "../../server/build";
-import { pacificDayStart } from "../shared/infra/rate-limiter";
-import { keyList, PERSONA_MAX, testKeys } from "./domain/keys";
-import { body } from "../shared/infra/http";
+import { pacificDayStart } from "../shared/infra/client/rate-limiter";
+import { keyList, testKeys } from "./domain/service/keys";
+import { PERSONA_MAX } from "./domain/valueobject/key-info";
+import { body } from "../shared/infra/config/http";
 import { computeCounts } from "../studio";
 
 /** Settings screen: status, API key hints and tests, persona, app settings, hashtag budget, follower growth. */
