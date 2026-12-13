@@ -10,7 +10,7 @@
     "start": "tsx src/node.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",
-    "test:worker": "node ../scripts/cf-build.mjs && wrangler deploy --config wrangler.jsonc --dry-run --outdir ../.wrangler/test-build && vitest run --project worker",
+    "test:worker": "node ../scripts/cf-build.mjs && wrangler deploy --config wrangler.jsonc --dry-run --outdir .wrangler/test-build && vitest run --project worker",
     "fetch": "tsx src/cli.ts fetch",
     "account": "tsx src/account.ts",
     "cf:dev": "node ../scripts/cf-build.mjs && wrangler d1 migrations apply ai-persona --config wrangler.jsonc --local && wrangler dev --config wrangler.jsonc --local --port 8788 --test-scheduled --var APP_SECRET:local-test-only --var FEATURE_WATERMARK_GENERAL_TAB:false",

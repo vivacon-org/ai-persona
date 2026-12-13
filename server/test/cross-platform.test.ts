@@ -34,7 +34,7 @@ describe("cross-platform build and deploy scripts", () => {
   it("wrangler.jsonc configures the Worker and disables the General watermark tab", () => {
     const raw = readFileSync(join(WEB, "server/wrangler.jsonc"), "utf8");
     expect(raw).toContain('"main": "src/worker/index.ts"');
-    expect(raw).toContain('"directory": "../dist"');
+    expect(raw).toContain('"directory": "../client/dist"');
     expect(raw).toContain('"FEATURE_WATERMARK_GENERAL_TAB": "false"');
     expect(existsSync(join(WEB, "server", "src", "worker", "index.ts"))).toBe(true);
   });
