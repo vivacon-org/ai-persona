@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { FlowResult } from "@/shared/api/api";
+import type { FlowResult } from "@/features/studio";
 import { Modal, ResultMedia } from "@/shared/components/components";
 
 /** Picks reviewed media in order for a new post or carousel. */

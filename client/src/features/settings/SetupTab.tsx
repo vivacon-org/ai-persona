@@ -1,5 +1,8 @@
+import "./settings.css";
 import { useEffect, useState } from "react";
-import { ago, api, type Growth, type HashtagSlot, type Source } from "@/shared/api/api";
+import { ago, api } from "@/shared/api/api";
+import type { Source } from "@/features/trends";
+import type { Growth, HashtagSlot } from "./api";
 import { Panel, useBusy } from "@/shared/components/components";
 import type { TabProps } from "@/shared/types/tab";
 import { KeysPanel } from "./KeysPanel";

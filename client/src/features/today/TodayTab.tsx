@@ -1,6 +1,9 @@
+import "./today.css";
 import { PublicationStatus } from "@/shared/lib/publication-status";
 import { useEffect, useState } from "react";
-import { ago, api, compact, type MetricsRow, type Publication, type RankedPost } from "@/shared/api/api";
+import { ago, api, compact } from "@/shared/api/api";
+import type { MetricsRow, Publication } from "@/features/publishing";
+import type { RankedPost } from "@/features/trends";
 import { IgImage } from "@/shared/components/components";
 import type { Tab, TabProps } from "@/shared/types/tab";
 import { LimitRow, limitItems } from "@/shared/components/limits";

@@ -1,7 +1,10 @@
+import "./publishing.css";
 import { PublicationStatus } from "@/shared/lib/publication-status";
 import { ResultStatus } from "@/shared/lib/result-status";
 import { useEffect, useState } from "react";
-import { api, type FlowResult, type MetricsRow, type Publication } from "@/shared/api/api";
+import { api } from "@/shared/api/api";
+import type { FlowResult } from "@/features/studio";
+import type { MetricsRow, Publication } from "./api";
 import { LinkButton, ResultMedia, useBusy } from "@/shared/components/components";
 import type { TabProps } from "@/shared/types/tab";
 import { PostModal } from "./PostModal";

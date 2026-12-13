@@ -1,4 +1,5 @@
-import { compact, type Growth } from "@/shared/api/api";
+import { compact } from "@/shared/api/api";
+import type { Growth } from "./api";
 
 /** Followers now and the change over about a week (saved at each fetch, no extra API call). */
 export function GrowthCell({ g }: { g?: Growth }) {

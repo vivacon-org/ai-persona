@@ -37,7 +37,7 @@ export function sanitizeLogLine(line: string): string {
     .replace(PROVIDER_KEY_RE, "[redacted]");
 }
 
-export function publicEvent(value: unknown): unknown {
+function publicEvent(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(publicEvent);
   if (value && typeof value === "object") {
     const obj = value as Record<string, unknown>;

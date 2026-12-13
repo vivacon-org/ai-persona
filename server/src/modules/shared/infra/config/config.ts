@@ -17,8 +17,8 @@ import type { Config } from "../../domain/valueobject/config";
 export type { Config };
 
 /** Defaults for the settings edited in the app (Settings → App settings). Saved values in the database win. */
-export const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"];
-export const DEFAULT_LIMITS: Config["gemini"]["limits"] = { "gemini-3.5-flash-lite": { rpm: 10, rpd: 500 }, "gemini-3.5-flash": { rpm: 5, rpd: 100 } };
+const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"];
+const DEFAULT_LIMITS: Config["gemini"]["limits"] = { "gemini-3.5-flash-lite": { rpm: 10, rpd: 500 }, "gemini-3.5-flash": { rpm: 5, rpd: 100 } };
 
 function parseBoolFlag(raw: string, fallback: boolean): boolean {
   const s = raw.trim().toLowerCase();

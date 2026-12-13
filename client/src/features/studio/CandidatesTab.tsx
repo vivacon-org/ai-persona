@@ -1,6 +1,9 @@
+import "./studio.css";
 import { CandidateStatus } from "@/shared/lib/candidate-status";
 import { useEffect, useState } from "react";
-import { api, type CandidateView, type Publication } from "@/shared/api/api";
+import { api } from "@/shared/api/api";
+import type { Publication } from "@/features/publishing";
+import type { CandidateView } from "./api";
 import { stageOf, Stage } from "@/features/studio/stage";
 import type { TabProps } from "@/shared/types/tab";
 import { StudioWindow } from "./StudioWindow";

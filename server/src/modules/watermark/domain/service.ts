@@ -23,7 +23,7 @@ export const WATERMARK_MIME: Record<string, string> = {
 
 const MAX_UPLOAD_BYTES = 500 * 1024 * 1024; // 500 MB
 
-export function extensionOf(filename: string): string {
+function extensionOf(filename: string): string {
   const clean = filename.replace(/\\/g, "/").split("/").pop() ?? "";
   const dot = clean.lastIndexOf(".");
   return dot > 0 ? clean.slice(dot).toLowerCase() : "";

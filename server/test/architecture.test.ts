@@ -165,14 +165,12 @@ describe("modular monolith architecture boundaries", () => {
     }
   });
 
-  it("enforces one type (class, interface, or enum) per file across all modules (Java style)", () => {
-    for (const mod of [...ALL_DOMAIN_MODULES, "shared"]) {
-      for (const file of walkTs(resolve(ROOT, "server/src/modules", mod))) {
-        if (file.endsWith("index.ts") || file.endsWith("types.ts")) continue;
-        const src = readFileSync(file, "utf8");
-        const types = src.match(/^\s*(?:export\s+)?(?:abstract\s+)?(?:class|interface|enum)\s+\w+/gm) ?? [];
-        expect(types.length, `${toPosix(relative(ROOT, file))} must declare at most one class/interface/enum`).toBeLessThanOrEqual(1);
-      }
+  it("enforces one type (class, interface, or enum) per file across all of server/src/", () => {
+    for (const file of walkTs(resolve(ROOT, "server/src"))) {
+      if (file.endsWith("index.ts") || file.endsWith("types.ts")) continue;
+      const src = readFileSync(file, "utf8");
+      const types = src.match(/^\s*(?:export\s+)?(?:abstract\s+)?(?:class|interface|enum)\s+\w+/gm) ?? [];
+      expect(types.length, `${toPosix(relative(ROOT, file))} must declare at most one class/interface/enum`).toBeLessThanOrEqual(1);
     }
   });
 

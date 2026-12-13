@@ -1,5 +1,5 @@
 import { ResultStatus } from "@/shared/lib/result-status";
-import { type CandidateView } from "@/shared/api/api";
+import type { CandidateView } from "./api";
 import { IgImage } from "@/shared/components/components";
 import { Stage } from "@/features/studio/stage";
 import { NEXT_ACTION } from "./Steps";

@@ -1,6 +1,7 @@
 import { ResultStatus } from "@/shared/lib/result-status";
 import { useEffect, useRef, useState } from "react";
-import { typing, type CandidateView, type FlowResult } from "@/shared/api/api";
+import { typing } from "@/shared/api/api";
+import type { CandidateView, FlowResult } from "./api";
 import { IgImage, Modal, ResultMedia } from "@/shared/components/components";
 
 /** Instagram accepts shapes from 4:5 (tall) to 1.91:1 (wide). */

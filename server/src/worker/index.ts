@@ -2,25 +2,17 @@ import { makeApp } from "../app/app";
 import { buildContainer, type Container } from "../app/build";
 import { configFrom } from "../modules/shared/infra/config/config";
 import type { LogData } from "../modules/shared/domain/valueobject/log-level";
-import type { D1Database } from "../modules/shared/infra/persistence/model/d1-database";
 import { AppLogger } from "../modules/shared/infra/logging/app-logger";
 import { ConsoleSink } from "../modules/shared/infra/logging/console-sink";
-import { cloudflareMedia, cloudflareRuntime, type MediaBindings } from "./runtime";
+import type { Ctx } from "./ctx";
+import type { Env } from "./env";
+import type { QueueJob } from "./queue-job";
+import { cloudflareMedia, cloudflareRuntime } from "./runtime";
 import { servePublicMedia } from "./public-media";
 
 // Cloudflare Worker: same API and web client as the Mac; only the runtime (worker/runtime.ts) differs.
 // Cron "0 * * * *": one queue message per due source, insights, housekeeping. Cron "* * * * *": publish scheduled posts.
 // Free plan: 10 ms CPU per call, 50 outside requests per call. Each source is its own queue message, so a fetch never adds up.
-
-interface Env extends MediaBindings {
-  DB: D1Database;
-  FETCH_QUEUE: { sendBatch(messages: { body: QueueJob }[]): Promise<void> };
-  ASSETS: { fetch(req: Request): Promise<Response> };
-  [key: string]: string | D1Database | { sendBatch(messages: { body: QueueJob }[]): Promise<void> } | { fetch(req: Request): Promise<Response> } | MediaBindings[keyof MediaBindings];
-}
-interface Ctx {
-  waitUntil(p: Promise<void>): void;
-}
 
 let ready: Promise<Container> | null = null;
 function container(env: Env, origin?: string): Promise<Container> {
@@ -40,11 +32,6 @@ function container(env: Env, origin?: string): Promise<Container> {
   });
   return ready;
 }
-
-type QueueJob =
-  | { sourceId: string }
-  | { insightPubId: string }
-  | { publishId: string };
 
 async function enqueueJobs(env: Env, jobs: QueueJob[]) {
   for (let i = 0; i < jobs.length; i += 100) {

@@ -14,7 +14,7 @@ import type { FetchSummary } from "../valueobject/fetch-summary";
 import { DEFAULT_TREND_OPTIONS, type TrendOptions } from "../valueobject/trend-options";
 
 /** The Refresh button skips sources read less than this long ago. */
-export const REFRESH_GAP = 15 * 60_000;
+const REFRESH_GAP = 15 * 60_000;
 const FETCH_PARALLEL = 4;
 
 /** Reads posts from Meta: which sources are due, paging, saving posts and their counts over time. */
