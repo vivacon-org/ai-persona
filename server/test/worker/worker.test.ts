@@ -2,22 +2,22 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Miniflare } from "miniflare";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { D1Sql } from "../src/modules/shared/infra/persistence/d1-sql";
-import type { D1Database } from "../src/modules/shared/infra/persistence/model/d1-database";
-import { loadMigrations } from "../src/modules/shared/infra/persistence/node-db";
-import { PASSWORD_ROUNDS } from "../src/modules/shared/infra/config/secrets";
-import { SqliteCandidateRepo } from "../src/modules/studio";
-import { SqlitePublicationRepo } from "../src/modules/publishing";
-import { SqliteSettings } from "../src/modules/settings";
-import { PublicationStatus, type Publication } from "../src/modules/publishing";
-import type { Candidate } from "../src/modules/studio";
-import { Auth } from "../src/modules/settings";
+import { D1Sql } from "../../src/modules/shared/infra/persistence/d1-sql";
+import type { D1Database } from "../../src/modules/shared/infra/persistence/model/d1-database";
+import { loadMigrations } from "../../src/modules/shared/infra/persistence/node-db";
+import { PASSWORD_ROUNDS } from "../../src/modules/shared/infra/config/secrets";
+import { SqliteCandidateRepo } from "../../src/modules/studio";
+import { SqlitePublicationRepo } from "../../src/modules/publishing";
+import { SqliteSettings } from "../../src/modules/settings";
+import { PublicationStatus, type Publication } from "../../src/modules/publishing";
+import type { Candidate } from "../../src/modules/studio";
+import { Auth } from "../../src/modules/settings";
 
 // The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, KV and a queue.
 // This checks what the Node tests cannot: D1's SQL, KV, the cron and queue handlers, and the migration files on D1.
 // Nothing leaves this machine: every outside request (Meta, Gemini) is recorded and answered with 599.
 
-const WEB = join(import.meta.dirname, "../..");
+const WEB = join(import.meta.dirname, "../../..");
 const SECRET = "worker-test-secret";
 const outbound: string[] = [];
 /** The Worker's console lines (Workers Logs in production), parsed when they are JSON. */
