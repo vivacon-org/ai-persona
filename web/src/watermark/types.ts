@@ -1,5 +1,31 @@
+import type { CustomWatermarkScript } from "./custom-scripts";
+
 export type WatermarkMediaKind = "video" | "image";
 export type WatermarkMode = "general" | "custom";
+export type WatermarkScriptDecision = "use-script" | "continue-ai";
+
+export interface WatermarkScriptMatch {
+  scriptId: string;
+  scriptName: string;
+  scriptFile: string;
+  message: string;
+}
+
+export interface WatermarkExportedScriptInfo {
+  id: string;
+  name: string;
+  scriptFile: string;
+}
+
+export interface WatermarkOverrideScriptInfo {
+  scriptId: string;
+  scriptName: string;
+  scriptFile: string;
+  ready: boolean;
+  overridden: boolean;
+  version?: number;
+  reason?: string;
+}
 
 export type WatermarkRunOptions =
   | { model: string; effort?: string | null; minutes: number | null }
@@ -91,6 +117,9 @@ export interface WatermarkItemView {
   error: string | null;
   logCount: number;
   result: WatermarkJobResult | null;
+  pendingScriptMatch?: WatermarkScriptMatch | null;
+  exportedScript?: WatermarkExportedScriptInfo | null;
+  overrideScript?: WatermarkOverrideScriptInfo | null;
 }
 
 export interface WatermarkStatusView {
@@ -101,6 +130,7 @@ export interface WatermarkStatusView {
   uploading: boolean;
   fetchingUrl: boolean;
   items: WatermarkItemView[];
+  scripts?: CustomWatermarkScript[];
   logsItemId: string | null;
   logs: string[];
   logOffset: number;
@@ -130,6 +160,10 @@ export interface WatermarkRunner {
   reorderItems(ids: string[]): Promise<WatermarkItemView[]>;
   start(opts: WatermarkRunOptions, itemId?: string): Promise<{ started: true; count: number }>;
   stop(itemId?: string): Promise<{ stopping: boolean }>;
+  listScripts?(): Promise<CustomWatermarkScript[]>;
+  renameScript?(scriptId: string, name: string): Promise<CustomWatermarkScript>;
+  resolveScriptDecision?(itemId: string, decision: WatermarkScriptDecision): Promise<WatermarkItemView>;
+  overrideWatermarkScript?(itemId: string): Promise<WatermarkItemView>;
   readThumb(itemId: string): Promise<{ bytes: Uint8Array; mime: string } | null>;
   readMedia(itemId: string, which: "before" | "after", rangeHeader?: string | null): Promise<WatermarkMediaSlice | null>;
 }

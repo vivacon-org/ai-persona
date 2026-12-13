@@ -757,11 +757,40 @@ export interface RunAntigravityRemovalOpts {
   validateOutput: (candidatePath: string) => boolean;
 }
 
+export interface AntigravityRemovalResult {
+  agentSummary?: string;
+  repairScript?: string;
+  sourceExt?: string;
+  candidateName?: string;
+}
+
+function normalizeCapturedRepairScript(raw: string, stagingDir: string, localSourcePath: string, sourceFileName: string): string {
+  let out = raw;
+  const replacements: Array<[string, string]> = [
+    [localSourcePath, sourceFileName],
+    [localSourcePath.replace(/\\/g, "/"), sourceFileName],
+    [localSourcePath.replace(/\\/g, "\\\\"), sourceFileName],
+    [stagingDir + "\\", ""],
+    [stagingDir + "/", ""],
+    [stagingDir.replace(/\\/g, "/") + "/", ""],
+    [stagingDir.replace(/\\/g, "\\\\") + "\\\\", ""],
+    [stagingDir, "."],
+    [stagingDir.replace(/\\/g, "/"), "."],
+    [stagingDir.replace(/\\/g, "\\\\"), "."],
+  ];
+  for (const [needle, repl] of replacements) {
+    if (needle && out.includes(needle)) {
+      out = out.split(needle).join(repl);
+    }
+  }
+  return out;
+}
+
 /**
  * Runs a single Antigravity ACP edit session in its native sandbox scratch directory.
  * Mirrors local-watermark-removal/antigravity_video.py for both videos and images, with no separate review step.
  */
-export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Promise<void> {
+export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Promise<AntigravityRemovalResult | void> {
   const pythonExe = findPythonExecutable();
   if (!pythonExe) throw new Error("Python was not found on PATH.");
 
@@ -992,6 +1021,22 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
     copyFileSync(candidate, opts.outputPath);
     outcome = "output-saved";
     opts.onOutputReady?.();
+    let repairScript: string | undefined;
+    try {
+      const repairFile = regularJobFile(staging, "repair.py");
+      if (repairFile) {
+        const rawRepair = readFileSync(repairFile, "utf8");
+        if (rawRepair.trim()) {
+          repairScript = normalizeCapturedRepairScript(rawRepair, staging, localSource, "source" + ext);
+        }
+      }
+    } catch {}
+    return {
+      agentSummary: agentText.join("").replace(/\s+/g, " ").trim().slice(0, 1200),
+      ...(repairScript ? { repairScript } : {}),
+      sourceExt: ext,
+      candidateName,
+    };
   } finally {
     handle?.setPermission(null);
     if (handle) await handle.close(outcome);

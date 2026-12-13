@@ -2,13 +2,14 @@ import { canStartWatermarkItem } from "../types";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api } from "../../client/api";
 import type { TabProps } from "../../client/App";
-import type { WatermarkItemView, WatermarkMode, WatermarkStatusView } from "../types";
+import type { WatermarkItemView, WatermarkMode, WatermarkScriptDecision, WatermarkStatusView } from "../types";
 import { CUSTOM_WATERMARK_SCRIPTS, findCustomWatermarkScript } from "../custom-scripts";
 import { AntigravityBar } from "./AntigravityBar";
 import { AntigravityFields, WatermarkSetup } from "./WatermarkSetup";
 import { MediaQueue } from "./MediaQueue";
 import { ActivityPanel } from "./ActivityPanel";
 import { PreviewModal } from "./PreviewModal";
+import { ManageScriptsModal } from "./ManageScriptsModal";
 import { useAntigravity } from "./useAntigravity";
 
 function uploadOneFile(endpoint: string, file: File, onPct: (pct: number) => void): Promise<WatermarkItemView> {
@@ -46,6 +47,9 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
   const [fetchingUrl, setFetchingUrl] = useState(false);
   const [starting, setStarting] = useState(false);
   const [previewItem, setPreviewItem] = useState<WatermarkItemView | null>(null);
+  const [showManageScripts, setShowManageScripts] = useState(false);
+  const [decidingItemId, setDecidingItemId] = useState<string | null>(null);
+  const [overridingItemId, setOverridingItemId] = useState<string | null>(null);
 
   const selectedRef = useRef<string | null>(null);
   const logCursor = useRef({ itemId: "", offset: 0 });
@@ -124,8 +128,16 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
   };
 
   const items = status?.items ?? [];
+  const scripts = status?.scripts?.length ? status.scripts : CUSTOM_WATERMARK_SCRIPTS;
   const activeItem = items.find((x) => x.id === selectedTabId) ?? items[0] ?? null;
-  const activityScript = findCustomWatermarkScript(activeItem?.scriptId ?? scriptId);
+  const pausedOtherItem = !isCustom
+    ? items.find((x) => x.id !== activeItem?.id && Boolean(x.pendingScriptMatch)) ?? null
+    : null;
+  const activityScript = isCustom
+    ? findCustomWatermarkScript(activeItem?.scriptId ?? scriptId, scripts)
+    : activeItem?.scriptId
+      ? findCustomWatermarkScript(activeItem.scriptId, scripts)
+      : undefined;
   const running = starting || Boolean(status?.running);
   const {
     account, models, modelId, setModelId, effort, setEffort, efforts, authBusy, modeBusy,
@@ -233,11 +245,55 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
     }
   };
 
+  useEffect(() => {
+    if (!isCustom) return;
+    if (!findCustomWatermarkScript(scriptId, scripts) && scripts[0]) {
+      setScriptId(scripts[0].id);
+    }
+  }, [isCustom, scriptId, scripts]);
+
+  const handleScriptDecision = async (itemId: string, decision: WatermarkScriptDecision) => {
+    if (decidingItemId) return;
+    setDecidingItemId(itemId);
+    try {
+      await api(`${endpoint}/items/${encodeURIComponent(itemId)}/script-decision`, {
+        json: { decision },
+      });
+      notify(decision === "use-script" ? "Using static watermark script" : "Continuing with AI session");
+      await loadStatus(itemId);
+    } catch (e) {
+      notify((e as Error).message, "error");
+    } finally {
+      setDecidingItemId(null);
+    }
+  };
+
+  const handleOverrideScript = async (itemId: string) => {
+    if (overridingItemId) return;
+    setOverridingItemId(itemId);
+    try {
+      const updated = await api<WatermarkItemView>(`${endpoint}/items/${encodeURIComponent(itemId)}/override-script`, {
+        method: "POST",
+      });
+      const ov = updated.overrideScript;
+      notify(
+        ov
+          ? `Updated static script ${ov.scriptName}${ov.version ? ` (v${ov.version})` : ""}`
+          : "Static watermark script updated",
+      );
+      await loadStatus(itemId);
+    } catch (e) {
+      notify((e as Error).message, "error");
+    } finally {
+      setOverridingItemId(null);
+    }
+  };
+
   const canRetry = Boolean(
     status?.supported &&
     !starting &&
     !busyAdd &&
-    (isCustom ? findCustomWatermarkScript(scriptId) : account?.available && modelId && !authBusy && !modeBusy && !account.authPending),
+    (isCustom ? findCustomWatermarkScript(scriptId, scripts) : account?.available && modelId && !authBusy && !modeBusy && !account.authPending),
   );
   const canStart = canRetry && pendingCount > 0 && !running;
 
@@ -264,6 +320,34 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
           notify={notify}
         />
       )}
+      {pausedOtherItem?.pendingScriptMatch && (
+        <div className="wm-script-prompt" role="status" aria-live="polite" style={{ marginBottom: 14 }}>
+          <div className="row" style={{ gap: 8 }}>
+            <b className="ok-text">
+              Static script available ({pausedOtherItem.pendingScriptMatch.scriptName}) for {pausedOtherItem.media.name}
+            </b>
+            <span className="grow" />
+            <button type="button" onClick={() => handleSelectItem(pausedOtherItem.id)}>
+              View item
+            </button>
+            <button
+              type="button"
+              className="wm-btn-ok"
+              disabled={decidingItemId === pausedOtherItem.id}
+              onClick={() => void handleScriptDecision(pausedOtherItem.id, "use-script")}
+            >
+              Yes, use static script
+            </button>
+            <button
+              type="button"
+              disabled={decidingItemId === pausedOtherItem.id}
+              onClick={() => void handleScriptDecision(pausedOtherItem.id, "continue-ai")}
+            >
+              No, continue AI
+            </button>
+          </div>
+        </div>
+      )}
       <div className="wm-workspace">
         <div className="wm-left-col">
           <WatermarkSetup
@@ -278,9 +362,12 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
             processorFields={isCustom ? (
               <div>
                 <label htmlFor={scriptField}>Watermark type</label>
-                <select id={scriptField} value={scriptId} disabled={running} onChange={(e) => setScriptId(e.target.value)}>
-                  {CUSTOM_WATERMARK_SCRIPTS.map((script) => <option key={script.id} value={script.id}>{script.name}</option>)}
-                </select>
+                <div className="wm-script-row">
+                  <select id={scriptField} value={scriptId} disabled={running} onChange={(e) => setScriptId(e.target.value)}>
+                    {scripts.map((script) => <option key={script.id} value={script.id}>{script.name}</option>)}
+                  </select>
+                  <button type="button" onClick={() => setShowManageScripts(true)}>Manage</button>
+                </div>
               </div>
             ) : (
               <AntigravityFields
@@ -312,18 +399,35 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
 
         <ActivityPanel
           endpoint={endpoint}
-          customScript={isCustom ? activityScript : undefined}
+          customScript={activityScript}
           items={items}
           activeItem={activeItem}
           allLogs={allLogs}
           onSelectItem={handleSelectItem}
           onPreview={(item) => setPreviewItem(item)}
+          onScriptDecision={!isCustom ? handleScriptDecision : undefined}
+          decidingItemId={decidingItemId}
+          onOverrideScript={!isCustom ? handleOverrideScript : undefined}
+          overridingItemId={overridingItemId}
           notify={notify}
         />
       </div>
 
       {active && previewItem?.result && (
         <PreviewModal endpoint={endpoint} item={previewItem} onClose={() => setPreviewItem(null)} />
+      )}
+
+      {active && isCustom && showManageScripts && (
+        <ManageScriptsModal
+          endpoint={endpoint}
+          initialScripts={scripts}
+          onScriptsUpdated={(nextScripts, renamedName) => {
+            setStatus((prev) => (prev ? { ...prev, scripts: nextScripts } : prev));
+            if (renamedName) notify(`Renamed watermark type to ${renamedName}`);
+            void loadStatus();
+          }}
+          onClose={() => setShowManageScripts(false)}
+        />
       )}
     </div>
   );

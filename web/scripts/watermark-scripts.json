@@ -1,0 +1,64 @@
+[
+  {
+    "id": "01",
+    "name": "Gemini",
+    "scriptFile": "web/scripts/remove-google-flow-watermark.mjs",
+    "source": "builtin",
+    "description": "Google Flow / Gemini translucent sparkle watermark in the bottom-right corner (video & image up to 4K).",
+    "createdAt": null,
+    "logCollapses": [
+      {
+        "id": "inspect",
+        "title": "Inspect media"
+      },
+      {
+        "id": "detect",
+        "title": "Detect Gemini watermark"
+      },
+      {
+        "id": "render",
+        "title": "Remove watermark"
+      },
+      {
+        "id": "verify",
+        "title": "Verify clean output"
+      },
+      {
+        "id": "publish",
+        "title": "Save output"
+      }
+    ]
+  },
+  {
+    "id": "02",
+    "name": "Veo",
+    "scriptFile": "web/scripts/remove-watermark-02-veo.mjs",
+    "source": "exported",
+    "version": 4,
+    "description": "Static delogo script v4 (1920x1080, bottom-right).",
+    "createdAt": "2026-12-13T08:18:09.661Z",
+    "updatedAt": "2026-12-13T09:41:12.290Z",
+    "logCollapses": [
+      {
+        "id": "inspect",
+        "title": "Inspect media"
+      },
+      {
+        "id": "detect",
+        "title": "Detect Veo watermark"
+      },
+      {
+        "id": "render",
+        "title": "Remove watermark"
+      },
+      {
+        "id": "verify",
+        "title": "Verify clean output"
+      },
+      {
+        "id": "publish",
+        "title": "Save output"
+      }
+    ]
+  }
+]

@@ -1,6 +1,6 @@
 import { WatermarkItemStatus } from "../types";
 import { useEffect, useId, useMemo, useState } from "react";
-import type { WatermarkItemView } from "../types";
+import type { WatermarkItemView, WatermarkScriptDecision } from "../types";
 import { parseCustomWatermarkStep, type CustomWatermarkScript } from "../custom-scripts";
 
 enum StepState {
@@ -19,7 +19,7 @@ interface StepDef {
 }
 
 const STEPS: StepDef[] = [
-  { id: "prepare", title: "Prepare media" },
+  { id: "prepare", title: "Prepare & classify media" },
   { id: "connect", title: "Connect Antigravity & model" },
   { id: "probe", title: "Verify sandbox workspace" },
   { id: "analyze", title: "Analyze watermark & write script" },
@@ -104,10 +104,11 @@ function classifyStep(
   if (/^(?:ERROR:|STOP REQUESTED:|Job stopped by user\.)/i.test(raw)) {
     return { idx: activeIdx, probeNowPassed: probePassed };
   }
-  if (/^Remove watermark successfully|^PHASE\s+Finalizing output/i.test(raw)) {
+  if (/^Remove watermark successfully|^PHASE\s+(?:Finalizing output|Exporting new static|Preparing updated)/i.test(raw)
+    || /^(?:Auto-exported static script|Calibrating new watermark profile|Calibrated watermark profile|New static script ready to override|Overridden static script)/i.test(raw)) {
     return { idx: 5, probeNowPassed: true };
   }
-  if (/^Starting watermark removal|^PHASE\s+(?:Extracting video|Preparing image)/i.test(raw)) {
+  if (/^Starting watermark removal|^PHASE\s+(?:Reading media|Static script|User (?:accepted|declined)|No existing static|Extracting video|Preparing image)|^(?:Checking static|Matched static|No match for)/i.test(raw)) {
     return { idx: Math.max(activeIdx, 0), probeNowPassed: probePassed };
   }
   if (/^PHASE\s+(?:Staging the render|Antigravity is editing)/i.test(raw)
@@ -246,14 +247,22 @@ interface Props {
   allLogs: string[];
   onSelectItem: (id: string) => void;
   onPreview: (item: WatermarkItemView) => void;
+  onScriptDecision?: (itemId: string, decision: WatermarkScriptDecision) => Promise<void>;
+  decidingItemId?: string | null;
+  onOverrideScript?: (itemId: string) => Promise<void>;
+  overridingItemId?: string | null;
   notify: (msg: string, kind?: "ok" | "error") => void;
 }
 
 /** Right column: per-item tabs, step-by-step collapsible Live activity log, and Clean output card for the selected item. */
-export function ActivityPanel({ endpoint, customScript, items, activeItem, allLogs, onSelectItem, onPreview, notify }: Props) {
+export function ActivityPanel({
+  endpoint, customScript, items, activeItem, allLogs, onSelectItem, onPreview,
+  onScriptDecision, decidingItemId, onOverrideScript, overridingItemId, notify,
+}: Props) {
   const titleId = useId();
   const [now, setNow] = useState(Date.now());
   const isRunning = activeItem?.status === WatermarkItemStatus.RUNNING;
+  const isPausedForScript = Boolean(isRunning && activeItem?.pendingScriptMatch);
 
   useEffect(() => {
     if (!isRunning) return;
@@ -264,7 +273,11 @@ export function ActivityPanel({ endpoint, customScript, items, activeItem, allLo
   const steps = useMemo(() => buildSteps(activeItem, allLogs, customScript), [activeItem, allLogs, customScript]);
   const doneCount = steps.filter((s) => s.state === StepState.DONE).length;
   const skippedCount = steps.filter((s) => s.state === StepState.SKIPPED).length;
-  const badge = activeItem ? (ITEM_STATUS_BADGE[activeItem.status] ?? { label: activeItem.status, cls: "draft" }) : { label: "Ready", cls: "draft" };
+  const badge = isPausedForScript
+    ? { label: "Paused", cls: "published" }
+    : activeItem
+      ? (ITEM_STATUS_BADGE[activeItem.status] ?? { label: activeItem.status, cls: "draft" })
+      : { label: "Ready", cls: "draft" };
   const elapsedSec = activeItem?.started ? Math.max(0, Math.floor(((activeItem.finished ?? now) - activeItem.started) / 1000)) : 0;
   const elapsedStr = `${String(Math.floor(elapsedSec / 60)).padStart(2, "0")}:${String(elapsedSec % 60).padStart(2, "0")}`;
 
@@ -327,6 +340,41 @@ export function ActivityPanel({ endpoint, customScript, items, activeItem, allLo
           <span className="grow" />
           <button type="button" onClick={copyLogs} disabled={!allLogs.length}>Copy log</button>
         </div>
+
+        {activeItem?.pendingScriptMatch && onScriptDecision && (
+          <div className="wm-script-prompt" role="status" aria-live="polite">
+            <div className="row" style={{ gap: 8 }}>
+              <b className="ok-text">Static script available: {activeItem.pendingScriptMatch.scriptName}</b>
+              <span className="badge published status-label">Paused</span>
+            </div>
+            <p className="small" style={{ margin: "6px 0 8px" }}>
+              We already have the <b>{activeItem.pendingScriptMatch.scriptName}</b> watermark type in our static scripts
+              {" "}(<code>{activeItem.pendingScriptMatch.scriptFile}</code>). Do you accept to remove this watermark using the static script instead of starting a new AI session?
+            </p>
+            {activeItem.pendingScriptMatch.message && (
+              <p className="small muted" style={{ margin: "0 0 10px" }}>
+                {activeItem.pendingScriptMatch.message}
+              </p>
+            )}
+            <div className="row" style={{ gap: 8 }}>
+              <button
+                type="button"
+                className="wm-btn-ok"
+                disabled={decidingItemId === activeItem.id}
+                onClick={() => void onScriptDecision(activeItem.id, "use-script")}
+              >
+                {decidingItemId === activeItem.id ? "Applying…" : `Yes, use ${activeItem.pendingScriptMatch.scriptName} script`}
+              </button>
+              <button
+                type="button"
+                disabled={decidingItemId === activeItem.id}
+                onClick={() => void onScriptDecision(activeItem.id, "continue-ai")}
+              >
+                No, continue AI session
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="wm-steps" aria-label="Watermark removal steps">
           {steps.map((step) => {
@@ -406,10 +454,41 @@ export function ActivityPanel({ endpoint, customScript, items, activeItem, allLo
                 <span className="badge published status-label">Done</span>
               </div>
               <span className="small muted" style={{ wordBreak: "break-all" }}>
-                {activeItem.result.name}{activeItem.model ? ` · Model: ${activeItem.model}` : ""}
+                {activeItem.result.name}
+                {customScript ? ` · Script: ${customScript.name}` : activeItem.model ? ` · Model: ${activeItem.model}` : ""}
               </span>
+              {activeItem.exportedScript && (
+                <div className="wm-exported-note small">
+                  Auto-exported new static script: <b>{activeItem.exportedScript.name}</b> (<code>{activeItem.exportedScript.scriptFile}</code>)
+                </div>
+              )}
+              {activeItem.overrideScript?.overridden && (
+                <div className="wm-exported-note small">
+                  Updated static script: <b>{activeItem.overrideScript.scriptName}</b>
+                  {activeItem.overrideScript.version ? ` (v${activeItem.overrideScript.version})` : ""}
+                  {" "}(<code>{activeItem.overrideScript.scriptFile}</code>)
+                </div>
+              )}
+              {activeItem.overrideScript && !activeItem.overrideScript.ready && !activeItem.overrideScript.overridden && (
+                <span className="small muted">
+                  Override {activeItem.overrideScript.scriptName} script unavailable{activeItem.overrideScript.reason ? `: ${activeItem.overrideScript.reason}` : "."}
+                </span>
+              )}
             </div>
             <span className="grow" />
+            {activeItem.overrideScript?.ready && !activeItem.overrideScript.overridden && onOverrideScript && (
+              <button
+                type="button"
+                className="wm-btn-ok"
+                disabled={isRunning || overridingItemId === activeItem.id}
+                onClick={() => void onOverrideScript(activeItem.id)}
+                title={`Replace ${activeItem.overrideScript.scriptFile} with the newly calibrated script from this AI run`}
+              >
+                {overridingItemId === activeItem.id
+                  ? "Overriding…"
+                  : `Override ${activeItem.overrideScript.scriptName} script`}
+              </button>
+            )}
             <button type="button" onClick={() => onPreview(activeItem)} disabled={isRunning}>
               Preview before / after
             </button>

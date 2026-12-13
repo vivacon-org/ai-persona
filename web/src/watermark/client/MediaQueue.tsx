@@ -176,9 +176,13 @@ export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, o
                   </div>
                 </div>
 
-                <span className={"badge status-label " + b.cls}>
-                  {isRunning && <span className="spinner" />}
-                  {isRunning && item.cancel ? "Stopping…" : b.label}
+                <span className={"badge status-label " + (isRunning && item.pendingScriptMatch ? "published" : b.cls)}>
+                  {isRunning && !item.pendingScriptMatch && <span className="spinner" />}
+                  {isRunning && item.cancel
+                    ? "Stopping…"
+                    : isRunning && item.pendingScriptMatch
+                      ? "Script match"
+                      : b.label}
                 </span>
 
                 {(isRunning || item.status === WatermarkItemStatus.QUEUED) && (

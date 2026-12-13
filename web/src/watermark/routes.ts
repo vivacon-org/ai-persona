@@ -21,7 +21,24 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
       const b = await body<{ action?: string; code?: string }>(ctx);
       return ctx.json(await watermarkService.changeAuth(String(b.action ?? ""), b.code));
     });
+
+    app.post("/api/watermark/items/:itemId/script-decision", async (ctx) => {
+      const b = await body<{ decision?: string }>(ctx);
+      return ctx.json(await watermarkService.resolveScriptDecision(ctx.req.param("itemId"), String(b.decision ?? "")));
+    });
+
+    app.post("/api/watermark/items/:itemId/override-script", async (ctx) => {
+      return ctx.json(await watermarkService.overrideWatermarkScript(ctx.req.param("itemId")));
+    });
   }
+
+  app.get(`${base}/scripts`, async (ctx) => ctx.json({ scripts: await watermarkService.listScripts() }));
+
+  app.patch(`${base}/scripts/:scriptId`, async (ctx) => {
+    const b = await body<{ name?: string }>(ctx);
+    const script = await watermarkService.renameScript(ctx.req.param("scriptId"), String(b.name ?? ""));
+    return ctx.json({ script, scripts: await watermarkService.listScripts() });
+  });
 
   app.get(`${base}/status`, async (ctx) => {
     const itemId = ctx.req.query("item") || undefined;

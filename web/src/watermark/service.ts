@@ -1,7 +1,8 @@
 import { DomainError } from "../domain/model";
-import { findCustomWatermarkScript } from "./custom-scripts";
+import { CUSTOM_WATERMARK_SCRIPTS, findCustomWatermarkScript, type CustomWatermarkScript } from "./custom-scripts";
 import type {
-  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunner, WatermarkStatusView,
+  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaKind, WatermarkMediaSlice,
+  WatermarkMode, WatermarkRunner, WatermarkScriptDecision, WatermarkStatusView,
 } from "./types";
 
 export const VIDEO_EXTENSIONS = new Set([".mp4", ".mov", ".mkv", ".avi", ".m4v", ".webm"]);
@@ -143,13 +144,52 @@ export class WatermarkService {
     return this.runner.reorderItems(ids);
   }
 
+  async listScripts(): Promise<CustomWatermarkScript[]> {
+    if (this.runner.listScripts) return this.runner.listScripts();
+    return [...CUSTOM_WATERMARK_SCRIPTS];
+  }
+
+  async renameScript(scriptId: string, name: string): Promise<CustomWatermarkScript> {
+    const id = scriptId.trim();
+    if (!id) throw new DomainError("Script id is required.", "invalid");
+    const clean = name.replace(/[\x00-\x1f\x7f]+/g, " ").trim();
+    if (!clean) throw new DomainError("Enter a watermark type name.", "invalid");
+    if (clean.length > 60) throw new DomainError("Watermark type name must be 60 characters or fewer.", "invalid");
+    if (!this.runner.renameScript) {
+      throw new DomainError("Renaming watermark scripts is not supported on this runtime.", "unavailable");
+    }
+    return this.runner.renameScript(id, clean);
+  }
+
+  async resolveScriptDecision(itemId: string, decision: string): Promise<WatermarkItemView> {
+    const id = itemId.trim();
+    if (!id) throw new DomainError("Item id is required.", "invalid");
+    if (decision !== "use-script" && decision !== "continue-ai") {
+      throw new DomainError("Decision must be use-script or continue-ai.", "invalid");
+    }
+    if (!this.runner.resolveScriptDecision) {
+      throw new DomainError("Script decision is not supported on this runtime.", "unavailable");
+    }
+    return this.runner.resolveScriptDecision(id, decision as WatermarkScriptDecision);
+  }
+
+  async overrideWatermarkScript(itemId: string): Promise<WatermarkItemView> {
+    const id = itemId.trim();
+    if (!id) throw new DomainError("Item id is required.", "invalid");
+    if (!this.runner.overrideWatermarkScript) {
+      throw new DomainError("Overriding static scripts is not supported on this runtime.", "unavailable");
+    }
+    return this.runner.overrideWatermarkScript(id);
+  }
+
   async start(opts: StartWatermarkOptions, itemId?: string): Promise<{ started: true; count: number }> {
     const minutes = opts.minutes === undefined ? 15 : opts.minutes;
     if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 60)) {
       throw new DomainError("Time limit must be 1-60 minutes or No limit.", "invalid");
     }
     if (this.mode === "custom") {
-      const script = typeof opts.scriptId === "string" && findCustomWatermarkScript(opts.scriptId);
+      const scripts = await this.listScripts();
+      const script = typeof opts.scriptId === "string" && findCustomWatermarkScript(opts.scriptId, scripts);
       if (!script) throw new DomainError("Select a supported watermark type before starting.", "invalid");
       return this.runner.start({ scriptId: script.id, minutes }, itemId);
     }
