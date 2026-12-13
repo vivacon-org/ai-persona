@@ -1,4 +1,4 @@
-import { DomainError } from "../../shared/domain/errors";
+import { DomainError } from "../../shared/domain/domain-error";
 import { isVideoFile } from "../../shared/domain/media";
 import { PublicationStatus, type PlatformResult, type Publication, type PublishMode } from "./publication";
 import { quietLog, type Log } from "../../shared/domain/logger";

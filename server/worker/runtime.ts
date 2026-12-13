@@ -1,9 +1,9 @@
 import type { MediaStore } from "../../modules/shared/domain/media";
 import type { Config } from "../../modules/shared/infra/config";
-import {
-  D1Sql, KV_MAX_AGE_DAYS, KvMediaStore, R2MediaStore, type D1Database, type KVNamespace, type R2Bucket,
-} from "../../modules/shared/infra/cloudflare";
-import { ConsoleSink } from "../../modules/shared/infra/log";
+import { D1Sql, type D1Database } from "../../modules/shared/infra/d1-sql";
+import { KV_MAX_AGE_DAYS, KvMediaStore, type KVNamespace } from "../../modules/shared/infra/kv-media-store";
+import { R2MediaStore, type R2Bucket } from "../../modules/shared/infra/r2-media-store";
+import { ConsoleSink } from "../../modules/shared/infra/console-sink";
 import { PASSWORD_ROUNDS } from "../../modules/shared/infra/secrets";
 import type { Runtime } from "../runtime";
 

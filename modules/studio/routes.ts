@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import type { Container } from "../../server/build";
-import { DomainError } from "../shared/domain/errors";
+import { DomainError } from "../shared/domain/domain-error";
 import { MAX_UPLOAD_BYTES, UPLOAD_TYPES, contentTypeOf } from "../shared/domain/media";
 import { ResultStatus } from "./domain/flow-result";
 import { body } from "../shared/infra/http";
@@ -61,7 +61,7 @@ export function studioRoutes(app: Hono, c: Container) {
       durationSec: b.durationSec,
     }));
   });
-  app.patch("/api/candidates/:id", async (ctx) => ctx.json(await c.candidatesService.update(ctx.req.param("id"), await body(ctx))));
+  app.patch("/api/candidates/:id", async (ctx) => ctx.json(await c.candidatesService.update(ctx.req.param("id"), await body<{ mediaIndex?: number; prompt?: string }>(ctx))));
   app.post("/api/candidates/:id/discard", async (ctx) => {
     await c.candidatesService.discard(ctx.req.param("id"));
     return ctx.json({ ok: true });
@@ -111,7 +111,7 @@ export function studioRoutes(app: Hono, c: Container) {
     const key = decodeURIComponent(ctx.req.path.slice("/media/".length));
     try {
       const bytes = await c.files.read(key);
-      return new Response(bytes as unknown as BodyInit, { headers: { "Content-Type": contentTypeOf(key), "Cache-Control": "private, max-age=31536000, immutable" } });
+      return new Response(new Uint8Array(bytes), { headers: { "Content-Type": contentTypeOf(key), "Cache-Control": "private, max-age=31536000, immutable" } });
     } catch {
       return ctx.notFound();
     }

@@ -1,7 +1,9 @@
 import { Hono } from "hono";
 import { matchedRoutes, routePath } from "hono/route";
-import { DomainError, QuotaExhausted } from "../modules/shared/domain/errors";
-import { MetaError } from "../modules/shared/infra/meta-graph";
+import { DomainError } from "../modules/shared/domain/domain-error";
+import { QuotaExhausted } from "../modules/shared/domain/quota-exhausted";
+import { MetaError } from "../modules/shared/infra/meta-error";
+import type { FetchProgress, FetchSummary } from "../modules/trends";
 import type { Container } from "./build";
 import { AuthError } from "../modules/settings/domain/auth";
 import { authRoutes } from "../modules/settings/auth-routes";
@@ -13,8 +15,8 @@ import { trendRoutes } from "../modules/trends/routes";
 
 export interface AppOptions {
   /** Starts a trend fetch in the background (Node: in process; Cloudflare: a queue). */
-  onFetch?: (ids: string[]) => Promise<unknown>;
-  fetchProgress?: () => unknown;
+  onFetch?: (ids: string[]) => Promise<FetchSummary | { queued: number } | { started: boolean }>;
+  fetchProgress?: () => FetchProgress | null;
   /** Told the matched route pattern of each request (e.g. /api/candidates/:id/results), for request timing logs. */
   onRoute?: (route: string) => void;
 }

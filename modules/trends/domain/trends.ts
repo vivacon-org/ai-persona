@@ -1,5 +1,5 @@
 import { CandidateStatus, type Candidate } from "../../studio";
-import { DomainError } from "../../shared/domain/errors";
+import { DomainError } from "../../shared/domain/domain-error";
 import { PostStatus, type Post, type RankedPost } from "./post";
 import type { CandidateRepo } from "../../studio";
 import type { Clock } from "../../shared/domain/clock";

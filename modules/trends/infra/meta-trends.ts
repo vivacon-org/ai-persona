@@ -1,6 +1,7 @@
 import type { MediaItem } from "../../shared/domain/media";
 import type { AccountProfile, FeedPage, FetchedPost, TrendFeed } from "../domain/trend-feed";
-import { MetaError, type MetaGraph } from "../../shared/infra/meta-graph";
+import { MetaError } from "../../shared/infra/meta-error";
+import type { MetaGraph } from "../../shared/infra/meta-graph";
 import type { SqliteHashtagCache } from "./sqlite-hashtag-cache";
 
 const WEEK = 7 * 86_400_000;

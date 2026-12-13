@@ -1,5 +1,5 @@
 import type { MediaItem, MediaType } from "../../shared/domain/media";
-import { placeholders, type Sql, type SqlRow } from "../../shared/infra/sqlite";
+import { placeholders, type Sql, type SqlRow, type SqlValue } from "../../shared/infra/sqlite";
 import type { Post, PostRepo, PostStatus, Snapshot } from "../domain/post";
 import { RATE_GAP_MS } from "../domain/scoring";
 
@@ -23,7 +23,7 @@ const TRIM_FETCHED_SNAPSHOTS = `DELETE FROM snapshots WHERE post_id IN (SELECT v
   AND at < (SELECT MAX(older.at) FROM snapshots older WHERE older.post_id = snapshots.post_id
     AND older.at <= (SELECT MAX(newest.at) FROM snapshots newest WHERE newest.post_id = snapshots.post_id) - ?)`;
 
-function postParams(post: Post): unknown[] {
+function postParams(post: Post): SqlValue[] {
   return [post.id, post.sourceId, post.username, post.permalink, post.mediaType, post.productType, post.caption, post.postedAt,
     JSON.stringify(post.media), post.likes, post.comments, post.firstSeenAt, post.lastSeenAt, post.status];
 }
@@ -47,7 +47,7 @@ export class SqlitePostRepo implements PostRepo {
   async listSince(since: number): Promise<Post[]> {
     return (await this.db.all("SELECT * FROM posts WHERE first_seen_at >= ? ORDER BY id", since)).map(toPost);
   }
-  private saveStmt(p: Post): { sql: string; params: unknown[] } {
+  private saveStmt(p: Post): { sql: string; params: SqlValue[] } {
     return { sql: `INSERT INTO posts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ${UPDATE_POST_FIELDS} media=excluded.media, status=excluded.status`,
       params: postParams(p) };
   }
@@ -71,7 +71,7 @@ export class SqlitePostRepo implements PostRepo {
     ]);
     return ids.length - Number(existing?.count ?? 0);
   }
-  private snapshotStmts(s: Snapshot): { sql: string; params: unknown[] }[] {
+  private snapshotStmts(s: Snapshot): { sql: string; params: SqlValue[] }[] {
     return [
       { sql: INSERT_SNAPSHOT, params: [s.postId, s.at, s.likes, s.comments] },
       { sql: TRIM_SNAPSHOTS, params: [s.postId, s.postId, s.postId, RATE_GAP_MS] },

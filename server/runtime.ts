@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import type { MediaStore } from "../modules/shared/domain/media";
-import type { LogSink } from "../modules/shared/infra/log";
+import type { LogSink } from "../modules/shared/infra/app-logger";
 import type { Sql } from "../modules/shared/infra/sqlite";
 
 /** Watermark routes provided by the current runtime. */

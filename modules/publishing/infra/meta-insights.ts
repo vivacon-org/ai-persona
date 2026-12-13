@@ -25,7 +25,8 @@ export class MetaInsights implements InsightsFeed {
         const r = await this.meta.get<InsightsApiResponse>(`${mediaId}/insights`, { metric });
         for (const d of r.data ?? []) {
           const v = d.values?.[0]?.value ?? d.total_value?.value;
-          if (typeof v === "number" && d.name in out) (out as unknown as Record<string, number>)[d.name] = v;
+          const key = d.name as keyof MediaMetrics;
+          if (typeof v === "number" && key in out) out[key] = v;
         }
         break;
       } catch {

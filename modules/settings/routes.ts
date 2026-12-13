@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import type { Container } from "../../server/build";
-import { pacificDayStart } from "../shared/infra/gemini-client";
+import { pacificDayStart } from "../shared/infra/rate-limiter";
 import { keyList, PERSONA_MAX, testKeys } from "./domain/keys";
 import { body } from "../shared/infra/http";
 import { computeCounts } from "../studio";

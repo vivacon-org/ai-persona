@@ -3,11 +3,13 @@ import { useEffect, useState } from "react";
 import { api } from "../../../client/api";
 import type { TabProps } from "../../../client/App";
 
+import type { LogData } from "../../shared/domain/logger";
+
 interface LogRow {
   at: number;
   level: "info" | "warn" | "error";
   msg: string;
-  data: Record<string, unknown> | null;
+  data: LogData | null;
 }
 const BADGE = { error: "failed", warn: "fire", info: "light" } as const;
 

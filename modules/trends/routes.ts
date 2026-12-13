@@ -1,11 +1,17 @@
 import type { Hono } from "hono";
 import type { Container } from "../../server/build";
-import { DomainError } from "../shared/domain/errors";
+import { DomainError } from "../shared/domain/domain-error";
 import { PostStatus } from "./domain/post";
 import { body } from "../shared/infra/http";
 
 /** Watched sources and the Trends list (fetch, load more, pick, skip). */
-export function trendRoutes(app: Hono, c: Container, opts: { onFetch?: (ids: string[]) => Promise<unknown>; fetchProgress?: () => unknown }) {
+import type { FetchProgress, FetchSummary } from "./domain/trend-fetcher";
+
+export function trendRoutes(
+  app: Hono,
+  c: Container,
+  opts: { onFetch?: (ids: string[]) => Promise<FetchSummary | { queued: number } | { started: boolean }>; fetchProgress?: () => FetchProgress | null },
+) {
   // Sources
   app.get("/api/sources", async (ctx) => ctx.json(await c.sourcesService.list()));
   app.post("/api/sources", async (ctx) => {

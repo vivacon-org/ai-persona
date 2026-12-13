@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Miniflare } from "miniflare";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { D1Sql, type D1Database } from "../modules/shared/infra/cloudflare";
+import { D1Sql, type D1Database } from "../modules/shared/infra/d1-sql";
 import { loadMigrations } from "../modules/shared/infra/node-db";
 import { PASSWORD_ROUNDS } from "../modules/shared/infra/secrets";
 import { SqliteCandidateRepo } from "../modules/studio";

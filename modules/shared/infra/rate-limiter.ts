@@ -1,0 +1,43 @@
+import { QuotaExhausted } from "../domain/quota-exhausted";
+import type { SqliteCallLog } from "./sqlite-call-log";
+
+const MINUTE = 60_000;
+
+/** Start of the current day in Pacific time, when Google resets daily quotas. */
+export function pacificDayStart(now: number): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    second: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(now));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+  const elapsed = ((get("hour") * 60 + get("minute")) * 60 + get("second")) * 1000 + (now % 1000);
+  return now - elapsed;
+}
+
+/** Per-model limits: waits when the per-minute limit is reached, stops when the daily one is. */
+export class RateLimiter {
+  constructor(
+    private log: SqliteCallLog,
+    private limits: Record<string, { rpm: number; rpd: number }>,
+    private now: () => number = Date.now,
+    private sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+  ) {}
+
+  async acquire(model: string): Promise<void> {
+    const limit = this.limits[model];
+    if (limit) {
+      if ((await this.log.count(model, pacificDayStart(this.now()))) >= limit.rpd) {
+        throw new QuotaExhausted(`${model}: ${limit.rpd} requests used today (resets at midnight Pacific)`);
+      }
+      while ((await this.log.count(model, this.now() - MINUTE)) >= limit.rpm) {
+        const oldest = (await this.log.oldestSince(model, this.now() - MINUTE)) ?? this.now();
+        await this.sleep(Math.max(1000, oldest + MINUTE - this.now() + 250));
+      }
+    }
+    await this.log.add(model, this.now());
+  }
+
+  async usedToday(model: string): Promise<number> {
+    return this.log.count(model, pacificDayStart(this.now()));
+  }
+}

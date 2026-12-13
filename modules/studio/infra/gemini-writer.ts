@@ -1,8 +1,26 @@
 import type { Brief, PromptKind } from "../domain/brief";
 import type { AiWriter } from "../domain/ai-writer";
-import type { GeminiClient } from "../../shared/infra/gemini-client";
+import type { GeminiClient, SchemaNode } from "../../shared/infra/gemini-client";
 
-type SchemaNode = Record<string, unknown>;
+interface DraftJson {
+  caption?: string;
+  hashtags?: string[];
+  alt_text?: string;
+}
+
+interface BriefJson extends DraftJson {
+  shot?: string;
+  moment?: string;
+  pose?: string;
+  outfit?: string;
+  setting?: string;
+  lighting?: string;
+  camera?: string;
+  mood?: string;
+  action?: string;
+  camera_move?: string;
+  sound?: string;
+}
 
 const str: SchemaNode = { type: "STRING" };
 const list: SchemaNode = { type: "ARRAY", items: str };
@@ -12,9 +30,9 @@ const POST_RULES = `- caption: 1-3 short lines, natural and warm, max 300 charac
 - hashtags: 8-15 relevant hashtags without the # sign, mix of popular and niche, no brand or real person names.
 - alt_text: one plain sentence describing the photo for people who cannot see it.`;
 
-const VIDEO_KEYS = ["action", "camera_move", "sound"];
+const VIDEO_KEYS = ["action", "camera_move", "sound"] as const;
 
-const toDraft = (json: Record<string, unknown>) => ({
+const toDraft = (json: DraftJson) => ({
   caption: String(json.caption ?? ""),
   hashtags: (Array.isArray(json.hashtags) ? json.hashtags : []).map((h) => String(h).replace(/^#/, "")),
   altText: String(json.alt_text ?? ""),
@@ -79,12 +97,21 @@ export class GeminiWriter implements AiWriter {
         ? `${images.length} sequential frames from the reference Reel are attached (from start to finish).`
         : "The reference image is attached.";
     const text = `Persona profile:\n${persona || "(not filled in)"}\n\nNotes:\n${note || "(none)"}\n${attachmentNote}`;
-    const keys = ["shot", "moment", "pose", "outfit", "setting", "lighting", "camera", "mood", ...(video ? VIDEO_KEYS : [])];
-    const json = await this.client.json(this.models, system, text, images,
+    const keys = ["shot", "moment", "pose", "outfit", "setting", "lighting", "camera", "mood", ...(video ? VIDEO_KEYS : [])] as const;
+    const json = await this.client.json<BriefJson>(this.models, system, text, images,
       object({ ...Object.fromEntries(keys.map((k) => [k, str])), caption: str, hashtags: list, alt_text: str }), 0.8);
     for (const k of keys) if (typeof json[k] !== "string" || !json[k]) throw new Error(`AI brief misses ${k}`);
-    // camera_move (the AI's name) is cameraMove in the brief
-    const brief = Object.fromEntries(keys.map((k) => [k === "camera_move" ? "cameraMove" : k, json[k]])) as unknown as Brief;
+    const brief: Brief = {
+      pose: String(json.pose ?? ""),
+      outfit: String(json.outfit ?? ""),
+      setting: String(json.setting ?? ""),
+      lighting: String(json.lighting ?? ""),
+      camera: String(json.camera ?? ""),
+      mood: String(json.mood ?? ""),
+      shot: json.shot,
+      moment: json.moment,
+      ...(video ? { action: json.action, cameraMove: json.camera_move, sound: json.sound } : {}),
+    };
     return { brief, draft: toDraft(json) };
   }
 
@@ -92,7 +119,7 @@ export class GeminiWriter implements AiWriter {
     const system = `You write Instagram posts for a fictional, adult, AI-generated influencer (the persona), in her voice.
 ${POST_RULES}`;
     const scene = brief ? Object.entries(brief).map(([k, v]) => `${k}: ${v}`).join("\n") : "(no brief)";
-    const json = await this.client.json(this.models, system,
+    const json = await this.client.json<DraftJson>(this.models, system,
       `Persona profile:\n${persona}\n\nPhoto:\n${scene}\n\nOwner note: ${note || "(none)"}`, [],
       object({ caption: str, hashtags: list, alt_text: str }), 0.9);
     return toDraft(json);

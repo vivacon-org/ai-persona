@@ -1,6 +1,7 @@
 import { PublicationFormat, type PlatformResult } from "../domain/publication";
 import type { PublishRequest, Publisher } from "../domain/publisher";
-import { MetaError, type MetaGraph } from "../../shared/infra/meta-graph";
+import { MetaError } from "../../shared/infra/meta-error";
+import type { MetaGraph } from "../../shared/infra/meta-graph";
 
 export class FacebookPublisher implements Publisher {
   readonly platform = "facebook";

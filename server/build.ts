@@ -5,11 +5,14 @@ import {
 } from "../modules/publishing";
 import { Auth, TuningStore, StoredPersona } from "../modules/settings";
 import type { Clock } from "../modules/shared/domain/clock";
-import { AppLogger, DbSink } from "../modules/shared/infra/log";
+import { AppLogger } from "../modules/shared/infra/app-logger";
+import { DbSink } from "../modules/shared/infra/db-sink";
 import type { Config } from "../modules/shared/infra/config";
-import { GeminiClient, ModelCatalog, RateLimiter } from "../modules/shared/infra/gemini-client";
+import { GeminiClient } from "../modules/shared/infra/gemini-client";
+import { ModelCatalog } from "../modules/shared/infra/model-catalog";
+import { RateLimiter } from "../modules/shared/infra/rate-limiter";
 import { MetaGraph } from "../modules/shared/infra/meta-graph";
-import { SqliteCallLog } from "../modules/shared/infra/sqlite";
+import { SqliteCallLog } from "../modules/shared/infra/sqlite-call-log";
 import { SqliteCandidateRepo, SqliteResultRepo } from "../modules/studio";
 import { SqliteHashtagCache, SqlitePostRepo, SqliteSourceRepo, SqliteSourceStatsRepo } from "../modules/trends";
 import { SqlitePublicationRepo, SqliteMetricsRepo } from "../modules/publishing";
