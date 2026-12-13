@@ -41,7 +41,7 @@ const app = makeApp(c, {
   },
   fetchProgress: () => progress,
 });
-const dist = join(import.meta.dirname, "../../dist");
+const dist = join(import.meta.dirname, "../../client/dist");
 if (existsSync(dist)) {
   app.use("/*", serveStatic({ root: dist }));
   app.get("*", serveStatic({ path: join(dist, "index.html") }));

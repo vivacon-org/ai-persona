@@ -45,8 +45,8 @@ beforeAll(async () => {
         name: "ai-persona",
         compatibilityDate: "2026-12-01",
         compatibilityFlags: ["nodejs_compat"],
-        manifest: { mainModule: "index.js", modules: { "index.js": { type: "esm", contents: readFileSync(join(WEB, ".wrangler/test-build/index.js"), "utf8") } } },
-        assets: { directory: join(WEB, "dist"), notFoundHandling: "single-page-application", hasUserWorker: true, runWorkerFirst: ["/api/*", "/media/*", "/pub/*"] },
+        manifest: { mainModule: "index.js", modules: { "index.js": { type: "esm", contents: readFileSync(join(WEB, "server/.wrangler/test-build/index.js"), "utf8") } } },
+        assets: { directory: join(WEB, "client/dist"), notFoundHandling: "single-page-application", hasUserWorker: true, runWorkerFirst: ["/api/*", "/media/*", "/pub/*"] },
         env: {
           DB: { type: "d1", id: "test-db" },
           MEDIA_KV: { type: "kv", id: "test-media" }, // as deployed (wrangler.jsonc); R2 (MEDIA) works the same way
