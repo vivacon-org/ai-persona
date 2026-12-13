@@ -1,9 +1,9 @@
 import { createInterface } from "node:readline";
-import { loadConfig } from "./modules/shared/infra/config/config-node";
-import { PASSWORD_ROUNDS } from "./modules/shared/infra/config/secrets";
-import { loadMigrations } from "./modules/shared/infra/persistence/node-db";
-import { Auth } from "./modules/settings";
-import { makeContainer } from "./container";
+import { loadConfig } from "../modules/shared/infra/config/config-node";
+import { PASSWORD_ROUNDS } from "../modules/shared/infra/config/secrets";
+import { loadMigrations } from "../modules/shared/infra/persistence/node-db";
+import { Auth } from "../modules/settings";
+import { makeContainer } from "../app/container";
 import { schemaReady, targetFromArgs, WranglerSettings } from "./wrangler";
 
 // npm run account: creates the one login account, or replaces it (new email and/or password).

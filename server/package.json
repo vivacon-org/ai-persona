@@ -6,17 +6,17 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "tsx watch src/node.ts",
-    "start": "tsx src/node.ts",
+    "dev": "tsx watch src/node/node.ts",
+    "start": "tsx src/node/node.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",
     "test:worker": "node ../scripts/cf-build.mjs && wrangler deploy --config wrangler.jsonc --dry-run --outdir .wrangler/test-build && vitest run --project worker",
-    "fetch": "tsx src/cli.ts fetch",
-    "account": "tsx src/account.ts",
+    "fetch": "tsx src/cli/cli.ts fetch",
+    "account": "tsx src/cli/account.ts",
     "cf:dev": "node ../scripts/cf-build.mjs && wrangler d1 migrations apply ai-persona --config wrangler.jsonc --local && wrangler dev --config wrangler.jsonc --local --port 8788 --test-scheduled --var APP_SECRET:local-test-only --var FEATURE_WATERMARK_GENERAL_TAB:false",
     "cf:deploy": "node ../scripts/cf-build.mjs && wrangler d1 migrations apply ai-persona --config wrangler.jsonc --remote && wrangler deploy --config wrangler.jsonc",
-    "cf:secrets": "tsx src/cf-secrets.ts",
-    "cf:migrate": "tsx src/cf-migrate.ts",
+    "cf:secrets": "tsx src/cli/cf-secrets.ts",
+    "cf:migrate": "tsx src/cli/cf-migrate.ts",
     "cf:logs": "wrangler tail --config wrangler.jsonc --format pretty",
     "watermark:check": "tsx src/modules/watermark/infra/setup.ts --check",
     "watermark:setup": "tsx src/modules/watermark/infra/setup.ts"

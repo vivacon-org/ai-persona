@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { Container } from "../../build";
+import type { Container } from "../../app/build";
 import { DomainError } from "../shared/domain/valueobject/domain-error";
 import { MAX_UPLOAD_BYTES, UPLOAD_TYPES, contentTypeOf } from "../shared/domain/valueobject/media-item";
 import { ResultStatus } from "./domain/valueobject/result-status";

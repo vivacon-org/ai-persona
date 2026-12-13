@@ -17,10 +17,10 @@ import { SqliteCandidateRepo, SqliteResultRepo } from "../src/modules/studio";
 import { SqliteLogRepo, SqliteSettings } from "../src/modules/settings";
 import { SqlitePublicationRepo } from "../src/modules/publishing";
 import type { Sql } from "../src/modules/shared/infra/persistence/sqlite";
-import { makeApp } from "../src/app";
-import { buildContainer } from "../src/build";
-import { makeContainer } from "../src/container";
-import type { Runtime } from "../src/runtime";
+import { makeApp } from "../src/app/app";
+import { buildContainer } from "../src/app/build";
+import { makeContainer } from "../src/app/container";
+import type { Runtime } from "../src/app/runtime";
 import { cloudflareMedia } from "../src/worker/runtime";
 import { FakeClock, MemoryStore, testConfig } from "./helpers";
 

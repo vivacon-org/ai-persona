@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { Container } from "../../build";
+import type { Container } from "../../app/build";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { SESSION_COOKIE, SESSION_DAYS } from "./domain/valueobject/auth-error";

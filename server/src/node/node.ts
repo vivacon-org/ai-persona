@@ -2,9 +2,9 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { makeApp } from "./app";
-import { makeContainer } from "./container";
-import type { FetchProgress, FetchSummary } from "./modules/trends";
+import { makeApp } from "../app/app";
+import { makeContainer } from "../app/container";
+import type { FetchProgress, FetchSummary } from "../modules/trends";
 
 // Local server: API + built web client, bound to this Mac only.
 // Background jobs: fetch due sources (accounts hourly, hashtags every 3 h by default), publish scheduled posts every minute.
@@ -41,7 +41,7 @@ const app = makeApp(c, {
   },
   fetchProgress: () => progress,
 });
-const dist = join(import.meta.dirname, "../../client/dist");
+const dist = join(import.meta.dirname, "../../../client/dist");
 if (existsSync(dist)) {
   app.use("/*", serveStatic({ root: dist }));
   app.get("*", serveStatic({ path: join(dist, "index.html") }));

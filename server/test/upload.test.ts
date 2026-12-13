@@ -6,8 +6,8 @@ import { MAX_UPLOAD_BYTES } from "../src/modules/shared/domain/valueobject/media
 import type { Candidate, FlowResult } from "../src/modules/studio";
 import { LocalMediaStore } from "../src/modules/shared/infra/storage/files";
 import { SqliteCandidateRepo } from "../src/modules/studio";
-import { makeApp } from "../src/app";
-import { makeContainer } from "../src/container";
+import { makeApp } from "../src/app/app";
+import { makeContainer } from "../src/app/container";
 import { testConfig } from "./helpers";
 
 // Flow image upload: raw bytes, one image per request (little CPU on Cloudflare), and the old form upload still accepted.

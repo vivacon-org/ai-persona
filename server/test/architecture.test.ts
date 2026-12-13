@@ -47,8 +47,8 @@ describe("modular monolith architecture boundaries", () => {
       ...walkTs(resolve(ROOT, "server/src/worker")),
       ...DEPLOYED_MODULES.flatMap((m) => walkTs(resolve(ROOT, "server/src/modules", m))),
       ...walkTs(resolve(ROOT, "server/src/modules/shared")),
-      resolve(ROOT, "server/src/build.ts"),
-      resolve(ROOT, "server/src/app.ts"),
+      resolve(ROOT, "server/src/app/build.ts"),
+      resolve(ROOT, "server/src/app/app.ts"),
     ];
     for (const file of guarded) {
       const bad = importsIn(file, { includeTypeOnly: true }).filter(
@@ -156,7 +156,7 @@ describe("modular monolith architecture boundaries", () => {
         const clean = stripCommentsAndStrings(readFileSync(file, "utf8"));
         const anyHits = clean.match(/:\s*any\b|\bas\s+any\b|<[^>]*\bany\b[^>]*>|\bany\[\]/g) ?? [];
         expect(anyHits, `${toPosix(relative(ROOT, file))} must not use 'any'`).toEqual([]);
-        if (toPosix(relative(ROOT, file)) !== "server/src/account.ts") {
+        if (toPosix(relative(ROOT, file)) !== "server/src/cli/account.ts") {
           const unknownHits = clean.match(/\bunknown\b/g) ?? [];
           expect(unknownHits, `${toPosix(relative(ROOT, file))} must not use 'unknown'`).toEqual([]);
         }

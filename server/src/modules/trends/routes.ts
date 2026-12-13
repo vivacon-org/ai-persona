@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { Container } from "../../build";
+import type { Container } from "../../app/build";
 import { DomainError } from "../shared/domain/valueobject/domain-error";
 import { PostStatus } from "./domain/valueobject/post-status";
 import { body } from "../shared/infra/config/http";
