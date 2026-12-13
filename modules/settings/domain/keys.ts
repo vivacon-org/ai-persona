@@ -1,4 +1,4 @@
-import type { Config } from "../../shared/infra/config";
+import type { Config } from "../../shared/domain/config";
 
 export interface KeyTestDeps {
   config: Config;

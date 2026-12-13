@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { sanitizeLogLine } from "./acp";
-import { findCustomWatermarkScript, parseCustomWatermarkStep } from "./custom-scripts";
+import { findCustomWatermarkScript, parseCustomWatermarkStep } from "../domain/custom-scripts";
 
 function stopScript(child: ChildProcess) {
   if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;

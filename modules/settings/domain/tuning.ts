@@ -1,4 +1,4 @@
-import type { Config } from "../../shared/infra/config";
+import type { Config } from "../../shared/domain/config";
 import type { SettingsStore } from "../../shared/domain/ports";
 import { AuthError } from "./auth";
 

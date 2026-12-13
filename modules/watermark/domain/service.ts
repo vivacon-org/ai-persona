@@ -1,5 +1,5 @@
 import { DomainError } from "../../shared/domain/model";
-import { findCustomWatermarkScript } from "../infra/custom-scripts";
+import { findCustomWatermarkScript } from "./custom-scripts";
 import type {
   AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunner, WatermarkStatusView,
 } from "./types";
