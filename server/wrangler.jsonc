@@ -13,7 +13,7 @@
     "run_worker_first": ["/api/*", "/media/*", "/pub/*"]
   },
   // Tables: migrations/*.sql, applied by "wrangler d1 migrations apply" (npm run cf:deploy and cf:dev do it).
-  "d1_databases": [{ "binding": "DB", "database_name": "ai-persona", "database_id": "8f6cf20f-e0cf-4fac-88c6-a3173fa4fc24", "migrations_dir": "../migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "ai-persona", "database_id": "8f6cf20f-e0cf-4fac-88c6-a3173fa4fc24", "migrations_dir": "migrations" }],
   // Flow images: ONE of these two. KV (no card needed, 1 GB): images are deleted after 5 days (KV_MAX_AGE_DAYS).
   // To move to R2 (10 GB, images kept): turn R2 on in the dashboard, "npx wrangler r2 bucket create ai-persona-media",
   // then swap the comment to the r2_buckets line and copy the images across.
