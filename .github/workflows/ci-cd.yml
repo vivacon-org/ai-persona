@@ -32,13 +32,29 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: package-lock.json
-      - run: npm ci
-      - name: Types (TypeScript)
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+      - name: Client types (TypeScript)
+        working-directory: client
         run: npm run typecheck
-      - name: Unit tests (no network)
+      - name: Client unit tests
+        working-directory: client
         run: npm test
-      - name: Worker tests (build + workerd with local D1, KV, queue)
+      - name: Server types (TypeScript)
+        working-directory: server
+        run: npm run typecheck
+      - name: Server unit & architecture tests (no network)
+        working-directory: server
+        run: npm test
+      - name: Server worker tests (build + workerd with local D1, KV, queue)
+        working-directory: server
         run: npm run test:worker
 
   # Reports the exact "check" status name required by main branch protection.
@@ -89,16 +105,25 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: package-lock.json
-      - if: steps.latest.outputs.deploy == 'true'
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+      - name: Install client dependencies
+        if: steps.latest.outputs.deploy == 'true'
+        working-directory: client
+        run: npm ci
+      - name: Install server dependencies
+        if: steps.latest.outputs.deploy == 'true'
+        working-directory: server
         run: npm ci
       - name: Clean build output
         if: steps.latest.outputs.deploy == 'true'
-        run: rm -rf dist .wrangler
+        run: rm -rf client/dist server/.wrangler
       # cf:deploy = vite build (fresh client), apply new D1 migrations, wrangler deploy. The extra arguments go to
       # "wrangler deploy": BUILD_COMMIT is shown by /api/health; tag and message label the version in Cloudflare.
       - name: Build, apply D1 migrations, deploy
         if: steps.latest.outputs.deploy == 'true'
+        working-directory: server
         run: npm run cf:deploy -- --var "BUILD_COMMIT:$GITHUB_SHA" --tag "${GITHUB_SHA:0:7}" --message "$(git log -1 --format=%s | cut -c1-100)"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
