@@ -1,5 +1,5 @@
 import type { Context, Hono } from "hono";
-import { body } from "../src/server/routes/http";
+import { body } from "../shared/infra/http";
 import type { WatermarkService } from "./domain/service";
 import type { WatermarkMode } from "./domain/types";
 

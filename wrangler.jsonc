@@ -1,7 +1,7 @@
 // Cloudflare deployment. Fill database_id after "wrangler d1 create ai-persona" (see docs/CLOUDFLARE.md).
 {
   "name": "ai-persona",
-  "main": "src/worker/index.ts",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   // Smart Placement runs the Worker closer to D1; Cache is enabled by default (no "no_cache" flag).
