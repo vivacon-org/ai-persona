@@ -1,5 +1,5 @@
 import type { PlatformResult } from "../valueobject/platform-result";
-import type { Platform } from "../valueobject/publication-status";
+import type { Platform } from "../valueobject/platform";
 import type { PublishRequest } from "../valueobject/publish-request";
 
 export interface Publisher {

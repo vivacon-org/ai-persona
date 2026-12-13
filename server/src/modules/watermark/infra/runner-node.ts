@@ -5,45 +5,17 @@ import { homedir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { DomainError } from "../../shared/domain/valueobject/domain-error";
-import type { AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkJobResult, WatermarkMediaInfo, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView } from "../domain/types";
+import type { AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaInfo, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView } from "../domain/types";
 import { CUSTOM_WATERMARK_STEP_PREFIX, findCustomWatermarkScript } from "../domain/custom-scripts";
 import { runCustomWatermarkScript } from "./custom-runner-node";
 import { classifyWatermarkMedia, VIDEO_EXTENSIONS, IMAGE_EXTENSIONS, WATERMARK_MIME } from "../domain/service";
 import { buildAcpEnv, extractLoginUrl, findAgyExecutable, findPythonExecutable, randomId, readAntigravityModels, readAntigravityQuota, runAntigravityRemoval, safeRm, sanitizeLogLine, spawnBin, spawnBinSync, whichBin } from "./acp";
+import type { ProbeMeta } from "./probe-meta";
+import type { QueueEntry } from "./queue-entry";
 
 const MAX_URL_BYTES = 500 * 1024 * 1024;
 const ACCOUNT_CACHE_MS = 30_000;
 const LOG_PAGE_SIZE = 1000;
-
-interface ProbeMeta {
-  width: number | null;
-  height: number | null;
-  durationSec: number | null;
-}
-
-interface QueueEntry {
-  id: string;
-  folder: string;
-  sourcePath: string;
-  thumbPath: string | null;
-  outputPath: string | null;
-  media: WatermarkMediaInfo;
-  status: WatermarkItemStatus;
-  model: string | null;
-  scriptId: string | null;
-  effort: string | null;
-  minutes: number | null;
-  started: number | null;
-  finished: number | null;
-  deadline: number;
-  phase: string;
-  progress: number | null;
-  cancel: boolean;
-  error: string | null;
-  logs: string[];
-  result: WatermarkJobResult | null;
-  abort: AbortController | null;
-}
 
 function probeMedia(filePath: string): ProbeMeta {
   const ffprobe = whichBin("ffprobe");

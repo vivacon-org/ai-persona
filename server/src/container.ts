@@ -28,7 +28,7 @@ export async function macRuntime(config: Config, dbPath?: string): Promise<Runti
     name: "mac",
     sql: await openNodeSql(dbPath ?? join(config.dataDir, "app.sqlite")),
     media: new LocalMediaStore(join(config.dataDir, "media"), config.publicMediaBaseUrl),
-    logSinks: [new ConsoleSink(false), new FileSink(join(config.root, "logs"))],
+    logSinks: [new ConsoleSink(false), new FileSink(join(config.root, "server", "logs"))],
     passwordRounds: PASSWORD_ROUNDS.mac,
     mediaMaxAgeDays: null, // the disk is big: keep images
     watermark: await loadLocalWatermark(config),

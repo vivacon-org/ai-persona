@@ -1,6 +1,6 @@
-export {
-  PublicationStatus, type Platform, type PublishMode,
-} from "./domain/valueobject/publication-status";
+export { PublicationStatus } from "./domain/valueobject/publication-status";
+export type { Platform } from "./domain/valueobject/platform";
+export type { PublishMode } from "./domain/valueobject/publish-mode";
 export { PublicationFormat } from "./domain/valueobject/publication-format";
 export type { PlatformResult } from "./domain/valueobject/platform-result";
 export type { Publication } from "./domain/entity/publication";

@@ -1,4 +1,4 @@
-import type { Platform } from "./publication-status";
+import type { Platform } from "./platform";
 
 export interface PlatformResult {
   platform: Platform;

@@ -1,0 +1,16 @@
+import type { WatermarkItemView } from "./watermark-item-view";
+
+export interface WatermarkStatusView {
+  supported: boolean;
+  reason?: string;
+  running: boolean;
+  activeItemId: string | null;
+  uploading: boolean;
+  fetchingUrl: boolean;
+  items: WatermarkItemView[];
+  logsItemId: string | null;
+  logs: string[];
+  logOffset: number;
+  logNext: number;
+  logMore: boolean;
+}
