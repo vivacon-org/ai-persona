@@ -34,8 +34,8 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - run: npm ci
-      - name: Types (Cloudflare and shared client)
-        run: npm run typecheck:ci
+      - name: Types (TypeScript)
+        run: npm run typecheck
       - name: Unit tests (no network)
         run: npm test
       - name: Worker tests (build + workerd with local D1, KV, queue)

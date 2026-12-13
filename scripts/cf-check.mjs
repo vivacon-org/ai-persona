@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 const env = { ...process.env, FEATURE_WATERMARK_GENERAL_TAB: "false", WRANGLER_SEND_METRICS: "false" };
 const isWin = process.platform === "win32";
 
-for (const args of [["run", "typecheck:ci"], ["test"], ["run", "test:worker"]]) {
+for (const args of [["run", "typecheck"], ["test"], ["run", "test:worker"]]) {
   const res = isWin
     ? spawnSync("cmd.exe", ["/c", "npm.cmd", ...args], { stdio: "inherit", env })
     : spawnSync("npm", args, { stdio: "inherit", env });
