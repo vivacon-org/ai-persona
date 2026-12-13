@@ -33,6 +33,6 @@
     "server",
     "test",
     "vite.config.ts",
-    "vitest.worker.config.ts"
+    "vitest.config.ts"
   ]
 }
