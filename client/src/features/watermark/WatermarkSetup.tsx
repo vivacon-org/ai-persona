@@ -25,7 +25,7 @@ export function WatermarkSetup({
         {processorFields}
         <div>
           <label htmlFor={minutesId}>Time limit / item</label>
-          <select id={minutesId} value={minutes} disabled={running} onChange={(e) => onMinutesChange(e.target.value)}>
+          <select id={minutesId} value={minutes} disabled={running} onChange={(event) => onMinutesChange(event.target.value)}>
             <option value="5">5 minutes</option>
             <option value="10">10 minutes</option>
             <option value="15">15 minutes</option>
@@ -64,7 +64,7 @@ export function AntigravityFields({ models, modelId, onModelChange, efforts, eff
     <>
       <div>
         <label htmlFor={modelField}>Antigravity model</label>
-        <select id={modelField} value={modelId} disabled={running || !models.length} onChange={(e) => onModelChange(e.target.value)}>
+        <select id={modelField} value={modelId} disabled={running || !models.length} onChange={(event) => onModelChange(event.target.value)}>
           {models.length ? models.map((model) => <option key={model.id} value={model.id}>{model.name}</option>)
             : <option value="">{loaded ? "No Antigravity models available" : "Loading Antigravity models…"}</option>}
         </select>
@@ -72,7 +72,7 @@ export function AntigravityFields({ models, modelId, onModelChange, efforts, eff
       {efforts.length > 0 && (
         <div>
           <label htmlFor={effortField}>Reasoning effort</label>
-          <select id={effortField} value={effort} disabled={running} onChange={(e) => onEffortChange(e.target.value)}>
+          <select id={effortField} value={effort} disabled={running} onChange={(event) => onEffortChange(event.target.value)}>
             {efforts.map((value) => <option key={value} value={value}>{value === "xhigh" ? "EXTRA" : value.toUpperCase()}</option>)}
           </select>
         </div>

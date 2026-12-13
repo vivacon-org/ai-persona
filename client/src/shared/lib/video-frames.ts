@@ -5,34 +5,34 @@ const SEEK_TIMEOUT_MS = 4_000;
 /** Evenly spaced timestamps across a video (avoiding 0% and 100% fade frames). */
 export function frameTimestamps(durationSec: number, count = 5): number[] {
   if (!Number.isFinite(durationSec) || durationSec <= 0 || count <= 1) return [0];
-  const maxT = Math.max(0, durationSec - 0.05);
+  const maxTime = Math.max(0, durationSec - 0.05);
   const seen = new Set<number>();
   const times: number[] = [];
   for (let i = 0; i < count; i++) {
-    const t = Math.min(maxT, Math.max(0, Number((((i + 0.5) / count) * durationSec).toFixed(2))));
-    if (!seen.has(t)) {
-      seen.add(t);
-      times.push(t);
+    const timestamp = Math.min(maxTime, Math.max(0, Number((((i + 0.5) / count) * durationSec).toFixed(2))));
+    if (!seen.has(timestamp)) {
+      seen.add(timestamp);
+      times.push(timestamp);
     }
   }
   return times.length ? times : [0];
 }
 
-function waitEvent(el: EventTarget, okEvent: string, badEvent: string, timeoutMs: number): Promise<void> {
+function waitEvent(target: EventTarget, successEvent: string, errorEvent: string, timeoutMs: number): Promise<void> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       cleanup();
-      reject(new Error(`Timed out waiting for ${okEvent}`));
+      reject(new Error(`Timed out waiting for ${successEvent}`));
     }, timeoutMs);
-    const onOk = () => { cleanup(); resolve(); };
-    const onBad = () => { cleanup(); reject(new Error(`Video ${badEvent}`)); };
+    const onSuccess = () => { cleanup(); resolve(); };
+    const onError = () => { cleanup(); reject(new Error(`Video ${errorEvent}`)); };
     const cleanup = () => {
       clearTimeout(timer);
-      el.removeEventListener(okEvent, onOk);
-      el.removeEventListener(badEvent, onBad);
+      target.removeEventListener(successEvent, onSuccess);
+      target.removeEventListener(errorEvent, onError);
     };
-    el.addEventListener(okEvent, onOk, { once: true });
-    el.addEventListener(badEvent, onBad, { once: true });
+    target.addEventListener(successEvent, onSuccess, { once: true });
+    target.addEventListener(errorEvent, onError, { once: true });
   });
 }
 
@@ -50,28 +50,28 @@ export async function extractVideoFrames(videoUrl: string, count = 5): Promise<{
 
   try {
     await waitEvent(video, "loadeddata", "error", LOAD_TIMEOUT_MS);
-    const vw = video.videoWidth;
-    const vh = video.videoHeight;
-    if (!vw || !vh) throw new Error("Video has no dimensions");
+    const videoWidth = video.videoWidth;
+    const videoHeight = video.videoHeight;
+    if (!videoWidth || !videoHeight) throw new Error("Video has no dimensions");
 
-    const scale = Math.min(1, MAX_FRAME_DIM / Math.max(vw, vh));
+    const scale = Math.min(1, MAX_FRAME_DIM / Math.max(videoWidth, videoHeight));
     const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(vw * scale));
-    canvas.height = Math.max(1, Math.round(vh * scale));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas 2D context unavailable");
+    canvas.width = Math.max(1, Math.round(videoWidth * scale));
+    canvas.height = Math.max(1, Math.round(videoHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas 2D context unavailable");
 
     const times = frameTimestamps(video.duration, count);
     const frames: Blob[] = [];
-    for (const t of times) {
-      if (Math.abs(video.currentTime - t) > 0.01) {
+    for (const timestamp of times) {
+      if (Math.abs(video.currentTime - timestamp) > 0.01) {
         const seeked = waitEvent(video, "seeked", "error", SEEK_TIMEOUT_MS);
-        video.currentTime = t;
+        video.currentTime = timestamp;
         await seeked;
       }
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise<Blob>((ok, bad) =>
-        canvas.toBlob((b) => (b ? ok(b) : bad(new Error("Frame JPEG failed"))), "image/jpeg", 0.8));
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob>((resolve, reject) =>
+        canvas.toBlob((result) => (result ? resolve(result) : reject(new Error("Frame JPEG failed"))), "image/jpeg", 0.8));
       frames.push(blob);
     }
     return { frames, durationSec: Number.isFinite(video.duration) ? video.duration : 0 };

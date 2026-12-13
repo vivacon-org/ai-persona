@@ -4,17 +4,17 @@ export const NEXT_ACTION: Record<Stage, string> = {
   [Stage.PROMPT]: "Write prompt", [Stage.IMAGES]: "Drop Flow images", [Stage.REVIEW]: "Review", [Stage.READY]: "Post", [Stage.POSTED]: "Open",
 };
 
-export function Steps({ stage, current, onStep, short }: { stage: Stage; current?: Step; onStep?: (s: Step) => void; short?: boolean }) {
-  const done = (s: Step) => (s === 1 ? stage !== Stage.PROMPT : s === 2 ? stage === Stage.READY || stage === Stage.POSTED : stage === Stage.POSTED);
+export function Steps({ stage, current, onStep, short }: { stage: Stage; current?: Step; onStep?: (step: Step) => void; short?: boolean }) {
+  const isStepDone = (stepNumber: Step) => (stepNumber === 1 ? stage !== Stage.PROMPT : stepNumber === 2 ? stage === Stage.READY || stage === Stage.POSTED : stage === Stage.POSTED);
   const labels: [Step, string][] = [[1, "Prompt"], [2, short ? "Images" : "Flow images"], [3, "Post"]];
   return (
     <ol className="steps" role={onStep ? "tablist" : undefined}>
-      {labels.map(([s, label]) => {
-        const cls = (done(s) ? "done" : stepOf(stage) === s ? "now" : "") + (current === s ? " current" : "");
-        const text = <>{done(s) ? "✓" : s} {label}</>;
+      {labels.map(([stepNumber, label]) => {
+        const className = (isStepDone(stepNumber) ? "done" : stepOf(stage) === stepNumber ? "now" : "") + (current === stepNumber ? " current" : "");
+        const content = <>{isStepDone(stepNumber) ? "✓" : stepNumber} {label}</>;
         return (
-          <li key={s} className={cls}>
-            {onStep ? <button type="button" role="tab" aria-selected={current === s} onClick={() => onStep(s)}>{text}</button> : text}
+          <li key={stepNumber} className={className}>
+            {onStep ? <button type="button" role="tab" aria-selected={current === stepNumber} onClick={() => onStep(stepNumber)}>{content}</button> : content}
           </li>
         );
       })}
@@ -23,4 +23,4 @@ export function Steps({ stage, current, onStep, short }: { stage: Stage; current
 }
 
 export type Step = 1 | 2 | 3;
-export const stepOf = (s: Stage): Step => (s === Stage.PROMPT ? 1 : s === Stage.IMAGES || s === Stage.REVIEW ? 2 : 3);
+export const stepOf = (stage: Stage): Step => (stage === Stage.PROMPT ? 1 : stage === Stage.IMAGES || stage === Stage.REVIEW ? 2 : 3);

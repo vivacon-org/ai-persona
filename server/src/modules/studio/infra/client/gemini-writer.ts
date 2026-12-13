@@ -17,7 +17,7 @@ const VIDEO_KEYS = ["action", "camera_move", "sound"] as const;
 
 const toDraft = (json: DraftJson) => ({
   caption: String(json.caption ?? ""),
-  hashtags: (Array.isArray(json.hashtags) ? json.hashtags : []).map((h) => String(h).replace(/^#/, "")),
+  hashtags: (Array.isArray(json.hashtags) ? json.hashtags : []).map((tag) => String(tag).replace(/^#/, "")),
   altText: String(json.alt_text ?? ""),
 });
 
@@ -82,8 +82,8 @@ export class GeminiWriter implements AiWriter {
     const text = `Persona profile:\n${persona || "(not filled in)"}\n\nNotes:\n${note || "(none)"}\n${attachmentNote}`;
     const keys = ["shot", "moment", "pose", "outfit", "setting", "lighting", "camera", "mood", ...(video ? VIDEO_KEYS : [])] as const;
     const json = await this.client.json<BriefJson>(this.models, system, text, images,
-      object({ ...Object.fromEntries(keys.map((k) => [k, str])), caption: str, hashtags: list, alt_text: str }), 0.8);
-    for (const k of keys) if (typeof json[k] !== "string" || !json[k]) throw new Error(`AI brief misses ${k}`);
+      object({ ...Object.fromEntries(keys.map((key) => [key, str])), caption: str, hashtags: list, alt_text: str }), 0.8);
+    for (const key of keys) if (typeof json[key] !== "string" || !json[key]) throw new Error(`AI brief misses ${key}`);
     const brief: Brief = {
       pose: String(json.pose ?? ""),
       outfit: String(json.outfit ?? ""),
@@ -105,7 +105,7 @@ export class GeminiWriter implements AiWriter {
   async caption(brief: Brief | null, note: string, persona: string) {
     const system = `You write Instagram posts for a fictional, adult, AI-generated influencer (the persona), in her voice.
 ${POST_RULES}`;
-    const scene = brief ? Object.entries(brief).map(([k, v]) => `${k}: ${v}`).join("\n") : "(no brief)";
+    const scene = brief ? Object.entries(brief).map(([key, value]) => `${key}: ${value}`).join("\n") : "(no brief)";
     const json = await this.client.json<DraftJson>(this.models, system,
       `Persona profile:\n${persona}\n\nPhoto:\n${scene}\n\nOwner note: ${note || "(none)"}`, [],
       object({ caption: str, hashtags: list, alt_text: str }), 0.9);

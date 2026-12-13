@@ -28,8 +28,8 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
   const emptyLoads = useRef(0);
   const loadView = () =>
     api<{ sources: Source[]; trends: RankedPost[] }>(`/api/trends/view?${new URLSearchParams(filter)}`)
-      .then((v) => { setSources(v.sources); setPosts(v.trends); })
-      .catch((e) => notify(e.message, "error"));
+      .then((view) => { setSources(view.sources); setPosts(view.trends); })
+      .catch((error) => notify(error.message, "error"));
   const load = () => loadView();
   useEffect(() => {
     if (!active) return;
@@ -40,29 +40,29 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
   }, [filter]);
 
   const hasMore = filter.source.startsWith("kind:")
-    ? sources.some((s) => s.active && s.nextCursor && s.kind === filter.source.slice(5))
+    ? sources.some((source) => source.active && source.nextCursor && source.kind === filter.source.slice(5))
     : filter.source
-    ? !!sources.find((s) => s.id === filter.source)?.nextCursor
-    : sources.some((s) => s.active && s.nextCursor);
+    ? !!sources.find((source) => source.id === filter.source)?.nextCursor
+    : sources.some((source) => source.active && source.nextCursor);
 
   // Next page from Instagram. Cards already on screen keep their place; new ones are added below.
   const loadMore = async () => {
     setMore("loading");
     try {
-      const r = await api<{ newPosts: number; hasMore: boolean }>("/api/trends/more", { json: { source: filter.source } });
-      const { trends: fresh, sources: srcs } = await api<{ sources: Source[]; trends: RankedPost[] }>(`/api/trends/view?${new URLSearchParams(filter)}`);
+      const response = await api<{ newPosts: number; hasMore: boolean }>("/api/trends/more", { json: { source: filter.source } });
+      const { trends: fresh, sources: nextSources } = await api<{ sources: Source[]; trends: RankedPost[] }>(`/api/trends/view?${new URLSearchParams(filter)}`);
       setPosts((prev) => {
-        const byId = new Map(fresh.map((p) => [p.id, p]));
-        const kept = (prev ?? []).filter((p) => byId.has(p.id)).map((p) => byId.get(p.id)!);
-        const keptIds = new Set(kept.map((p) => p.id));
-        setShown((s) => Math.max(s, kept.length + STEP));
-        return [...kept, ...fresh.filter((p) => !keptIds.has(p.id))];
+        const byId = new Map(fresh.map((post) => [post.id, post]));
+        const kept = (prev ?? []).filter((post) => byId.has(post.id)).map((post) => byId.get(post.id)!);
+        const keptIds = new Set(kept.map((post) => post.id));
+        setShown((currentShown) => Math.max(currentShown, kept.length + STEP));
+        return [...kept, ...fresh.filter((post) => !keptIds.has(post.id))];
       });
-      setSources(srcs);
-      emptyLoads.current = r.newPosts ? 0 : emptyLoads.current + 1;
+      setSources(nextSources);
+      emptyLoads.current = response.newPosts ? 0 : emptyLoads.current + 1;
       setMore(emptyLoads.current >= 3 ? "paused" : "idle"); // stop auto-loading after 3 empty pages
-    } catch (e) {
-      notify((e as Error).message, "error");
+    } catch (error) {
+      notify((error as Error).message, "error");
       setMore("paused");
     }
   };
@@ -71,32 +71,32 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
   const [atBottom, setAtBottom] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = sentinel.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setAtBottom(Boolean(e?.isIntersecting)), { rootMargin: "800px 0px" });
-    io.observe(el);
-    return () => io.disconnect();
+    const element = sentinel.current;
+    if (!element) return;
+    const observer = new IntersectionObserver(([entry]) => setAtBottom(Boolean(entry?.isIntersecting)), { rootMargin: "800px 0px" });
+    observer.observe(element);
+    return () => observer.disconnect();
   }, [posts !== null]);
   useEffect(() => {
     if (!atBottom || !posts || more !== "idle" || busy === "fetch") return;
-    if (shown < posts.length) setShown((s) => s + STEP);
+    if (shown < posts.length) setShown((currentShown) => currentShown + STEP);
     else if (hasMore) loadMore();
   }, [atBottom, posts, shown, more, hasMore, busy]);
   const pendingWatch = useRef(false);
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
-    api<{ sources: Source[]; trends: RankedPost[] }>(`/api/trends/view?${new URLSearchParams(filter)}`).then(async ({ sources: srcs, trends }) => {
+    api<{ sources: Source[]; trends: RankedPost[] }>(`/api/trends/view?${new URLSearchParams(filter)}`).then(async ({ sources: loadedSources, trends }) => {
       if (cancelled) return;
-      setSources(srcs);
+      setSources(loadedSources);
       const specific = filter.source && !filter.source.startsWith("kind:");
-      if (specific && !srcs.some((s) => s.id === filter.source && s.active)) {
-        setFilter((f) => ({ ...f, source: "" }));
+      if (specific && !loadedSources.some((source) => source.id === filter.source && source.active)) {
+        setFilter((currentFilter) => ({ ...currentFilter, source: "" }));
       } else {
         setPosts(trends);
       }
       // If a newly added source hasn't finished its background fetch yet, poll briefly until its posts arrive.
-      const pending = srcs.filter((s) => s.active && s.lastFetchedAt === null && !s.lastError).map((s) => s.id);
+      const pending = loadedSources.filter((source) => source.active && source.lastFetchedAt === null && !source.lastError).map((source) => source.id);
       if (!pending.length || pendingWatch.current || busy === "fetch") return;
       pendingWatch.current = true;
       const startedAt = Date.now();
@@ -104,14 +104,14 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
       setProgress({ running: true, done: 0, total: pending.length, startedAt, queued: true, summary: null });
       try {
         for (let attempt = 0; attempt < 12 && !cancelled; attempt++) {
-          await new Promise((r) => setTimeout(r, 2500));
+          await new Promise((resolve) => setTimeout(resolve, 2500));
           if (cancelled) break;
           const fresh = await api<Source[]>("/api/sources");
           if (cancelled) break;
           setSources(fresh);
           const done = pending.filter((id) => {
-            const s = fresh.find((x) => x.id === id);
-            return !s || s.lastFetchedAt !== null || !!s.lastError;
+            const source = fresh.find((item) => item.id === id);
+            return !source || source.lastFetchedAt !== null || !!source.lastError;
           }).length;
           setProgress({ running: true, done, total: pending.length, startedAt, queued: true, summary: null });
           if (done !== seen) {
@@ -124,38 +124,38 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
         pendingWatch.current = false;
         if (!cancelled) setProgress(null);
       }
-    }).catch((e) => !cancelled && notify(e.message, "error"));
+    }).catch((error) => !cancelled && notify(error.message, "error"));
     return () => { cancelled = true; };
   }, [active]);
 
-  const lastFetch = Math.max(0, ...sources.map((s) => s.lastFetchedAt ?? 0));
+  const lastFetch = Math.max(0, ...sources.map((source) => source.lastFetchedAt ?? 0));
   const [progress, setProgress] = useState<FetchProgress | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!progress?.running) return;
-    const t = setInterval(() => setTick((n) => n + 1), 1000);
-    return () => clearInterval(t);
+    const intervalId = setInterval(() => setTick((count) => count + 1), 1000);
+    return () => clearInterval(intervalId);
   }, [progress?.running]);
 
   // Follows a running fetch on Node (started here, by the timer, or in another tab).
   const follow = async () => {
     let seen = -1;
     for (let attempt = 0; attempt < 120; attempt++) {
-      const p = await api<FetchProgress>("/api/trends/progress");
-      setProgress(p.running ? p : null);
-      if (p.done !== seen) {
-        seen = p.done;
+      const currentProgress = await api<FetchProgress>("/api/trends/progress");
+      setProgress(currentProgress.running ? currentProgress : null);
+      if (currentProgress.done !== seen) {
+        seen = currentProgress.done;
         load();
       }
-      if (!p.running) {
-        if (p.summary) {
-          const s = p.summary;
-          notify(`${s.posts} posts, ${s.newPosts} new${s.errors.length ? `, ${s.errors.length} sources failed (see Settings)` : ""}`, s.errors.length ? "error" : "ok");
+      if (!currentProgress.running) {
+        if (currentProgress.summary) {
+          const summary = currentProgress.summary;
+          notify(`${summary.posts} posts, ${summary.newPosts} new${summary.errors.length ? `, ${summary.errors.length} sources failed (see Settings)` : ""}`, summary.errors.length ? "error" : "ok");
         }
         setSources(await api<Source[]>("/api/sources"));
         return;
       }
-      await new Promise((r) => setTimeout(r, 1500));
+      await new Promise((resolve) => setTimeout(resolve, 1500));
     }
     setProgress(null);
     notify("Fetch is taking longer than expected. Click Refresh again in a moment.");
@@ -171,10 +171,10 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
     let seen = 0;
     setProgress({ running: true, done: 0, total, startedAt, queued: true, summary: null });
     for (let attempt = 0; attempt < 12; attempt++) {
-      await new Promise((r) => setTimeout(r, 5000));
-      const srcs = await api<Source[]>("/api/sources");
-      setSources(srcs);
-      const updated = srcs.filter((s) => s.active && (s.lastFetchedAt ?? 0) >= startedAt);
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      const latestSources = await api<Source[]>("/api/sources");
+      setSources(latestSources);
+      const updated = latestSources.filter((source) => source.active && (source.lastFetchedAt ?? 0) >= startedAt);
       const done = Math.min(total, updated.length);
       setProgress({ running: true, done, total, startedAt, queued: true, summary: null });
       if (done !== seen) {
@@ -183,7 +183,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
       }
       if (done >= total) {
         setProgress(null);
-        const failed = updated.filter((s) => s.lastError).length;
+        const failed = updated.filter((source) => source.lastError).length;
         notify(`Updated ${done} source(s)${failed ? `, ${failed} failed (see Settings)` : ""}`, failed ? "error" : "ok");
         return;
       }
@@ -194,70 +194,70 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
   };
 
   useEffect(() => {
-    api<FetchProgress>("/api/trends/progress").then((p) => {
-      if (p.running) run("fetch", follow, (m) => notify(m, "error"));
+    api<FetchProgress>("/api/trends/progress").then((currentProgress) => {
+      if (currentProgress.running) run("fetch", follow, (message) => notify(message, "error"));
     }).catch(() => {});
   }, []);
   const fetchNow = () =>
     run("fetch", async () => {
-      const r = await api<{ started?: boolean; queued?: number; skipped?: boolean }>("/api/trends/fetch", { json: {} });
-      if (r.skipped) {
-        const [srcs] = await Promise.all([api<Source[]>("/api/sources"), load()]);
-        setSources(srcs);
-        const newest = Math.max(0, ...srcs.filter((s) => s.active).map((s) => s.lastFetchedAt ?? 0));
+      const response = await api<{ started?: boolean; queued?: number; skipped?: boolean }>("/api/trends/fetch", { json: {} });
+      if (response.skipped) {
+        const [latestSources] = await Promise.all([api<Source[]>("/api/sources"), load()]);
+        setSources(latestSources);
+        const newest = Math.max(0, ...latestSources.filter((source) => source.active).map((source) => source.lastFetchedAt ?? 0));
         const waitMin = newest ? Math.max(1, Math.ceil((newest + 15 * 60_000 - Date.now()) / 60_000)) : 15;
         return notify(newest
           ? `Everything was checked ${ago(newest)}. Next refresh in ~${waitMin} min.`
           : "No active sources to fetch. Add or resume one in Settings.");
       }
-      if (r.queued !== undefined) return followQueued(r.queued);
+      if (response.queued !== undefined) return followQueued(response.queued);
       await follow();
-    }, (m) => notify(m, "error"));
+    }, (message) => notify(message, "error"));
 
-  const pick = (p: RankedPost) => {
-    const i = imgIndex[p.id] ?? 0;
-    run(p.id, async () => {
-      await api(`/api/trends/${p.id}/pick`, { json: { mediaIndex: i } });
-      setPosts((all) => all?.filter((x) => x.id !== p.id) ?? null);
+  const pick = (post: RankedPost) => {
+    const mediaIndex = imgIndex[post.id] ?? 0;
+    run(post.id, async () => {
+      await api(`/api/trends/${post.id}/pick`, { json: { mediaIndex } });
+      setPosts((all) => all?.filter((item) => item.id !== post.id) ?? null);
       refresh();
-      notify(p.media.length > 1 ? `Image ${i + 1} moved to Studio` : "Moved to Studio", "ok", { label: "Open", run: () => go("candidates") });
-    }, (m) => notify(m, "error"));
+      notify(post.media.length > 1 ? `Image ${mediaIndex + 1} moved to Studio` : "Moved to Studio", "ok", { label: "Open", run: () => go("candidates") });
+    }, (message) => notify(message, "error"));
   };
-  const skip = (p: RankedPost) =>
-    run(p.id, async () => {
-      await api(`/api/trends/${p.id}/skip`, { method: "POST" });
-      setPosts((all) => all?.filter((x) => x.id !== p.id) ?? null);
+  const skip = (post: RankedPost) =>
+    run(post.id, async () => {
+      await api(`/api/trends/${post.id}/skip`, { method: "POST" });
+      setPosts((all) => all?.filter((item) => item.id !== post.id) ?? null);
       notify("Skipped", "ok", {
         label: "Undo",
-        run: () => api(`/api/trends/${p.id}/unskip`, { method: "POST" }).then(load).catch((e) => notify(e.message, "error")),
+        run: () => api(`/api/trends/${post.id}/unskip`, { method: "POST" }).then(load).catch((error) => notify(error.message, "error")),
       });
-    }, (m) => notify(m, "error"));
+    }, (message) => notify(message, "error"));
 
   // Keyboard triage: J / K next / previous card, ← → image, P pick, S skip, O open on Instagram.
   const visible = posts?.slice(0, shown) ?? [];
   useEffect(() => {
     if (!active) return;
-    const key = (e: KeyboardEvent) => {
-      if (typing(e) || e.metaKey || e.ctrlKey || e.altKey || document.querySelector(".modal")) return;
-      const k = e.key.toLowerCase();
-      const cur = visible[focus];
-      if (k === "j" || k === "k") {
-        const n = Math.max(0, Math.min(visible.length - 1, focus + (k === "j" ? 1 : -1)));
-        setFocus(n);
-        document.getElementById("trend-" + visible[n]?.id)?.scrollIntoView({ block: "center", behavior: "smooth" });
-      } else if (!cur) return;
-      else if (k === "arrowright" || k === "arrowleft") {
-        const len = cur.media.length;
-        const i = imgIndex[cur.id] ?? 0;
-        setImgIndex({ ...imgIndex, [cur.id]: (i + (k === "arrowright" ? 1 : len - 1)) % len });
-      } else if (k === "p" && !busy) pick(cur);
-      else if (k === "s" && !busy) skip(cur);
-      else if (k === "o") open(cur.permalink, "_blank", "noreferrer");
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (typing(event) || event.metaKey || event.ctrlKey || event.altKey || document.querySelector(".modal")) return;
+      const pressedKey = event.key.toLowerCase();
+      const currentPost = visible[focus];
+      if (pressedKey === "j" || pressedKey === "k") {
+        const nextFocus = Math.max(0, Math.min(visible.length - 1, focus + (pressedKey === "j" ? 1 : -1)));
+        setFocus(nextFocus);
+        document.getElementById("trend-" + visible[nextFocus]?.id)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      } else if (!currentPost) return;
+      else if (pressedKey === "arrowright" || pressedKey === "arrowleft") {
+        const mediaCount = currentPost.media.length;
+        const currentIndex = imgIndex[currentPost.id] ?? 0;
+        setImgIndex({ ...imgIndex, [currentPost.id]: (currentIndex + (pressedKey === "arrowright" ? 1 : mediaCount - 1)) % mediaCount });
+      } else if (pressedKey === "p" && !busy) pick(currentPost);
+      else if (pressedKey === "s" && !busy) skip(currentPost);
+      else if (pressedKey === "o") open(currentPost.permalink, "_blank", "noreferrer");
       else return;
-      e.preventDefault();
+      event.preventDefault();
     };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
+    addEventListener("keydown", handleKeyDown);
+    return () => removeEventListener("keydown", handleKeyDown);
   }, [active, visible, focus, imgIndex, busy]);
 
   return (
@@ -268,21 +268,21 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
         <div className="grow" />
       </header>
       <div className="bar filters">
-        <select value={filter.source} onChange={(e) => setFilter({ ...filter, source: e.target.value })}>
+        <select value={filter.source} onChange={(event) => setFilter({ ...filter, source: event.target.value })}>
           <option value="">All sources</option>
           <option value="kind:account">All accounts</option>
           <option value="kind:hashtag">All hashtags</option>
-          {sources.map((s) => (
-            <option key={s.id} value={s.id}>{(s.kind === "account" ? "@" : "#") + s.name}</option>
+          {sources.map((source) => (
+            <option key={source.id} value={source.id}>{(source.kind === "account" ? "@" : "#") + source.name}</option>
           ))}
         </select>
-        <select value={filter.type} onChange={(e) => setFilter({ ...filter, type: e.target.value })}>
+        <select value={filter.type} onChange={(event) => setFilter({ ...filter, type: event.target.value })}>
           <option value="">All types</option>
           <option value="carousel">Carousels</option>
           <option value="image">Single images</option>
           <option value="video">Videos</option>
         </select>
-        <select value={filter.days} onChange={(e) => setFilter({ ...filter, days: e.target.value })}>
+        <select value={filter.days} onChange={(event) => setFilter({ ...filter, days: event.target.value })}>
           <option value="2">Last 2 days</option>
           <option value="7">Last 7 days</option>
           <option value="14">Last 14 days</option>
@@ -309,16 +309,16 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
         <p className="muted">No posts. Press Refresh, or widen the filters.</p>
       ) : (
         <div className="grid">
-          {visible.map((p, n) => {
-            const src = sources.find((s) => s.id === p.sourceId);
+          {visible.map((post, cardIndex) => {
+            const source = sources.find((item) => item.id === post.sourceId);
             return (
-              <TrendCard key={p.id} post={p} {...(src ? { source: src } : {})} busy={busy} focused={n === focus}
-                index={imgIndex[p.id] ?? 0} onIndex={(i) => setImgIndex({ ...imgIndex, [p.id]: i })}
-                onPick={() => pick(p)} onSkip={() => skip(p)} onFocus={() => setFocus(n)}
+              <TrendCard key={post.id} post={post} {...(source ? { source } : {})} busy={busy} focused={cardIndex === focus}
+                index={imgIndex[post.id] ?? 0} onIndex={(nextIndex) => setImgIndex({ ...imgIndex, [post.id]: nextIndex })}
+                onPick={() => pick(post)} onSkip={() => skip(post)} onFocus={() => setFocus(cardIndex)}
               />
             );
           })}
-          {more === "loading" && Array.from({ length: 4 }, (_, i) => <div key={"sk" + i} className="card skeleton" />)}
+          {more === "loading" && Array.from({ length: 4 }, (_, skeletonIndex) => <div key={"sk" + skeletonIndex} className="card skeleton" />)}
         </div>
       )}
       <div ref={sentinel} className="more-row small muted">
@@ -335,7 +335,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
 }
 
 function TrendCard({ post, source, busy, focused, index, onIndex, onPick, onSkip, onFocus }: {
-  post: RankedPost; source?: Source; busy: string | null; focused: boolean; index: number; onIndex: (i: number) => void;
+  post: RankedPost; source?: Source; busy: string | null; focused: boolean; index: number; onIndex: (index: number) => void;
   onPick: () => void; onSkip: () => void; onFocus: () => void;
 }) {
   const hot = post.boost >= 2;

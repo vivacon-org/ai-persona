@@ -17,8 +17,8 @@ function uploadOneFile(endpoint: string, file: File, onPct: (pct: number) => voi
     xhr.open("POST", `${endpoint}/upload`);
     xhr.setRequestHeader("X-File-Name", encodeURIComponent(file.name));
     xhr.setRequestHeader("Content-Type", "application/octet-stream");
-    xhr.upload.onprogress = (ev) => {
-      if (ev.lengthComputable) onPct(Math.round((ev.loaded / ev.total) * 100));
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onPct(Math.round((event.loaded / event.total) * 100));
     };
     xhr.onload = () => {
       let body: Record<string, unknown> = {};
@@ -69,43 +69,43 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
     try {
       const wantedId = forcedItemId !== undefined ? forcedItemId : selection;
       const offset = wantedId && wantedId === cursor.itemId ? cursor.offset : 0;
-      const q = new URLSearchParams({
+      const query = new URLSearchParams({
         ...(wantedId ? { item: wantedId } : {}),
         logOffset: String(offset),
       });
-      const st = await api<WatermarkStatusView>(`${endpoint}/status?${q}`);
+      const nextStatus = await api<WatermarkStatusView>(`${endpoint}/status?${query}`);
       if (isStale()) return;
       appliedStatus.current = request;
-      if (typeof st?.supported !== "boolean") {
+      if (typeof nextStatus?.supported !== "boolean") {
         setApiError("Watermark API is not loaded on the running server. Restart the local Node server (npm start) and reload.");
         return;
       }
       setApiError(null);
-      setStatus(st);
+      setStatus(nextStatus);
 
-      const hasWanted = Boolean(wantedId && st.items.some((x) => x.id === wantedId));
-      const resolvedId = hasWanted ? wantedId! : (st.activeItemId ?? st.items[0]?.id ?? null);
+      const hasWanted = Boolean(wantedId && nextStatus.items.some((item) => item.id === wantedId));
+      const resolvedId = hasWanted ? wantedId! : (nextStatus.activeItemId ?? nextStatus.items[0]?.id ?? null);
       if (resolvedId !== selectedRef.current) {
         selectedRef.current = resolvedId;
         setSelectedTabId(resolvedId);
       }
 
       if (logCursor.current !== cursor) return;
-      if (!st.logsItemId || st.logOffset < offset) {
+      if (!nextStatus.logsItemId || nextStatus.logOffset < offset) {
         // A retry cleared the log. Reload it from the beginning on the next poll.
         logCursor.current = { itemId: "", offset: 0 };
         setAllLogs([]);
-      } else if (st.logsItemId !== logCursor.current.itemId || st.logOffset !== logCursor.current.offset) {
-        logCursor.current = { itemId: st.logsItemId, offset: st.logNext };
-        setAllLogs(st.logs);
-      } else if (st.logs.length) {
-        logCursor.current = { itemId: st.logsItemId, offset: st.logNext };
-        setAllLogs((prev) => [...prev, ...st.logs]);
+      } else if (nextStatus.logsItemId !== logCursor.current.itemId || nextStatus.logOffset !== logCursor.current.offset) {
+        logCursor.current = { itemId: nextStatus.logsItemId, offset: nextStatus.logNext };
+        setAllLogs(nextStatus.logs);
+      } else if (nextStatus.logs.length) {
+        logCursor.current = { itemId: nextStatus.logsItemId, offset: nextStatus.logNext };
+        setAllLogs((prev) => [...prev, ...nextStatus.logs]);
       }
-    } catch (e) {
+    } catch (error) {
       if (isStale()) return;
-      const msg = (e as Error).message;
-      if (msg.includes("404") || msg.toLowerCase().includes("not found")) {
+      const message = (error as Error).message;
+      if (message.includes("404") || message.toLowerCase().includes("not found")) {
         setApiError("Watermark API is not loaded on the running server. Restart the local Node server (npm start) and reload.");
       }
     }
@@ -124,7 +124,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
   };
 
   const items = status?.items ?? [];
-  const activeItem = items.find((x) => x.id === selectedTabId) ?? items[0] ?? null;
+  const activeItem = items.find((item) => item.id === selectedTabId) ?? items[0] ?? null;
   const activityScript = findCustomWatermarkScript(activeItem?.scriptId ?? scriptId);
   const running = starting || Boolean(status?.running);
   const {
@@ -140,16 +140,16 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
     let added = 0;
     let lastId: string | null = null;
     for (let i = 0; i < files.length; i++) {
-      const f = files[i];
-      if (!f) continue;
-      setUploadLabel(files.length > 1 ? `Uploading ${i + 1}/${files.length}: ${f.name}` : `Uploading ${f.name}…`);
+      const file = files[i];
+      if (!file) continue;
+      setUploadLabel(files.length > 1 ? `Uploading ${i + 1}/${files.length}: ${file.name}` : `Uploading ${file.name}…`);
       setUploadPct(0);
       try {
-        const item = await uploadOneFile(endpoint, f, setUploadPct);
+        const item = await uploadOneFile(endpoint, file, setUploadPct);
         added += 1;
         lastId = item.id;
-      } catch (e) {
-        notify(`${f.name}: ${(e as Error).message}`, "error");
+      } catch (error) {
+        notify(`${file.name}: ${(error as Error).message}`, "error");
       }
     }
     setUploadPct(null);
@@ -169,8 +169,8 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
       if (!selectedRef.current) selectItem(item.id);
       await loadStatus(selectedRef.current ?? item.id);
       return true;
-    } catch (e) {
-      notify((e as Error).message, "error");
+    } catch (error) {
+      notify((error as Error).message, "error");
       return false;
     } finally {
       setFetchingUrl(false);
@@ -182,13 +182,13 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
       await api(`${endpoint}/items/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (previewItem?.id === id) setPreviewItem(null);
       if (selectedRef.current === id) {
-        const remaining = items.filter((x) => x.id !== id);
+        const remaining = items.filter((item) => item.id !== id);
         selectItem(remaining[0]?.id ?? null);
       }
       await loadStatus();
       notify("Item removed");
-    } catch (e) {
-      notify((e as Error).message, "error");
+    } catch (error) {
+      notify((error as Error).message, "error");
     }
   };
 
@@ -196,8 +196,8 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
     try {
       const reordered = await api<WatermarkItemView[]>(`${endpoint}/reorder`, { json: { ids } });
       setStatus((prev) => (prev ? { ...prev, items: reordered } : prev));
-    } catch (e) {
-      notify((e as Error).message, "error");
+    } catch (error) {
+      notify((error as Error).message, "error");
     }
   };
 
@@ -207,9 +207,9 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
     try {
       const targetId = itemId ?? pendingItems[0]?.id;
       const path = itemId === undefined ? `${endpoint}/start` : `${endpoint}/items/${encodeURIComponent(itemId)}/retry`;
-      const min = minutes === "unlimited" ? null : Number(minutes);
+      const limitMinutes = minutes === "unlimited" ? null : Number(minutes);
       await api(path, {
-        json: isCustom ? { scriptId, minutes: min } : { model: modelId, effort: effort || null, minutes: min },
+        json: isCustom ? { scriptId, minutes: limitMinutes } : { model: modelId, effort: effort || null, minutes: limitMinutes },
       });
       if (targetId) {
         selectItem(targetId);
@@ -217,8 +217,8 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
         setAllLogs([]);
       }
       await loadStatus(targetId ?? selectedRef.current);
-    } catch (e) {
-      notify((e as Error).message, "error");
+    } catch (error) {
+      notify((error as Error).message, "error");
     } finally {
       setStarting(false);
     }
@@ -229,8 +229,8 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
       const path = itemId === undefined ? `${endpoint}/stop` : `${endpoint}/items/${encodeURIComponent(itemId)}/stop`;
       await api(path, { method: "POST" });
       await loadStatus();
-    } catch (e) {
-      notify((e as Error).message, "error");
+    } catch (error) {
+      notify((error as Error).message, "error");
     }
   };
 
@@ -256,7 +256,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
           busy={running}
           authBusy={authBusy}
           modeBusy={modeBusy}
-          onModeChange={(mode) => void handleModeChange(mode)}
+          onModeChange={(nextMode) => void handleModeChange(nextMode)}
           onAuth={() => void handleAuth()}
           onSubmitCode={handleSubmitCode}
           onCancelAuth={() => void handleCancelAuth()}
@@ -279,7 +279,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
             processorFields={isCustom ? (
               <div>
                 <label htmlFor={scriptField}>Watermark type</label>
-                <select id={scriptField} value={scriptId} disabled={running} onChange={(e) => setScriptId(e.target.value)}>
+                <select id={scriptField} value={scriptId} disabled={running} onChange={(event) => setScriptId(event.target.value)}>
                   {CUSTOM_WATERMARK_SCRIPTS.map((script) => <option key={script.id} value={script.id}>{script.name}</option>)}
                 </select>
               </div>

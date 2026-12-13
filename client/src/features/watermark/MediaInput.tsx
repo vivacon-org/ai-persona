@@ -26,19 +26,19 @@ export function MediaInput({ videoOnly, disabled, uploadLabel, uploadPct, fetchi
     onUploadFiles(Array.from(list));
   };
 
-  const pasteImages = (e: React.ClipboardEvent<HTMLInputElement>) => {
+  const pasteImages = (event: React.ClipboardEvent<HTMLInputElement>) => {
     if (disabled || fetchingUrl) return;
-    const images = Array.from(e.clipboardData.files).filter((file) => file.type.startsWith("image/"));
+    const images = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/"));
     if (!images.length) return;
-    e.preventDefault();
+    event.preventDefault();
     onUploadFiles(images);
   };
 
-  const submitUrl = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitUrl = async (event: React.FormEvent) => {
+    event.preventDefault();
     if (disabled || fetchingUrl || !url.trim()) return;
-    const ok = await onFetchUrl(url.trim());
-    if (ok) setUrl("");
+    const added = await onFetchUrl(url.trim());
+    if (added) setUrl("");
   };
 
   return (
@@ -73,14 +73,14 @@ export function MediaInput({ videoOnly, disabled, uploadLabel, uploadPct, fetchi
           tabIndex={disabled ? -1 : 0}
           aria-label={videoOnly ? "Drop videos here, or click to browse" : "Drop videos or images here, or click to browse"}
           onClick={() => !disabled && inputRef.current?.click()}
-          onKeyDown={(e) => { if (!disabled && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); inputRef.current?.click(); } }}
-          onDragEnter={(e) => { e.preventDefault(); if (!disabled) setDragOver(true); }}
-          onDragOver={(e) => { e.preventDefault(); if (!disabled) setDragOver(true); }}
-          onDragLeave={(e) => { e.preventDefault(); setDragOver(false); }}
-          onDrop={(e) => {
-            e.preventDefault();
+          onKeyDown={(event) => { if (!disabled && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); inputRef.current?.click(); } }}
+          onDragEnter={(event) => { event.preventDefault(); if (!disabled) setDragOver(true); }}
+          onDragOver={(event) => { event.preventDefault(); if (!disabled) setDragOver(true); }}
+          onDragLeave={(event) => { event.preventDefault(); setDragOver(false); }}
+          onDrop={(event) => {
+            event.preventDefault();
             setDragOver(false);
-            if (!disabled) pickFiles(e.dataTransfer.files);
+            if (!disabled) pickFiles(event.dataTransfer.files);
           }}
         >
           <input
@@ -90,9 +90,9 @@ export function MediaInput({ videoOnly, disabled, uploadLabel, uploadPct, fetchi
             multiple
             hidden
             disabled={disabled}
-            onChange={(e) => {
-              pickFiles(e.target.files);
-              e.target.value = "";
+            onChange={(event) => {
+              pickFiles(event.target.files);
+              event.target.value = "";
             }}
           />
           {uploadPct !== null ? (
@@ -108,7 +108,7 @@ export function MediaInput({ videoOnly, disabled, uploadLabel, uploadPct, fetchi
           )}
         </div>
       ) : (
-        <form className="col" style={{ gap: 8 }} onSubmit={(e) => void submitUrl(e)}>
+        <form className="col" style={{ gap: 8 }} onSubmit={(event) => void submitUrl(event)}>
           <label htmlFor={urlId} style={{ marginTop: 0 }}>{videoOnly ? "Video URL" : "Video or image URL"}</label>
           <div className="row" style={{ flexWrap: "nowrap" }}>
             <input
@@ -116,7 +116,7 @@ export function MediaInput({ videoOnly, disabled, uploadLabel, uploadPct, fetchi
               className="grow"
               type="url"
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              onChange={(event) => setUrl(event.target.value)}
               onPaste={videoOnly ? undefined : pasteImages}
               placeholder="https://youtube.com/watch?v=... or Facebook / direct link"
               aria-describedby={videoOnly ? undefined : pasteHelpId}

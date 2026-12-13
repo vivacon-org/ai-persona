@@ -49,12 +49,12 @@ export function AntigravityBar({
 
   const groups = isOAuth ? (account?.quota?.groups ?? []) : [];
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
     if (!code.trim() || authBusy) return;
-    const val = code.trim();
+    const trimmedCode = code.trim();
     setCode("");
-    await onSubmitCode(val);
+    await onSubmitCode(trimmedCode);
   };
 
   const copyAuthUrl = async () => {
@@ -120,7 +120,7 @@ export function AntigravityBar({
                 </a>
                 <button type="button" onClick={() => void copyAuthUrl()}>Copy link</button>
               </div>
-              <form className="col" style={{ gap: 6 }} onSubmit={(e) => void submit(e)}>
+              <form className="col" style={{ gap: 6 }} onSubmit={(event) => void submit(event)}>
                 <label htmlFor="wm-oauth-code" style={{ marginTop: 2 }}>
                   <b>Step 2:</b> Paste the authorization code (or full callback URL) shown after Google sign-in:
                 </label>
@@ -130,7 +130,7 @@ export function AntigravityBar({
                     className="grow"
                     type="text"
                     value={code}
-                    onChange={(e) => setCode(e.target.value)}
+                    onChange={(event) => setCode(event.target.value)}
                     placeholder="Paste authorization code or https://antigravity.google/oauth-callback?..."
                     disabled={authBusy}
                     autoComplete="off"
@@ -153,16 +153,18 @@ export function AntigravityBar({
 
       {groups.length > 0 && (
         <div className="wm-quota-row">
-          {groups.map((g) => (
-            <div key={g.name} className="wm-quota-group">
-              <span className="small muted">{GROUP_LABELS[g.name] ?? g.name}</span>
+          {groups.map((group) => (
+            <div key={group.name} className="wm-quota-group">
+              <span className="small muted">{GROUP_LABELS[group.name] ?? group.name}</span>
               <div className="row" style={{ gap: 6 }}>
-                {g.windows.map((w) => {
-                  const ok = typeof w.remaining === "number" && Number.isFinite(w.remaining);
-                  const tip = ok && w.resetsAt ? `${w.name} · Resets ${resetFmt.format(new Date(w.resetsAt))}` : w.name;
+                {group.windows.map((quotaWindow) => {
+                  const hasRemaining = typeof quotaWindow.remaining === "number" && Number.isFinite(quotaWindow.remaining);
+                  const tooltip = hasRemaining && quotaWindow.resetsAt
+                    ? `${quotaWindow.name} · Resets ${resetFmt.format(new Date(quotaWindow.resetsAt))}`
+                    : quotaWindow.name;
                   return (
-                    <span key={w.name} className="badge light" title={tip}>
-                      {WIN_LABELS[w.name] ?? w.name}: <b>{ok ? pct.format(w.remaining! / 100) : "–"}</b>
+                    <span key={quotaWindow.name} className="badge light" title={tooltip}>
+                      {WIN_LABELS[quotaWindow.name] ?? quotaWindow.name}: <b>{hasRemaining ? pct.format(quotaWindow.remaining! / 100) : "–"}</b>
                     </span>
                   );
                 })}

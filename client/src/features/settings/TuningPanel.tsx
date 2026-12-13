@@ -22,18 +22,18 @@ export function TuningPanel({ notify, refresh, active }: Pick<TabProps, "notify"
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, run] = useBusy();
   useEffect(() => {
-    if (active) api<{ modelsReadable: boolean; items: Tuning[] }>("/api/settings").then(setData).catch((e) => notify(e.message, "error"));
+    if (active) api<{ modelsReadable: boolean; items: Tuning[] }>("/api/settings").then(setData).catch((error) => notify(error.message, "error"));
   }, [active]);
-  const save = (t: Tuning, value: string) => {
-    if (value === t.value) return;
-    run(t.key, async () => {
-      setData(await api("/api/settings/" + t.key, { method: "PUT", json: { value } }));
-      setDraft((d) => ({ ...d, [t.key]: undefined! }));
+  const save = (tuning: Tuning, value: string) => {
+    if (value === tuning.value) return;
+    run(tuning.key, async () => {
+      setData(await api("/api/settings/" + tuning.key, { method: "PUT", json: { value } }));
+      setDraft((prev) => ({ ...prev, [tuning.key]: undefined! }));
       refresh();
-      notify(`${t.label}: saved`);
-    }, (m) => {
-      setDraft((d) => ({ ...d, [t.key]: undefined! }));
-      notify(m, "error");
+      notify(`${tuning.label}: saved`);
+    }, (message) => {
+      setDraft((prev) => ({ ...prev, [tuning.key]: undefined! }));
+      notify(message, "error");
     });
   };
   const groups: ["ai" | "trends", string][] = [["ai", "AI models (Gemini)"], ["trends", "Trend fetching"]];
@@ -41,23 +41,23 @@ export function TuningPanel({ notify, refresh, active }: Pick<TabProps, "notify"
     <Panel id="tuning" title="App settings">
       <p className="muted small">Saved in the app and used at once. <code>.env</code> only holds secrets.</p>
       {data && !data.modelsReadable && <p className="small error-text">Could not read Gemini's model list (check GEMINI_API_KEY), so models cannot be changed right now.</p>}
-      {data && groups.map(([g, title]) => (
-        <div key={g} className="key-group">
+      {data && groups.map(([group, title]) => (
+        <div key={group} className="key-group">
           <h3>{title}</h3>
-          <div className={"tune-grid " + g}>
-            {data.items.filter((t) => t.group === g).map((t) => (
-              <label key={t.key} className="tune">
-                <span className="tune-label">{t.label}{t.value !== t.default && <span className="small muted"> · default {t.choices?.find((c) => c.value === t.default)?.label ?? (t.default || "none")}</span>}</span>
-                {t.kind === "number" ? (
-                  <input type="number" min={t.min} max={t.max} step={1} disabled={busy === t.key} value={draft[t.key] ?? t.value}
-                    onChange={(e) => setDraft((d) => ({ ...d, [t.key]: e.target.value }))}
-                    onBlur={(e) => save(t, e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+          <div className={"tune-grid " + group}>
+            {data.items.filter((tuning) => tuning.group === group).map((tuning) => (
+              <label key={tuning.key} className="tune">
+                <span className="tune-label">{tuning.label}{tuning.value !== tuning.default && <span className="small muted"> · default {tuning.choices?.find((choice) => choice.value === tuning.default)?.label ?? (tuning.default || "none")}</span>}</span>
+                {tuning.kind === "number" ? (
+                  <input type="number" min={tuning.min} max={tuning.max} step={1} disabled={busy === tuning.key} value={draft[tuning.key] ?? tuning.value}
+                    onChange={(event) => setDraft((prev) => ({ ...prev, [tuning.key]: event.target.value }))}
+                    onBlur={(event) => save(tuning, event.target.value)} onKeyDown={(event) => event.key === "Enter" && (event.target as HTMLInputElement).blur()} />
                 ) : (
-                  <select value={t.value} disabled={busy === t.key || (t.kind === "model" && !data.modelsReadable)} onChange={(e) => save(t, e.target.value)}>
-                    {t.choices!.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  <select value={tuning.value} disabled={busy === tuning.key || (tuning.kind === "model" && !data.modelsReadable)} onChange={(event) => save(tuning, event.target.value)}>
+                    {tuning.choices!.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
                   </select>
                 )}
-                <span className="small muted">{t.help}</span>
+                <span className="small muted">{tuning.help}</span>
               </label>
             ))}
           </div>

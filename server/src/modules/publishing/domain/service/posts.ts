@@ -40,55 +40,55 @@ export class PostsService {
     await this.checkImages(resultIds);
     const now = this.clock.now();
     const draft = (await this.sourceOf(resultIds))?.idea?.draft ?? null; // written with the prompt: no extra AI call
-    const p: Publication = {
+    const publication: Publication = {
       id: newId(), resultIds, caption: draft?.caption ?? "", hashtags: draft?.hashtags ?? [], altText: draft?.altText ?? "",
       locationId: null, collaborators: [],
       platforms: ["instagram"], mode: "manual", scheduledAt: null, status: PublicationStatus.DRAFT, results: [], publishedAt: null,
       createdAt: now, updatedAt: now,
     };
-    await this.publicationRepo.save(p);
-    return p;
+    await this.publicationRepo.save(publication);
+    return publication;
   }
 
   async update(id: string, patch: PublicationPatch): Promise<Publication> {
-    const p = await this.postLookupService.requireEditable(id);
+    const publication = await this.postLookupService.requireEditable(id);
     if (patch.resultIds) await this.checkImages(patch.resultIds);
     if (patch.format != null && !Object.values(PublicationFormat).includes(patch.format)) throw new DomainError("Invalid post format.");
-    const hashtags = patch.hashtags?.map((h) => normalizeName("hashtag", h)).filter(Boolean);
+    const hashtags = patch.hashtags?.map((tag) => normalizeName("hashtag", tag)).filter(Boolean);
     const { format: patchFormat, hashtags: _ignored, ...restPatch } = patch;
-    const format = patchFormat === null ? undefined : patchFormat ?? p.format;
+    const format = patchFormat === null ? undefined : patchFormat ?? publication.format;
     const updated: Publication = {
-      ...p,
+      ...publication,
       ...stripUndefined({ ...restPatch, ...(hashtags ? { hashtags: [...new Set(hashtags)] } : {}) }),
       ...(format !== undefined ? { format } : {}),
-      collaborators: patch.collaborators?.map((c) => normalizeName("account", c)).filter(Boolean) ?? p.collaborators,
+      collaborators: patch.collaborators?.map((account) => normalizeName("account", account)).filter(Boolean) ?? publication.collaborators,
       updatedAt: this.clock.now(),
     };
     if (patchFormat === null) delete updated.format;
     if (updated.caption.length > LIMITS.caption) throw new DomainError(`Caption is over ${LIMITS.caption} characters`);
     if (updated.hashtags.length > LIMITS.hashtags) throw new DomainError(`Max ${LIMITS.hashtags} hashtags`);
     if (updated.collaborators.length > 3) throw new DomainError("Max 3 collaborators");
-    if (!await this.publicationRepo.saveIfUnchanged(p, updated)) throw new DomainError("This post changed while you were editing it.", "conflict");
+    if (!await this.publicationRepo.saveIfUnchanged(publication, updated)) throw new DomainError("This post changed while you were editing it.", "conflict");
     return updated;
   }
 
   /** A new AI draft of caption, hashtags and alt text (one Gemini call). Only when you ask for a new one. */
   async draftCaption(id: string, note = ""): Promise<Publication> {
-    const p = await this.postLookupService.requireEditable(id);
-    const src = await this.sourceOf(p.resultIds);
-    const draft = cleanDraft(await this.ai.caption(src?.idea?.brief ?? null, note, await this.persona.profile()));
+    const publication = await this.postLookupService.requireEditable(id);
+    const source = await this.sourceOf(publication.resultIds);
+    const draft = cleanDraft(await this.ai.caption(source?.idea?.brief ?? null, note, await this.persona.profile()));
     return this.update(id, draft);
   }
 
   /** Fills caption, hashtags and alt text without calling AI: "draft" = the one written with the prompt, "original" = the trend post's caption. */
   async fill(id: string, from: "draft" | "original"): Promise<Publication> {
-    const p = await this.postLookupService.requireEditable(id);
-    const src = await this.sourceOf(p.resultIds);
+    const publication = await this.postLookupService.requireEditable(id);
+    const source = await this.sourceOf(publication.resultIds);
     if (from === "draft") {
-      if (!src?.idea?.draft) throw new DomainError("No AI draft yet: write the prompt first, or ask for a new AI caption");
-      return this.update(id, src.idea.draft);
+      if (!source?.idea?.draft) throw new DomainError("No AI draft yet: write the prompt first, or ask for a new AI caption");
+      return this.update(id, source.idea.draft);
     }
-    const post = src ? await this.postRepo.find(src.candidate.postId) : null;
+    const post = source ? await this.postRepo.find(source.candidate.postId) : null;
     if (!post) throw new DomainError("The original post is gone (posts older than 30 days are removed)");
     const hashtags = [...new Set(hashtagsIn(post.caption))].slice(0, LIMITS.hashtags);
     const caption = post.caption.replace(/#[\p{L}\p{N}_]+/gu, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -100,13 +100,13 @@ export class PostsService {
     const first = resultIds[0] ? await this.resultRepo.find(resultIds[0]) : null;
     const candidate = first ? await this.candidateRepo.find(first.candidateId) : null;
     if (!first || !candidate) return null;
-    const idea = candidate.ideas[first.mediaIndex ?? candidate.mediaIndex] ?? candidate.ideas.find((x) => x) ?? null;
+    const idea = candidate.ideas[first.mediaIndex ?? candidate.mediaIndex] ?? candidate.ideas.find((entry) => entry) ?? null;
     return { candidate, idea };
   }
 
   async remove(id: string) {
-    const p = await this.postLookupService.require(id);
-    if (p.status === PublicationStatus.PUBLISHING) throw new DomainError("Cannot discard while publishing is in progress", "conflict");
+    const publication = await this.postLookupService.require(id);
+    if (publication.status === PublicationStatus.PUBLISHING) throw new DomainError("Cannot discard while publishing is in progress", "conflict");
     await this.publicationRepo.remove(id);
   }
 
@@ -115,8 +115,8 @@ export class PostsService {
     if (new Set(ids).size !== ids.length) throw new DomainError("An image is in the list twice");
     const byId = await this.resultRepo.findMany(ids);
     for (const id of ids) {
-      const r = byId.get(id);
-      if (!r || r.status !== ResultStatus.GOOD) throw new DomainError("Only approved images can be posted");
+      const result = byId.get(id);
+      if (!result || result.status !== ResultStatus.GOOD) throw new DomainError("Only approved images can be posted");
     }
   }
 }

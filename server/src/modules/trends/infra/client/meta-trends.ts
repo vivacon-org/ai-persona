@@ -15,25 +15,25 @@ const POST_FIELDS = "id,caption,like_count,comments_count,media_type,media_produ
 const CHILDREN = "children{media_type,media_url,thumbnail_url}";
 const HASHTAG_FIELDS = "id,caption,like_count,comments_count,media_type,timestamp,permalink,media_url";
 
-export function parsePost(m: RawPost, username: string | null): FetchedPost {
-  const own = (x: RawMediaItem): MediaItem => ({
-    type: x.media_type === "VIDEO" ? "VIDEO" : "IMAGE",
-    url: x.media_url ?? null,
-    thumbnailUrl: x.thumbnail_url ?? null,
+export function parsePost(rawPost: RawPost, username: string | null): FetchedPost {
+  const toMediaItem = (item: RawMediaItem): MediaItem => ({
+    type: item.media_type === "VIDEO" ? "VIDEO" : "IMAGE",
+    url: item.media_url ?? null,
+    thumbnailUrl: item.thumbnail_url ?? null,
   });
-  const children: RawMediaItem[] = m.children?.data ?? [];
-  const media = m.media_type === "CAROUSEL_ALBUM" && children.length ? children.map(own) : [own(m)];
+  const children: RawMediaItem[] = rawPost.children?.data ?? [];
+  const media = rawPost.media_type === "CAROUSEL_ALBUM" && children.length ? children.map(toMediaItem) : [toMediaItem(rawPost)];
   return {
-    id: String(m.id),
-    username: m.username ?? username,
-    permalink: m.permalink ?? "",
-    mediaType: m.media_type === "VIDEO" || m.media_type === "CAROUSEL_ALBUM" ? m.media_type : "IMAGE",
-    productType: m.media_product_type ?? null,
-    caption: m.caption ?? "",
-    postedAt: Date.parse(String(m.timestamp ?? "").replace(/\+0000$/, "Z")) || Date.now(),
-    media: media.filter((x) => x.url || x.thumbnailUrl),
-    likes: typeof m.like_count === "number" ? m.like_count : null,
-    comments: typeof m.comments_count === "number" ? m.comments_count : 0,
+    id: String(rawPost.id),
+    username: rawPost.username ?? username,
+    permalink: rawPost.permalink ?? "",
+    mediaType: rawPost.media_type === "VIDEO" || rawPost.media_type === "CAROUSEL_ALBUM" ? rawPost.media_type : "IMAGE",
+    productType: rawPost.media_product_type ?? null,
+    caption: rawPost.caption ?? "",
+    postedAt: Date.parse(String(rawPost.timestamp ?? "").replace(/\+0000$/, "Z")) || Date.now(),
+    media: media.filter((item) => item.url || item.thumbnailUrl),
+    likes: typeof rawPost.like_count === "number" ? rawPost.like_count : null,
+    comments: typeof rawPost.comments_count === "number" ? rawPost.comments_count : 0,
   };
 }
 
@@ -52,12 +52,12 @@ export class MetaTrendFeed implements TrendFeed {
     const json = await this.meta.get<{
       business_discovery?: { username?: string; followers_count?: number; media?: PagedRawPosts };
     }>(this.meta.igUserId, { fields });
-    const d = json.business_discovery ?? {};
+    const discovery = json.business_discovery ?? {};
     return {
-      username: d.username ?? username,
-      followers: d.followers_count ?? null,
-      posts: (d.media?.data ?? []).map((m) => parsePost(m, d.username ?? username)),
-      next: nextCursor(d.media),
+      username: discovery.username ?? username,
+      followers: discovery.followers_count ?? null,
+      posts: (discovery.media?.data ?? []).map((rawPost) => parsePost(rawPost, discovery.username ?? username)),
+      next: nextCursor(discovery.media),
     };
   }
 
@@ -82,6 +82,6 @@ export class MetaTrendFeed implements TrendFeed {
     } catch {
       json = await this.meta.get<PagedRawPosts>(`${id}/top_media`, { ...base, fields: HASHTAG_FIELDS });
     }
-    return { posts: (json.data ?? []).map((m) => parsePost(m, null)), next: nextCursor(json) };
+    return { posts: (json.data ?? []).map((rawPost) => parsePost(rawPost, null)), next: nextCursor(json) };
   }
 }

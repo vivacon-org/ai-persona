@@ -12,17 +12,17 @@ import { HOT } from "@/shared/lib/constants";
 /** Home screen: what needs you next, hot trends, quotas and how her last posts did. */
 export function TodayTab({ go, status, counts, active, notify }: TabProps) {
   const [hot, setHot] = useState<RankedPost[] | null>(null);
-  const [pubs, setPubs] = useState<Publication[]>([]);
+  const [publications, setPublications] = useState<Publication[]>([]);
   const [metrics, setMetrics] = useState<MetricsRow[]>([]);
   useEffect(() => {
     if (!active) return;
     api<{ trends: RankedPost[]; publications: Publication[]; insights: MetricsRow[] }>("/api/today")
-      .then((d) => {
-        setHot(d.trends.filter((x) => x.boost >= HOT).slice(0, 4));
-        setPubs(d.publications);
-        setMetrics(d.insights);
+      .then((data) => {
+        setHot(data.trends.filter((post) => post.boost >= HOT).slice(0, 4));
+        setPublications(data.publications);
+        setMetrics(data.insights);
       })
-      .catch((e) => notify(e.message, "error"));
+      .catch((error) => notify(error.message, "error"));
   }, [active]);
 
   const todo: [number, string, Tab][] = counts ? [
@@ -33,13 +33,15 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
     [counts.needPrompt, "post idea(s) need a prompt", "candidates"],
     [counts.needImages, "prompt(s) waiting for Flow images", "candidates"],
   ] : [];
-  const open = todo.filter(([n]) => n > 0);
+  const open = todo.filter(([count]) => count > 0);
   const week = Date.now() - 7 * 86_400_000;
-  const postedThisWeek = pubs.filter((p) => p.status === PublicationStatus.PUBLISHED && (p.publishedAt ?? 0) >= week).length;
-  const next = pubs.filter((p) => p.status === PublicationStatus.SCHEDULED && p.scheduledAt).sort((a, b) => a.scheduledAt! - b.scheduledAt! || a.id.localeCompare(b.id))[0];
+  const postedThisWeek = publications.filter((publication) => publication.status === PublicationStatus.PUBLISHED && (publication.publishedAt ?? 0) >= week).length;
+  const next = publications
+    .filter((publication) => publication.status === PublicationStatus.SCHEDULED && publication.scheduledAt)
+    .sort((first, second) => first.scheduledAt! - second.scheduledAt! || first.id.localeCompare(second.id))[0];
   const latest = new Map<string, MetricsRow>();
-  for (const m of metrics) if (!m.error) latest.set(m.publicationId, m);
-  const reach = [...latest.values()].reduce((s, m) => s + (m.reach ?? 0), 0);
+  for (const row of metrics) if (!row.error) latest.set(row.publicationId, row);
+  const reach = [...latest.values()].reduce((sum, row) => sum + (row.reach ?? 0), 0);
 
   return (
     <section>
@@ -54,8 +56,8 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
             <p className="muted">Nothing waiting. Pick a trend to start a new post. <button className="link" onClick={() => go("trends")}>Open Trends</button></p>
           ) : (
             <ul className="todo">
-              {open.map(([n, text, tab]) => (
-                <li key={text}><button className="link" onClick={() => go(tab)}><b>{n}</b> {text} →</button></li>
+              {open.map(([count, text, tab]) => (
+                <li key={text}><button className="link" onClick={() => go(tab)}><b>{count}</b> {text} →</button></li>
               ))}
             </ul>
           )}
@@ -68,16 +70,16 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
           <h2>Limits</h2>
           {status ? (() => {
             const items = limitItems(status);
-            const alerts = items.filter((x) => x.level !== "ok");
+            const alerts = items.filter((item) => item.level !== "ok");
             return alerts.length ? (
               <>
-                {alerts.map((x) => <LimitRow key={x.name} item={x} />)}
+                {alerts.map((item) => <LimitRow key={item.name} item={item} />)}
                 <button className="link small" onClick={() => go("setup")}>All connections and limits →</button>
               </>
             ) : (
               <>
                 <p className="ok-line status-label">✓ All fine</p>
-                <p className="small muted">{items.filter((x) => x.max).map((x) => `${x.short} ${x.used}${x.unit ?? ""}/${x.max}${x.unit ?? ""}`).join(" · ")}</p>
+                <p className="small muted">{items.filter((item) => item.max).map((item) => `${item.short} ${item.used}${item.unit ?? ""}/${item.max}${item.unit ?? ""}`).join(" · ")}</p>
                 <button className="link small" onClick={() => go("setup")}>Details in Settings →</button>
               </>
             );
@@ -97,11 +99,11 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
         <p className="muted small">None right now. <button className="link" onClick={() => go("trends")}>See all trends</button></p>
       ) : (
         <div className="hot-row">
-          {hot.map((p) => (
-            <button key={p.id} className="hot-card" onClick={() => go("trends")} title="Open Trends to pick it">
-              <IgImage item={p.media[0]} title={p.caption.slice(0, 80)} />
-              <span className="badge hot">{p.boost.toFixed(1)}×</span>
-              <span className="small">{p.username ? "@" + p.username : p.sourceId.replace(/^hashtag:/, "#").replace(/^account:/, "@")} · {ago(p.postedAt)}</span>
+          {hot.map((post) => (
+            <button key={post.id} className="hot-card" onClick={() => go("trends")} title="Open Trends to pick it">
+              <IgImage item={post.media[0]} title={post.caption.slice(0, 80)} />
+              <span className="badge hot">{post.boost.toFixed(1)}×</span>
+              <span className="small">{post.username ? "@" + post.username : post.sourceId.replace(/^hashtag:/, "#").replace(/^account:/, "@")} · {ago(post.postedAt)}</span>
             </button>
           ))}
         </div>

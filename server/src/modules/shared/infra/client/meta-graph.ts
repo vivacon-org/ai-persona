@@ -28,12 +28,12 @@ export class MetaGraph {
   async sync(force = false): Promise<void> {
     if ((this.loaded && !force) || !this.shared) return;
     this.loaded = true;
-    const s = await this.shared.load().catch(() => null);
-    if (s && s.at > this.usageAt) {
-      this.usage = s.usage;
-      this.usageAt = s.at;
-      this.savedAt = s.at;
-      this.savedUsage = s.usage;
+    const storedUsage = await this.shared.load().catch(() => null);
+    if (storedUsage && storedUsage.at > this.usageAt) {
+      this.usage = storedUsage.usage;
+      this.usageAt = storedUsage.at;
+      this.savedAt = storedUsage.at;
+      this.savedUsage = storedUsage.usage;
     }
   }
 
@@ -67,15 +67,15 @@ export class MetaGraph {
     await this.sync();
     const paused = this.pausedUntil;
     if (paused) throw new MetaError(`Meta rate limit almost reached (${this.usage}%). Paused until ${new Date(paused).toLocaleTimeString()}.`);
-    const qs = new URLSearchParams(params).toString();
-    const url = `https://graph.facebook.com/${this.version}/${path}${method === "GET" && qs ? "?" + qs : ""}`;
-    const res = await this.http(url, {
+    const queryString = new URLSearchParams(params).toString();
+    const url = `https://graph.facebook.com/${this.version}/${path}${method === "GET" && queryString ? "?" + queryString : ""}`;
+    const response = await this.http(url, {
       method,
       headers: { Authorization: `Bearer ${token}`, ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) },
-      ...(method === "POST" ? { body: qs } : {}),
+      ...(method === "POST" ? { body: queryString } : {}),
     });
     const before = this.usage;
-    this.usage = usageOf(res.headers.get("x-app-usage"));
+    this.usage = usageOf(response.headers.get("x-app-usage"));
     this.usageAt = this.now();
     const high = this.usage >= 75 || before >= 75;
     const due = this.usageAt - this.savedAt >= 60_000 && this.usage !== this.savedUsage;
@@ -84,10 +84,10 @@ export class MetaGraph {
       this.savedUsage = this.usage;
       await this.shared.save({ usage: this.usage, at: this.usageAt }).catch(() => {});
     }
-    const json = (await res.json().catch(() => ({}))) as MetaPayload;
-    if (!res.ok || json.error) {
-      const msg = json.error?.error_user_msg || json.error?.message || `HTTP ${res.status}`;
-      throw new MetaError(friendly(msg));
+    const json = (await response.json().catch(() => ({}))) as MetaPayload;
+    if (!response.ok || json.error) {
+      const message = json.error?.error_user_msg || json.error?.message || `HTTP ${response.status}`;
+      throw new MetaError(friendly(message));
     }
     return json;
   }
@@ -96,14 +96,14 @@ export class MetaGraph {
 function usageOf(header: string | null): number {
   if (!header) return 0;
   try {
-    const u = JSON.parse(header) as { call_count?: number; total_cputime?: number; total_time?: number };
-    return Math.max(u.call_count ?? 0, u.total_cputime ?? 0, u.total_time ?? 0);
+    const parsedUsage = JSON.parse(header) as { call_count?: number; total_cputime?: number; total_time?: number };
+    return Math.max(parsedUsage.call_count ?? 0, parsedUsage.total_cputime ?? 0, parsedUsage.total_time ?? 0);
   } catch {
     return 0;
   }
 }
 
-function friendly(msg: string): string {
-  if (/Invalid user id/i.test(msg)) return "Account not readable: it must be a business or creator account (Meta: Invalid user id)";
-  return msg;
+function friendly(message: string): string {
+  if (/Invalid user id/i.test(message)) return "Account not readable: it must be a business or creator account (Meta: Invalid user id)";
+  return message;
 }

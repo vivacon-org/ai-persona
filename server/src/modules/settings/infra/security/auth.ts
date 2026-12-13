@@ -71,11 +71,11 @@ export class Auth implements AuthService {
 
   async check(cookie: string | undefined): Promise<boolean> {
     if (!cookie) return false;
-    const [exp, fp, sig] = cookie.split(".");
-    if (!exp || !fp || !sig || Number(exp) < this.now()) return false;
+    const [expiresAt, passwordFingerprint, signature] = cookie.split(".");
+    if (!expiresAt || !passwordFingerprint || !signature || Number(expiresAt) < this.now()) return false;
     const stored = await this.settingsRepo.get("auth.password");
-    if (!stored || fp !== (await fingerprint(stored))) return false;
-    return this.signer.verify(`${exp}.${fp}`, sig);
+    if (!stored || passwordFingerprint !== (await fingerprint(stored))) return false;
+    return this.signer.verify(`${expiresAt}.${passwordFingerprint}`, signature);
   }
 }
 

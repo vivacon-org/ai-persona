@@ -10,14 +10,14 @@ import { schemaReady, targetFromArgs, WranglerSettings } from "./wrangler";
 //   npm run account -- --remote   the same for the app on Cloudflare (--local: wrangler dev on this Mac)
 // Typed in the terminal, so the password is not in the shell history. Other browsers are logged out.
 function ask(question: string, hidden = false): Promise<string> {
-  const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-  if (hidden) (rl as unknown as { _writeToOutput: (s: string) => void })._writeToOutput = (s) => {
-    if (s.includes(question)) process.stdout.write(question);
+  const readlineInterface = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+  if (hidden) (readlineInterface as unknown as { _writeToOutput: (text: string) => void })._writeToOutput = (text) => {
+    if (text.includes(question)) process.stdout.write(question);
   };
-  return new Promise((resolve) => rl.question(question, (a) => {
-    rl.close();
+  return new Promise((resolve) => readlineInterface.question(question, (answer) => {
+    readlineInterface.close();
     if (hidden) process.stdout.write("\n");
-    resolve(a.trim());
+    resolve(answer.trim());
   }));
 }
 
@@ -44,7 +44,7 @@ try {
   await auth.setAccount(email, password);
   console.log(`Saved. Log in as ${email.toLowerCase()}.`);
   process.exit(0);
-} catch (e) {
-  console.log(`${(e as Error).message}. Nothing changed.`);
+} catch (error) {
+  console.log(`${(error as Error).message}. Nothing changed.`);
   process.exit(1);
 }

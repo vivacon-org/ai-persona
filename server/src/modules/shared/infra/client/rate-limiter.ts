@@ -9,7 +9,7 @@ export function pacificDayStart(now: number): number {
     timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
     second: "2-digit", hourCycle: "h23",
   }).formatToParts(new Date(now));
-  const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+  const get = (partType: string) => Number(parts.find((part) => part.type === partType)!.value);
   const elapsed = ((get("hour") * 60 + get("minute")) * 60 + get("second")) * 1000 + (now % 1000);
   return now - elapsed;
 }
@@ -20,7 +20,7 @@ export class RateLimiter {
     private log: SqliteCallLog,
     private limits: Record<string, { rpm: number; rpd: number }>,
     private now: () => number = Date.now,
-    private sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+    private sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   ) {}
 
   async acquire(model: string): Promise<void> {

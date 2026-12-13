@@ -5,9 +5,9 @@ import type { LogSink } from "./model/log-sink";
 
 /** Local time, "2026-12-10 15:04:05". */
 export function stamp(ms: number): string {
-  const d = new Date(ms);
-  const p = (n: number): string => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  const date = new Date(ms);
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
 /** Sends each line to every sink. A sink that fails never breaks the app. flush() waits for slow sinks (the database). */
@@ -28,13 +28,13 @@ export class AppLogger implements Logger {
     while (this.pending.size) await Promise.all([...this.pending]);
   }
   private write(level: LogLevel, msg: string, data?: LogData): void {
-    const e: LogEntry = { at: this.now(), level, msg, ...(data ? { data } : {}) };
-    for (const s of this.sinks) {
+    const entry: LogEntry = { at: this.now(), level, msg, ...(data ? { data } : {}) };
+    for (const sink of this.sinks) {
       try {
-        const p = s.write(e);
-        if (p) {
-          const q: Promise<void> = p.catch(() => {}).finally(() => this.pending.delete(q));
-          this.pending.add(q);
+        const pendingWrite = sink.write(entry);
+        if (pendingWrite) {
+          const trackedWrite: Promise<void> = pendingWrite.catch(() => {}).finally(() => this.pending.delete(trackedWrite));
+          this.pending.add(trackedWrite);
         }
       } catch {
         // a broken sink must not break the app

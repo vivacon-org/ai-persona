@@ -19,11 +19,11 @@ export class NodeSql implements Sql {
     if (!statements.length) return;
     this.db.exec("BEGIN");
     try {
-      for (const s of statements) this.db.prepare(s.sql).run(...((s.params ?? []) as never[]));
+      for (const statement of statements) this.db.prepare(statement.sql).run(...((statement.params ?? []) as never[]));
       this.db.exec("COMMIT");
-    } catch (e) {
+    } catch (error) {
       this.db.exec("ROLLBACK");
-      throw e;
+      throw error;
     }
   }
 }

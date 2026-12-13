@@ -9,40 +9,40 @@ export function KeysPanel({ notify, active }: Pick<TabProps, "notify" | "refresh
   const [tests, setTests] = useState<Record<string, { ok: boolean; message: string } | undefined>>({});
   const [busy, run] = useBusy();
   useEffect(() => {
-    if (active) api<KeyInfo[]>("/api/keys").then(setKeys).catch((e) => notify(e.message, "error"));
+    if (active) api<KeyInfo[]>("/api/keys").then(setKeys).catch((error) => notify(error.message, "error"));
   }, [active]);
   const test = (group: "meta" | "gemini" | "antigravity") =>
     run("t" + group, async () => {
-      setTests((t) => ({ ...t, [group]: undefined }));
-      const r = await api<{ ok: boolean; message: string }>("/api/keys/test/" + group, { method: "POST" });
-      setTests((t) => ({ ...t, [group]: r }));
-    }, (m) => notify(m, "error"));
+      setTests((prev) => ({ ...prev, [group]: undefined }));
+      const result = await api<{ ok: boolean; message: string }>("/api/keys/test/" + group, { method: "POST" });
+      setTests((prev) => ({ ...prev, [group]: result }));
+    }, (message) => notify(message, "error"));
   const allGroups: ["meta" | "gemini" | "antigravity", string][] = [
     ["meta", "Meta (Instagram + Facebook)"],
     ["gemini", "Google Gemini"],
     ["antigravity", "Antigravity (Watermark removal)"],
   ];
-  const groups = allGroups.filter(([g]) => g !== "antigravity" || keys.some((k) => k.group === "antigravity"));
+  const groups = allGroups.filter(([group]) => group !== "antigravity" || keys.some((keyInfo) => keyInfo.group === "antigravity"));
   return (
     <Panel id="keys" title="API keys">
       <p className="muted small">
         Keys are injected when the server starts, never saved in the database. To change one: on the Mac edit <code>~/ai-persona/.env</code> and restart the server;
         on Cloudflare run <code>wrangler secret put NAME</code>.
       </p>
-      {groups.map(([g, title]) => {
-        const t = tests[g];
+      {groups.map(([group, title]) => {
+        const testResult = tests[group];
         return (
-          <div key={g} className="key-group">
+          <div key={group} className="key-group">
             <div className="row">
               <h3>{title}</h3>
               <span className="grow" />
-              {t && <span className={"small " + (t.ok ? "ok-text" : "error-text")}>{t.ok ? "✓ " : "✕ "}{t.message}</span>}
-              <button disabled={!!busy} onClick={() => test(g)}>{busy === "t" + g ? "Testing…" : "Test"}</button>
+              {testResult && <span className={"small " + (testResult.ok ? "ok-text" : "error-text")}>{testResult.ok ? "✓ " : "✕ "}{testResult.message}</span>}
+              <button disabled={!!busy} onClick={() => test(group)}>{busy === "t" + group ? "Testing…" : "Test"}</button>
             </div>
-            {keys.filter((k) => k.group === g).map((k) => (
-              <div key={k.name} className="key-row">
-                <div className="key-label"><b>{k.label}</b><span className={"badge status-label " + (k.set ? "published" : "failed")}>{k.set ? "set" : "not set"}</span></div>
-                <div className="key-label"><code className="small">{k.name}</code>{k.hint && <span className="small muted">{k.hint}</span>}</div>
+            {keys.filter((keyInfo) => keyInfo.group === group).map((keyInfo) => (
+              <div key={keyInfo.name} className="key-row">
+                <div className="key-label"><b>{keyInfo.label}</b><span className={"badge status-label " + (keyInfo.set ? "published" : "failed")}>{keyInfo.set ? "set" : "not set"}</span></div>
+                <div className="key-label"><code className="small">{keyInfo.name}</code>{keyInfo.hint && <span className="small muted">{keyInfo.hint}</span>}</div>
               </div>
             ))}
           </div>

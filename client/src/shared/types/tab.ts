@@ -22,7 +22,7 @@ export interface Counts {
 
 export interface TabProps {
   notify: Notify;
-  go: (t: Tab) => void;
+  go: (tab: Tab) => void;
   status: Status | null;
   counts: Counts | null;
   /** Reloads status and the badges after a change. */

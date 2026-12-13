@@ -27,15 +27,15 @@ const db = new DatabaseSync(join(config.dataDir, "app.sqlite"), { readOnly: true
 const SKIP = new Set(["schema_version", "d1_migrations", "logs"]);
 const WHERE: Record<string, string> = { settings: " WHERE key NOT LIKE 'auth.%' AND key NOT LIKE 'state.%'" };
 const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[])
-  .map((t) => t.name).filter((t) => !SKIP.has(t));
+  .map((table) => table.name).filter((table) => !SKIP.has(table));
 
 // 1. Database rows, as one SQL file.
 const counts: Record<string, number> = {};
 const lines: string[] = [];
-for (const t of tables) {
-  const rows = db.prepare(`SELECT * FROM ${t}${WHERE[t] ?? ""}`).all() as SqlRow[];
-  counts[t] = rows.length;
-  for (const r of rows) lines.push(`INSERT OR REPLACE INTO ${t} (${Object.keys(r).join(", ")}) VALUES (${Object.values(r).map(lit).join(", ")});`);
+for (const table of tables) {
+  const rows = db.prepare(`SELECT * FROM ${table}${WHERE[table] ?? ""}`).all() as SqlRow[];
+  counts[table] = rows.length;
+  for (const row of rows) lines.push(`INSERT OR REPLACE INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).map(lit).join(", ")});`);
 }
 const sqlFile = join(config.dataDir, "cf-import.sql");
 writeFileSync(sqlFile, lines.join("\n") + "\n");
@@ -47,7 +47,7 @@ try {
 }
 
 // 2. Flow images.
-const keys = (db.prepare("SELECT file FROM results").all() as { file: string }[]).map((r) => r.file);
+const keys = (db.prepare("SELECT file FROM results").all() as { file: string }[]).map((row) => row.file);
 let copied = 0;
 const missing: string[] = [];
 for (const key of keys) {
@@ -61,14 +61,14 @@ for (const key of keys) {
 }
 
 // 3. Check: Cloudflare has at least as many rows as the Mac in every table.
-let ok = true;
+let allSynced = true;
 console.log("\nTable              Mac  Cloudflare");
-for (const t of tables) {
-  const there = Number(d1(`SELECT COUNT(*) AS n FROM ${t}${WHERE[t] ?? ""}`, target)[0]?.n ?? 0);
-  const expected = counts[t] ?? 0;
-  if (there < expected) ok = false;
-  console.log(`${t.padEnd(16)} ${String(expected).padStart(5)} ${String(there).padStart(11)}${there < expected ? "  MISSING" : ""}`);
+for (const table of tables) {
+  const there = Number(d1(`SELECT COUNT(*) AS n FROM ${table}${WHERE[table] ?? ""}`, target)[0]?.n ?? 0);
+  const expected = counts[table] ?? 0;
+  if (there < expected) allSynced = false;
+  console.log(`${table.padEnd(16)} ${String(expected).padStart(5)} ${String(there).padStart(11)}${there < expected ? "  MISSING" : ""}`);
 }
 console.log(`\nImages: ${copied} copied to ${mediaStoreKind().toUpperCase()}${missing.length ? `, ${missing.length} missing on the Mac: ${missing.join(", ")}` : ""}`);
-console.log(ok ? "Done. Next: npm run account -- --" + target : "Some rows did not arrive. Run it again.");
-process.exit(ok ? 0 : 1);
+console.log(allSynced ? "Done. Next: npm run account -- --" + target : "Some rows did not arrive. Run it again.");
+process.exit(allSynced ? 0 : 1);

@@ -48,5 +48,5 @@ export interface MetricsRow {
   error: string | null;
 }
 
-export const fullCaption = (p: Pick<Publication, "caption" | "hashtags">) =>
-  [p.caption.trim(), p.hashtags.map((h) => "#" + h).join(" ")].filter(Boolean).join("\n\n");
+export const fullCaption = (publication: Pick<Publication, "caption" | "hashtags">) =>
+  [publication.caption.trim(), publication.hashtags.map((tag) => "#" + tag).join(" ")].filter(Boolean).join("\n\n");

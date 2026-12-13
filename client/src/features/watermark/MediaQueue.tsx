@@ -2,15 +2,15 @@ import { WatermarkItemStatus } from "./types";
 import { useId, useState } from "react";
 import type { WatermarkItemView } from "./types";
 
-function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function formatDur(sec: number): string {
-  const s = Math.round(sec);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const totalSeconds = Math.round(sec);
+  return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
 }
 
 const ITEM_BADGE: Record<WatermarkItemView["status"], { label: string; cls: string }> = {
@@ -50,7 +50,7 @@ export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, o
       setOverId(null);
       return;
     }
-    const ids = items.map((x) => x.id);
+    const ids = items.map((item) => item.id);
     const from = ids.indexOf(dragId);
     const to = ids.indexOf(targetId);
     if (from < 0 || to < 0) {
@@ -92,7 +92,7 @@ export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, o
       ) : (
         <div className="wm-queue" role="list">
           {items.map((item, idx) => {
-            const b = ITEM_BADGE[item.status] ?? ITEM_BADGE[WatermarkItemStatus.READY];
+            const badge = ITEM_BADGE[item.status] ?? ITEM_BADGE[WatermarkItemStatus.READY];
             const isSelected = item.id === selectedId;
             const isRunning = item.status === WatermarkItemStatus.RUNNING;
             const draggable = items.length > 1 && !isRunning;
@@ -101,21 +101,21 @@ export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, o
                 key={item.id}
                 role="listitem"
                 draggable={draggable}
-                onDragStart={(e) => {
+                onDragStart={(event) => {
                   if (!draggable) return;
                   setDragId(item.id);
-                  e.dataTransfer.effectAllowed = "move";
-                  e.dataTransfer.setData("text/plain", item.id);
+                  event.dataTransfer.effectAllowed = "move";
+                  event.dataTransfer.setData("text/plain", item.id);
                 }}
-                onDragOver={(e) => {
+                onDragOver={(event) => {
                   if (!dragId || dragId === item.id) return;
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = "move";
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
                   setOverId(item.id);
                 }}
                 onDragLeave={() => { if (overId === item.id) setOverId(null); }}
-                onDrop={(e) => {
-                  e.preventDefault();
+                onDrop={(event) => {
+                  event.preventDefault();
                   handleDrop(item.id);
                 }}
                 onDragEnd={() => { setDragId(null); setOverId(null); }}
@@ -158,7 +158,7 @@ export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, o
                         href={item.media.sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
+                        onClick={(event) => event.stopPropagation()}
                       >
                         URL ↗
                       </a>
@@ -166,9 +166,9 @@ export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, o
                   </div>
                 </div>
 
-                <span className={"badge status-label " + b.cls}>
+                <span className={"badge status-label " + badge.cls}>
                   {isRunning && <span className="spinner" />}
-                  {isRunning && item.cancel ? "Stopping…" : b.label}
+                  {isRunning && item.cancel ? "Stopping…" : badge.label}
                 </span>
 
                 {(isRunning || item.status === WatermarkItemStatus.QUEUED) && (
@@ -177,8 +177,8 @@ export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, o
                     className="danger wm-q-action"
                     aria-label={`Stop ${item.media.name}`}
                     disabled={item.cancel}
-                    onClick={(e) => {
-                      e.stopPropagation();
+                    onClick={(event) => {
+                      event.stopPropagation();
                       onStop(item.id);
                     }}
                   >
@@ -192,8 +192,8 @@ export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, o
                     className="wm-q-action"
                     aria-label={`Retry ${item.media.name}`}
                     disabled={!canRetry}
-                    onClick={(e) => {
-                      e.stopPropagation();
+                    onClick={(event) => {
+                      event.stopPropagation();
                       onRetry(item.id);
                     }}
                   >
@@ -207,8 +207,8 @@ export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, o
                   aria-label={`Remove ${item.media.name}`}
                   title={isRunning ? "Stop processing before removing" : "Remove from list"}
                   disabled={isRunning}
-                  onClick={(e) => {
-                    e.stopPropagation();
+                  onClick={(event) => {
+                    event.stopPropagation();
                     setConfirmItem(item);
                   }}
                 >
@@ -226,7 +226,7 @@ export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, o
           role="dialog"
           aria-modal="true"
           aria-labelledby={confirmTitleId}
-          onClick={(e) => { if (e.target === e.currentTarget && !removing) setConfirmItem(null); }}
+          onClick={(event) => { if (event.target === event.currentTarget && !removing) setConfirmItem(null); }}
         >
           <div className="modal" style={{ width: "min(440px, 92vw)" }}>
             <header className="bar">

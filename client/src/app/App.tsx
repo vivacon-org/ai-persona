@@ -22,20 +22,20 @@ const TABS = [
 ] as const;
 /** The daily workflow in the main menu; Settings sits at the bottom of the menu. */
 const MAIN_TABS = TABS.filter(([id]) => id !== "setup");
-const isTab = (s: string): s is Tab => TABS.some(([id]) => id === s);
+const isTab = (value: string): value is Tab => TABS.some(([id]) => id === value);
 const tabFromHash = (): Tab => {
   const raw = location.hash.slice(1).split("/")[0] ?? ""; // "candidates/<id>" opens one post in Studio
   // Old links: Flow results is part of Studio, History is part of Posts.
-  const h = raw === "results" ? "candidates" : raw === "history" ? "publish" : raw;
-  return isTab(h) ? h : "today";
+  const normalized = raw === "results" ? "candidates" : raw === "history" ? "publish" : raw;
+  return isTab(normalized) ? normalized : "today";
 };
 
 const loadStatus = () => api<Status & { counts: Counts }>("/api/status");
 
-const badgeOf = (t: Tab, c: Counts | null): number => {
-  if (!c) return 0;
-  if (t === "candidates") return c.needPrompt + c.needImages + c.toReview;
-  if (t === "publish") return c.drafts + c.failed;
+const badgeOf = (tab: Tab, counts: Counts | null): number => {
+  if (!counts) return 0;
+  if (tab === "candidates") return counts.needPrompt + counts.needImages + counts.toReview;
+  if (tab === "publish") return counts.drafts + counts.failed;
   return 0;
 };
 
@@ -47,9 +47,9 @@ export function App() {
   }, []);
   useEffect(() => {
     check();
-    const out = () => setAuth((a) => (a ? { ...a, loggedIn: false } : a));
-    addEventListener("aip:logged-out", out);
-    return () => removeEventListener("aip:logged-out", out);
+    const handleLoggedOut = () => setAuth((current) => (current ? { ...current, loggedIn: false } : current));
+    addEventListener("aip:logged-out", handleLoggedOut);
+    return () => removeEventListener("aip:logged-out", handleLoggedOut);
   }, []);
   if (!auth) return null;
   if (!auth.loggedIn) return <Login auth={auth} onDone={check} />;
@@ -64,29 +64,29 @@ function Shell() {
 
   const notify: Notify = useCallback((message, kind = "ok", action) => {
     setToast({ message, kind, ...(action ? { action } : {}) });
-    setTimeout(() => setToast((t) => (t?.message === message ? null : t)), kind === "error" || action ? 8000 : 3000);
+    setTimeout(() => setToast((current) => (current?.message === message ? null : current)), kind === "error" || action ? 8000 : 3000);
   }, []);
-  const go = (t: Tab) => {
-    if (location.hash.slice(1).split("/")[0] !== t) location.hash = t; // hashchange sets the tab
-    setTab(t);
+  const go = (nextTab: Tab) => {
+    if (location.hash.slice(1).split("/")[0] !== nextTab) location.hash = nextTab; // hashchange sets the tab
+    setTab(nextTab);
   };
   // Back / Forward buttons and links change the hash.
   useEffect(() => {
-    const on = () => setTab(tabFromHash());
-    addEventListener("hashchange", on);
-    return () => removeEventListener("hashchange", on);
+    const handleHashChange = () => setTab(tabFromHash());
+    addEventListener("hashchange", handleHashChange);
+    return () => removeEventListener("hashchange", handleHashChange);
   }, []);
   const refresh = useCallback(() => {
-    loadStatus().then((s) => {
-      setStatus(s);
-      setCounts(s.counts);
+    loadStatus().then((nextStatus) => {
+      setStatus(nextStatus);
+      setCounts(nextStatus.counts);
     }).catch(() => {});
   }, []);
   useEffect(refresh, []);
   useEffect(() => {
-    const onVis = () => { if (!document.hidden) refresh(); };
-    document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
+    const handleVisibilityChange = () => { if (!document.hidden) refresh(); };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
   }, []);
 
   const watermarkAvailable = !status?.features || Boolean(status.features.watermarkGeneralTab || status.features.watermarkCustomAvailable);
@@ -94,7 +94,7 @@ function Shell() {
   const activeTab: Tab = !watermarkAvailable && tab === "watermark" ? "today" : tab;
 
   // Tabs stay mounted (hidden when not shown), so they keep scroll position, loaded pages and typed text.
-  const props = (id: Tab) => ({ notify, go, status, counts, refresh, active: activeTab === id });
+  const props = (tabId: Tab) => ({ notify, go, status, counts, refresh, active: activeTab === tabId });
   return (
     <div className="app">
       <nav aria-label="Workflow">
@@ -103,12 +103,12 @@ function Shell() {
           <div><b>AI Persona</b><span>@melitaceline.mt</span></div>
         </div>
         {visibleTabs.map(([id, label]) => {
-          const n = badgeOf(id, counts);
+          const badgeCount = badgeOf(id, counts);
           return (
             <button key={id} className={activeTab === id ? "active" : ""} aria-current={activeTab === id ? "page" : undefined} onClick={() => go(id)}>
               <Icon name={id} />
               <span className="label">{label}</span>
-              {n > 0 && <span className="count" aria-label={`${n} waiting`}>{n}</span>}
+              {badgeCount > 0 && <span className="count" aria-label={`${badgeCount} waiting`}>{badgeCount}</span>}
             </button>
           );
         })}

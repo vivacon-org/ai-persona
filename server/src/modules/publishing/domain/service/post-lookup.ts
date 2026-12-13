@@ -10,24 +10,24 @@ export class PostLookup {
   constructor(private publicationRepo: PublicationRepo, private resultRepo: ResultRepo) {}
 
   async require(id: string): Promise<Publication> {
-    const p = await this.publicationRepo.find(id);
-    if (!p) throw new DomainError("Post not found", "not_found");
-    return p;
+    const publication = await this.publicationRepo.find(id);
+    if (!publication) throw new DomainError("Post not found", "not_found");
+    return publication;
   }
 
   /** Only drafts and failed posts can change. */
   async requireEditable(id: string): Promise<Publication> {
-    const p = await this.require(id);
-    if (!["draft", "failed"].includes(p.status)) throw new DomainError(`This post is ${p.status}`, "conflict");
-    return p;
+    const publication = await this.require(id);
+    if (!["draft", "failed"].includes(publication.status)) throw new DomainError(`This post is ${publication.status}`, "conflict");
+    return publication;
   }
 
   /** The rules of post-rules.ts applied to this post, its images and the posts already published. */
   async check(id: string): Promise<Issue[]> {
-    const p = await this.require(id);
-    const [byId, pubs] = await Promise.all([this.resultRepo.findMany(p.resultIds), this.publicationRepo.list()]);
-    const images = p.resultIds.map((rid) => byId.get(rid) ?? null);
-    const published = pubs.filter((x) => x.id !== p.id && x.status === PublicationStatus.PUBLISHED);
-    return checkPost(p, images, new Set(published.flatMap((x) => x.resultIds)));
+    const publication = await this.require(id);
+    const [byId, publications] = await Promise.all([this.resultRepo.findMany(publication.resultIds), this.publicationRepo.list()]);
+    const images = publication.resultIds.map((resultId) => byId.get(resultId) ?? null);
+    const published = publications.filter((other) => other.id !== publication.id && other.status === PublicationStatus.PUBLISHED);
+    return checkPost(publication, images, new Set(published.flatMap((other) => other.resultIds)));
   }
 }

@@ -11,9 +11,9 @@ export class R2MediaStore extends CloudMediaStore {
     return key;
   }
   async read(key: string): Promise<Uint8Array> {
-    const obj = await this.bucket.get(key);
-    if (!obj) throw new Error("File not found");
-    return new Uint8Array(await obj.arrayBuffer());
+    const object = await this.bucket.get(key);
+    if (!object) throw new Error("File not found");
+    return new Uint8Array(await object.arrayBuffer());
   }
   async remove(key: string): Promise<void> {
     await this.bucket.delete(key);

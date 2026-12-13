@@ -1,5 +1,5 @@
 /** Small line icons (24px grid, stroke follows the text color). */
-const P: Record<string, string> = {
+const ICON_PATHS: Record<string, string> = {
   today: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
   trends: "M3 17l6-6 4 4 8-8M15 7h6v6",
   candidates: "M12 3l1.9 4.6L18.5 9l-4.6 1.9L12 15.5l-1.9-4.6L5.5 9l4.6-1.4zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9zM5 15l.6 1.4L7 17l-1.4.6L5 19l-.6-1.4L3 17l1.4-.6z",
@@ -11,7 +11,7 @@ const P: Record<string, string> = {
 export function Icon({ name, size = 18 }: { name: string; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={P[name] ?? ""} />
+      <path d={ICON_PATHS[name] ?? ""} />
     </svg>
   );
 }

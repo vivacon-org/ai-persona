@@ -10,16 +10,16 @@ export class MetaInsights implements InsightsFeed {
 
   async metrics(mediaId: string): Promise<MediaMetrics> {
     const out: MediaMetrics = { reach: null, likes: null, comments: null, saved: null, shares: null, views: null };
-    const m = await this.meta.get(mediaId, { fields: "like_count,comments_count" });
-    out.likes = m.like_count ?? null;
-    out.comments = m.comments_count ?? null;
+    const mediaInfo = await this.meta.get(mediaId, { fields: "like_count,comments_count" });
+    out.likes = mediaInfo.like_count ?? null;
+    out.comments = mediaInfo.comments_count ?? null;
     for (const metric of ["reach,saved,shares,views", "reach,saved"]) {
       try {
-        const r = await this.meta.get<InsightsApiResponse>(`${mediaId}/insights`, { metric });
-        for (const d of r.data ?? []) {
-          const v = d.values?.[0]?.value ?? d.total_value?.value;
-          const key = d.name as keyof MediaMetrics;
-          if (typeof v === "number" && key in out) out[key] = v;
+        const response = await this.meta.get<InsightsApiResponse>(`${mediaId}/insights`, { metric });
+        for (const entry of response.data ?? []) {
+          const value = entry.values?.[0]?.value ?? entry.total_value?.value;
+          const key = entry.name as keyof MediaMetrics;
+          if (typeof value === "number" && key in out) out[key] = value;
         }
         break;
       } catch {
@@ -30,8 +30,8 @@ export class MetaInsights implements InsightsFeed {
   }
 
   async findMediaId(permalink: string): Promise<string | null> {
-    const key = (u: string) => (u.split("?")[0] ?? u).replace(/\/$/, "").replace(/^https?:\/\/(www\.)?/, "");
-    const r = await this.meta.get<MediaListResponse>(`${this.meta.igUserId}/media`, { fields: "id,permalink", limit: "50" });
-    return (r.data ?? []).find((x) => x.permalink && key(x.permalink) === key(permalink))?.id ?? null;
+    const normalizeUrl = (url: string) => (url.split("?")[0] ?? url).replace(/\/$/, "").replace(/^https?:\/\/(www\.)?/, "");
+    const response = await this.meta.get<MediaListResponse>(`${this.meta.igUserId}/media`, { fields: "id,permalink", limit: "50" });
+    return (response.data ?? []).find((item) => item.permalink && normalizeUrl(item.permalink) === normalizeUrl(permalink))?.id ?? null;
   }
 }

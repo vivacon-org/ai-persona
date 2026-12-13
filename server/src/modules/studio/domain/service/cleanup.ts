@@ -25,13 +25,13 @@ export class CleanupService {
   /** Discarded images (or images of a discarded idea) older than KEEP_DAYS, unless a post uses them. */
   async discardedImages(log: Log = quietLog): Promise<number> {
     const before = this.clock.now() - CleanupService.KEEP_DAYS * DAY;
-    const [all, ideas, pubs] = await Promise.all([this.resultRepo.list(), this.candidateRepo.list(), this.publicationRepo.list()]);
-    const goneIdeas = new Set(ideas.filter((c) => c.status === CandidateStatus.DISCARDED).map((c) => c.id));
-    const used = new Set(pubs.flatMap((p) => p.resultIds));
-    const goneResults = all.filter((r) => (r.status === ResultStatus.DISCARDED || goneIdeas.has(r.candidateId)) && !used.has(r.id) && (r.statusAt ?? r.createdAt) <= before);
+    const [all, ideas, publications] = await Promise.all([this.resultRepo.list(), this.candidateRepo.list(), this.publicationRepo.list()]);
+    const goneIdeas = new Set(ideas.filter((candidate) => candidate.status === CandidateStatus.DISCARDED).map((candidate) => candidate.id));
+    const used = new Set(publications.flatMap((publication) => publication.resultIds));
+    const goneResults = all.filter((result) => (result.status === ResultStatus.DISCARDED || goneIdeas.has(result.candidateId)) && !used.has(result.id) && (result.statusAt ?? result.createdAt) <= before);
     if (goneResults.length) {
-      await Promise.allSettled(goneResults.map((r) => this.mediaStore.remove(r.file)));
-      await this.resultRepo.removeMany(goneResults.map((r) => r.id));
+      await Promise.allSettled(goneResults.map((result) => this.mediaStore.remove(result.file)));
+      await this.resultRepo.removeMany(goneResults.map((result) => result.id));
       log.info(`Cleanup: deleted ${goneResults.length} discarded Flow image(s)`);
     }
     return goneResults.length;
@@ -44,12 +44,12 @@ export class CleanupService {
    */
   async staleImages(maxAgeDays: number, log: Log = quietLog): Promise<number> {
     const before = this.clock.now() - maxAgeDays * DAY;
-    const [all, pubs] = await Promise.all([this.resultRepo.list(), this.publicationRepo.list()]);
-    const waiting = new Set(pubs.filter((p) => p.status !== PublicationStatus.PUBLISHED).flatMap((p) => p.resultIds));
-    const stale = all.filter((r) => r.createdAt <= before && !waiting.has(r.id));
+    const [all, publications] = await Promise.all([this.resultRepo.list(), this.publicationRepo.list()]);
+    const waiting = new Set(publications.filter((publication) => publication.status !== PublicationStatus.PUBLISHED).flatMap((publication) => publication.resultIds));
+    const stale = all.filter((result) => result.createdAt <= before && !waiting.has(result.id));
     if (stale.length) {
-      await Promise.allSettled(stale.map((r) => this.mediaStore.remove(r.file)));
-      await this.resultRepo.removeMany(stale.map((r) => r.id));
+      await Promise.allSettled(stale.map((result) => this.mediaStore.remove(result.file)));
+      await this.resultRepo.removeMany(stale.map((result) => result.id));
       log.info(`Cleanup: deleted ${stale.length} Flow image(s) older than ${maxAgeDays} days`);
     }
     return stale.length;

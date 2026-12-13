@@ -28,8 +28,8 @@ export class SourcesService {
   }
 
   async setActive(id: string, active: boolean) {
-    const s = await this.require(id);
-    await this.sourceRepo.save({ ...s, active });
+    const source = await this.require(id);
+    await this.sourceRepo.save({ ...source, active });
   }
 
   /** Removes the source and its posts waiting in Trends. Picked and skipped posts stay. */
@@ -40,9 +40,9 @@ export class SourcesService {
   }
 
   private async require(id: string) {
-    const s = await this.sourceRepo.find(id);
-    if (!s) throw new DomainError("Source not found", "not_found");
-    return s;
+    const source = await this.sourceRepo.find(id);
+    if (!source) throw new DomainError("Source not found", "not_found");
+    return source;
   }
 }
 

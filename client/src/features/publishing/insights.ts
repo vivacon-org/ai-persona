@@ -1,17 +1,17 @@
 import type { MetricsRow, Publication } from "./api";
 
 /** Hours of the day whose posts had the best average reach (needs 3+ measured posts). */
-export function bestHoursOf(pubs: Publication[], metrics: MetricsRow[]): number[] {
-  const last = new Map<string, MetricsRow>();
-  for (const m of metrics) if (!m.error && m.reach !== null) last.set(m.publicationId, m);
-  if (last.size < 3) return [];
+export function bestHoursOf(publications: Publication[], metrics: MetricsRow[]): number[] {
+  const latestByPublication = new Map<string, MetricsRow>();
+  for (const metric of metrics) if (!metric.error && metric.reach !== null) latestByPublication.set(metric.publicationId, metric);
+  if (latestByPublication.size < 3) return [];
   const byHour = new Map<number, number[]>();
-  for (const p of pubs) {
-    const m = last.get(p.id);
-    if (!m || !p.publishedAt) continue;
-    const h = new Date(p.publishedAt).getHours();
-    byHour.set(h, [...(byHour.get(h) ?? []), m.reach!]);
+  for (const publication of publications) {
+    const metric = latestByPublication.get(publication.id);
+    if (!metric || !publication.publishedAt) continue;
+    const hour = new Date(publication.publishedAt).getHours();
+    byHour.set(hour, [...(byHour.get(hour) ?? []), metric.reach!]);
   }
-  const avg = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
-  return [...byHour.entries()].sort((a, b) => avg(b[1]) - avg(a[1]) || a[0] - b[0]).slice(0, 3).map(([h]) => h);
+  const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  return [...byHour.entries()].sort((first, second) => average(second[1]) - average(first[1]) || first[0] - second[0]).slice(0, 3).map(([hour]) => hour);
 }

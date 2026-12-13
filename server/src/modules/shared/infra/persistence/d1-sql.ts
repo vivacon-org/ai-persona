@@ -6,8 +6,8 @@ import type { D1Statement } from "./model/d1-statement";
 export class D1Sql implements Sql {
   constructor(private db: D1Database) {}
   private stmt(sql: string, params: SqlValue[]): D1Statement {
-    const s = this.db.prepare(sql);
-    return params.length ? s.bind(...params) : s;
+    const statement = this.db.prepare(sql);
+    return params.length ? statement.bind(...params) : statement;
   }
   async all(sql: string, ...params: SqlValue[]): Promise<SqlRow[]> {
     return (await this.stmt(sql, params).all()).results;
@@ -23,6 +23,6 @@ export class D1Sql implements Sql {
   }
   async batch(statements: { sql: string; params?: SqlValue[] }[]): Promise<void> {
     if (!statements.length) return;
-    await this.db.batch(statements.map((s) => this.stmt(s.sql, s.params ?? [])));
+    await this.db.batch(statements.map((statement) => this.stmt(statement.sql, statement.params ?? [])));
   }
 }

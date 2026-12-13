@@ -10,20 +10,20 @@ export class FileSink implements LogSink {
   constructor(private dir: string, private keepDays = 14) {
     mkdirSync(dir, { recursive: true });
   }
-  write(e: LogEntry) {
-    const day = stamp(e.at).slice(0, 10);
+  write(entry: LogEntry) {
+    const day = stamp(entry.at).slice(0, 10);
     if (day !== this.day) {
       this.day = day;
-      this.prune(e.at);
+      this.prune(entry.at);
     }
-    const data = e.data ? " " + JSON.stringify(e.data) : "";
-    appendFileSync(join(this.dir, `app-${day}.log`), `${stamp(e.at)} ${e.level.toUpperCase().padEnd(5)} ${e.msg}${data}\n`);
+    const data = entry.data ? " " + JSON.stringify(entry.data) : "";
+    appendFileSync(join(this.dir, `app-${day}.log`), `${stamp(entry.at)} ${entry.level.toUpperCase().padEnd(5)} ${entry.msg}${data}\n`);
   }
   private prune(now: number) {
     const oldest = stamp(now - this.keepDays * 86_400_000).slice(0, 10);
-    for (const f of readdirSync(this.dir)) {
-      const m = f.match(/^app-(\d{4}-\d{2}-\d{2})\.log$/);
-      if (m?.[1] && m[1] < oldest) rmSync(join(this.dir, f), { force: true });
+    for (const fileName of readdirSync(this.dir)) {
+      const match = fileName.match(/^app-(\d{4}-\d{2}-\d{2})\.log$/);
+      if (match?.[1] && match[1] < oldest) rmSync(join(this.dir, fileName), { force: true });
     }
   }
 }

@@ -1,16 +1,16 @@
 export function parseEnv(text: string): Record<string, string> {
-  const out: Record<string, string> = {};
+  const entries: Record<string, string> = {};
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
-    const eq = line.indexOf("=");
-    if (eq < 0) continue;
-    const key = line.slice(0, eq).trim().replace(/^export\s+/, "");
-    let value = line.slice(eq + 1).trim();
+    const equalsIndex = line.indexOf("=");
+    if (equalsIndex < 0) continue;
+    const key = line.slice(0, equalsIndex).trim().replace(/^export\s+/, "");
+    let value = line.slice(equalsIndex + 1).trim();
     if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.at(-1) === value[0]) value = value.slice(1, -1);
-    out[key] = value;
+    entries[key] = value;
   }
-  return out;
+  return entries;
 }
 
 import type { Config } from "../../domain/valueobject/config";
@@ -21,10 +21,10 @@ const DEFAULT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.5-flash"];
 const DEFAULT_LIMITS: Config["gemini"]["limits"] = { "gemini-3.5-flash-lite": { rpm: 10, rpd: 500 }, "gemini-3.5-flash": { rpm: 5, rpd: 100 } };
 
 function parseBoolFlag(raw: string, fallback: boolean): boolean {
-  const s = raw.trim().toLowerCase();
-  if (!s) return fallback;
-  if (s === "true" || s === "1" || s === "yes" || s === "on") return true;
-  if (s === "false" || s === "0" || s === "no" || s === "off") return false;
+  const normalized = raw.trim().toLowerCase();
+  if (!normalized) return fallback;
+  if (normalized === "true" || normalized === "1" || normalized === "yes" || normalized === "on") return true;
+  if (normalized === "false" || normalized === "0" || normalized === "no" || normalized === "off") return false;
   return fallback;
 }
 
@@ -33,26 +33,26 @@ function parseBoolFlag(raw: string, fallback: boolean): boolean {
  * Only secrets and deploy values come from there. Tuning (models, limits, fetch timing) lives in the database.
  */
 export function configFrom(values: Record<string, string | undefined>, root = ""): Config {
-  const v = (k: string) => String(values[k] ?? "").trim();
+  const readValue = (key: string) => String(values[key] ?? "").trim();
   return {
     root,
     dataDir: root ? root + "/web-data" : "",
-    port: v("WEB_PORT") ? Number(v("WEB_PORT")) : 8787,
-    localJobs: v("LOCAL_JOBS").toLowerCase() !== "off",
-    meta: { token: v("META_ACCESS_TOKEN"), igUserId: v("META_IG_USER_ID"), pageId: v("META_PAGE_ID"), version: v("META_GRAPH_VERSION") || "v21.0" },
+    port: readValue("WEB_PORT") ? Number(readValue("WEB_PORT")) : 8787,
+    localJobs: readValue("LOCAL_JOBS").toLowerCase() !== "off",
+    meta: { token: readValue("META_ACCESS_TOKEN"), igUserId: readValue("META_IG_USER_ID"), pageId: readValue("META_PAGE_ID"), version: readValue("META_GRAPH_VERSION") || "v21.0" },
     // Order tried. flash-lite first: measured about 2 s per call, flash took 11-20 s on the free tier.
     gemini: {
-      apiKey: v("GEMINI_API_KEY"),
-      ...(v("GEMINI_BASE_URL") ? { baseUrl: v("GEMINI_BASE_URL") } : {}),
-      ...(v("CF_AIG_TOKEN") ? { gatewayToken: v("CF_AIG_TOKEN") } : {}),
+      apiKey: readValue("GEMINI_API_KEY"),
+      ...(readValue("GEMINI_BASE_URL") ? { baseUrl: readValue("GEMINI_BASE_URL") } : {}),
+      ...(readValue("CF_AIG_TOKEN") ? { gatewayToken: readValue("CF_AIG_TOKEN") } : {}),
       textModels: [...DEFAULT_MODELS],
       limits: structuredClone(DEFAULT_LIMITS),
     },
-    antigravity: { apiKey: v("ANTIGRAVITY_API_KEY") },
-    features: { watermarkGeneralTab: parseBoolFlag(v("FEATURE_WATERMARK_GENERAL_TAB"), false) },
+    antigravity: { apiKey: readValue("ANTIGRAVITY_API_KEY") },
+    features: { watermarkGeneralTab: parseBoolFlag(readValue("FEATURE_WATERMARK_GENERAL_TAB"), false) },
     trends: { accountPage: 12, hashtagPage: 8, accountEveryHours: 1, hashtagEveryHours: 3, accountPriority: 2 },
-    publicMediaBaseUrl: v("PUBLIC_MEDIA_BASE_URL") || null,
-    buildCommit: v("BUILD_COMMIT") || null,
-    appSecret: v("APP_SECRET"),
+    publicMediaBaseUrl: readValue("PUBLIC_MEDIA_BASE_URL") || null,
+    buildCommit: readValue("BUILD_COMMIT") || null,
+    appSecret: readValue("APP_SECRET"),
   };
 }

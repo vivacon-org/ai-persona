@@ -12,8 +12,8 @@ export interface Sql {
   batch(statements: { sql: string; params?: SqlValue[] }[]): Promise<void>;
 }
 
-export function placeholders(n: number): string {
-  return Array(n).fill("?").join(",");
+export function placeholders(count: number): string {
+  return Array(count).fill("?").join(",");
 }
 
 /**
@@ -28,7 +28,7 @@ export async function migrate(sql: Sql, migrations: string[]): Promise<void> {
     await sql.run("INSERT INTO schema_version VALUES (1)");
   }
   for (let i = version; i < migrations.length; i++) {
-    for (const stmt of (migrations[i] ?? "").split(";").map((s) => s.trim()).filter(Boolean)) await sql.exec(stmt);
+    for (const statement of (migrations[i] ?? "").split(";").map((part) => part.trim()).filter(Boolean)) await sql.exec(statement);
     await sql.run("INSERT INTO schema_version VALUES (?)", i + 1);
   }
 }
