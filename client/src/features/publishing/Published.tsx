@@ -5,11 +5,11 @@ import { ResultMedia } from "@/shared/components/components";
 /** Published posts with their latest insights, plus the best ones. */
 export function Published({ list, fileOf, latest, metrics, busy, onCollect, onDiscard }: {
   list: Publication[]; fileOf: (id: string) => string | undefined; latest: (id: string) => MetricsRow | undefined;
-  metrics: MetricsRow[]; busy: string | null; onCollect: () => void; onDiscard: (p: Publication) => void;
+  metrics: MetricsRow[]; busy: string | null; onCollect: () => void; onDiscard: (publication: Publication) => void;
 }) {
-  const measured = list.map((p) => ({ p, m: latest(p.id) })).filter((x) => x.m && !x.m.error && x.m.reach !== null);
-  const top = [...measured].sort((a, b) => b.m!.reach! - a.m!.reach! || a.p.id.localeCompare(b.p.id)).slice(0, 3);
-  const avgReach = measured.length ? measured.reduce((s, x) => s + x.m!.reach!, 0) / measured.length : 0;
+  const measured = list.map((publication) => ({ publication, metric: latest(publication.id) })).filter((entry) => entry.metric && !entry.metric.error && entry.metric.reach !== null);
+  const topPosts = [...measured].sort((first, second) => second.metric!.reach! - first.metric!.reach! || first.publication.id.localeCompare(second.publication.id)).slice(0, 3);
+  const avgReach = measured.length ? measured.reduce((sum, entry) => sum + entry.metric!.reach!, 0) / measured.length : 0;
   return (
     <>
       <div className="row">
@@ -21,9 +21,9 @@ export function Published({ list, fileOf, latest, metrics, busy, onCollect, onDi
           <h2>What worked</h2>
           <p className="small">Average reach: <b>{compact(Math.round(avgReach))}</b> over {measured.length} posts. Best posts:</p>
           <ol className="small">
-            {top.map(({ p, m }) => (
-              <li key={p.id}>
-                {compact(m!.reach!)} reach · {new Date(p.publishedAt!).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })} · {p.caption.slice(0, 60) || "(no caption)"}
+            {topPosts.map(({ publication, metric }) => (
+              <li key={publication.id}>
+                {compact(metric!.reach!)} reach · {new Date(publication.publishedAt!).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })} · {publication.caption.slice(0, 60) || "(no caption)"}
               </li>
             ))}
           </ol>
@@ -32,35 +32,35 @@ export function Published({ list, fileOf, latest, metrics, busy, onCollect, onDi
       )}
       {list.length === 0 ? <p className="muted">Nothing posted yet.</p> : (
         <div className="list">
-          {list.map((p) => {
-            const m = latest(p.id);
-            const ig = p.results.find((r) => r.platform === "instagram");
+          {list.map((publication) => {
+            const metric = latest(publication.id);
+            const instagramResult = publication.results.find((result) => result.platform === "instagram");
             return (
-              <div key={p.id} className="list-row static">
-                <div className="mini">{p.resultIds.slice(0, 4).map((id) => fileOf(id) && <ResultMedia key={id} file={fileOf(id)!} />)}</div>
+              <div key={publication.id} className="list-row static">
+                <div className="mini">{publication.resultIds.slice(0, 4).map((resultId) => fileOf(resultId) && <ResultMedia key={resultId} file={fileOf(resultId)!} />)}</div>
                 <div className="grow">
-                  <div className="small muted">{p.publishedAt && new Date(p.publishedAt).toLocaleString()} · {p.mode === "manual" ? "posted by hand" : "auto"}</div>
-                  <pre className="preview small">{fullCaption(p).slice(0, 300)}</pre>
-                  {m && !m.error ? (
+                  <div className="small muted">{publication.publishedAt && new Date(publication.publishedAt).toLocaleString()} · {publication.mode === "manual" ? "posted by hand" : "auto"}</div>
+                  <pre className="preview small">{fullCaption(publication).slice(0, 300)}</pre>
+                  {metric && !metric.error ? (
                     <div className="row small stats">
-                      {NUMS.map(([k, label]) => m[k] !== null && <span key={k}><b>{compact(m[k]!)}</b> {label}</span>)}
-                      <span className="muted">· read {new Date(m.at).toLocaleString()}</span>
+                      {NUMS.map(([metricKey, label]) => metric[metricKey] !== null && <span key={metricKey}><b>{compact(metric[metricKey]!)}</b> {label}</span>)}
+                      <span className="muted">· read {new Date(metric.at).toLocaleString()}</span>
                     </div>
-                  ) : m?.error ? (
-                    <div className="small error-text">Insights: {m.error}</div>
-                  ) : p.platforms.includes("instagram") && !ig?.id && !ig?.permalink ? (
+                  ) : metric?.error ? (
+                    <div className="small error-text">Insights: {metric.error}</div>
+                  ) : publication.platforms.includes("instagram") && !instagramResult?.id && !instagramResult?.permalink ? (
                     <div className="small muted">No insights: the Instagram link was not given when it was marked as posted.</div>
                   ) : null}
                 </div>
                 <div className="col">
-                  {p.results.map((r) => (
-                    <span key={r.platform} className={"badge status-label " + (r.ok ? "published" : "failed")}>
-                      {r.permalink ? <a href={r.permalink} target="_blank" rel="noreferrer">{r.platform} ↗</a> : r.platform}
+                  {publication.results.map((result) => (
+                    <span key={result.platform} className={"badge status-label " + (result.ok ? "published" : "failed")}>
+                      {result.permalink ? <a href={result.permalink} target="_blank" rel="noreferrer">{result.platform} ↗</a> : result.platform}
                     </span>
                   ))}
                   <button type="button" className="danger quiet" disabled={!!busy}
                     title="Remove from Published and return images to Studio"
-                    onClick={() => onDiscard(p)}>Discard</button>
+                    onClick={() => onDiscard(publication)}>Discard</button>
                 </div>
               </div>
             );

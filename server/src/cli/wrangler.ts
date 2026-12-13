@@ -14,7 +14,7 @@ const KV_BINDING = "MEDIA_KV";
 
 /** Which image store wrangler.jsonc turns on: KV ("kv_namespaces") or R2 ("r2_buckets"). Commented-out lines do not count. */
 export function mediaStoreKind(): "kv" | "r2" {
-  const live = readFileSync(join(import.meta.dirname, "../../wrangler.jsonc"), "utf8").split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
+  const live = readFileSync(join(import.meta.dirname, "../../wrangler.jsonc"), "utf8").split("\n").filter((line) => !line.trim().startsWith("//")).join("\n");
   return live.includes('"kv_namespaces"') ? "kv" : "r2";
 }
 
@@ -56,8 +56,8 @@ export function d1(sql: string, target: D1Target): SqlRow[] {
 }
 
 /** A SQL literal (D1 --command takes no parameters). */
-export const lit = (v: SqlValue): string =>
-  v === null || v === undefined ? "NULL" : typeof v === "number" || typeof v === "bigint" ? String(v) : `'${String(v).replaceAll("'", "''")}'`;
+export const lit = (value: SqlValue): string =>
+  value === null || value === undefined ? "NULL" : typeof value === "number" || typeof value === "bigint" ? String(value) : `'${String(value).replaceAll("'", "''")}'`;
 
 /** The settings table of the Cloudflare database, used from the Mac (npm run account -- --remote). */
 export class WranglerSettings implements SettingsRepo {
@@ -74,7 +74,7 @@ export class WranglerSettings implements SettingsRepo {
   }
   async list(prefix: string) {
     const rows = d1(`SELECT key, value FROM settings WHERE substr(key, 1, ${prefix.length}) = ${lit(prefix)}`, this.target);
-    return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    return Object.fromEntries(rows.map((row) => [row.key, row.value]));
   }
 }
 

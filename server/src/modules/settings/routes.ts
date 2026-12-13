@@ -7,80 +7,80 @@ import { body } from "../shared/infra/config/http";
 import { computeCounts } from "../studio";
 
 /** Settings screen: status, API key hints and tests, persona, app settings, hashtag budget, follower growth. */
-export function settingsRoutes(app: Hono, c: Container) {
-  app.get("/api/keys", (ctx) => ctx.json(keyList(c.config)));
+export function settingsRoutes(app: Hono, container: Container) {
+  app.get("/api/keys", (ctx) => ctx.json(keyList(container.config)));
   app.post("/api/keys/test/:group", async (ctx) => {
-    const g = ctx.req.param("group");
-    const group = g === "gemini" ? "gemini" : g === "antigravity" ? "antigravity" : "meta";
-    return ctx.json(await testKeys(c, group));
+    const rawGroup = ctx.req.param("group");
+    const group = rawGroup === "gemini" ? "gemini" : rawGroup === "antigravity" ? "antigravity" : "meta";
+    return ctx.json(await testKeys(container, group));
   });
 
   // Persona: her profile text, used in every Gemini call.
-  app.get("/api/persona", async (ctx) => ctx.json({ text: await c.persona.profile(), name: await c.persona.characterName() }));
+  app.get("/api/persona", async (ctx) => ctx.json({ text: await container.persona.profile(), name: await container.persona.characterName() }));
   app.put("/api/persona", async (ctx) => {
-    const b = await body<{ text?: string }>(ctx);
-    if (typeof b.text !== "string") return ctx.json({ error: "text is required" }, 400);
-    if (b.text.length > PERSONA_MAX) return ctx.json({ error: `Too long: max ${PERSONA_MAX} characters` }, 400);
-    await c.persona.save(b.text);
-    return ctx.json({ text: await c.persona.profile(), name: await c.persona.characterName() });
+    const payload = await body<{ text?: string }>(ctx);
+    if (typeof payload.text !== "string") return ctx.json({ error: "text is required" }, 400);
+    if (payload.text.length > PERSONA_MAX) return ctx.json({ error: `Too long: max ${PERSONA_MAX} characters` }, 400);
+    await container.persona.save(payload.text);
+    return ctx.json({ text: await container.persona.profile(), name: await container.persona.characterName() });
   });
 
   // App log of the last 7 days (Settings → Logs). Problems only, unless ?level=all.
   app.get("/api/logs", async (ctx) => {
     const levels = ctx.req.query("level") === "all" ? ["info", "warn", "error"] : ["warn", "error"];
-    return ctx.json(await c.logRepo.list(Date.now() - 7 * 86_400_000, levels));
+    return ctx.json(await container.logRepo.list(Date.now() - 7 * 86_400_000, levels));
   });
 
   // App settings (models, limits, fetch timing). Only valid values are accepted (tuning.ts).
   app.get("/api/settings", async (ctx) => {
-    const list = await c.models.list();
-    return ctx.json({ modelsReadable: list.length > 0, items: c.tuning.list(list) });
+    const list = await container.models.list();
+    return ctx.json({ modelsReadable: list.length > 0, items: container.tuning.list(list) });
   });
   app.put("/api/settings/:key", async (ctx) => {
-    const b = await body<{ value?: string }>(ctx);
-    const list = await c.models.list();
-    await c.tuning.set(ctx.req.param("key"), String(b.value ?? ""), list);
-    return ctx.json({ modelsReadable: list.length > 0, items: c.tuning.list(list) });
+    const payload = await body<{ value?: string }>(ctx);
+    const list = await container.models.list();
+    await container.tuning.set(ctx.req.param("key"), String(payload.value ?? ""), list);
+    return ctx.json({ modelsReadable: list.length > 0, items: container.tuning.list(list) });
   });
 
   app.get("/api/setup", async (ctx) => {
     const [sources, hashtags, growth] = await Promise.all([
-      c.sourcesService.list(),
-      c.hashtags.window(Date.now() - 7 * 86_400_000, 7 * 86_400_000),
-      c.sourceStatsRepo.growth(Date.now() - 8 * 86_400_000),
+      container.sourcesService.list(),
+      container.hashtags.window(Date.now() - 7 * 86_400_000, 7 * 86_400_000),
+      container.sourceStatsRepo.growth(Date.now() - 8 * 86_400_000),
     ]);
     return ctx.json({ sources, hashtags, growth });
   });
 
   // Setup / status
   app.get("/api/status", async (ctx) => {
-    const models = c.config.gemini.textModels;
+    const models = container.config.gemini.textModels;
     const [geminiUsage, hashtagsThisWeek, counts] = await Promise.all([
-      Promise.all(models.map(async (m) => ({ model: m, used: await c.limiter.usedToday(m), limit: c.config.gemini.limits[m] ?? null }))),
-      c.hashtags.usedSince(Date.now() - 7 * 86_400_000),
-      computeCounts(c),
+      Promise.all(models.map(async (model) => ({ model, used: await container.limiter.usedToday(model), limit: container.config.gemini.limits[model] ?? null }))),
+      container.hashtags.usedSince(Date.now() - 7 * 86_400_000),
+      computeCounts(container),
     ]);
     return ctx.json({
-      meta: c.meta.configured,
-      metaUsage: c.meta.usage,
-      metaPausedUntil: c.meta.pausedUntil,
-      gemini: c.gemini.configured,
+      meta: container.meta.configured,
+      metaUsage: container.meta.usage,
+      metaPausedUntil: container.meta.pausedUntil,
+      gemini: container.gemini.configured,
       geminiUsage,
       hashtagsThisWeek,
-      autoPublish: !!c.config.publicMediaBaseUrl,
-      accountEveryHours: c.config.trends.accountEveryHours,
-      hashtagEveryHours: c.config.trends.hashtagEveryHours,
-      accountPriority: c.config.trends.accountPriority,
+      autoPublish: !!container.config.publicMediaBaseUrl,
+      accountEveryHours: container.config.trends.accountEveryHours,
+      hashtagEveryHours: container.config.trends.hashtagEveryHours,
+      accountPriority: container.config.trends.accountPriority,
       quotaResetsAt: pacificDayStart(Date.now()) + 86_400_000,
       features: {
-        watermarkGeneralTab: c.watermark?.generalAvailable ?? false,
-        watermarkCustomAvailable: c.watermark?.customAvailable ?? false,
+        watermarkGeneralTab: container.watermark?.generalAvailable ?? false,
+        watermarkCustomAvailable: container.watermark?.customAvailable ?? false,
       },
       counts,
     });
   });
 
   // Hashtag budget: which hashtags hold a slot and when each slot frees up
-  app.get("/api/hashtags", async (ctx) => ctx.json(await c.hashtags.window(Date.now() - 7 * 86_400_000, 7 * 86_400_000)));
-  app.get("/api/sources/growth", async (ctx) => ctx.json(await c.sourceStatsRepo.growth(Date.now() - 7 * 86_400_000)));
+  app.get("/api/hashtags", async (ctx) => ctx.json(await container.hashtags.window(Date.now() - 7 * 86_400_000, 7 * 86_400_000)));
+  app.get("/api/sources/growth", async (ctx) => ctx.json(await container.sourceStatsRepo.growth(Date.now() - 7 * 86_400_000)));
 }

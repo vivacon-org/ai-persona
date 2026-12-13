@@ -5,16 +5,16 @@ import type { PublicationRepo } from "../../domain/port/publication-repo";
 export class SqlitePublicationRepo implements PublicationRepo {
   constructor(private db: Sql) {}
   async find(id: string): Promise<Publication | null> {
-    const r = await this.db.get("SELECT data FROM publications WHERE id = ?", id);
-    return r ? (JSON.parse(r.data as string) as Publication) : null;
+    const row = await this.db.get("SELECT data FROM publications WHERE id = ?", id);
+    return row ? (JSON.parse(row.data as string) as Publication) : null;
   }
   async list(): Promise<Publication[]> {
     return (await this.db.all("SELECT data FROM publications ORDER BY created_at DESC, id")).map(
-      (r) => JSON.parse(r.data as string) as Publication,
+      (row) => JSON.parse(row.data as string) as Publication,
     );
   }
-  async save(p: Publication): Promise<void> {
-    await this.db.run("INSERT OR REPLACE INTO publications VALUES (?,?,?,?)", p.id, JSON.stringify(p), p.status, p.createdAt);
+  async save(publication: Publication): Promise<void> {
+    await this.db.run("INSERT OR REPLACE INTO publications VALUES (?,?,?,?)", publication.id, JSON.stringify(publication), publication.status, publication.createdAt);
   }
   async saveIfUnchanged(previous: Publication, next: Publication): Promise<boolean> {
     const row = await this.db.get("UPDATE publications SET data = ?, status = ? WHERE id = ? AND data = ? RETURNING id",

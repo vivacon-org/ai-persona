@@ -33,8 +33,8 @@ export class TrendFetcher {
     return (await this.sourceRepo.list())
       // 10 minutes early: the fetch itself takes a little time, so an hourly cron would otherwise skip every second hour.
       // everyHours 0 = automatic fetching off for that kind (Refresh still works).
-      .filter((s) => s.active && this.opts.everyHours[s.kind] > 0 && (s.lastFetchedAt === null || now - s.lastFetchedAt >= this.opts.everyHours[s.kind] * HOUR - 10 * 60_000))
-      .map((s) => s.id);
+      .filter((source) => source.active && this.opts.everyHours[source.kind] > 0 && (source.lastFetchedAt === null || now - source.lastFetchedAt >= this.opts.everyHours[source.kind] * HOUR - 10 * 60_000))
+      .map((source) => source.id);
   }
 
   private page(source: Source, after: string | null, size = this.opts.pageSize[source.kind]) {
@@ -49,18 +49,18 @@ export class TrendFetcher {
    */
   async loadMore(sourceId?: string): Promise<{ newPosts: number; hasMore: boolean }> {
     const kind = sourceId?.startsWith("kind:") ? sourceId.slice(5) : null; // "All accounts" / "All hashtags"
-    const fits = (s: Source) => !sourceId || (kind ? s.kind === kind : s.id === sourceId);
-    const all = (await this.sourceRepo.list()).filter((s) => s.active && s.nextCursor && (!kind || s.kind === kind));
+    const fits = (source: Source) => !sourceId || (kind ? source.kind === kind : source.id === sourceId);
+    const all = (await this.sourceRepo.list()).filter((source) => source.active && source.nextCursor && (!kind || source.kind === kind));
     let pick: Source[];
-    if (sourceId && !kind) pick = all.filter((s) => s.id === sourceId);
+    if (sourceId && !kind) pick = all.filter((source) => source.id === sourceId);
     else {
       const start = this.moreTurn % Math.max(1, all.length);
       pick = [...all.slice(start), ...all.slice(0, start)].slice(0, FETCH_PARALLEL);
       this.moreTurn += pick.length;
     }
-    const results = await Promise.all(pick.map((s) => this.fetchSource(s.id, true)));
-    const left = (await this.sourceRepo.list()).filter((s) => s.active && s.nextCursor && fits(s));
-    return { newPosts: results.reduce((n, r) => n + r.newPosts, 0), hasMore: left.length > 0 };
+    const results = await Promise.all(pick.map((source) => this.fetchSource(source.id, true)));
+    const left = (await this.sourceRepo.list()).filter((source) => source.active && source.nextCursor && fits(source));
+    return { newPosts: results.reduce((total, result) => total + result.newPosts, 0), hasMore: left.length > 0 };
   }
 
   /** Asks Meta again for one post, to get fresh image links (Instagram links expire after some days). */
@@ -68,17 +68,17 @@ export class TrendFetcher {
     const post = await this.postRepo.find(postId);
     const source = post ? await this.sourceRepo.find(post.sourceId) : null;
     if (!post || !source) return null;
-    const f = (await this.page(source, null, 50)).posts.find((x) => x.id === postId);
-    if (!f) return null;
-    await this.recordFetchedPage([f], source.id, this.clock.now());
+    const fetched = (await this.page(source, null, 50)).posts.find((item) => item.id === postId);
+    if (!fetched) return null;
+    await this.recordFetchedPage([fetched], source.id, this.clock.now());
     return this.postRepo.find(postId);
   }
 
   /** Fetches every active source once. A failing source does not stop the others. */
   /** Fetches every active source, or only the given ones (the timer passes the sources that are due). */
-  async fetchAll(log: Log = quietLog, progress?: (p: FetchProgress) => void, only?: string[]): Promise<FetchSummary> {
+  async fetchAll(log: Log = quietLog, progress?: (progress: FetchProgress) => void, only?: string[]): Promise<FetchSummary> {
     const summary: FetchSummary = { sources: 0, posts: 0, newPosts: 0, errors: [], pruned: 0 };
-    const active = (await this.sourceRepo.list()).filter((s) => s.active && (!only || only.includes(s.id)));
+    const active = (await this.sourceRepo.list()).filter((source) => source.active && (!only || only.includes(source.id)));
     // A few sources at a time: one hashtag takes 7-15 s at Meta, so one by one is slow.
     let next = 0;
     let done = 0;
@@ -88,11 +88,11 @@ export class TrendFetcher {
         const source = active[next++];
         if (!source) break;
         log.info(`Fetching ${source.kind === "account" ? "@" : "#"}${source.name}`);
-        const r = await this.fetchSource(source.id);
+        const result = await this.fetchSource(source.id);
         summary.sources++;
-        summary.posts += r.posts;
-        summary.newPosts += r.newPosts;
-        if (r.error) summary.errors.push({ source: source.id, error: r.error });
+        summary.posts += result.posts;
+        summary.newPosts += result.newPosts;
+        if (result.error) summary.errors.push({ source: source.id, error: result.error });
         progress?.({ done: ++done, total: active.length });
       }
     };
@@ -120,8 +120,8 @@ export class TrendFetcher {
       newPosts = await this.recordFetchedPage(recentPosts, source.id, fetchedAt);
       await this.sourceRepo.save({ ...source, lastFetchedAt: more ? source.lastFetchedAt : this.clock.now(), lastError: null, nextCursor: page.next });
       return { posts, newPosts, error: null };
-    } catch (e) {
-      const error = (e as Error).message;
+    } catch (err) {
+      const error = (err as Error).message;
       await this.sourceRepo.save({ ...source, lastFetchedAt: more ? source.lastFetchedAt : this.clock.now(), lastError: error });
       return { posts, newPosts, error };
     }
@@ -144,17 +144,17 @@ export class TrendFetcher {
    */
   async fetchPlan(mode: "due" | "refresh" | "all", metaBusy = false): Promise<string[]> {
     const now = this.clock.now();
-    const list = (await this.sourceRepo.list()).filter((s) => s.active && (!metaBusy || s.kind === "account"));
-    if (mode === "all") return list.map((s) => s.id);
+    const list = (await this.sourceRepo.list()).filter((source) => source.active && (!metaBusy || source.kind === "account"));
+    if (mode === "all") return list.map((source) => source.id);
     if (mode === "due") {
       const due = new Set(await this.dueSourceIds(now));
-      return list.filter((s) => due.has(s.id)).map((s) => s.id);
+      return list.filter((source) => due.has(source.id)).map((source) => source.id);
     }
-    return list.filter((s) => s.lastFetchedAt === null || now - s.lastFetchedAt >= REFRESH_GAP).map((s) => s.id);
+    return list.filter((source) => source.lastFetchedAt === null || now - source.lastFetchedAt >= REFRESH_GAP).map((source) => source.id);
   }
 
   async activeSourceIds() {
-    return (await this.sourceRepo.list()).filter((s) => s.active).map((s) => s.id);
+    return (await this.sourceRepo.list()).filter((source) => source.active).map((source) => source.id);
   }
 
   prune() {

@@ -18,20 +18,20 @@ export function createWatermarkFeature(runner: WatermarkRunner | null, apiKey: s
     },
     check: async () => {
       if (!watermarkService) return { ok: false, message: "General watermark removal is disabled." };
-      const st = await watermarkService.accountStatus(true);
-      if (st.authMode === "api-key") {
+      const status = await watermarkService.accountStatus(true);
+      if (status.authMode === "api-key") {
         if (!apiKey) return { ok: false, message: "ANTIGRAVITY_API_KEY is not set in .env" };
-        const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", {
+        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", {
           headers: { "x-goog-api-key": apiKey },
         });
-        if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-          return { ok: false, message: body.error?.message ?? `API key rejected (HTTP ${res.status})` };
+        if (!response.ok) {
+          const body = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
+          return { ok: false, message: body.error?.message ?? `API key rejected (HTTP ${response.status})` };
         }
       }
-      if (!st.supported) return { ok: false, message: st.blocked || st.error || "Antigravity CLI is unavailable on this runtime" };
-      if (st.available) return { ok: true, message: `Antigravity ready (${st.models.length} models · ${st.authMode === "oauth" ? "OAuth" : "API key"})` };
-      return { ok: false, message: st.blocked || st.error || "Antigravity is not authenticated" };
+      if (!status.supported) return { ok: false, message: status.blocked || status.error || "Antigravity CLI is unavailable on this runtime" };
+      if (status.available) return { ok: true, message: `Antigravity ready (${status.models.length} models · ${status.authMode === "oauth" ? "OAuth" : "API key"})` };
+      return { ok: false, message: status.blocked || status.error || "Antigravity is not authenticated" };
     },
   };
 }

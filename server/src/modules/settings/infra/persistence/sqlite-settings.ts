@@ -15,6 +15,6 @@ export class SqliteSettings implements SettingsRepo {
   }
   async list(prefix: string): Promise<Record<string, string>> {
     const rows = await this.db.all("SELECT key, value FROM settings WHERE substr(key, 1, ?) = ?", prefix.length, prefix);
-    return Object.fromEntries(rows.map((r) => [r.key as string, r.value as string]));
+    return Object.fromEntries(rows.map((row) => [row.key as string, row.value as string]));
   }
 }

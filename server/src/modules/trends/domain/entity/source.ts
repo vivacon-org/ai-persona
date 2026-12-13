@@ -14,9 +14,9 @@ export interface Source {
 export const sourceId = (kind: SourceKind, name: string): string => `${kind}:${normalizeName(kind, name)}`;
 
 export function normalizeName(kind: SourceKind, raw: string): string {
-  let s = raw.trim();
-  const url = s.match(/instagram\.com\/(?:explore\/tags\/)?([^/?#]+)/i);
-  if (url?.[1]) s = url[1];
-  s = s.replace(/^[@#]/, "").toLowerCase();
-  return kind === "hashtag" ? s.replace(/[^\p{L}\p{N}_]/gu, "") : s.replace(/[^a-z0-9._]/g, "");
+  let normalized = raw.trim();
+  const url = normalized.match(/instagram\.com\/(?:explore\/tags\/)?([^/?#]+)/i);
+  if (url?.[1]) normalized = url[1];
+  normalized = normalized.replace(/^[@#]/, "").toLowerCase();
+  return kind === "hashtag" ? normalized.replace(/[^\p{L}\p{N}_]/gu, "") : normalized.replace(/[^a-z0-9._]/g, "");
 }

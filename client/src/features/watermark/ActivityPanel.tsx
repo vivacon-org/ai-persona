@@ -46,9 +46,9 @@ function logTone(line: string): LogTone {
 }
 
 function parseCliPayload(raw: string): { isCli: boolean; text: string; json: Record<string, unknown> | null } {
-  const m = /^IMPLEMENTATION_CLI\s+[^:]+:\s?(.*)$/s.exec(raw);
-  if (!m) return { isCli: false, text: raw, json: null };
-  const text = m[1] ?? "";
+  const match = /^IMPLEMENTATION_CLI\s+[^:]+:\s?(.*)$/s.exec(raw);
+  if (!match) return { isCli: false, text: raw, json: null };
+  const text = match[1] ?? "";
   try {
     const parsed = JSON.parse(text);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
@@ -58,26 +58,26 @@ function parseCliPayload(raw: string): { isCli: boolean; text: string; json: Rec
   return { isCli: true, text, json: null };
 }
 
-function stepLabelFor(text: string, ev: Record<string, unknown> | null): string | null {
-  if (ev) {
-    const kind = String(ev.sessionUpdate ?? ev.type ?? "");
-    const tool = String(ev.name ?? "");
-    if (ev.error || kind === "turn.failed") return "Step failed";
+function stepLabelFor(text: string, event: Record<string, unknown> | null): string | null {
+  if (event) {
+    const kind = String(event.sessionUpdate ?? event.type ?? "");
+    const tool = String(event.name ?? "");
+    if (event.error || kind === "turn.failed") return "Step failed";
     if (kind === "agent_message_chunk") return "Model responding";
     if (kind === "agent_thought_chunk" || kind === "reasoning") return "Analyzing watermark";
     if (kind === "tool_call" || kind === "tool_call_update") {
-      if (ev.status === "failed" || /Command exited with code [1-9]\d*\./.test(text)) return "Command failed";
-      const args = (ev.args ?? {}) as Record<string, unknown>;
+      if (event.status === "failed" || /Command exited with code [1-9]\d*\./.test(text)) return "Command failed";
+      const args = (event.args ?? {}) as Record<string, unknown>;
       if (typeof args.toolSummary === "string" && args.toolSummary.trim()) return args.toolSummary.trim();
       if (tool === "write_file" || tool === "edit_file") return "Writing repair.py";
       if (tool === "run_command") {
-        const cmd = String(args.CommandLine ?? ev.title ?? "");
+        const cmd = String(args.CommandLine ?? event.title ?? "");
         if (cmd.includes("studio_write_probe")) return "Running write probe";
-        return ev.status === "completed" ? "Render command finished" : "Running repair.py";
+        return event.status === "completed" ? "Render command finished" : "Running repair.py";
       }
       return "Running tool step";
     }
-    if (ev.method === "session/request_permission") return "Authorizing command";
+    if (event.method === "session/request_permission") return "Authorizing command";
     return null;
   }
   if (/^PHASE\s+/i.test(text)) return text.replace(/^PHASE\s+/i, "").trim();
@@ -97,7 +97,7 @@ function stepLabelFor(text: string, ev: Record<string, unknown> | null): string 
 function classifyStep(
   raw: string,
   text: string,
-  ev: Record<string, unknown> | null,
+  event: Record<string, unknown> | null,
   activeIdx: number,
   probePassed: boolean,
 ): { idx: number; probeNowPassed: boolean } {
@@ -126,18 +126,18 @@ function classifyStep(
   if (/tool permission/i.test(text)) {
     return { idx: Math.max(activeIdx, probePassed ? 4 : 2), probeNowPassed: probePassed };
   }
-  if (ev) {
-    const kind = String(ev.sessionUpdate ?? ev.type ?? "");
-    const tool = String(ev.name ?? "");
-    const title = String(ev.title ?? "");
-    if (ev.method === "session/request_permission") {
+  if (event) {
+    const kind = String(event.sessionUpdate ?? event.type ?? "");
+    const tool = String(event.name ?? "");
+    const title = String(event.title ?? "");
+    if (event.method === "session/request_permission") {
       return { idx: Math.max(activeIdx, probePassed ? 4 : 2), probeNowPassed: probePassed };
     }
     if (kind === "tool_call" || kind === "tool_call_update") {
-      if (/studio_write_probe/i.test(title) || (!probePassed && (tool === "run_command" || ev.kind === "execute"))) {
+      if (/studio_write_probe/i.test(title) || (!probePassed && (tool === "run_command" || event.kind === "execute"))) {
         return { idx: Math.max(activeIdx, 2), probeNowPassed: probePassed };
       }
-      if (probePassed && (tool === "run_command" || ev.kind === "execute" || (/repair\.py/i.test(title) && ev.kind === "execute"))) {
+      if (probePassed && (tool === "run_command" || event.kind === "execute" || (/repair\.py/i.test(title) && event.kind === "execute"))) {
         return { idx: Math.max(activeIdx, 4), probeNowPassed: probePassed };
       }
       if (probePassed) {
@@ -178,8 +178,8 @@ function buildSteps(item: WatermarkItemView | null, allLogs: string[], customScr
     activeIdx = next.idx;
     probePassed = next.probeNowPassed;
     buckets[activeIdx]?.push({ text: raw.replace(/^IMPLEMENTATION_CLI\s+[^:]+:\s?/, ""), tone });
-    const lbl = stepLabelFor(text, json);
-    if (lbl) details[activeIdx] = lbl;
+    const label = stepLabelFor(text, json);
+    if (label) details[activeIdx] = label;
   }
 
   const started = Boolean(item && item.status !== WatermarkItemStatus.READY && item.status !== WatermarkItemStatus.QUEUED);
@@ -258,13 +258,13 @@ export function ActivityPanel({ endpoint, customScript, items, activeItem, allLo
 
   useEffect(() => {
     if (!isRunning) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
   }, [isRunning]);
 
   const steps = useMemo(() => buildSteps(activeItem, allLogs, customScript), [activeItem, allLogs, customScript]);
-  const doneCount = steps.filter((s) => s.state === StepState.DONE).length;
-  const skippedCount = steps.filter((s) => s.state === StepState.SKIPPED).length;
+  const doneCount = steps.filter((step) => step.state === StepState.DONE).length;
+  const skippedCount = steps.filter((step) => step.state === StepState.SKIPPED).length;
   const badge = activeItem ? (ITEM_STATUS_BADGE[activeItem.status] ?? { label: activeItem.status, cls: "draft" }) : { label: "Ready", cls: "draft" };
   const elapsedSec = activeItem?.started ? Math.max(0, Math.floor(((activeItem.finished ?? now) - activeItem.started) / 1000)) : 0;
   const elapsedStr = `${String(Math.floor(elapsedSec / 60)).padStart(2, "0")}:${String(elapsedSec % 60).padStart(2, "0")}`;
@@ -331,7 +331,7 @@ export function ActivityPanel({ endpoint, customScript, items, activeItem, allLo
 
         <div className="wm-steps" aria-label="Watermark removal steps">
           {steps.map((step) => {
-            const sb = STEP_BADGE[step.state];
+            const stepBadge = STEP_BADGE[step.state];
             return (
               <details key={`${activeItem?.id ?? "none"}-${step.id}`} className={"wm-step-item " + step.state}>
                 <summary className="wm-step-summary">
@@ -346,9 +346,9 @@ export function ActivityPanel({ endpoint, customScript, items, activeItem, allLo
                       </span>
                     )}
                   </div>
-                  <span className={"badge status-label " + sb.cls}>
+                  <span className={"badge status-label " + stepBadge.cls}>
                     {step.state === StepState.IN_PROGRESS && <span className="spinner" />}
-                    {sb.label}
+                    {stepBadge.label}
                   </span>
                 </summary>
                 <div className="wm-step-body">
@@ -363,8 +363,8 @@ export function ActivityPanel({ endpoint, customScript, items, activeItem, allLo
                             : "Waiting for events…"}
                     </div>
                   ) : (
-                    step.lines.map((l, i) => (
-                      <div key={i} className={"wm-log-" + l.tone}>{l.text}</div>
+                    step.lines.map((line, index) => (
+                      <div key={index} className={"wm-log-" + line.tone}>{line.text}</div>
                     ))
                   )}
                 </div>

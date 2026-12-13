@@ -18,7 +18,7 @@ export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active"
   const [all, setAll] = useState(false);
   const [rows, setRows] = useState<LogRow[] | null>(null);
   const load = (everything = all) =>
-    api<LogRow[]>("/api/logs" + (everything ? "?level=all" : "")).then(setRows).catch((e) => notify(e.message, "error"));
+    api<LogRow[]>("/api/logs" + (everything ? "?level=all" : "")).then(setRows).catch((error) => notify(error.message, "error"));
   useEffect(() => {
     if (active) load();
   }, [active, all]);
@@ -33,11 +33,11 @@ export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active"
         <div className="log-list">
           <table className="small">
             <tbody>
-              {rows.map((r, i) => (
-                <tr key={i}>
-                  <td className="muted nowrap">{new Date(r.at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
-                  <td><span className={"badge status-label " + BADGE[r.level]}>{r.level}</span></td>
-                  <td className="log-msg">{r.msg}</td>
+              {rows.map((row, index) => (
+                <tr key={index}>
+                  <td className="muted nowrap">{new Date(row.at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                  <td><span className={"badge status-label " + BADGE[row.level]}>{row.level}</span></td>
+                  <td className="log-msg">{row.msg}</td>
                 </tr>
               ))}
             </tbody>

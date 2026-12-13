@@ -5,8 +5,8 @@ import type { AntigravityAccountStatus, AntigravityAuthMode, AntigravityModel } 
 
 function defaultAntigravityModel(models: AntigravityModel[]): AntigravityModel | undefined {
   return (
-    models.find((m) => /\bneon\b/i.test(`${m.name} ${m.id.replace(/[_-]/g, " ")}`)) ??
-    models.find((m) => m.default) ??
+    models.find((model) => /\bneon\b/i.test(`${model.name} ${model.id.replace(/[_-]/g, " ")}`)) ??
+    models.find((model) => model.default) ??
     models[0]
   );
 }
@@ -20,10 +20,10 @@ export function useAntigravity(active: boolean, running: boolean, notify: TabPro
 
   const loadAccount = useCallback(async (refresh = false) => {
     try {
-      const a = await api<AntigravityAccountStatus>("/api/watermark/account" + (refresh ? "?refresh=1" : ""));
-      setAccount(a);
-    } catch (e) {
-      if (refresh) notify((e as Error).message, "error");
+      const nextAccount = await api<AntigravityAccountStatus>("/api/watermark/account" + (refresh ? "?refresh=1" : ""));
+      setAccount(nextAccount);
+    } catch (error) {
+      if (refresh) notify((error as Error).message, "error");
     }
   }, [notify]);
 
@@ -37,11 +37,11 @@ export function useAntigravity(active: boolean, running: boolean, notify: TabPro
   const models = account?.models ?? [];
   useEffect(() => {
     if (!models.length) return;
-    setModelId((cur) => (models.some((m) => m.id === cur) ? cur : (defaultAntigravityModel(models)?.id ?? "")));
+    setModelId((current) => (models.some((model) => model.id === current) ? current : (defaultAntigravityModel(models)?.id ?? "")));
   }, [models]);
 
   const selectedModel = useMemo(
-    () => models.find((m) => m.id === modelId) ?? defaultAntigravityModel(models),
+    () => models.find((model) => model.id === modelId) ?? defaultAntigravityModel(models),
     [models, modelId],
   );
   const efforts = selectedModel?.efforts ?? [];
@@ -51,8 +51,8 @@ export function useAntigravity(active: boolean, running: boolean, notify: TabPro
       setEffort("");
       return;
     }
-    setEffort((cur) => {
-      if (efforts.includes(cur)) return cur;
+    setEffort((current) => {
+      if (efforts.includes(current)) return current;
       if (selectedModel?.defaultEffort && efforts.includes(selectedModel.defaultEffort)) return selectedModel.defaultEffort;
       return efforts.includes("medium") ? "medium" : (efforts[0] ?? "");
     });
@@ -65,8 +65,8 @@ export function useAntigravity(active: boolean, running: boolean, notify: TabPro
       const next = await api<AntigravityAccountStatus>("/api/watermark/mode", { json: { mode } });
       setAccount(next);
       notify(mode === "oauth" ? "Switched Antigravity to OAuth" : "Switched Antigravity to API key (.env)");
-    } catch (e) {
-      notify((e as Error).message, "error");
+    } catch (error) {
+      notify((error as Error).message, "error");
     } finally {
       setModeBusy(false);
     }
@@ -81,8 +81,8 @@ export function useAntigravity(active: boolean, running: boolean, notify: TabPro
       });
       setAccount(next);
       if (account.authenticated) notify("Signed out of Antigravity");
-    } catch (e) {
-      notify((e as Error).message, "error");
+    } catch (error) {
+      notify((error as Error).message, "error");
     } finally {
       setAuthBusy(false);
     }
@@ -98,8 +98,8 @@ export function useAntigravity(active: boolean, running: boolean, notify: TabPro
       setAccount(next);
       if (next.available) notify("Signed in to Antigravity");
       else if (next.authError) notify(next.authError, "error");
-    } catch (e) {
-      notify((e as Error).message, "error");
+    } catch (error) {
+      notify((error as Error).message, "error");
     } finally {
       setAuthBusy(false);
     }
@@ -111,8 +111,8 @@ export function useAntigravity(active: boolean, running: boolean, notify: TabPro
     try {
       const next = await api<AntigravityAccountStatus>("/api/watermark/auth", { json: { action: "cancel" } });
       setAccount(next);
-    } catch (e) {
-      notify((e as Error).message, "error");
+    } catch (error) {
+      notify((error as Error).message, "error");
     } finally {
       setAuthBusy(false);
     }

@@ -35,23 +35,23 @@ export class GeminiClient {
   /** Text models this key can use (free call). Sorted by name. */
   async listModels(): Promise<string[]> {
     if (!this.apiKey) return [];
-    const res = await this.http(this.url("/v1beta/models?pageSize=200"), { headers: this.headers() });
-    if (!res.ok) throw new Error(`Gemini models: HTTP ${res.status}`);
-    const body = (await res.json()) as { models?: { name: string; supportedGenerationMethods?: string[] }[] };
+    const response = await this.http(this.url("/v1beta/models?pageSize=200"), { headers: this.headers() });
+    if (!response.ok) throw new Error(`Gemini models: HTTP ${response.status}`);
+    const body = (await response.json()) as { models?: { name: string; supportedGenerationMethods?: string[] }[] };
     return (body.models ?? [])
-      .filter((m) => m.supportedGenerationMethods?.includes("generateContent"))
-      .map((m) => m.name.replace(/^models\//, ""))
-      .filter((n) => n.startsWith("gemini-") && !/image|tts|audio|embedding|live|computer-use|robotics|transcribe|nano-banana|customtools/.test(n))
+      .filter((modelInfo) => modelInfo.supportedGenerationMethods?.includes("generateContent"))
+      .map((modelInfo) => modelInfo.name.replace(/^models\//, ""))
+      .filter((modelName) => modelName.startsWith("gemini-") && !/image|tts|audio|embedding|live|computer-use|robotics|transcribe|nano-banana|customtools/.test(modelName))
       .sort();
   }
 
   /** Free check that the key works: lists one model. */
   async check(): Promise<string> {
     if (!this.apiKey) throw new Error("No key set");
-    const res = await this.http(this.url("/v1beta/models?pageSize=1"), { headers: this.headers() });
-    if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-      throw new Error(body.error?.message ?? `HTTP ${res.status}`);
+    const response = await this.http(this.url("/v1beta/models?pageSize=1"), { headers: this.headers() });
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
+      throw new Error(body.error?.message ?? `HTTP ${response.status}`);
     }
     return "Key works";
   }
@@ -63,9 +63,9 @@ export class GeminiClient {
     for (const model of models) {
       try {
         return await this.once<T>(model, system, text, images, schema, temperature);
-      } catch (e) {
-        if (!(e instanceof QuotaExhausted)) throw e;
-        last = e;
+      } catch (error) {
+        if (!(error instanceof QuotaExhausted)) throw error;
+        last = error;
       }
     }
     throw last ?? new Error("No Gemini model configured");
@@ -74,30 +74,30 @@ export class GeminiClient {
   private async once<T>(model: string, system: string, text: string, images: Uint8Array[], schema: SchemaNode, temperature: number): Promise<T> {
     for (let attempt = 0; attempt < 3; attempt++) {
       await this.limiter.acquire(model);
-      const res = await this.http(this.url(`/v1beta/models/${model}:generateContent`), {
+      const response = await this.http(this.url(`/v1beta/models/${model}:generateContent`), {
         method: "POST",
         headers: this.headers({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: "user", parts: [{ text }, ...images.map((b) => ({ inline_data: { mime_type: sniff(b), data: base64(b) } }))] }],
+          contents: [{ role: "user", parts: [{ text }, ...images.map((bytes) => ({ inline_data: { mime_type: sniff(bytes), data: base64(bytes) } }))] }],
           generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature },
         }),
       });
-      const json = (await res.json().catch(() => ({}))) as GeminiResponse;
-      if (res.status === 429) {
+      const json = (await response.json().catch(() => ({}))) as GeminiResponse;
+      if (response.status === 429) {
         const retry = retrySeconds(json);
         if (retry === null || retry > 120 || /PerDay/i.test(JSON.stringify(json))) {
           throw new QuotaExhausted(`${model}: ${json.error?.message?.split("\n")[0] ?? "quota used up"}`);
         }
-        await new Promise((r) => setTimeout(r, retry * 1000));
+        await new Promise((resolve) => setTimeout(resolve, retry * 1000));
         continue;
       }
-      if (!res.ok) throw new Error(`Gemini ${model} HTTP ${res.status}: ${json.error?.message ?? ""}`);
-      const cand = json.candidates?.[0];
-      if (!cand?.content) throw new Error(`Gemini ${model} gave no answer (${json.promptFeedback?.blockReason ?? cand?.finishReason ?? "unrecognized"})`);
-      const out = (cand.content.parts ?? []).map((p) => p.text ?? "").join("");
+      if (!response.ok) throw new Error(`Gemini ${model} HTTP ${response.status}: ${json.error?.message ?? ""}`);
+      const candidate = json.candidates?.[0];
+      if (!candidate?.content) throw new Error(`Gemini ${model} gave no answer (${json.promptFeedback?.blockReason ?? candidate?.finishReason ?? "unrecognized"})`);
+      const outputText = (candidate.content.parts ?? []).map((part) => part.text ?? "").join("");
       try {
-        return JSON.parse(out) as T;
+        return JSON.parse(outputText) as T;
       } catch {
         throw new Error(`Gemini ${model} did not return JSON`);
       }
@@ -107,23 +107,23 @@ export class GeminiClient {
 }
 
 function retrySeconds(json: GeminiResponse): number | null {
-  for (const d of json.error?.details ?? []) {
-    const m = String(d.retryDelay ?? "").match(/^([\d.]+)s$/);
-    if (m) return Number(m[1]);
+  for (const detail of json.error?.details ?? []) {
+    const match = String(detail.retryDelay ?? "").match(/^([\d.]+)s$/);
+    if (match) return Number(match[1]);
   }
-  const m = String(json.error?.message ?? "").match(/retry in ([\d.]+)s/i);
-  return m ? Number(m[1]) : null;
+  const match = String(json.error?.message ?? "").match(/retry in ([\d.]+)s/i);
+  return match ? Number(match[1]) : null;
 }
 
 /** Works on Node and Cloudflare Workers (no Buffer there). */
-export function base64(b: Uint8Array): string {
-  let s = "";
-  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return btoa(s);
+export function base64(bytes: Uint8Array): string {
+  let binaryString = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binaryString += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binaryString);
 }
 
-function sniff(b: Uint8Array): string {
-  if (b[0] === 0x89 && b[1] === 0x50) return "image/png";
-  if (b[0] === 0x52 && b[1] === 0x49) return "image/webp";
+function sniff(bytes: Uint8Array): string {
+  if (bytes[0] === 0x89 && bytes[1] === 0x50) return "image/png";
+  if (bytes[0] === 0x52 && bytes[1] === 0x49) return "image/webp";
   return "image/jpeg";
 }

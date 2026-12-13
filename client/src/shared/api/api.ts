@@ -33,34 +33,34 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   const { json, ...rest } = init;
   const headers = json !== undefined ? { "Content-Type": "application/json" } : rest.headers;
   const body = json !== undefined ? JSON.stringify(json) : rest.body;
-  const res = await fetch(path, {
+  const response = await fetch(path, {
     ...rest,
     method: rest.method ?? (json !== undefined ? "POST" : "GET"),
     ...(headers !== undefined ? { headers } : {}),
     ...(body !== undefined ? { body } : {}),
   });
-  const data = await res.json().catch(() => ({}));
+  const data = await response.json().catch(() => ({}));
   // Logged out (cookie expired or password changed elsewhere): App shows the login page.
-  if (res.status === 401 && !path.startsWith("/api/auth/")) dispatchEvent(new Event("aip:logged-out"));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? `HTTP ${res.status}`);
+  if (response.status === 401 && !path.startsWith("/api/auth/")) dispatchEvent(new Event("aip:logged-out"));
+  if (!response.ok) throw new Error((data as { error?: string }).error ?? `HTTP ${response.status}`);
   return data as T;
 }
 
 export const mediaUrl = (key: string) => "/media/" + key.split("/").map(encodeURIComponent).join("/");
 
-export function ago(ms: number): string {
-  const m = Math.round((Date.now() - ms) / 60_000);
-  if (m < 60) return `${m}m ago`;
-  const h = Math.round(m / 60);
-  return h < 48 ? `${h}h ago` : `${Math.round(h / 24)}d ago`;
+export function ago(timestampMs: number): string {
+  const minutes = Math.round((Date.now() - timestampMs) / 60_000);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`;
 }
 
-export const compact = (n: number) => Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
+export const compact = (value: number) => Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
 
 /** True when focus is in a text field (keyboard shortcuts must not fire then). */
-export const typing = (e: KeyboardEvent) => {
-  const t = e.target as HTMLElement | null;
-  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+export const typing = (event: KeyboardEvent) => {
+  const target = event.target as HTMLElement | null;
+  return !!target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
 };
 
 /**
@@ -81,14 +81,14 @@ export async function prepareUpload(picked: File): Promise<{ file: File; width: 
 
 /** Width and height of a video file, read from its metadata in the browser. */
 function videoSize(file: File): Promise<{ width: number; height: number }> {
-  return new Promise((ok, bad) => {
-    const v = document.createElement("video");
+  return new Promise((resolve, reject) => {
+    const video = document.createElement("video");
     const url = URL.createObjectURL(file);
-    const done = () => URL.revokeObjectURL(url);
-    v.preload = "metadata";
-    v.onloadedmetadata = () => (done(), ok({ width: v.videoWidth, height: v.videoHeight }));
-    v.onerror = () => (done(), bad(new Error("Cannot read the video")));
-    v.src = url;
+    const cleanup = () => URL.revokeObjectURL(url);
+    video.preload = "metadata";
+    video.onloadedmetadata = () => (cleanup(), resolve({ width: video.videoWidth, height: video.videoHeight }));
+    video.onerror = () => (cleanup(), reject(new Error("Cannot read the video")));
+    video.src = url;
   });
 }
 
@@ -106,11 +106,11 @@ async function toJpeg(file: File): Promise<{ file: File; width: number; height: 
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#fff"; // transparent PNG areas become white, not black
-  ctx.fillRect(0, 0, width, height);
-  ctx.drawImage(bitmap, 0, 0);
+  const context = canvas.getContext("2d")!;
+  context.fillStyle = "#fff"; // transparent PNG areas become white, not black
+  context.fillRect(0, 0, width, height);
+  context.drawImage(bitmap, 0, 0);
   bitmap.close();
-  const blob = await new Promise<Blob>((ok, bad) => canvas.toBlob((b) => (b ? ok(b) : bad(new Error("JPEG conversion failed"))), "image/jpeg", 0.92));
+  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((result) => (result ? resolve(result) : reject(new Error("JPEG conversion failed"))), "image/jpeg", 0.92));
   return { file: new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }), width, height };
 }

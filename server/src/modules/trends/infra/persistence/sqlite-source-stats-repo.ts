@@ -12,14 +12,14 @@ export class SqliteSourceStatsRepo implements SourceStatsRepo {
   }
   async growth(since: number): Promise<{ sourceId: string; followers: number; before: number | null; beforeAt: number | null }[]> {
     const rows = await this.db.all("SELECT source_id, at, followers FROM source_stats ORDER BY source_id, at");
-    const by = new Map<string, SqlRow[]>();
-    for (const r of rows) {
-      const id = r.source_id as string;
-      by.set(id, [...(by.get(id) ?? []), r]);
+    const bySource = new Map<string, SqlRow[]>();
+    for (const row of rows) {
+      const id = row.source_id as string;
+      bySource.set(id, [...(bySource.get(id) ?? []), row]);
     }
-    return [...by.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([sourceId, list]) => {
+    return [...bySource.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([sourceId, list]) => {
       const last = list[list.length - 1]!;
-      const base = list.find((r) => (r.at as number) >= since && r !== last) ?? (list[0] !== last ? list[0] : null);
+      const base = list.find((row) => (row.at as number) >= since && row !== last) ?? (list[0] !== last ? list[0] : null);
       return {
         sourceId,
         followers: last.followers as number,

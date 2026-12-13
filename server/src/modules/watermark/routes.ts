@@ -13,13 +13,13 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
     });
 
     app.post("/api/watermark/mode", async (ctx) => {
-      const b = await body<{ mode?: string }>(ctx);
-      return ctx.json(await watermarkService.setAuthMode(String(b.mode ?? "")));
+      const payload = await body<{ mode?: string }>(ctx);
+      return ctx.json(await watermarkService.setAuthMode(String(payload.mode ?? "")));
     });
 
     app.post("/api/watermark/auth", async (ctx) => {
-      const b = await body<{ action?: string; code?: string }>(ctx);
-      return ctx.json(await watermarkService.changeAuth(String(b.action ?? ""), b.code));
+      const payload = await body<{ action?: string; code?: string }>(ctx);
+      return ctx.json(await watermarkService.changeAuth(String(payload.action ?? ""), payload.code));
     });
   }
 
@@ -31,8 +31,8 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
   });
 
   app.post(`${base}/upload`, async (ctx) => {
-    const ct = ctx.req.header("content-type") ?? "";
-    if (ct.includes("multipart/form-data")) {
+    const contentType = ctx.req.header("content-type") ?? "";
+    if (contentType.includes("multipart/form-data")) {
       const form = await ctx.req.formData();
       const file = form.get("file");
       if (!(file instanceof File)) return ctx.json({ error: "Select a video or image file." }, 400);
@@ -51,8 +51,8 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
   });
 
   app.post(`${base}/url`, async (ctx) => {
-    const b = await body<{ url?: string }>(ctx);
-    return ctx.json(await watermarkService.fetchFromUrl(String(b.url ?? "")));
+    const payload = await body<{ url?: string }>(ctx);
+    return ctx.json(await watermarkService.fetchFromUrl(String(payload.url ?? "")));
   });
 
   app.delete(`${base}/items/:itemId`, async (ctx) => {
@@ -61,8 +61,8 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
   });
 
   app.post(`${base}/reorder`, async (ctx) => {
-    const b = await body<{ ids?: string[] }>(ctx);
-    return ctx.json(await watermarkService.reorderItems(Array.isArray(b.ids) ? b.ids : []));
+    const payload = await body<{ ids?: string[] }>(ctx);
+    return ctx.json(await watermarkService.reorderItems(Array.isArray(payload.ids) ? payload.ids : []));
   });
 
   app.get(`${base}/items/:itemId/thumb`, async (ctx) => {
@@ -80,12 +80,12 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
   });
 
   const start = async (ctx: Context, itemId?: string) => {
-    const b = await body<{ model?: string; scriptId?: string; effort?: string | null; minutes?: number | null }>(ctx);
+    const payload = await body<{ model?: string; scriptId?: string; effort?: string | null; minutes?: number | null }>(ctx);
     return ctx.json(await watermarkService.start({
-      ...(b.model !== undefined ? { model: b.model } : {}),
-      ...(b.scriptId !== undefined ? { scriptId: b.scriptId } : {}),
-      effort: b.effort ?? null,
-      minutes: b.minutes === undefined ? 15 : b.minutes,
+      ...(payload.model !== undefined ? { model: payload.model } : {}),
+      ...(payload.scriptId !== undefined ? { scriptId: payload.scriptId } : {}),
+      effort: payload.effort ?? null,
+      minutes: payload.minutes === undefined ? 15 : payload.minutes,
     }, itemId));
   };
   app.post(`${base}/start`, (ctx) => start(ctx));

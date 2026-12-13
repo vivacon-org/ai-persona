@@ -21,21 +21,21 @@ const idFromHash = () => location.hash.slice(1).split("/")[1] ?? null;
 /** Studio: a grid of post ideas; a click opens one in a large window with its three steps. */
 export function CandidatesTab({ notify, go, active, refresh, status }: TabProps) {
   const [items, setItems] = useState<CandidateView[] | null>(null);
-  const [pubs, setPubs] = useState<Publication[]>([]);
+  const [publications, setPublications] = useState<Publication[]>([]);
   const [filter, setFilter] = useState<Stage | "all">("all");
   const [openId, setOpenId] = useState<string | null>(idFromHash);
   const load = () =>
     api<{ candidates: CandidateView[]; publications: Publication[] }>("/api/studio")
-      .then((d) => { setItems(d.candidates); setPubs(d.publications); })
-      .catch((e) => notify(e.message, "error"));
+      .then((data) => { setItems(data.candidates); setPublications(data.publications); })
+      .catch((error) => notify(error.message, "error"));
   useEffect(() => {
     if (active) load();
   }, [active]);
   // The address holds the open post (#candidates/<id>): Back closes the window, a link reopens it.
   useEffect(() => {
-    const on = () => setOpenId(idFromHash());
-    addEventListener("hashchange", on);
-    return () => removeEventListener("hashchange", on);
+    const onHashChange = () => setOpenId(idFromHash());
+    addEventListener("hashchange", onHashChange);
+    return () => removeEventListener("hashchange", onHashChange);
   }, []);
   const openPost = (id: string) => {
     location.hash = "candidates/" + id;
@@ -49,20 +49,20 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
     if (idFromHash()) history.back();
     setOpenId(null);
   };
-  const after = async () => {
+  const reloadAll = async () => {
     await load();
     refresh();
   };
 
-  const inPost = new Set(pubs.flatMap((p) => p.resultIds));
-  const open = (items ?? []).filter((c) => c.status !== CandidateStatus.DISCARDED).map((c) => ({ c, stage: stageOf(c, inPost) }));
-  const count = (s: Stage | "all") => (s === "all" ? open.filter((x) => x.stage !== Stage.POSTED).length : open.filter((x) => x.stage === s).length);
-  const shown = open.filter((x) => (filter === "all" ? x.stage !== Stage.POSTED : x.stage === filter));
-  const current = openId ? open.find((x) => x.c.id === openId) : null;
+  const inPost = new Set(publications.flatMap((publication) => publication.resultIds));
+  const openEntries = (items ?? []).filter((candidate) => candidate.status !== CandidateStatus.DISCARDED).map((candidate) => ({ candidate, stage: stageOf(candidate, inPost) }));
+  const countByStage = (targetStage: Stage | "all") => (targetStage === "all" ? openEntries.filter((entry) => entry.stage !== Stage.POSTED).length : openEntries.filter((entry) => entry.stage === targetStage).length);
+  const visibleCandidates = openEntries.filter((entry) => (filter === "all" ? entry.stage !== Stage.POSTED : entry.stage === filter));
+  const currentEntry = openId ? openEntries.find((entry) => entry.candidate.id === openId) : null;
   // Prev / next move inside the list on screen (or all, when the open post is not in it).
-  const ring = current && shown.some((x) => x.c.id === current.c.id) ? shown : open;
-  const at = current ? ring.findIndex((x) => x.c.id === current.c.id) : -1;
-  const neighbour = (d: number) => (ring.length > 1 && at >= 0 ? (ring[(at + d + ring.length) % ring.length]?.c.id ?? null) : null);
+  const navigationList = currentEntry && visibleCandidates.some((entry) => entry.candidate.id === currentEntry.candidate.id) ? visibleCandidates : openEntries;
+  const currentIndex = currentEntry ? navigationList.findIndex((entry) => entry.candidate.id === currentEntry.candidate.id) : -1;
+  const neighborId = (offset: number) => (navigationList.length > 1 && currentIndex >= 0 ? (navigationList[(currentIndex + offset + navigationList.length) % navigationList.length]?.candidate.id ?? null) : null);
 
   return (
     <section>
@@ -73,34 +73,34 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
         <a className="button" href={FLOW_URL} target="_blank" rel="noreferrer">Open Google Flow</a>
       </header>
       <div className="chips filters" role="tablist">
-        {STAGES.map(([s, label]) => (
-          <button key={s} type="button" role="tab" aria-selected={filter === s} className={"chip action" + (filter === s ? " on" : "")} onClick={() => setFilter(s)}>
-            {s === "all" ? label : <span className="status-label">{label}</span>} <b>{count(s)}</b>
+        {STAGES.map(([stageKey, label]) => (
+          <button key={stageKey} type="button" role="tab" aria-selected={filter === stageKey} className={"chip action" + (filter === stageKey ? " on" : "")} onClick={() => setFilter(stageKey)}>
+            {stageKey === "all" ? label : <span className="status-label">{label}</span>} <b>{countByStage(stageKey)}</b>
           </button>
         ))}
-        {count(Stage.POSTED) > 0 && (
-          <button type="button" className={"chip action status-label" + (filter === Stage.POSTED ? " on" : "")} onClick={() => setFilter(Stage.POSTED)}>In a post <b>{count(Stage.POSTED)}</b></button>
+        {countByStage(Stage.POSTED) > 0 && (
+          <button type="button" className={"chip action status-label" + (filter === Stage.POSTED ? " on" : "")} onClick={() => setFilter(Stage.POSTED)}>In a post <b>{countByStage(Stage.POSTED)}</b></button>
         )}
       </div>
-      {!items ? <p className="muted status-label">Loading…</p> : shown.length === 0 ? (
+      {!items ? <p className="muted status-label">Loading…</p> : visibleCandidates.length === 0 ? (
         <p className="muted">{filter === "all" ? <>Nothing here. <button className="link" onClick={() => go("trends")}>Pick a post in Trends</button>.</> : "Nothing in this step."}</p>
       ) : (
         <div className="grid studio-grid">
-          {shown.map(({ c, stage }) => (
-            <StudioTile key={c.id} c={c} stage={stage} onOpen={() => openPost(c.id)} onDiscard={() => {
+          {visibleCandidates.map(({ candidate, stage }) => (
+            <StudioTile key={candidate.id} c={candidate} stage={stage} onOpen={() => openPost(candidate.id)} onDiscard={() => {
               if (!confirm("Discard this post idea and return the Instagram post to Trends?")) return;
-              api(`/api/candidates/${c.id}/discard`, { method: "POST" })
-                .then(async () => { await after(); notify("Returned to Trends"); })
-                .catch((e) => notify(e.message, "error"));
+              api(`/api/candidates/${candidate.id}/discard`, { method: "POST" })
+                .then(async () => { await reloadAll(); notify("Returned to Trends"); })
+                .catch((error) => notify(error.message, "error"));
             }} />
           ))}
         </div>
       )}
-      {current && (
-        <StudioWindow key={current.c.id} c={current.c} stage={current.stage} inPost={inPost} notify={notify} go={go}
+      {currentEntry && (
+        <StudioWindow key={currentEntry.candidate.id} c={currentEntry.candidate} stage={currentEntry.stage} inPost={inPost} notify={notify} go={go}
           autoPublish={!!status?.autoPublish} watermarkEnabled={status?.features?.watermarkGeneralTab === true}
-          position={`${at + 1}/${ring.length}`} onPrev={neighbour(-1) ? () => switchPost(neighbour(-1)!) : null}
-          onNext={neighbour(1) ? () => switchPost(neighbour(1)!) : null} onClose={closePost} onChanged={after} />
+          position={`${currentIndex + 1}/${navigationList.length}`} onPrev={neighborId(-1) ? () => switchPost(neighborId(-1)!) : null}
+          onNext={neighborId(1) ? () => switchPost(neighborId(1)!) : null} onClose={closePost} onChanged={reloadAll} />
       )}
     </section>
   );

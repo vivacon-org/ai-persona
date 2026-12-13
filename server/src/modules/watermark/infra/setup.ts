@@ -17,22 +17,22 @@ interface CheckRow {
   hint?: string;
 }
 
-function checkPythonModule(pythonExe: string, mod: string): boolean {
-  const res = spawnSync(
+function checkPythonModule(pythonExe: string, moduleName: string): boolean {
+  const result = spawnSync(
     pythonExe,
-    ["-c", `import importlib.util, sys; sys.exit(0 if importlib.util.find_spec(${JSON.stringify(mod)}) else 1)`],
+    ["-c", `import importlib.util, sys; sys.exit(0 if importlib.util.find_spec(${JSON.stringify(moduleName)}) else 1)`],
     { encoding: "utf8", timeout: 10_000, windowsHide: true },
   );
-  return res.status === 0;
+  return result.status === 0;
 }
 
 function inVirtualEnv(pythonExe: string): boolean {
-  const res = spawnSync(
+  const result = spawnSync(
     pythonExe,
     ["-c", "import sys; sys.exit(0 if sys.prefix != sys.base_prefix else 1)"],
     { encoding: "utf8", timeout: 10_000, windowsHide: true },
   );
-  return res.status === 0;
+  return result.status === 0;
 }
 
 function runChecks(): CheckRow[] {
@@ -64,12 +64,12 @@ function runChecks(): CheckRow[] {
     hint: "Included with FFmpeg.",
   });
 
-  const py = findPythonExecutable();
+  const pythonExe = findPythonExecutable();
   rows.push({
     name: "Python 3",
     required: true,
-    ok: Boolean(py),
-    detail: py ?? "not found on PATH",
+    ok: Boolean(pythonExe),
+    detail: pythonExe ?? "not found on PATH",
     hint: process.platform === "win32" ? "winget install --id Python.Python.3.12 -e" : "brew install python@3.12",
   });
 
@@ -80,13 +80,13 @@ function runChecks(): CheckRow[] {
     { mod: "cv2", pkg: "opencv-python-headless", required: false, desc: "cv2.inpaint & video/image repair" },
   ];
 
-  for (const p of pyPackages) {
-    const ok = Boolean(py && checkPythonModule(py, p.mod));
+  for (const pkg of pyPackages) {
+    const installed = Boolean(pythonExe && checkPythonModule(pythonExe, pkg.mod));
     rows.push({
-      name: `Python: ${p.pkg}`,
-      required: p.required,
-      ok,
-      detail: ok ? `installed (${p.desc})` : `missing (${p.desc})`,
+      name: `Python: ${pkg.pkg}`,
+      required: pkg.required,
+      ok: installed,
+      detail: installed ? `installed (${pkg.desc})` : `missing (${pkg.desc})`,
       hint: "Run: npm run watermark:setup",
     });
   }
@@ -95,14 +95,14 @@ function runChecks(): CheckRow[] {
 
 function printReport(rows: CheckRow[]): boolean {
   console.log("\nWatermark tool status:");
-  for (const r of rows) {
-    const icon = r.ok ? "✓" : r.required ? "✕" : "!";
-    const tag = r.required ? "required" : "optional";
-    console.log(`  [${icon}] ${r.name.padEnd(28)} (${tag})  ${r.detail}`);
-    if (!r.ok && r.hint) console.log(`      -> ${r.hint}`);
+  for (const row of rows) {
+    const icon = row.ok ? "✓" : row.required ? "✕" : "!";
+    const tag = row.required ? "required" : "optional";
+    console.log(`  [${icon}] ${row.name.padEnd(28)} (${tag})  ${row.detail}`);
+    if (!row.ok && row.hint) console.log(`      -> ${row.hint}`);
   }
-  const missingReq = rows.filter((r) => r.required && !r.ok);
-  const missingOpt = rows.filter((r) => !r.required && !r.ok);
+  const missingReq = rows.filter((row) => row.required && !row.ok);
+  const missingOpt = rows.filter((row) => !row.required && !row.ok);
   console.log("");
   if (missingReq.length) {
     console.log(`Missing ${missingReq.length} required tool(s). Fix the items marked [✕] above.`);
@@ -117,8 +117,8 @@ function printReport(rows: CheckRow[]): boolean {
 }
 
 function installPythonDeps(): void {
-  const py = findPythonExecutable();
-  if (!py) {
+  const pythonExe = findPythonExecutable();
+  if (!pythonExe) {
     console.error("Python 3 was not found on PATH. Install Python 3.12+ first, then re-run npm run watermark:setup.");
     process.exit(1);
   }
@@ -126,13 +126,13 @@ function installPythonDeps(): void {
     console.error(`Missing requirements file: ${REQ_FILE}`);
     process.exit(1);
   }
-  const userFlag = inVirtualEnv(py) ? [] : ["--user"];
+  const userFlag = inVirtualEnv(pythonExe) ? [] : ["--user"];
   const args = ["-m", "pip", "install", ...userFlag, "-r", REQ_FILE];
-  console.log(`Installing Python packages from requirements-watermark.txt using ${py}...`);
-  const res = spawnSync(py, args, { stdio: "inherit" });
-  if (res.status !== 0) {
+  console.log(`Installing Python packages from requirements-watermark.txt using ${pythonExe}...`);
+  const result = spawnSync(pythonExe, args, { stdio: "inherit" });
+  if (result.status !== 0) {
     console.error("pip install failed. Check the output above and try again.");
-    process.exit(res.status ?? 1);
+    process.exit(result.status ?? 1);
   }
 }
 
@@ -140,5 +140,5 @@ const checkOnly = process.argv.includes("--check");
 if (!checkOnly) {
   installPythonDeps();
 }
-const ok = printReport(runChecks());
-process.exit(ok ? 0 : 1);
+const allReady = printReport(runChecks());
+process.exit(allReady ? 0 : 1);

@@ -21,5 +21,5 @@ export const contentTypeOf = (key: string): string =>
   key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : key.endsWith(".mp4") ? "video/mp4"
     : key.endsWith(".mov") ? "video/quicktime" : "image/jpeg";
 
-export const imageUrlOf = (m: MediaItem | undefined): string | null =>
-  m ? (m.type === "VIDEO" ? m.thumbnailUrl : m.url ?? m.thumbnailUrl) : null;
+export const imageUrlOf = (mediaItem: MediaItem | undefined): string | null =>
+  mediaItem ? (mediaItem.type === "VIDEO" ? mediaItem.thumbnailUrl : mediaItem.url ?? mediaItem.thumbnailUrl) : null;

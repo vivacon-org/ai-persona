@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { WatermarkItemView } from "./types";
 
 function clock(seconds: number): string {
-  const s = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const wholeSeconds = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
+  return `${Math.floor(wholeSeconds / 60)}:${String(wholeSeconds % 60).padStart(2, "0")}`;
 }
 
 interface Props {
@@ -20,13 +20,13 @@ export function PreviewModal({ endpoint, item, onClose }: Props) {
   const outName = item.result?.name ?? item.media.name;
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [onClose]);
 
   return (
-    <div className="modal-bg" role="dialog" aria-modal="true" aria-labelledby="wm-preview-title" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="modal-bg" role="dialog" aria-modal="true" aria-labelledby="wm-preview-title" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <div className="modal wide">
         <header className="bar">
           <h2 id="wm-preview-title">Before &amp; After — {outName}</h2>
@@ -70,8 +70,8 @@ function VideoCompare({ beforeUrl, afterUrl }: { beforeUrl: string; afterUrl: st
     if (!before || !after) return;
 
     const getEnd = () => {
-      const d = Math.min(before.duration, after.duration);
-      return Number.isFinite(d) && d > 0 ? d : 0;
+      const minDuration = Math.min(before.duration, after.duration);
+      return Number.isFinite(minDuration) && minDuration > 0 ? minDuration : 0;
     };
     const pauseBoth = () => {
       before.pause();
@@ -88,7 +88,7 @@ function VideoCompare({ beforeUrl, afterUrl }: { beforeUrl: string; afterUrl: st
         setPlaying(false);
         pauseBoth();
       } else if (wantsRef.current && dur) {
-        const buffering = [before, after].some((v) => v.seeking || v.readyState < (dur - v.currentTime < 0.12 ? 2 : 3));
+        const buffering = [before, after].some((video) => video.seeking || video.readyState < (dur - video.currentTime < 0.12 ? 2 : 3));
         if (buffering) {
           pauseBoth();
         } else {
@@ -98,10 +98,10 @@ function VideoCompare({ beforeUrl, afterUrl }: { beforeUrl: string; afterUrl: st
             before.currentTime = after.currentTime;
           } else {
             before.playbackRate = Math.abs(drift) < 0.025 ? 1 : 1 + Math.sign(drift) * 0.08;
-            for (const v of [before, after]) {
-              if (v.paused) {
-                v.play().catch((err) => {
-                  if (err?.name === "AbortError" || !wantsRef.current) return;
+            for (const video of [before, after]) {
+              if (video.paused) {
+                video.play().catch((error) => {
+                  if (error?.name === "AbortError" || !wantsRef.current) return;
                   wantsRef.current = false;
                   setPlaying(false);
                   setNote("Press Play to start both videos.");
@@ -153,15 +153,15 @@ function VideoCompare({ beforeUrl, afterUrl }: { beforeUrl: string; afterUrl: st
     void after.play().catch(() => {});
   };
 
-  const seekBoth = (val: number) => {
+  const seekBoth = (seconds: number) => {
     const before = beforeRef.current;
     const after = afterRef.current;
     if (!before || !after) return;
     before.pause();
     after.pause();
-    before.currentTime = val;
-    after.currentTime = val;
-    setTime(val);
+    before.currentTime = seconds;
+    after.currentTime = seconds;
+    setTime(seconds);
   };
 
   const toggleSound = () => {
@@ -195,7 +195,7 @@ function VideoCompare({ beforeUrl, afterUrl }: { beforeUrl: string; afterUrl: st
           value={time}
           disabled={!end}
           aria-label="Seek both videos"
-          onChange={(e) => seekBoth(Number(e.target.value))}
+          onChange={(event) => seekBoth(Number(event.target.value))}
         />
         <span className="small muted nowrap">{clock(time)} / {clock(end)}</span>
         <button type="button" aria-pressed={sound} onClick={toggleSound}>

@@ -8,22 +8,22 @@ export class LocalMediaStore implements MediaStore {
 
   /** The file for a key, refused when it would leave the media folder (e.g. "../.env"). Works with / and \ separators. */
   path(key: string) {
-    const p = normalize(join(this.dir, key));
-    const rel = relative(this.dir, p);
-    if (!rel || rel.startsWith("..") || isAbsolute(rel)) throw new Error("Bad file key");
-    return p;
+    const filePath = normalize(join(this.dir, key));
+    const relativePath = relative(this.dir, filePath);
+    if (!relativePath || relativePath.startsWith("..") || isAbsolute(relativePath)) throw new Error("Bad file key");
+    return filePath;
   }
 
   async fetchRemote(url: string) {
-    const res = await this.http(url);
-    if (!res.ok) throw new Error(`Download failed: HTTP ${res.status}`);
-    return new Uint8Array(await res.arrayBuffer());
+    const response = await this.http(url);
+    if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
+    return new Uint8Array(await response.arrayBuffer());
   }
 
   async put(key: string, bytes: Uint8Array) {
-    const p = this.path(key);
-    await mkdir(dirname(p), { recursive: true });
-    await writeFile(p, bytes);
+    const filePath = this.path(key);
+    await mkdir(dirname(filePath), { recursive: true });
+    await writeFile(filePath, bytes);
     return key;
   }
 

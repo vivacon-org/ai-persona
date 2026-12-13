@@ -16,5 +16,5 @@ export const UPLOAD_TYPES: Record<string, string> = {
 
 export const isVideoFile = (key: string): boolean => /\.(mp4|mov)$/i.test(key);
 
-export const imageUrlOf = (m: MediaItem | undefined): string | null =>
-  m ? (m.type === "VIDEO" ? m.thumbnailUrl : m.url ?? m.thumbnailUrl) : null;
+export const imageUrlOf = (item: MediaItem | undefined): string | null =>
+  item ? (item.type === "VIDEO" ? item.thumbnailUrl : item.url ?? item.thumbnailUrl) : null;

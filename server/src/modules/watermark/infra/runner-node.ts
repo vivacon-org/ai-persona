@@ -20,23 +20,23 @@ const LOG_PAGE_SIZE = 1000;
 function probeMedia(filePath: string): ProbeMeta {
   const ffprobe = whichBin("ffprobe");
   if (!ffprobe) return { width: null, height: null, durationSec: null };
-  const res = spawnSync(ffprobe, [
+  const result = spawnSync(ffprobe, [
     "-v", "error",
     "-select_streams", "v:0",
     "-show_entries", "stream=width,height,duration:format=duration",
     "-of", "json",
     filePath,
   ], { encoding: "utf8", timeout: 15_000, windowsHide: true });
-  if (res.status !== 0 || !res.stdout) throw new DomainError("Could not read video or image metadata with ffprobe.", "invalid");
-  const data = JSON.parse(res.stdout) as {
+  if (result.status !== 0 || !result.stdout) throw new DomainError("Could not read video or image metadata with ffprobe.", "invalid");
+  const data = JSON.parse(result.stdout) as {
     streams?: Array<{ width?: number; height?: number; duration?: string }>;
     format?: { duration?: string };
   };
-  const s = data.streams?.[0];
-  if (!s || !s.width || !s.height) throw new DomainError("This file does not contain a valid video or image stream.", "invalid");
-  const rawDur = s.duration ?? data.format?.duration;
-  const dur = rawDur && Number.isFinite(Number(rawDur)) && Number(rawDur) > 0 ? Number(rawDur) : null;
-  return { width: Number(s.width), height: Number(s.height), durationSec: dur };
+  const stream = data.streams?.[0];
+  if (!stream || !stream.width || !stream.height) throw new DomainError("This file does not contain a valid video or image stream.", "invalid");
+  const rawDuration = stream.duration ?? data.format?.duration;
+  const parsedDuration = rawDuration && Number.isFinite(Number(rawDuration)) && Number(rawDuration) > 0 ? Number(rawDuration) : null;
+  return { width: Number(stream.width), height: Number(stream.height), durationSec: parsedDuration };
 }
 
 function buildThumbnail(sourcePath: string, kind: WatermarkMediaKind, outPath: string, durationSec: number | null): string | null {
@@ -44,7 +44,7 @@ function buildThumbnail(sourcePath: string, kind: WatermarkMediaKind, outPath: s
   if (!ffmpeg) return kind === "image" ? sourcePath : null;
   if (kind === "video") {
     const seek = durationSec && durationSec > 1.2 ? "0.5" : "0";
-    const r = spawnSync(ffmpeg, [
+    const result = spawnSync(ffmpeg, [
       "-nostdin", "-v", "error", "-y",
       "-ss", seek,
       "-i", sourcePath,
@@ -53,9 +53,9 @@ function buildThumbnail(sourcePath: string, kind: WatermarkMediaKind, outPath: s
       "-q:v", "5",
       outPath,
     ], { encoding: "utf8", timeout: 20_000, windowsHide: true });
-    if (r.status === 0 && existsSync(outPath) && statSync(outPath).size > 0) return outPath;
+    if (result.status === 0 && existsSync(outPath) && statSync(outPath).size > 0) return outPath;
     // Fallback to very first frame
-    const fb = spawnSync(ffmpeg, [
+    const fallbackResult = spawnSync(ffmpeg, [
       "-nostdin", "-v", "error", "-y",
       "-i", sourcePath,
       "-frames:v", "1",
@@ -63,36 +63,36 @@ function buildThumbnail(sourcePath: string, kind: WatermarkMediaKind, outPath: s
       "-q:v", "5",
       outPath,
     ], { encoding: "utf8", timeout: 20_000, windowsHide: true });
-    if (fb.status === 0 && existsSync(outPath) && statSync(outPath).size > 0) return outPath;
+    if (fallbackResult.status === 0 && existsSync(outPath) && statSync(outPath).size > 0) return outPath;
     return null;
   }
-  const r = spawnSync(ffmpeg, [
+  const result = spawnSync(ffmpeg, [
     "-nostdin", "-v", "error", "-y",
     "-i", sourcePath,
     "-vf", "scale=240:-2:force_original_aspect_ratio=decrease",
     "-q:v", "5",
     outPath,
   ], { encoding: "utf8", timeout: 15_000, windowsHide: true });
-  if (r.status === 0 && existsSync(outPath) && statSync(outPath).size > 0) return outPath;
+  if (result.status === 0 && existsSync(outPath) && statSync(outPath).size > 0) return outPath;
   return sourcePath;
 }
 
 function buildVideoContactSheet(videoPath: string, outPath: string, durationSec: number | null): void {
   const ffmpeg = whichBin("ffmpeg");
   if (!ffmpeg) throw new Error("ffmpeg was not found on PATH.");
-  const dur = durationSec && durationSec > 0.2 ? durationSec : 5;
-  const fpsFilter = Math.max(0.1, 6 / dur);
-  const vf = `fps=${fpsFilter.toFixed(4)},scale=420:-2:force_original_aspect_ratio=decrease,pad=420:ceil(ih/2)*2:(ow-iw)/2:0:black,tile=3x2`;
-  const r = spawnSync(ffmpeg, [
+  const duration = durationSec && durationSec > 0.2 ? durationSec : 5;
+  const fpsFilter = Math.max(0.1, 6 / duration);
+  const videoFilter = `fps=${fpsFilter.toFixed(4)},scale=420:-2:force_original_aspect_ratio=decrease,pad=420:ceil(ih/2)*2:(ow-iw)/2:0:black,tile=3x2`;
+  const result = spawnSync(ffmpeg, [
     "-nostdin", "-v", "error", "-y",
     "-i", videoPath,
-    "-vf", vf,
+    "-vf", videoFilter,
     "-frames:v", "1",
     "-q:v", "4",
     outPath,
   ], { encoding: "utf8", timeout: 60_000, windowsHide: true });
-  if (r.status !== 0 || !existsSync(outPath) || statSync(outPath).size === 0) {
-    const fb = spawnSync(ffmpeg, [
+  if (result.status !== 0 || !existsSync(outPath) || statSync(outPath).size === 0) {
+    const fallbackResult = spawnSync(ffmpeg, [
       "-nostdin", "-v", "error", "-y",
       "-i", videoPath,
       "-vf", "scale=960:-2:force_original_aspect_ratio=decrease",
@@ -100,7 +100,7 @@ function buildVideoContactSheet(videoPath: string, outPath: string, durationSec:
       "-q:v", "4",
       outPath,
     ], { encoding: "utf8", timeout: 30_000, windowsHide: true });
-    if (fb.status !== 0 || !existsSync(outPath) || statSync(outPath).size === 0) {
+    if (fallbackResult.status !== 0 || !existsSync(outPath) || statSync(outPath).size === 0) {
       throw new Error("FFmpeg could not extract preview frames from the video.");
     }
   }
@@ -114,21 +114,21 @@ function prepareImageReference(imagePath: string, outPath: string): { path: stri
   }
   const ffmpeg = whichBin("ffmpeg");
   if (!ffmpeg) return { path: imagePath, mime: WATERMARK_MIME[ext] ?? "image/jpeg" };
-  const r = spawnSync(ffmpeg, [
+  const result = spawnSync(ffmpeg, [
     "-nostdin", "-v", "error", "-y",
     "-i", imagePath,
     "-vf", "scale='min(1600,iw)':'min(1600,ih)':force_original_aspect_ratio=decrease",
     "-q:v", "3",
     outPath,
   ], { encoding: "utf8", timeout: 30_000, windowsHide: true });
-  if (r.status === 0 && existsSync(outPath) && statSync(outPath).size > 0) {
+  if (result.status === 0 && existsSync(outPath) && statSync(outPath).size > 0) {
     return { path: outPath, mime: "image/jpeg" };
   }
   return { path: imagePath, mime: WATERMARK_MIME[ext] ?? "image/jpeg" };
 }
 
-function extFromContentType(ct: string): string | null {
-  const base = (ct.split(";")[0] ?? "").trim().toLowerCase();
+function extFromContentType(contentType: string): string | null {
+  const base = (contentType.split(";")[0] ?? "").trim().toLowerCase();
   const map: Record<string, string> = {
     "video/mp4": ".mp4",
     "video/quicktime": ".mov",
@@ -146,10 +146,10 @@ function extFromContentType(ct: string): string | null {
 
 function filenameFromUrl(url: string, fallbackExt: string): string {
   try {
-    const u = new URL(url);
-    const seg = decodeURIComponent(u.pathname.split("/").pop() ?? "").replace(/[<>:"|?*\x00-\x1f]/g, "_").trim();
-    if (seg && classifyWatermarkMedia(seg)) return seg.slice(0, 120);
-    const stem = (seg.replace(/\.[^.]+$/, "") || u.hostname.replace(/[^a-z0-9.-]/gi, "_") || "media").slice(0, 80);
+    const parsedUrl = new URL(url);
+    const segment = decodeURIComponent(parsedUrl.pathname.split("/").pop() ?? "").replace(/[<>:"|?*\x00-\x1f]/g, "_").trim();
+    if (segment && classifyWatermarkMedia(segment)) return segment.slice(0, 120);
+    const stem = (segment.replace(/\.[^.]+$/, "") || parsedUrl.hostname.replace(/[^a-z0-9.-]/gi, "_") || "media").slice(0, 80);
     return stem + fallbackExt;
   } catch {
     return "media" + fallbackExt;
@@ -169,14 +169,14 @@ function findYtDlpCommand(): { cmd: string; prefix: string[] } | null {
       join(home, "AppData", "Roaming", "Python", "Python312", "Scripts", "yt-dlp.exe"),
       "C:\\Python312\\Scripts\\yt-dlp.exe",
     ];
-    for (const c of candidates) {
-      if (existsSync(c)) return { cmd: c, prefix: [] };
+    for (const candidate of candidates) {
+      if (existsSync(candidate)) return { cmd: candidate, prefix: [] };
     }
   }
-  const py = findPythonExecutable();
-  if (py) {
-    const check = spawnSync(py, ["-m", "yt_dlp", "--version"], { encoding: "utf8", timeout: 5_000, windowsHide: true });
-    if (check.status === 0) return { cmd: py, prefix: ["-m", "yt_dlp"] };
+  const pythonExe = findPythonExecutable();
+  if (pythonExe) {
+    const check = spawnSync(pythonExe, ["-m", "yt_dlp", "--version"], { encoding: "utf8", timeout: 5_000, windowsHide: true });
+    if (check.status === 0) return { cmd: pythonExe, prefix: ["-m", "yt_dlp"] };
   }
   return null;
 }
@@ -188,11 +188,11 @@ function extractOgMediaUrl(html: string, baseUrl: string): string | null {
     /<meta[^>]+property=["']og:image(?::secure_url|:url)?["'][^>]+content=["']([^"']+)["']/i,
     /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image(?::secure_url|:url)?["']/i,
   ];
-  for (const re of patterns) {
-    const m = re.exec(html);
-    if (!m?.[1]) continue;
+  for (const pattern of patterns) {
+    const match = pattern.exec(html);
+    if (!match?.[1]) continue;
     try {
-      const resolved = new URL(m[1].replace(/&amp;/g, "&"), baseUrl);
+      const resolved = new URL(match[1].replace(/&amp;/g, "&"), baseUrl);
       if (resolved.protocol === "http:" || resolved.protocol === "https:") return resolved.toString();
     } catch {}
   }
@@ -350,13 +350,13 @@ export class LocalWatermarkRunner implements WatermarkRunner {
   }
 
   private cancelAuthSession() {
-    const s = this.authSession;
-    if (!s) return;
-    s.cancelled = true;
-    clearTimeout(s.timer);
-    try { s.proc.stdin?.end(); } catch {}
-    if (s.proc.exitCode === null && s.proc.signalCode === null) {
-      try { s.proc.kill(); } catch {}
+    const session = this.authSession;
+    if (!session) return;
+    session.cancelled = true;
+    clearTimeout(session.timer);
+    try { session.proc.stdin?.end(); } catch {}
+    if (session.proc.exitCode === null && session.proc.signalCode === null) {
+      try { session.proc.kill(); } catch {}
     }
     this.authSession = null;
     this.authPending = null;
@@ -371,19 +371,19 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       return this.accountStatus(false);
     }
     if (action === "submit-code") {
-      const s = this.authSession;
-      if (!s || !s.proc.stdin || s.proc.stdin.destroyed) {
+      const session = this.authSession;
+      if (!session || !session.proc.stdin || session.proc.stdin.destroyed) {
         throw new DomainError("No active Google sign-in session. Click Sign in with Google first.", "invalid");
       }
       const trimmed = (code ?? "").trim();
       if (!trimmed) throw new DomainError("Paste the authorization code or callback URL from Google.", "invalid");
       this.authNeedsCode = false;
       this.authError = null;
-      s.proc.stdin.write(trimmed + "\n");
-      s.proc.stdin.end();
+      session.proc.stdin.write(trimmed + "\n");
+      session.proc.stdin.end();
       await Promise.race([
-        s.done,
-        new Promise<void>((_, rej) => setTimeout(() => rej(new Error("Timed out waiting for Antigravity to verify the code.")), 45_000)),
+        session.done,
+        new Promise<void>((_, reject) => setTimeout(() => reject(new Error("Timed out waiting for Antigravity to verify the code.")), 45_000)),
       ]).catch((err) => {
         this.authError = err instanceof Error ? err.message : String(err);
         this.cancelAuthSession();
@@ -440,7 +440,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     }
 
     let resolveUrlReady!: () => void;
-    const urlReady = new Promise<void>((r) => { resolveUrlReady = r; });
+    const urlReady = new Promise<void>((resolveReady) => { resolveUrlReady = resolveReady; });
     const outputTail: string[] = [];
 
     const session = {
@@ -489,7 +489,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       proc.on("exit", (codeExit) => {
         clearTimeout(session.timer);
         if (!session.cancelled && codeExit !== 0) {
-          const msg = outputTail.filter((l) => !/^W\d{4}\s/.test(l) && !/^https:\/\/accounts\.google\.com/.test(l)).slice(-2).join(" ");
+          const msg = outputTail.filter((line) => !/^W\d{4}\s/.test(line) && !/^https:\/\/accounts\.google\.com/.test(line)).slice(-2).join(" ");
           this.authError = msg || "Antigravity sign-in failed. Check the pasted authorization code and try again.";
         }
         envSetup.cleanup();
@@ -506,35 +506,35 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     });
 
     this.authSession = session;
-    await Promise.race([urlReady, new Promise<void>((r) => setTimeout(r, 8_000))]);
+    await Promise.race([urlReady, new Promise<void>((resolveWait) => setTimeout(resolveWait, 8_000))]);
     return this.accountStatus(false);
   }
 
-  private toView(e: QueueEntry): WatermarkItemView {
+  private toView(entry: QueueEntry): WatermarkItemView {
     return {
-      id: e.id,
-      media: e.media,
-      hasThumb: Boolean(e.thumbPath && existsSync(e.thumbPath)),
-      status: e.status,
-      model: e.model,
-      ...(e.scriptId ? { scriptId: e.scriptId } : {}),
-      effort: e.effort,
-      started: e.started,
-      finished: e.finished,
-      deadline: e.deadline,
-      phase: e.phase,
-      progress: e.progress,
-      cancel: e.cancel,
-      error: e.error,
-      logCount: e.logs.length,
-      result: e.result,
+      id: entry.id,
+      media: entry.media,
+      hasThumb: Boolean(entry.thumbPath && existsSync(entry.thumbPath)),
+      status: entry.status,
+      model: entry.model,
+      ...(entry.scriptId ? { scriptId: entry.scriptId } : {}),
+      effort: entry.effort,
+      started: entry.started,
+      finished: entry.finished,
+      deadline: entry.deadline,
+      phase: entry.phase,
+      progress: entry.progress,
+      cancel: entry.cancel,
+      error: entry.error,
+      logCount: entry.logs.length,
+      result: entry.result,
     };
   }
 
   async status(itemId?: string, logOffset = 0): Promise<WatermarkStatusView> {
     const target =
-      (itemId ? this.items.find((x) => x.id === itemId) : null) ??
-      (this.activeItemId ? this.items.find((x) => x.id === this.activeItemId) : null) ??
+      (itemId ? this.items.find((item) => item.id === itemId) : null) ??
+      (this.activeItemId ? this.items.find((item) => item.id === this.activeItemId) : null) ??
       this.items[0] ??
       null;
 
@@ -555,7 +555,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       activeItemId: this.activeItemId,
       uploading: this.uploadingCount > 0,
       fetchingUrl: this.fetchingUrl,
-      items: this.items.map((e) => this.toView(e)),
+      items: this.items.map((entry) => this.toView(entry)),
       logsItemId: target?.id ?? null,
       logs,
       logOffset: start,
@@ -632,23 +632,23 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     const folder = join(this.uploadsDir, id);
     mkdirSync(folder, { recursive: true });
     try {
-      const res = await this.http(url, { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0" } });
-      if (!res.ok) throw new DomainError(`Could not fetch URL (HTTP ${res.status}).`, "invalid");
-      const ct = res.headers.get("content-type") ?? "";
-      const directExt = extFromContentType(ct);
+      const response = await this.http(url, { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0" } });
+      if (!response.ok) throw new DomainError(`Could not fetch URL (HTTP ${response.status}).`, "invalid");
+      const contentType = response.headers.get("content-type") ?? "";
+      const directExt = extFromContentType(contentType);
       if (directExt) {
-        const len = Number(res.headers.get("content-length") ?? "0");
-        if (len > MAX_URL_BYTES) throw new DomainError("Remote file exceeds the 500 MB limit.", "invalid");
-        const buf = new Uint8Array(await res.arrayBuffer());
-        if (!buf.byteLength) throw new DomainError("Remote URL returned an empty file.", "invalid");
-        if (buf.byteLength > MAX_URL_BYTES) throw new DomainError("Remote file exceeds the 500 MB limit.", "invalid");
-        const name = filenameFromUrl(res.url || url, directExt);
-        return this.stageDownloaded(id, folder, name, buf, url);
+        const contentLength = Number(response.headers.get("content-length") ?? "0");
+        if (contentLength > MAX_URL_BYTES) throw new DomainError("Remote file exceeds the 500 MB limit.", "invalid");
+        const buffer = new Uint8Array(await response.arrayBuffer());
+        if (!buffer.byteLength) throw new DomainError("Remote URL returned an empty file.", "invalid");
+        if (buffer.byteLength > MAX_URL_BYTES) throw new DomainError("Remote file exceeds the 500 MB limit.", "invalid");
+        const name = filenameFromUrl(response.url || url, directExt);
+        return this.stageDownloaded(id, folder, name, buffer, url);
       }
 
       const ytdlp = findYtDlpCommand();
       if (ytdlp) {
-        await res.body?.cancel().catch(() => {});
+        await response.body?.cancel().catch(() => {});
         const downloaded = await this.downloadWithYtDlp(ytdlp, url, folder);
         const info = classifyWatermarkMedia(downloaded);
         if (!info) throw new DomainError("Downloaded media format is not supported.", "invalid");
@@ -667,17 +667,17 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         return this.toView(entry);
       }
 
-      if (ct.toLowerCase().includes("text/html")) {
-        const html = (await res.text()).slice(0, 250_000);
-        const mediaUrl = extractOgMediaUrl(html, res.url || url);
+      if (contentType.toLowerCase().includes("text/html")) {
+        const html = (await response.text()).slice(0, 250_000);
+        const mediaUrl = extractOgMediaUrl(html, response.url || url);
         if (mediaUrl) {
-          const mRes = await this.http(mediaUrl, { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0" } });
-          const mExt = mRes.ok ? extFromContentType(mRes.headers.get("content-type") ?? "") : null;
-          if (mRes.ok && mExt) {
-            const buf = new Uint8Array(await mRes.arrayBuffer());
-            if (buf.byteLength > 0 && buf.byteLength <= MAX_URL_BYTES) {
-              const name = filenameFromUrl(mRes.url || mediaUrl, mExt);
-              return this.stageDownloaded(id, folder, name, buf, url);
+          const mediaResponse = await this.http(mediaUrl, { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0" } });
+          const mediaExt = mediaResponse.ok ? extFromContentType(mediaResponse.headers.get("content-type") ?? "") : null;
+          if (mediaResponse.ok && mediaExt) {
+            const buffer = new Uint8Array(await mediaResponse.arrayBuffer());
+            if (buffer.byteLength > 0 && buffer.byteLength <= MAX_URL_BYTES) {
+              const name = filenameFromUrl(mediaResponse.url || mediaUrl, mediaExt);
+              return this.stageDownloaded(id, folder, name, buffer, url);
             }
           }
         }
@@ -694,17 +694,17 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     }
   }
 
-  private stageDownloaded(id: string, folder: string, name: string, buf: Uint8Array, sourceUrl: string): WatermarkItemView {
+  private stageDownloaded(id: string, folder: string, name: string, buffer: Uint8Array, sourceUrl: string): WatermarkItemView {
     const info = classifyWatermarkMedia(name);
     if (!info) throw new DomainError("Remote file is not a supported video or image.", "invalid");
     const target = join(folder, name);
-    writeFileSync(target, buf);
+    writeFileSync(target, buffer);
     const meta = probeMedia(target);
     const entry = this.createEntry(id, folder, target, {
       name,
       kind: info.kind,
       mime: info.mime,
-      bytes: buf.byteLength,
+      bytes: buffer.byteLength,
       width: meta.width,
       height: meta.height,
       durationSec: meta.durationSec,
@@ -714,7 +714,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
   }
 
   private downloadWithYtDlp(ytdlp: { cmd: string; prefix: string[] }, url: string, folder: string): Promise<string> {
-    return new Promise((resolveFn, rejectFn) => {
+    return new Promise((resolveDownload, rejectDownload) => {
       const ffmpeg = whichBin("ffmpeg");
       const args = [
         ...ytdlp.prefix,
@@ -729,47 +729,47 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       ];
       const proc = spawnBin(ytdlp.cmd, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
       let stderr = "";
-      proc.stderr?.on("data", (d) => { stderr += String(d); });
+      proc.stderr?.on("data", (chunk) => { stderr += String(chunk); });
       const timer = setTimeout(() => {
         try { proc.kill("SIGKILL"); } catch {}
-        rejectFn(new DomainError("Downloading from URL timed out.", "invalid"));
+        rejectDownload(new DomainError("Downloading from URL timed out.", "invalid"));
       }, 180_000);
-      proc.on("error", (e) => { clearTimeout(timer); rejectFn(new DomainError(`yt-dlp failed: ${e.message}`, "invalid")); });
+      proc.on("error", (error) => { clearTimeout(timer); rejectDownload(new DomainError(`yt-dlp failed: ${error.message}`, "invalid")); });
       proc.on("exit", (code) => {
         clearTimeout(timer);
         if (code !== 0) {
-          const msg = stderr.split(/\r?\n/).map((s) => s.trim()).filter(Boolean).slice(-2).join(" ");
-          return rejectFn(new DomainError(msg || "yt-dlp could not download this URL.", "invalid"));
+          const msg = stderr.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(-2).join(" ");
+          return rejectDownload(new DomainError(msg || "yt-dlp could not download this URL.", "invalid"));
         }
         const files = readdirSync(folder)
-          .filter((f) => {
-            if (f === "thumb.jpg") return false;
-            const e = extname(f).toLowerCase();
-            return VIDEO_EXTENSIONS.has(e) || IMAGE_EXTENSIONS.has(e);
+          .filter((file) => {
+            if (file === "thumb.jpg") return false;
+            const fileExt = extname(file).toLowerCase();
+            return VIDEO_EXTENSIONS.has(fileExt) || IMAGE_EXTENSIONS.has(fileExt);
           })
-          .map((f) => join(folder, f))
-          .sort((a, b) => statSync(b).size - statSync(a).size);
-        if (!files[0]) return rejectFn(new DomainError("yt-dlp did not produce a supported video or image file.", "invalid"));
-        resolveFn(files[0]);
+          .map((file) => join(folder, file))
+          .sort((firstPath, secondPath) => statSync(secondPath).size - statSync(firstPath).size);
+        if (!files[0]) return rejectDownload(new DomainError("yt-dlp did not produce a supported video or image file.", "invalid"));
+        resolveDownload(files[0]);
       });
     });
   }
 
   async removeItem(itemId: string): Promise<void> {
-    const idx = this.items.findIndex((x) => x.id === itemId);
-    if (idx < 0) throw new DomainError("Media item not found.", "not_found");
-    const entry = this.items[idx]!;
+    const index = this.items.findIndex((item) => item.id === itemId);
+    if (index < 0) throw new DomainError("Media item not found.", "not_found");
+    const entry = this.items[index]!;
     if (entry.status === WatermarkItemStatus.RUNNING) {
       throw new DomainError("Stop processing before removing the currently running item.", "conflict");
     }
-    this.items.splice(idx, 1);
+    this.items.splice(index, 1);
     safeRm(entry.folder);
     safeRm(join(this.outputsDir, entry.id));
     safeRm(join(this.workDir, entry.id));
   }
 
   async reorderItems(ids: string[]): Promise<WatermarkItemView[]> {
-    const map = new Map(this.items.map((x) => [x.id, x]));
+    const map = new Map(this.items.map((item) => [item.id, item]));
     const next: QueueEntry[] = [];
     const seen = new Set<string>();
     for (const id of ids) {
@@ -783,11 +783,11 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       if (!seen.has(item.id)) next.push(item);
     }
     this.items = next;
-    return this.items.map((e) => this.toView(e));
+    return this.items.map((entry) => this.toView(entry));
   }
 
-  async start(opts: WatermarkRunOptions, itemId?: string): Promise<{ started: true; count: number }> {
-    const scriptId = "scriptId" in opts ? opts.scriptId : null;
+  async start(options: WatermarkRunOptions, itemId?: string): Promise<{ started: true; count: number }> {
+    const scriptId = "scriptId" in options ? options.scriptId : null;
     if (this.mode === "custom" ? !scriptId || !findCustomWatermarkScript(scriptId) : scriptId !== null) {
       throw new DomainError("Unsupported watermark processor for this queue.", "invalid");
     }
@@ -815,10 +815,10 @@ export class LocalWatermarkRunner implements WatermarkRunner {
 
     for (const entry of targets) {
       entry.status = WatermarkItemStatus.QUEUED;
-      entry.model = "model" in opts ? opts.model : null;
+      entry.model = "model" in options ? options.model : null;
       entry.scriptId = scriptId;
-      entry.effort = "model" in opts ? opts.effort ?? null : null;
-      entry.minutes = opts.minutes;
+      entry.effort = "model" in options ? options.effort ?? null : null;
+      entry.minutes = options.minutes;
       entry.started = null;
       entry.finished = null;
       entry.deadline = 0;
@@ -843,16 +843,16 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     try {
       while (!this.batchCancel) {
         // Pick the next queued item in current list order (respects drag-to-sort!)
-        const next = this.items.find((e) => e.status === WatermarkItemStatus.QUEUED);
+        const next = this.items.find((entry) => entry.status === WatermarkItemStatus.QUEUED);
         if (!next) break;
         this.activeItemId = next.id;
         await this.runSingleItem(next);
       }
     } finally {
-      for (const e of this.items) {
-        if (e.status === WatermarkItemStatus.QUEUED) {
-          e.status = WatermarkItemStatus.READY;
-          e.phase = "Ready";
+      for (const entry of this.items) {
+        if (entry.status === WatermarkItemStatus.QUEUED) {
+          entry.status = WatermarkItemStatus.READY;
+          entry.phase = "Ready";
         }
       }
       this.activeItemId = null;
@@ -992,11 +992,11 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       onOutputReady,
       onLog: (line) => {
         entry.logs.push(line);
-        const m = /^PROGRESS\s+(\d+)\s+(.+)$/.exec(line);
-        const nextProgress = m ? Math.min(98, Number(m[1])) : 0;
-        if (m?.[2] && nextProgress >= (entry.progress ?? 0)) {
+        const progressMatch = /^PROGRESS\s+(\d+)\s+(.+)$/.exec(line);
+        const nextProgress = progressMatch ? Math.min(98, Number(progressMatch[1])) : 0;
+        if (progressMatch?.[2] && nextProgress >= (entry.progress ?? 0)) {
           entry.progress = nextProgress;
-          entry.phase = m[2];
+          entry.phase = progressMatch[2];
         }
       },
       validateOutput: (candidatePath) => {
@@ -1022,7 +1022,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
 
   async stop(itemId?: string): Promise<{ stopping: boolean }> {
     if (itemId !== undefined) {
-      const entry = this.items.find((x) => x.id === itemId);
+      const entry = this.items.find((item) => item.id === itemId);
       if (!entry) throw new DomainError("Media item not found.", "not_found");
       if (entry.status === WatermarkItemStatus.QUEUED) {
         entry.status = WatermarkItemStatus.CANCELLED;
@@ -1038,13 +1038,13 @@ export class LocalWatermarkRunner implements WatermarkRunner {
 
     if (!this.batchRunning) return { stopping: false };
     this.batchCancel = true;
-    const active = this.activeItemId ? this.items.find((x) => x.id === this.activeItemId) : null;
+    const active = this.activeItemId ? this.items.find((item) => item.id === this.activeItemId) : null;
     if (active?.status === WatermarkItemStatus.RUNNING) this.requestItemStop(active);
     return { stopping: true };
   }
 
   async readThumb(itemId: string): Promise<{ bytes: Uint8Array; mime: string } | null> {
-    const entry = this.items.find((x) => x.id === itemId);
+    const entry = this.items.find((item) => item.id === itemId);
     if (!entry?.thumbPath || !existsSync(entry.thumbPath)) return null;
     const ext = extname(entry.thumbPath).toLowerCase();
     return {
@@ -1054,7 +1054,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
   }
 
   async readMedia(itemId: string, which: "before" | "after", rangeHeader?: string | null): Promise<WatermarkMediaSlice | null> {
-    const entry = this.items.find((x) => x.id === itemId);
+    const entry = this.items.find((item) => item.id === itemId);
     if (!entry) return null;
     const filePath = which === "before" ? entry.sourcePath : entry.outputPath;
     if (!filePath || !existsSync(filePath)) return null;
@@ -1065,36 +1065,36 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     let partial = false;
 
     if (rangeHeader) {
-      const m = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
-      if (!m || (!m[1] && !m[2])) throw new DomainError("Invalid byte range.", "invalid");
-      if (m[1]) {
-        start = Number(m[1]);
-        end = m[2] ? Math.min(Number(m[2]), total - 1) : total - 1;
+      const rangeMatch = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+      if (!rangeMatch || (!rangeMatch[1] && !rangeMatch[2])) throw new DomainError("Invalid byte range.", "invalid");
+      if (rangeMatch[1]) {
+        start = Number(rangeMatch[1]);
+        end = rangeMatch[2] ? Math.min(Number(rangeMatch[2]), total - 1) : total - 1;
       } else {
-        start = Math.max(0, total - Number(m[2]));
+        start = Math.max(0, total - Number(rangeMatch[2]));
       }
       if (start > end || start >= total) throw new DomainError("Byte range out of bounds.", "invalid");
       partial = true;
     }
 
     const length = end - start + 1;
-    const buf = new Uint8Array(length);
-    const fd = openSync(filePath, "r");
+    const buffer = new Uint8Array(length);
+    const fileDescriptor = openSync(filePath, "r");
     try {
       let read = 0;
       while (read < length) {
-        const n = readSync(fd, buf, read, length - read, start + read);
-        if (n <= 0) break;
-        read += n;
+        const bytesRead = readSync(fileDescriptor, buffer, read, length - read, start + read);
+        if (bytesRead <= 0) break;
+        read += bytesRead;
       }
     } finally {
-      closeSync(fd);
+      closeSync(fileDescriptor);
     }
 
     const ext = extname(filePath).toLowerCase();
     const name = which === "before" ? entry.media.name : (entry.result?.name ?? entry.media.name);
     return {
-      bytes: buf,
+      bytes: buffer,
       total,
       start,
       end,

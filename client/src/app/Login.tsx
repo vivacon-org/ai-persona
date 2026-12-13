@@ -7,15 +7,15 @@ export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setError("");
     setBusy(true);
     try {
       await api("/api/auth/login", { json: { email, password } });
       onDone();
-    } catch (err) {
-      setError((err as Error).message);
+    } catch (caught) {
+      setError((caught as Error).message);
       setPassword("");
     } finally {
       setBusy(false);
@@ -37,8 +37,8 @@ export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }
         <div className="logo big" aria-hidden="true">C</div>
         <h1>Welcome back</h1>
         <p className="muted">Log in to AI Persona</p>
-        <label>Email<input type="email" autoFocus autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <label>Password<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <label>Email<input type="email" autoFocus autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+        <label>Password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
         {error && <p className="error-text" role="alert">{error}</p>}
         <button className="primary" disabled={busy || !password || !email}>{busy ? "…" : "Log in"}</button>
         <p className="small muted">Forgot the password? Run <code>npm run account</code> on the server.</p>

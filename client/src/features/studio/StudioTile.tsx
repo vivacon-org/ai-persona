@@ -5,26 +5,26 @@ import { Stage } from "@/features/studio/stage";
 import { NEXT_ACTION } from "./Steps";
 import { Steps } from "./Steps";
 
-export function StudioTile({ c, stage, onOpen, onDiscard }: {
+export function StudioTile({ c: candidate, stage, onOpen, onDiscard }: {
   c: CandidateView; stage: Stage; onOpen: () => void; onDiscard: () => void;
 }) {
-  const pending = c.results.filter((r) => r.status === ResultStatus.PENDING).length;
-  const good = c.results.filter((r) => r.status === ResultStatus.GOOD).length;
+  const pendingCount = candidate.results.filter((result) => result.status === ResultStatus.PENDING).length;
+  const approvedCount = candidate.results.filter((result) => result.status === ResultStatus.GOOD).length;
   return (
     <article className="card studio-tile">
       <button type="button" className="img-button" onClick={onOpen} aria-label="Open this post idea">
-        <IgImage className="tile-img" item={c.media[c.mediaIndex]} title="Reference" />
+        <IgImage className="tile-img" item={candidate.media[candidate.mediaIndex]} title="Reference" />
       </button>
       <div className="card-body">
         <Steps stage={stage} short />
         <div className="small muted">
-          {c.post?.username ? "@" + c.post.username : "Post idea"}
-          {c.media.length > 1 ? ` · ${c.media.length} images` : ""}
-          {c.results.length ? ` · ${c.results.length} Flow (${good} good)` : ""}
+          {candidate.post?.username ? "@" + candidate.post.username : "Post idea"}
+          {candidate.media.length > 1 ? ` · ${candidate.media.length} images` : ""}
+          {candidate.results.length ? ` · ${candidate.results.length} Flow (${approvedCount} good)` : ""}
         </div>
         <div className="row">
           <button className={stage === Stage.POSTED ? "" : "primary"} onClick={onOpen}>
-            {NEXT_ACTION[stage]}{stage === Stage.REVIEW && pending ? ` ${pending}` : ""}
+            {NEXT_ACTION[stage]}{stage === Stage.REVIEW && pendingCount ? ` ${pendingCount}` : ""}
           </button>
           <div className="grow" />
           <button type="button" className="danger quiet" disabled={stage === "posted"}

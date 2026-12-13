@@ -22,29 +22,29 @@ export class TrendsService {
     private opts: TrendOptions = DEFAULT_TREND_OPTIONS,
   ) {}
 
-  async list(q: TrendQuery = {}): Promise<RankedPost[]> {
+  async list(query: TrendQuery = {}): Promise<RankedPost[]> {
     const now = this.clock.now();
-    const maxAge = (q.maxAgeDays ?? 14) * DAY;
+    const maxAge = (query.maxAgeDays ?? 14) * DAY;
     const since = now - 45 * DAY;
-    const posts = (await this.postRepo.listSince(since)).filter((p) => now - p.postedAt <= maxAge);
+    const posts = (await this.postRepo.listSince(since)).filter((post) => now - post.postedAt <= maxAge);
     // Rank inside each source using all its recent posts, then filter what is shown.
     const snaps = await this.postRepo.snapshotsSince(since);
     // Only sources you watch now: paused or removed sources disappear from Trends at once (paused ones come back on resume).
     const allSources = await this.sourceRepo.list();
-    const watched = new Set(allSources.filter((s) => s.active).map((s) => s.id));
-    const kindOf = new Map(allSources.map((s) => [s.id, s.kind]));
+    const watched = new Set(allSources.filter((source) => source.active).map((source) => source.id));
+    const kindOf = new Map(allSources.map((source) => [source.id, source.kind]));
     // Accounts you chose come first: their score counts accountPriority times. The badge still shows the real boost.
-    const weight = (p: RankedPost) => p.boost * (kindOf.get(p.sourceId) === "account" ? this.opts.accountPriority : 1);
+    const weight = (post: RankedPost) => post.boost * (kindOf.get(post.sourceId) === "account" ? this.opts.accountPriority : 1);
     let ranked = rank(posts, snaps, now)
-      .filter((p) => p.status === PostStatus.NEW && watched.has(p.sourceId))
+      .filter((post) => post.status === PostStatus.NEW && watched.has(post.sourceId))
       .sort((a, b) => weight(b) - weight(a) || b.perHour - a.perHour || b.postedAt - a.postedAt || a.id.localeCompare(b.id));
-    if (q.sourceId === "kind:account" || q.sourceId === "kind:hashtag") {
-      const kind = q.sourceId.slice(5);
-      ranked = ranked.filter((p) => kindOf.get(p.sourceId) === kind);
-    } else if (q.sourceId) ranked = ranked.filter((p) => p.sourceId === q.sourceId);
-    if (q.type === "video") ranked = ranked.filter((p) => p.mediaType === "VIDEO");
-    if (q.type === "carousel") ranked = ranked.filter((p) => p.mediaType === "CAROUSEL_ALBUM");
-    if (q.type === "image") ranked = ranked.filter((p) => p.mediaType === "IMAGE");
+    if (query.sourceId === "kind:account" || query.sourceId === "kind:hashtag") {
+      const kind = query.sourceId.slice(5);
+      ranked = ranked.filter((post) => kindOf.get(post.sourceId) === kind);
+    } else if (query.sourceId) ranked = ranked.filter((post) => post.sourceId === query.sourceId);
+    if (query.type === "video") ranked = ranked.filter((post) => post.mediaType === "VIDEO");
+    if (query.type === "carousel") ranked = ranked.filter((post) => post.mediaType === "CAROUSEL_ALBUM");
+    if (query.type === "image") ranked = ranked.filter((post) => post.mediaType === "IMAGE");
     return ranked;
   }
 

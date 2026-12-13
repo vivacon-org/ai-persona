@@ -9,19 +9,19 @@ export function PersonaPanel({ notify, active }: Pick<TabProps, "notify" | "acti
   const [text, setText] = useState("");
   const [busy, run] = useBusy();
   useEffect(() => {
-    if (active && !saved) api<{ text: string; name: string | null }>("/api/persona").then((p) => { setSaved(p); setText(p.text); }).catch((e) => notify(e.message, "error"));
+    if (active && !saved) api<{ text: string; name: string | null }>("/api/persona").then((persona) => { setSaved(persona); setText(persona.text); }).catch((error) => notify(error.message, "error"));
   }, [active]);
   const dirty = !!saved && text !== saved.text;
   const save = () => run("save", async () => {
-    const p = await api<{ text: string; name: string | null }>("/api/persona", { method: "PUT", json: { text } });
-    setSaved(p);
-    setText(p.text);
-    notify(p.name ? `Persona saved (${p.name})` : "Persona saved. Tip: add a line \"Name: …\" so prompts use her name.");
-  }, (m) => notify(m, "error"));
+    const persona = await api<{ text: string; name: string | null }>("/api/persona", { method: "PUT", json: { text } });
+    setSaved(persona);
+    setText(persona.text);
+    notify(persona.name ? `Persona saved (${persona.name})` : "Persona saved. Tip: add a line \"Name: …\" so prompts use her name.");
+  }, (message) => notify(message, "error"));
   const download = () => {
     const url = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: "persona.md" });
-    a.click();
+    const link = Object.assign(document.createElement("a"), { href: url, download: "persona.md" });
+    link.click();
     URL.revokeObjectURL(url);
   };
   return (
@@ -31,8 +31,8 @@ export function PersonaPanel({ notify, active }: Pick<TabProps, "notify" | "acti
     </>}>
       <p className="muted small">Her name, look, style, voice and rules. Gemini reads this for every prompt and caption. Changes are used at once.</p>
       <textarea className="persona-text" rows={14} spellCheck={false} value={text} placeholder={"- Name: …\n- Age: …\n- Style: …\n- Voice: …"}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); if (dirty) save(); } }} />
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === "s") { event.preventDefault(); if (dirty) save(); } }} />
       <div className="row">
         <span className="small muted">{text.length.toLocaleString()} / 20,000 characters{dirty ? " · not saved" : ""}</span>
         <span className="grow" />

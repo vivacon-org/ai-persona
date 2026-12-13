@@ -9,7 +9,7 @@ const MIGRATIONS_DIR = join(import.meta.dirname, "../../../../../migrations");
 
 /** The migration files' SQL, in order (0001_…, 0002_…). */
 export function loadMigrations(dir = MIGRATIONS_DIR): string[] {
-  return readdirSync(dir).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort().map((f) => readFileSync(join(dir, f), "utf8"));
+  return readdirSync(dir).filter((fileName) => /^\d{4}_.*\.sql$/.test(fileName)).sort().map((fileName) => readFileSync(join(dir, fileName), "utf8"));
 }
 
 /** Opens (and migrates) a local SQLite file, or ":memory:" for tests. */

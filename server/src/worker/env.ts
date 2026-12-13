@@ -5,6 +5,6 @@ import type { MediaBindings } from "./runtime";
 export interface Env extends MediaBindings {
   DB: D1Database;
   FETCH_QUEUE: { sendBatch(messages: { body: QueueJob }[]): Promise<void> };
-  ASSETS: { fetch(req: Request): Promise<Response> };
-  [key: string]: string | D1Database | { sendBatch(messages: { body: QueueJob }[]): Promise<void> } | { fetch(req: Request): Promise<Response> } | MediaBindings[keyof MediaBindings];
+  ASSETS: { fetch(request: Request): Promise<Response> };
+  [key: string]: string | D1Database | { sendBatch(messages: { body: QueueJob }[]): Promise<void> } | { fetch(request: Request): Promise<Response> } | MediaBindings[keyof MediaBindings];
 }

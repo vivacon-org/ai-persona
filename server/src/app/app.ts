@@ -21,45 +21,45 @@ export interface AppOptions {
 }
 
 /** JSON API used by the web client. The same app runs on Node and on Cloudflare Workers. Routes live in routes/, one file per screen. */
-export function makeApp(c: Container, opts: AppOptions = {}) {
+export function makeApp(container: Container, options: AppOptions = {}) {
   const app = new Hono();
-  if (opts.onRoute) {
-    const tell = opts.onRoute;
-    app.use("*", async (ctx, next) => {
+  if (options.onRoute) {
+    const notifyRoute = options.onRoute;
+    app.use("*", async (context, next) => {
       await next();
       // The endpoint, not a middleware ("/api/*", registered with use: method ALL), e.g. /api/publications/:id/check
-      const endpoint = matchedRoutes(ctx).filter((r) => r.method !== "ALL").at(-1);
-      tell(endpoint?.path ?? routePath(ctx, -1));
+      const endpoint = matchedRoutes(context).filter((route) => route.method !== "ALL").at(-1);
+      notifyRoute(endpoint?.path ?? routePath(context, -1));
     });
   }
-  app.onError((err, ctx) => {
-    if (err instanceof DomainError) {
-      const status = { not_found: 404, invalid: 400, conflict: 409, unavailable: 503 }[err.code] as 404 | 400 | 409 | 503;
-      return ctx.json({ error: err.message }, status);
+  app.onError((error, context) => {
+    if (error instanceof DomainError) {
+      const status = { not_found: 404, invalid: 400, conflict: 409, unavailable: 503 }[error.code] as 404 | 400 | 409 | 503;
+      return context.json({ error: error.message }, status);
     }
-    if (err instanceof QuotaExhausted) return ctx.json({ error: `AI quota used up: ${err.message}` }, 429);
-    if (err instanceof MetaError) return ctx.json({ error: `Meta: ${err.message}` }, 502);
-    if (err instanceof AuthError) return ctx.json({ error: err.message }, err.status);
-    c.log.error(`${ctx.req.method} ${ctx.req.path}: ${err.message}`, { stack: err.stack?.split("\n").slice(0, 4).join(" | ") });
-    return ctx.json({ error: err.message || "Server error" }, 500);
+    if (error instanceof QuotaExhausted) return context.json({ error: `AI quota used up: ${error.message}` }, 429);
+    if (error instanceof MetaError) return context.json({ error: `Meta: ${error.message}` }, 502);
+    if (error instanceof AuthError) return context.json({ error: error.message }, error.status);
+    container.log.error(`${context.req.method} ${context.req.path}: ${error.message}`, { stack: error.stack?.split("\n").slice(0, 4).join(" | ") });
+    return context.json({ error: error.message || "Server error" }, 500);
   });
   // No login: for uptime checks. Says that the app and its database answer, and which commit is live (CI deploys
   // check it, so an old build can never pass as the new one).
-  app.get("/api/health", async (ctx) => {
-    await c.db.get("SELECT 1");
-    return ctx.json({ ok: true, runtime: c.runtime, ...(c.config.buildCommit ? { commit: c.config.buildCommit } : {}) });
+  app.get("/api/health", async (context) => {
+    await container.db.get("SELECT 1");
+    return context.json({ ok: true, runtime: container.runtime, ...(container.config.buildCommit ? { commit: container.config.buildCommit } : {}) });
   });
-  authRoutes(app, c); // its guard protects everything registered after it
+  authRoutes(app, container); // its guard protects everything registered after it
   // Settings and the Meta pause may have been changed by another copy of the app (Cloudflare runs several).
-  app.use("/api/*", async (_ctx, next) => {
-    await Promise.all([c.tuning.refresh(), c.meta.sync()]);
+  app.use("/api/*", async (_context, next) => {
+    await Promise.all([container.tuning.refresh(), container.meta.sync()]);
     await next();
   });
-  settingsRoutes(app, c);
-  trendRoutes(app, c, opts);
-  studioRoutes(app, c);
-  postRoutes(app, c);
-  c.watermark?.mount(app);
-  app.all("/api/*", (ctx) => ctx.json({ error: "Not found" }, 404));
+  settingsRoutes(app, container);
+  trendRoutes(app, container, options);
+  studioRoutes(app, container);
+  postRoutes(app, container);
+  container.watermark?.mount(app);
+  app.all("/api/*", (context) => context.json({ error: "Not found" }, 404));
   return app;
 }

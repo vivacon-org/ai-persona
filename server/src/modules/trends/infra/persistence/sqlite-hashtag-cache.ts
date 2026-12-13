@@ -13,7 +13,7 @@ export class SqliteHashtagCache {
   async window(since: number, week: number): Promise<{ name: string; lastUsedAt: number; freeAt: number }[]> {
     return (await this.db.all(`SELECT name, MAX(created_at, COALESCE(used_at, 0)) AS last FROM hashtags
       WHERE MAX(created_at, COALESCE(used_at, 0)) >= ? ORDER BY last, name`, since))
-      .map((r) => ({ name: r.name as string, lastUsedAt: r.last as number, freeAt: (r.last as number) + week }));
+      .map((row) => ({ name: row.name as string, lastUsedAt: row.last as number, freeAt: (row.last as number) + week }));
   }
   async save(name: string, igId: string, at: number): Promise<void> {
     await this.db.run("INSERT OR REPLACE INTO hashtags (name, ig_id, created_at, used_at) VALUES (?,?,?,?)", name, igId, at, at);

@@ -34,8 +34,8 @@ function postParams(post: Post): SqlValue[] {
 export class SqlitePostRepo implements PostRepo {
   constructor(private db: Sql) {}
   async find(id: string): Promise<Post | null> {
-    const r = await this.db.get("SELECT * FROM posts WHERE id = ?", id);
-    return r ? toPost(r) : null;
+    const row = await this.db.get("SELECT * FROM posts WHERE id = ?", id);
+    return row ? toPost(row) : null;
   }
   async findMany(ids: string[]): Promise<Map<string, Post>> {
     const out = new Map<string, Post>();
@@ -43,23 +43,23 @@ export class SqlitePostRepo implements PostRepo {
     for (let i = 0; i < unique.length; i += 900) {
       const chunk = unique.slice(i, i + 900);
       const rows = await this.db.all(`SELECT * FROM posts WHERE id IN (${placeholders(chunk.length)})`, ...chunk);
-      for (const r of rows) out.set(r.id as string, toPost(r));
+      for (const row of rows) out.set(row.id as string, toPost(row));
     }
     return out;
   }
   async listSince(since: number): Promise<Post[]> {
     return (await this.db.all("SELECT * FROM posts WHERE first_seen_at >= ? ORDER BY id", since)).map(toPost);
   }
-  private saveStmt(p: Post): { sql: string; params: SqlValue[] } {
+  private saveStmt(post: Post): { sql: string; params: SqlValue[] } {
     return { sql: `INSERT INTO posts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ${UPDATE_POST_FIELDS} media=excluded.media, status=excluded.status`,
-      params: postParams(p) };
+      params: postParams(post) };
   }
-  async save(p: Post): Promise<void> {
-    const s = this.saveStmt(p);
-    await this.db.run(s.sql, ...s.params);
+  async save(post: Post): Promise<void> {
+    const statement = this.saveStmt(post);
+    await this.db.run(statement.sql, ...statement.params);
   }
   async saveMany(posts: Post[]): Promise<void> {
-    await this.db.batch(posts.map((p) => this.saveStmt(p)));
+    await this.db.batch(posts.map((post) => this.saveStmt(post)));
   }
   async recordFetchedPosts(posts: Post[]): Promise<number> {
     if (!posts.length) return 0;
@@ -74,30 +74,30 @@ export class SqlitePostRepo implements PostRepo {
     ]);
     return ids.length - Number(existing?.count ?? 0);
   }
-  private snapshotStmts(s: Snapshot): { sql: string; params: SqlValue[] }[] {
+  private snapshotStmts(snapshot: Snapshot): { sql: string; params: SqlValue[] }[] {
     return [
-      { sql: INSERT_SNAPSHOT, params: [s.postId, s.at, s.likes, s.comments] },
-      { sql: TRIM_SNAPSHOTS, params: [s.postId, s.postId, s.postId, RATE_GAP_MS] },
+      { sql: INSERT_SNAPSHOT, params: [snapshot.postId, snapshot.at, snapshot.likes, snapshot.comments] },
+      { sql: TRIM_SNAPSHOTS, params: [snapshot.postId, snapshot.postId, snapshot.postId, RATE_GAP_MS] },
     ];
   }
-  async addSnapshot(s: Snapshot): Promise<void> {
-    await this.db.batch(this.snapshotStmts(s));
+  async addSnapshot(snapshot: Snapshot): Promise<void> {
+    await this.db.batch(this.snapshotStmts(snapshot));
   }
   async addSnapshots(snaps: Snapshot[]): Promise<void> {
-    await this.db.batch(snaps.flatMap((s) => this.snapshotStmts(s)));
+    await this.db.batch(snaps.flatMap((snapshot) => this.snapshotStmts(snapshot)));
   }
   async snapshotsSince(since: number): Promise<Map<string, Snapshot[]>> {
     const out = new Map<string, Snapshot[]>();
     const rows = await this.db.all(
       "SELECT s.* FROM snapshots s JOIN posts p ON p.id = s.post_id WHERE p.first_seen_at >= ? ORDER BY s.post_id, s.at", since);
-    for (const r of rows) {
-      const postId = r.post_id as string;
+    for (const row of rows) {
+      const postId = row.post_id as string;
       const list = out.get(postId) ?? [];
       list.push({
         postId,
-        at: r.at as number,
-        likes: (r.likes as number | null) ?? null,
-        comments: r.comments as number,
+        at: row.at as number,
+        likes: (row.likes as number | null) ?? null,
+        comments: row.comments as number,
       });
       out.set(postId, list);
     }
@@ -105,36 +105,36 @@ export class SqlitePostRepo implements PostRepo {
   }
   async prune(olderThan: number): Promise<number> {
     const where = `(posted_at < ? AND status != 'picked') OR (status = 'new' AND source_id NOT IN (SELECT id FROM sources))`;
-    const n = Number((await this.db.get(`SELECT COUNT(*) AS n FROM posts WHERE ${where}`, olderThan))?.n ?? 0);
-    if (n) {
+    const count = Number((await this.db.get(`SELECT COUNT(*) AS n FROM posts WHERE ${where}`, olderThan))?.n ?? 0);
+    if (count) {
       await this.db.run(`DELETE FROM snapshots WHERE post_id IN (SELECT id FROM posts WHERE ${where})`, olderThan);
       await this.db.run(`DELETE FROM posts WHERE ${where}`, olderThan);
     }
-    return n;
+    return count;
   }
   async clearNew(sourceId?: string): Promise<number> {
     const where = sourceId ? "status = 'new' AND source_id = ?" : "status = 'new'";
     const args = sourceId ? [sourceId] : [];
-    const n = Number((await this.db.get(`SELECT COUNT(*) AS n FROM posts WHERE ${where}`, ...args))?.n ?? 0);
+    const count = Number((await this.db.get(`SELECT COUNT(*) AS n FROM posts WHERE ${where}`, ...args))?.n ?? 0);
     await this.db.run(`DELETE FROM snapshots WHERE post_id IN (SELECT id FROM posts WHERE ${where})`, ...args);
     await this.db.run(`DELETE FROM posts WHERE ${where}`, ...args);
-    return n;
+    return count;
   }
 }
 
-const toPost = (r: SqlRow): Post => ({
-  id: r.id as string,
-  sourceId: r.source_id as string,
-  username: (r.username as string | null) ?? null,
-  permalink: r.permalink as string,
-  mediaType: r.media_type as MediaType,
-  productType: (r.product_type as string | null) ?? null,
-  caption: r.caption as string,
-  postedAt: r.posted_at as number,
-  media: JSON.parse(r.media as string) as MediaItem[],
-  likes: (r.likes as number | null) ?? null,
-  comments: r.comments as number,
-  firstSeenAt: r.first_seen_at as number,
-  lastSeenAt: r.last_seen_at as number,
-  status: r.status as `${PostStatus}`,
+const toPost = (row: SqlRow): Post => ({
+  id: row.id as string,
+  sourceId: row.source_id as string,
+  username: (row.username as string | null) ?? null,
+  permalink: row.permalink as string,
+  mediaType: row.media_type as MediaType,
+  productType: (row.product_type as string | null) ?? null,
+  caption: row.caption as string,
+  postedAt: row.posted_at as number,
+  media: JSON.parse(row.media as string) as MediaItem[],
+  likes: (row.likes as number | null) ?? null,
+  comments: row.comments as number,
+  firstSeenAt: row.first_seen_at as number,
+  lastSeenAt: row.last_seen_at as number,
+  status: row.status as `${PostStatus}`,
 });

@@ -17,18 +17,18 @@ import { servePublicMedia } from "./public-media";
 let ready: Promise<Container> | null = null;
 function container(env: Env, origin?: string): Promise<Container> {
   ready ??= (async () => {
-    const vars = Object.fromEntries(Object.entries(env).filter(([, v]) => typeof v === "string")) as Record<string, string>;
+    const vars = Object.fromEntries(Object.entries(env).filter(([, value]) => typeof value === "string")) as Record<string, string>;
     // Set PUBLIC_BASE_URL: a cron can start the Worker before any request, and then there is no origin to use.
     const base = vars.PUBLIC_BASE_URL || origin || "";
     const config = configFrom({ ...vars, PUBLIC_MEDIA_BASE_URL: base ? base.replace(/\/$/, "") + "/pub" : "" });
     // Secrets are injected at runtime (npm run cf:secrets): APP_SECRET, META_ACCESS_TOKEN, GEMINI_API_KEY.
-    const c = buildContainer(config, await cloudflareRuntime(env, config));
-    if (!base) c.log.warn("PUBLIC_BASE_URL is not set: auto-publishing is off until a request arrives");
-    await c.tuning.load();
-    return c;
-  })().catch((e) => {
+    const appContainer = buildContainer(config, await cloudflareRuntime(env, config));
+    if (!base) appContainer.log.warn("PUBLIC_BASE_URL is not set: auto-publishing is off until a request arrives");
+    await appContainer.tuning.load();
+    return appContainer;
+  })().catch((error) => {
     ready = null;
-    throw e;
+    throw error;
   });
   return ready;
 }
@@ -50,37 +50,37 @@ async function enqueueFetch(env: Env, ids: string[]) {
 // also builds the container.
 const trace = new AppLogger([new ConsoleSink(true)]);
 let warm = false;
-async function timed<T>(kind: string, info: LogData, run: () => Promise<T>, shouldLog: (res: T) => boolean = () => true): Promise<T> {
+async function timed<T>(kind: string, info: LogData, run: () => Promise<T>, shouldLog: (result: T) => boolean = () => true): Promise<T> {
   const cold = !warm;
   warm = true;
-  const t0 = Date.now();
+  const startedAt = Date.now();
   let failed = false;
   let logged = false;
   try {
-    const res = await run();
-    if (shouldLog(res)) {
+    const result = await run();
+    if (shouldLog(result)) {
       logged = true;
-      trace.info("timing", { kind, ...info, ms: Date.now() - t0, cold });
+      trace.info("timing", { kind, ...info, ms: Date.now() - startedAt, cold });
     }
-    return res;
-  } catch (e) {
+    return result;
+  } catch (error) {
     failed = true;
-    throw e;
+    throw error;
   } finally {
-    if (failed && !logged) trace.info("timing", { kind, ...info, ms: Date.now() - t0, cold, failed: true });
+    if (failed && !logged) trace.info("timing", { kind, ...info, ms: Date.now() - startedAt, cold, failed: true });
   }
 }
 
 export default {
-  async fetch(req: Request, env: Env, ctx: Ctx): Promise<Response> {
-    const url = new URL(req.url);
-    if (!url.pathname.startsWith("/api/") && !url.pathname.startsWith("/media/") && !url.pathname.startsWith("/pub/")) return env.ASSETS.fetch(req);
-    const info: LogData = { method: req.method, route: url.pathname, bytesIn: Number(req.headers.get("content-length")) || 0 };
+  async fetch(request: Request, env: Env, context: Ctx): Promise<Response> {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith("/api/") && !url.pathname.startsWith("/media/") && !url.pathname.startsWith("/pub/")) return env.ASSETS.fetch(request);
+    const info: LogData = { method: request.method, route: url.pathname, bytesIn: Number(request.headers.get("content-length")) || 0 };
     return timed("request", info, async () => {
-      const res = await handle(req, url, env, ctx, (route) => (info.route = route));
-      info.status = res.status;
-      return res;
-    }, (res) => !(info.route === "/api/health" && res.status === 200));
+      const response = await handle(request, url, env, context, (route) => (info.route = route));
+      info.status = response.status;
+      return response;
+    }, (response) => !(info.route === "/api/health" && response.status === 200));
   },
 
   async scheduled(event: { cron: string }, env: Env) {
@@ -92,62 +92,62 @@ export default {
   },
 };
 
-async function handle(req: Request, url: URL, env: Env, ctx: Ctx, onRoute: (route: string) => void): Promise<Response> {
+async function handle(request: Request, url: URL, env: Env, context: Ctx, onRoute: (route: string) => void): Promise<Response> {
   // Public, no login: only finished Flow results, so Meta can download them when publishing.
   if (url.pathname.startsWith("/pub/results/")) {
     onRoute("/pub/results/:file");
-    return servePublicMedia(req, url.pathname, cloudflareMedia(env, null).media);
+    return servePublicMedia(request, url.pathname, cloudflareMedia(env, null).media);
   }
   if (url.pathname.startsWith("/pub/")) return new Response("Not found", { status: 404 }); // nothing else is public
-  const c = await container(env, url.origin);
-  const res = await makeApp(c, { onFetch: (ids) => enqueueFetch(env, ids), onRoute }).fetch(req);
-  ctx.waitUntil(c.log.flush()); // log lines still being written to D1
-  return res;
+  const appContainer = await container(env, url.origin);
+  const response = await makeApp(appContainer, { onFetch: (ids) => enqueueFetch(env, ids), onRoute }).fetch(request);
+  context.waitUntil(appContainer.log.flush()); // log lines still being written to D1
+  return response;
 }
 
 async function runCron(event: { cron: string }, env: Env): Promise<boolean> {
-  const c = await container(env);
+  const appContainer = await container(env);
   try {
     if (event.cron === "* * * * *") {
-      const dueIds = await c.publishingService.dueIds(c.log);
+      const dueIds = await appContainer.publishingService.dueIds(appContainer.log);
       await enqueueJobs(env, dueIds.map((id) => ({ publishId: id })));
       return dueIds.length > 0;
     }
-    await Promise.all([c.tuning.refresh(), c.meta.sync(true)]);
+    await Promise.all([appContainer.tuning.refresh(), appContainer.meta.sync(true)]);
     const [sourceIds, insightIds] = await Promise.all([
-      c.trendFetchService.fetchPlan("due", c.meta.usage >= 75),
-      c.insightsService.dueIds(),
+      appContainer.trendFetchService.fetchPlan("due", appContainer.meta.usage >= 75),
+      appContainer.insightsService.dueIds(),
     ]);
     await enqueueJobs(env, [
       ...sourceIds.map((id) => ({ sourceId: id })),
       ...insightIds.map((id) => ({ insightPubId: id })),
     ]);
-    await c.housekeeping();
-    c.log.info(`Hourly: ${sourceIds.length} source(s) queued, ${insightIds.length} insight(s) queued, Meta usage ${c.meta.usage}%`);
+    await appContainer.housekeeping();
+    appContainer.log.info(`Hourly: ${sourceIds.length} source(s) queued, ${insightIds.length} insight(s) queued, Meta usage ${appContainer.meta.usage}%`);
     return true;
-  } catch (e) {
-    c.log.error(`Cron ${event.cron}: ${(e as Error).message}`);
+  } catch (error) {
+    appContainer.log.error(`Cron ${event.cron}: ${(error as Error).message}`);
     return true;
   } finally {
-    await c.log.flush();
+    await appContainer.log.flush();
   }
 }
 
 async function runQueue(batch: { messages: { body: QueueJob; ack(): void }[] }, env: Env) {
-  const c = await container(env);
-  await c.tuning.refresh();
-  for (const m of batch.messages) {
-    const job = m.body;
+  const appContainer = await container(env);
+  await appContainer.tuning.refresh();
+  for (const message of batch.messages) {
+    const job = message.body;
     if ("sourceId" in job) {
-      const r = await c.trendFetchService.fetchSource(job.sourceId);
-      if (r.error) c.log.warn(`${job.sourceId}: ${r.error}`, { source: job.sourceId });
-      else if (r.newPosts > 0) c.log.info(`${job.sourceId}: ${r.posts} posts, ${r.newPosts} new`, { source: job.sourceId });
+      const fetchResult = await appContainer.trendFetchService.fetchSource(job.sourceId);
+      if (fetchResult.error) appContainer.log.warn(`${job.sourceId}: ${fetchResult.error}`, { source: job.sourceId });
+      else if (fetchResult.newPosts > 0) appContainer.log.info(`${job.sourceId}: ${fetchResult.posts} posts, ${fetchResult.newPosts} new`, { source: job.sourceId });
     } else if ("insightPubId" in job) {
-      await c.insightsService.collectOne(job.insightPubId, c.log);
+      await appContainer.insightsService.collectOne(job.insightPubId, appContainer.log);
     } else if ("publishId" in job) {
-      await c.publishingService.publishOne(job.publishId, c.log);
+      await appContainer.publishingService.publishOne(job.publishId, appContainer.log);
     }
-    m.ack();
+    message.ack();
   }
-  await c.log.flush();
+  await appContainer.log.flush();
 }

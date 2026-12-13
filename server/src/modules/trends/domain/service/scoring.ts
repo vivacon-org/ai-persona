@@ -30,9 +30,9 @@ export function perHour(post: Post, snapshots: Snapshot[], now: number): number 
 
 export function median(values: number[]): number {
   if (values.length === 0) return 0;
-  const s = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2 ? (s[mid] ?? 0) : ((s[mid - 1] ?? 0) + (s[mid] ?? 0)) / 2;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? (sorted[mid] ?? 0) : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
 }
 
 /**
@@ -41,7 +41,7 @@ export function median(values: number[]): number {
  * Ties: higher perHour, then newer, then id.
  */
 export function rank(posts: Post[], snapshotsByPost: Map<string, Snapshot[]>, now: number): RankedPost[] {
-  const withRate = posts.map((p) => ({ post: p, rate: perHour(p, snapshotsByPost.get(p.id) ?? [], now) }));
+  const withRate = posts.map((post) => ({ post, rate: perHour(post, snapshotsByPost.get(post.id) ?? [], now) }));
   const bySource = new Map<string, number[]>();
   for (const { post, rate } of withRate) {
     bySource.set(post.sourceId, [...(bySource.get(post.sourceId) ?? []), rate]);

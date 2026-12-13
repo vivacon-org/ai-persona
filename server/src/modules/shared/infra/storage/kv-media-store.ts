@@ -20,9 +20,9 @@ export class KvMediaStore extends CloudMediaStore {
     return key;
   }
   async read(key: string): Promise<Uint8Array> {
-    const buf = await this.kv.get(key, "arrayBuffer");
-    if (!buf) throw new Error("File not found");
-    return new Uint8Array(buf);
+    const buffer = await this.kv.get(key, "arrayBuffer");
+    if (!buffer) throw new Error("File not found");
+    return new Uint8Array(buffer);
   }
   async remove(key: string): Promise<void> {
     await this.kv.delete(key);

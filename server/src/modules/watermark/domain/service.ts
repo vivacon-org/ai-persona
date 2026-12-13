@@ -48,16 +48,16 @@ export function cleanUploadFilename(raw: string): string {
 }
 
 function isBlockedHost(hostname: string): boolean {
-  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (!h || h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local")) return true;
-  if (h === "::1" || h === "0:0:0:0:0:0:0:1" || h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd")) return true;
-  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  const normalizedHost = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!normalizedHost || normalizedHost === "localhost" || normalizedHost.endsWith(".localhost") || normalizedHost.endsWith(".local")) return true;
+  if (normalizedHost === "::1" || normalizedHost === "0:0:0:0:0:0:0:1" || normalizedHost.startsWith("fe80:") || normalizedHost.startsWith("fc") || normalizedHost.startsWith("fd")) return true;
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(normalizedHost);
   if (ipv4) {
-    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
+    const [firstOctet, secondOctet] = [Number(ipv4[1]), Number(ipv4[2])];
+    if (firstOctet === 0 || firstOctet === 10 || firstOctet === 127) return true;
+    if (firstOctet === 169 && secondOctet === 254) return true;
+    if (firstOctet === 172 && secondOctet >= 16 && secondOctet <= 31) return true;
+    if (firstOctet === 192 && secondOctet === 168) return true;
   }
   return false;
 }
@@ -131,25 +131,25 @@ export class WatermarkService {
   }
 
   async reorderItems(ids: string[]): Promise<WatermarkItemView[]> {
-    if (!Array.isArray(ids) || !ids.length || ids.some((x) => typeof x !== "string" || !x.trim())) {
+    if (!Array.isArray(ids) || !ids.length || ids.some((id) => typeof id !== "string" || !id.trim())) {
       throw new DomainError("Provide an ordered list of item ids.", "invalid");
     }
     return this.runner.reorderItems(ids);
   }
 
-  async start(opts: StartWatermarkOptions, itemId?: string): Promise<{ started: true; count: number }> {
-    const minutes = opts.minutes === undefined ? 15 : opts.minutes;
+  async start(options: StartWatermarkOptions, itemId?: string): Promise<{ started: true; count: number }> {
+    const minutes = options.minutes === undefined ? 15 : options.minutes;
     if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 60)) {
       throw new DomainError("Time limit must be 1-60 minutes or No limit.", "invalid");
     }
     if (this.mode === "custom") {
-      const script = typeof opts.scriptId === "string" && findCustomWatermarkScript(opts.scriptId);
+      const script = typeof options.scriptId === "string" && findCustomWatermarkScript(options.scriptId);
       if (!script) throw new DomainError("Select a supported watermark type before starting.", "invalid");
       return this.runner.start({ scriptId: script.id, minutes }, itemId);
     }
-    const model = typeof opts.model === "string" ? opts.model.trim() : "";
+    const model = typeof options.model === "string" ? options.model.trim() : "";
     if (!model) throw new DomainError("Select an Antigravity model before starting.", "invalid");
-    const effort = typeof opts.effort === "string" && opts.effort.trim() ? opts.effort.trim() : null;
+    const effort = typeof options.effort === "string" && options.effort.trim() ? options.effort.trim() : null;
 
     const account = await this.runner.accountStatus(false);
     if (!account.supported) {
@@ -158,7 +158,7 @@ export class WatermarkService {
     if (!account.available) {
       throw new DomainError(account.blocked || account.error || "Antigravity is not ready.", "invalid");
     }
-    const chosen = account.models.find((m) => m.id === model);
+    const chosen = account.models.find((candidateModel) => candidateModel.id === model);
     if (!chosen) {
       throw new DomainError("The selected Antigravity model is not available on this account.", "invalid");
     }

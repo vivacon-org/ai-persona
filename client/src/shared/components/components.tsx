@@ -11,7 +11,7 @@ export function ResultMedia({ file, alt = "" }: { file: string; alt?: string }) 
 
 /** Shows every image of a post; videos play when Meta gives the file, else the thumbnail links to Instagram. */
 export function MediaViewer({ media, permalink, index, onIndex }: {
-  media: MediaItem[]; permalink: string; index: number; onIndex: (i: number) => void;
+  media: MediaItem[]; permalink: string; index: number; onIndex: (index: number) => void;
 }) {
   const item = media[index];
   if (!item) return <div className="media empty">No preview</div>;
@@ -40,12 +40,12 @@ export function MediaViewer({ media, permalink, index, onIndex }: {
 
 export function useBusy() {
   const [busy, setBusy] = useState<string | null>(null);
-  const run = async (key: string, fn: () => Promise<void>, onError: (m: string) => void) => {
+  const run = async (key: string, action: () => Promise<void>, onError: (message: string) => void) => {
     setBusy(key);
     try {
-      await fn();
-    } catch (e) {
-      onError((e as Error).message);
+      await action();
+    } catch (error) {
+      onError((error as Error).message);
     } finally {
       setBusy(null);
     }
@@ -62,8 +62,8 @@ function useElapsed() {
   const [start] = useState(Date.now());
   const [, tick] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => tick((x) => x + 1), 250);
-    return () => clearInterval(t);
+    const intervalId = setInterval(() => tick((count) => count + 1), 250);
+    return () => clearInterval(intervalId);
   }, []);
   return (Date.now() - start) / 1000;
 }
@@ -73,12 +73,12 @@ function useElapsed() {
  * The server answers once at the end, so earlier steps move on by their usual time.
  */
 export function Working({ steps, hint }: { steps: [string, number][]; hint?: string }) {
-  const s = useElapsed();
-  let at = 0;
+  const elapsedSeconds = useElapsed();
+  let cumulativeSeconds = 0;
   let current = steps.length - 1;
   for (let i = 0; i < steps.length; i++) {
-    at += steps[i]![1];
-    if (s < at) {
+    cumulativeSeconds += steps[i]![1];
+    if (elapsedSeconds < cumulativeSeconds) {
       current = i;
       break;
     }
@@ -86,13 +86,13 @@ export function Working({ steps, hint }: { steps: [string, number][]; hint?: str
   return (
     <div className="working">
       <ol>
-        {steps.map(([label], i) => (
-          <li key={label} className={i < current ? "done" : i === current ? "now" : ""}>
-            {i < current ? "✓" : i === current ? <span className="spinner" /> : "○"} {label}
+        {steps.map(([label], index) => (
+          <li key={label} className={index < current ? "done" : index === current ? "now" : ""}>
+            {index < current ? "✓" : index === current ? <span className="spinner" /> : "○"} {label}
           </li>
         ))}
       </ol>
-      <div className="small muted">{s.toFixed(0)} s{hint ? " · " + hint : ""}</div>
+      <div className="small muted">{elapsedSeconds.toFixed(0)} s{hint ? " · " + hint : ""}</div>
     </div>
   );
 }
@@ -114,20 +114,20 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   const closeRef = useRef(onClose);
   closeRef.current = onClose; // the latest handler, without re-running the effect (that would steal focus)
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
+    const previousFocus = document.activeElement as HTMLElement | null;
     box.current?.querySelector<HTMLElement>("textarea:not(:disabled), input:not(:disabled), button:not(.close)")?.focus();
     // Only the dialog on top reacts (a dialog can open another one, e.g. the compare view).
-    const top = () => { const all = document.querySelectorAll(".modal"); return all[all.length - 1] === box.current; };
-    const key = (e: KeyboardEvent) => e.key === "Escape" && top() && closeRef.current();
-    addEventListener("keydown", key);
+    const isTopModal = () => { const modals = document.querySelectorAll(".modal"); return modals[modals.length - 1] === box.current; };
+    const handleKeyDown = (event: KeyboardEvent) => event.key === "Escape" && isTopModal() && closeRef.current();
+    addEventListener("keydown", handleKeyDown);
     return () => {
-      removeEventListener("keydown", key);
-      prev?.focus();
+      removeEventListener("keydown", handleKeyDown);
+      previousFocus?.focus();
     };
   }, []);
   return (
     <div className="modal-bg" onClick={() => closeRef.current()}>
-      <div ref={box} className={"modal" + (wide ? " wide" : "")} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div ref={box} className={"modal" + (wide ? " wide" : "")} role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
         {children}
       </div>
     </div>

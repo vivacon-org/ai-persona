@@ -33,7 +33,7 @@ export function sanitizeLogLine(line: string): string {
   return line
     .replace(/\r?\n$/, "")
     .replace(ANSI_RE, "")
-    .replace(CREDENTIAL_RE, (_m, b1, _v1, k1) => (b1 || k1 || "") + "[redacted]")
+    .replace(CREDENTIAL_RE, (_match, bearerPrefix, _value, keyPrefix) => (bearerPrefix || keyPrefix || "") + "[redacted]")
     .replace(PROVIDER_KEY_RE, "[redacted]");
 }
 
@@ -44,14 +44,14 @@ function publicEvent(value: unknown): unknown {
     const kind = obj.type ?? obj.sessionUpdate;
     if (kind === "reasoning") {
       const out: Record<string, unknown> = {};
-      for (const k of ["type", "sessionUpdate", "id"]) if (k in obj) out[k] = obj[k];
+      for (const key of ["type", "sessionUpdate", "id"]) if (key in obj) out[key] = obj[key];
       return out;
     }
     if (kind === "image" || kind === "audio" || kind === "resource") return { type: kind };
     const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(obj)) {
-      if (PRIVATE_FIELDS.has(k.toLowerCase().replace(/[^a-z]/g, ""))) continue;
-      out[k] = publicEvent(v);
+    for (const [key, entryValue] of Object.entries(obj)) {
+      if (PRIVATE_FIELDS.has(key.toLowerCase().replace(/[^a-z]/g, ""))) continue;
+      out[key] = publicEvent(entryValue);
     }
     return out;
   }
@@ -62,29 +62,29 @@ const WIN_EXEC_EXT = /\.(exe|cmd|bat|com)$/i;
 const WIN_SHELL_EXT = /\.(cmd|bat)$/i;
 
 /** Spawns an executable safely across OSes (wraps .cmd/.bat with cmd.exe /c on Windows). */
-export function spawnBin(exe: string, args: string[], opts: SpawnOptions): ChildProcess {
-  if (process.platform === "win32" && WIN_SHELL_EXT.test(exe)) {
-    return spawn("cmd.exe", ["/c", exe, ...args], opts);
+export function spawnBin(executable: string, args: string[], options: SpawnOptions): ChildProcess {
+  if (process.platform === "win32" && WIN_SHELL_EXT.test(executable)) {
+    return spawn("cmd.exe", ["/c", executable, ...args], options);
   }
-  return spawn(exe, args, opts);
+  return spawn(executable, args, options);
 }
 
 /** Synchronous version of spawnBin for short CLI probes/commands. */
-export function spawnBinSync(exe: string, args: string[], opts: SpawnSyncOptionsWithStringEncoding) {
-  if (process.platform === "win32" && WIN_SHELL_EXT.test(exe)) {
-    return spawnSync("cmd.exe", ["/c", exe, ...args], opts);
+export function spawnBinSync(executable: string, args: string[], options: SpawnSyncOptionsWithStringEncoding) {
+  if (process.platform === "win32" && WIN_SHELL_EXT.test(executable)) {
+    return spawnSync("cmd.exe", ["/c", executable, ...args], options);
   }
-  return spawnSync(exe, args, opts);
+  return spawnSync(executable, args, options);
 }
 
 export function whichBin(name: string): string | null {
   const cmd = process.platform === "win32" ? "where" : "which";
-  const r = spawnSync(cmd, [name], { encoding: "utf8", windowsHide: true });
-  if (r.status !== 0 || !r.stdout) return null;
-  const existing = r.stdout.split(/\r?\n/).map((s) => s.trim()).filter((s) => s && existsSync(s));
+  const result = spawnSync(cmd, [name], { encoding: "utf8", windowsHide: true });
+  if (result.status !== 0 || !result.stdout) return null;
+  const existing = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && existsSync(line));
   if (process.platform === "win32") {
     // Prefer real Windows executables/shims (.exe, .cmd, .bat) over extensionless POSIX scripts.
-    return existing.find((s) => WIN_EXEC_EXT.test(s)) ?? existing[0] ?? null;
+    return existing.find((candidate) => WIN_EXEC_EXT.test(candidate)) ?? existing[0] ?? null;
   }
   return existing[0] ?? null;
 }
@@ -96,10 +96,10 @@ export function findAgyExecutable(): string | null {
 
 function findNonStorePython(name: string): string | null {
   const cmd = process.platform === "win32" ? "where" : "which";
-  const r = spawnSync(cmd, [name], { encoding: "utf8", windowsHide: true });
-  if (r.status !== 0 || !r.stdout) return null;
-  const candidates = r.stdout.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-  return candidates.find((p) => (process.platform !== "win32" || !p.toLowerCase().includes("windowsapps")) && existsSync(p)) ?? null;
+  const result = spawnSync(cmd, [name], { encoding: "utf8", windowsHide: true });
+  if (result.status !== 0 || !result.stdout) return null;
+  const candidates = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  return candidates.find((candidatePath) => (process.platform !== "win32" || !candidatePath.toLowerCase().includes("windowsapps")) && existsSync(candidatePath)) ?? null;
 }
 
 export function findPythonExecutable(): string | null {
@@ -119,11 +119,11 @@ export function findPythonExecutable(): string | null {
  */
 export function buildAcpEnv(authMode: AntigravityAuthMode, apiKey: string): AcpEnvSetup {
   const env: NodeJS.ProcessEnv = { ...process.env };
-  for (const k of [
+  for (const envKey of [
     "GEMINI_API_KEY", "GOOGLE_API_KEY", "AGY_ADC_AUTH",
     "GOOGLE_APPLICATION_CREDENTIALS", "GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION", "GOOGLE_CLOUD_QUOTA_PROJECT",
   ]) {
-    delete env[k];
+    delete env[envKey];
   }
   if (authMode === "api-key") {
     const key = apiKey.trim();
@@ -153,8 +153,8 @@ export function buildAcpEnv(authMode: AntigravityAuthMode, apiKey: string): AcpE
       if (settings.modelProvider || settings.gcp) {
         throw new Error("Select personal Google sign-in in Antigravity (clear modelProvider/gcp in ~/.gemini/antigravity-cli/settings.json).");
       }
-    } catch (e) {
-      if (e instanceof Error && e.message.includes("Antigravity")) throw e;
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("Antigravity")) throw error;
     }
   }
   return { env, extraArgs: [], geminiDir: null, cleanup: () => {} };
@@ -169,19 +169,19 @@ type JsonRpcMessage = {
 };
 
 /** Discard only the conversation created for this repair. The CLI manages its own conversation storage. */
-function discardAcpConversation(exe: string, sessionId: string, cwd: string, env: NodeJS.ProcessEnv): Promise<boolean> {
+function discardAcpConversation(executable: string, sessionId: string, cwd: string, env: NodeJS.ProcessEnv): Promise<boolean> {
   if (!UUID_RE.test(sessionId)) return Promise.resolve(false);
   return new Promise((resolve) => {
     let cleanup: ChildProcess;
     try {
-      cleanup = spawnBin(exe, ["conversations", "clean", "--yes", sessionId], { cwd, env, stdio: "ignore", windowsHide: true });
+      cleanup = spawnBin(executable, ["conversations", "clean", "--yes", sessionId], { cwd, env, stdio: "ignore", windowsHide: true });
     } catch {
       resolve(false);
       return;
     }
-    const finish = (ok: boolean) => {
+    const finish = (succeeded: boolean) => {
       clearTimeout(timer);
-      resolve(ok);
+      resolve(succeeded);
     };
     const timer = setTimeout(() => {
       try { cleanup.kill(); } catch {}
@@ -192,7 +192,7 @@ function discardAcpConversation(exe: string, sessionId: string, cwd: string, env
   });
 }
 
-export async function openAcpSession(opts: {
+export async function openAcpSession(options: {
   cwd: string;
   authMode: AntigravityAuthMode;
   apiKey: string;
@@ -201,12 +201,12 @@ export async function openAcpSession(opts: {
   signal?: AbortSignal;
   retainFailedContext?: boolean;
 }): Promise<AcpSessionHandle> {
-  const exe = findAgyExecutable();
-  if (!exe) throw new Error("Antigravity CLI (agy) was not found on PATH.");
-  const envSetup = buildAcpEnv(opts.authMode, opts.apiKey);
+  const executable = findAgyExecutable();
+  if (!executable) throw new Error("Antigravity CLI (agy) was not found on PATH.");
+  const envSetup = buildAcpEnv(options.authMode, options.apiKey);
   const args = ["acp", "--disable-telemetry", "--sandbox", "--include-default-customizations=false", ...envSetup.extraArgs];
-  const proc = spawnBin(exe, args, {
-    cwd: opts.cwd,
+  const proc = spawnBin(executable, args, {
+    cwd: options.cwd,
     env: envSetup.env,
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
@@ -216,18 +216,18 @@ export async function openAcpSession(opts: {
   let closed = false;
   let closePromise: Promise<void> | undefined;
   let sessionId: string | undefined;
-  let permHandler: ((req: Record<string, unknown>) => string | null) | null = null;
+  let permHandler: ((request: Record<string, unknown>) => string | null) | null = null;
   const pending = new Map<number, {
-    resolve: (v: Record<string, unknown>) => void;
-    reject: (e: Error) => void;
+    resolve: (value: Record<string, unknown>) => void;
+    reject: (error: Error) => void;
     timer: ReturnType<typeof setTimeout>;
   }>();
-  let activeUpdate: ((u: Record<string, unknown>) => void) | null = null;
+  let activeUpdate: ((update: Record<string, unknown>) => void) | null = null;
 
   const emit = (msg: string) => {
-    if (!opts.onLog) return;
+    if (!options.onLog) return;
     for (const part of sanitizeLogLine(msg).split("\n")) {
-      opts.onLog(`IMPLEMENTATION_CLI Antigravity: ${part}`);
+      options.onLog(`IMPLEMENTATION_CLI Antigravity: ${part}`);
     }
   };
 
@@ -237,10 +237,10 @@ export async function openAcpSession(opts: {
   };
 
   const failAll = (err: Error) => {
-    for (const [id, p] of pending) {
-      clearTimeout(p.timer);
+    for (const [id, entry] of pending) {
+      clearTimeout(entry.timer);
       pending.delete(id);
-      p.reject(err);
+      entry.reject(err);
     }
   };
 
@@ -255,7 +255,7 @@ export async function openAcpSession(opts: {
       emit(line);
       return;
     }
-    if (opts.onLog) {
+    if (options.onLog) {
       let entry: Record<string, unknown>;
       if (msg.method === "session/update") entry = ((msg.params?.update ?? {}) as Record<string, unknown>);
       else if (msg.method) entry = { method: msg.method, request: msg.id !== undefined };
@@ -283,22 +283,22 @@ export async function openAcpSession(opts: {
         }
       }
     } else if (msg.id !== undefined && pending.has(msg.id)) {
-      const p = pending.get(msg.id)!;
-      clearTimeout(p.timer);
+      const pendingRequest = pending.get(msg.id)!;
+      clearTimeout(pendingRequest.timer);
       pending.delete(msg.id);
       if (msg.error) {
         const detail = String(msg.error.message || "ACP request failed.");
         if (detail.toLowerCase().includes("auth") || detail.toLowerCase().includes("api key")) {
-          p.reject(new Error(
-            opts.authMode === "oauth"
+          pendingRequest.reject(new Error(
+            options.authMode === "oauth"
               ? "Sign in to Antigravity with your Google account (click Authenticate)."
               : "Antigravity API key authentication failed. Check ANTIGRAVITY_API_KEY in .env and restart the server.",
           ));
         } else {
-          p.reject(new Error(`Antigravity rejected request: ${detail.slice(0, 240)}`));
+          pendingRequest.reject(new Error(`Antigravity rejected request: ${detail.slice(0, 240)}`));
         }
       } else {
-        p.resolve((msg.result ?? {}) as Record<string, unknown>);
+        pendingRequest.resolve((msg.result ?? {}) as Record<string, unknown>);
       }
     }
   });
@@ -315,7 +315,7 @@ export async function openAcpSession(opts: {
 
   const closeSession = async (outcome?: "output-saved") => {
     closed = true;
-    opts.signal?.removeEventListener("abort", onAbort);
+    options.signal?.removeEventListener("abort", onAbort);
     failAll(new Error("Antigravity session closed."));
     try { proc.stdin?.end(); } catch {}
     if (proc.exitCode === null && proc.signalCode === null) {
@@ -336,42 +336,42 @@ export async function openAcpSession(opts: {
     rlOut.close();
     rlErr.close();
     try {
-      if (outcome === "output-saved" && sessionId && opts.authMode === "oauth") {
+      if (outcome === "output-saved" && sessionId && options.authMode === "oauth") {
         const stopped = proc.exitCode !== null || proc.signalCode !== null;
-        if (!stopped || !await discardAcpConversation(exe, sessionId, opts.cwd, envSetup.env)) {
+        if (!stopped || !await discardAcpConversation(executable, sessionId, options.cwd, envSetup.env)) {
           emit("could not clear this repair's saved conversation");
         }
       }
     } finally {
       // API-key repairs keep their isolated profile until output is saved.
-      if (outcome === "output-saved" || !opts.retainFailedContext) envSetup.cleanup();
+      if (outcome === "output-saved" || !options.retainFailedContext) envSetup.cleanup();
     }
   };
   const close = (outcome?: "output-saved") => closePromise ??= closeSession(outcome);
   const onAbort = () => { void close(); };
 
-  if (opts.signal) {
-    if (opts.signal.aborted) {
+  if (options.signal) {
+    if (options.signal.aborted) {
       await close();
       throw new Error("Operation cancelled.");
     }
-    opts.signal.addEventListener("abort", onAbort, { once: true });
+    options.signal.addEventListener("abort", onAbort, { once: true });
   }
 
-  const call = (method: string, params: Record<string, unknown>, onUpdate?: (u: Record<string, unknown>) => void, timeoutMs = opts.timeoutMs ?? 30_000) => {
+  const call = (method: string, params: Record<string, unknown>, onUpdate?: (update: Record<string, unknown>) => void, timeoutMs = options.timeoutMs ?? 30_000) => {
     if (closed) return Promise.reject(new Error("Antigravity session closed."));
     seq += 1;
     const id = seq;
     emit("request · " + method);
     if (onUpdate) activeUpdate = onUpdate;
-    return new Promise<Record<string, unknown>>((resolveFn, rejectFn) => {
+    return new Promise<Record<string, unknown>>((resolveRequest, rejectRequest) => {
       const timer = setTimeout(() => {
         pending.delete(id);
-        rejectFn(new Error(`Antigravity timed out during ${method}.`));
+        rejectRequest(new Error(`Antigravity timed out during ${method}.`));
       }, timeoutMs);
       pending.set(id, {
-        resolve: (v) => { if (onUpdate) activeUpdate = null; resolveFn(v); },
-        reject: (e) => { if (onUpdate) activeUpdate = null; rejectFn(e); },
+        resolve: (value) => { if (onUpdate) activeUpdate = null; resolveRequest(value); },
+        reject: (error) => { if (onUpdate) activeUpdate = null; rejectRequest(error); },
         timer,
       });
       send({ id, method, params });
@@ -380,14 +380,14 @@ export async function openAcpSession(opts: {
 
   try {
     const info = await call("initialize", { protocolVersion: 1, clientCapabilities: {} });
-    const session = await call("session/new", { cwd: opts.cwd, mcpServers: [] });
+    const session = await call("session/new", { cwd: options.cwd, mcpServers: [] });
     if (typeof session.sessionId === "string") sessionId = session.sessionId;
     return {
       session,
       info,
       geminiDir: envSetup.geminiDir,
       call,
-      setPermission: (fn) => { permHandler = fn; },
+      setPermission: (handler) => { permHandler = handler; },
       close,
       proc,
     };
@@ -398,33 +398,33 @@ export async function openAcpSession(opts: {
 }
 
 function modelsIn(session: Record<string, unknown>): { models: { id: string; name: string; default: boolean }[]; configId: string | null } {
-  const opts = (session.configOptions as RawOption[] | undefined) ?? [];
-  for (const opt of opts) {
-    if (opt.category !== "model" || opt.type !== "select") continue;
+  const configOptions = (session.configOptions as RawOption[] | undefined) ?? [];
+  for (const option of configOptions) {
+    if (option.category !== "model" || option.type !== "select") continue;
     const flat: Array<{ value?: string; name?: string }> = [];
-    for (const entry of opt.options ?? []) {
+    for (const entry of option.options ?? []) {
       if (Array.isArray(entry.options)) flat.push(...entry.options);
       else flat.push(entry);
     }
     return {
       models: flat
-        .filter((i): i is { value: string; name: string } => Boolean(i.value && i.name))
-        .map((i) => ({ id: i.value, name: i.name, default: i.value === opt.currentValue })),
-      configId: opt.id ?? null,
+        .filter((item): item is { value: string; name: string } => Boolean(item.value && item.name))
+        .map((item) => ({ id: item.value, name: item.name, default: item.value === option.currentValue })),
+      configId: option.id ?? null,
     };
   }
   const choices = (session.models as { currentModelId?: string; availableModels?: Array<{ modelId: string; name: string }> } | undefined) ?? {};
   return {
-    models: (choices.availableModels ?? []).map((i) => ({
-      id: i.modelId, name: i.name, default: i.modelId === choices.currentModelId,
+    models: (choices.availableModels ?? []).map((item) => ({
+      id: item.modelId, name: item.name, default: item.modelId === choices.currentModelId,
     })),
     configId: null,
   };
 }
 
 function effortOption(config: Record<string, unknown> | undefined): RawOption | null {
-  const opts = (config?.configOptions as RawOption[] | undefined) ?? [];
-  return opts.find((o) => o.category === "thought_level" && o.type === "select") ?? null;
+  const configOptions = (config?.configOptions as RawOption[] | undefined) ?? [];
+  return configOptions.find((option) => option.category === "thought_level" && option.type === "select") ?? null;
 }
 
 async function selectModel(handle: AcpSessionHandle, sessionId: string, model: string, configId: string | null) {
@@ -434,17 +434,17 @@ async function selectModel(handle: AcpSessionHandle, sessionId: string, model: s
 
 async function setSessionMode(handle: AcpSessionHandle, session: Record<string, unknown>, mode: string) {
   const sessionId = String(session.sessionId ?? "");
-  const opts = (session.configOptions as RawOption[] | undefined) ?? [];
-  for (const opt of opts) {
-    if (opt.category === "mode" && (opt.options ?? []).some((i) => i.value === mode)) {
-      const updated = await handle.call("session/set_config_option", { sessionId, configId: opt.id, value: mode });
-      const ok = ((updated.configOptions as RawOption[] | undefined) ?? []).some((i) => i.id === opt.id && i.currentValue === mode);
-      if (!ok) throw new Error(`Antigravity did not apply session mode: ${mode}.`);
+  const configOptions = (session.configOptions as RawOption[] | undefined) ?? [];
+  for (const option of configOptions) {
+    if (option.category === "mode" && (option.options ?? []).some((optionItem) => optionItem.value === mode)) {
+      const updated = await handle.call("session/set_config_option", { sessionId, configId: option.id, value: mode });
+      const applied = ((updated.configOptions as RawOption[] | undefined) ?? []).some((optionItem) => optionItem.id === option.id && optionItem.currentValue === mode);
+      if (!applied) throw new Error(`Antigravity did not apply session mode: ${mode}.`);
       return;
     }
   }
   const modes = (session.modes as { availableModes?: Array<{ id: string }> } | undefined) ?? {};
-  if ((modes.availableModes ?? []).some((i) => i.id === mode)) {
+  if ((modes.availableModes ?? []).some((modeItem) => modeItem.id === mode)) {
     await handle.call("session/set_mode", { sessionId, modeId: mode });
     return;
   }
@@ -459,15 +459,15 @@ export async function readAntigravityModels(authMode: AntigravityAuthMode, apiKe
       const sessionId = String(handle.session.sessionId ?? "");
       const { models, configId } = modelsIn(handle.session);
       const catalog: AntigravityModel[] = [];
-      for (const m of models) {
-        const cfg = m.default ? handle.session : await selectModel(handle, sessionId, m.id, configId);
-        const eff = effortOption(cfg);
+      for (const model of models) {
+        const modelConfig = model.default ? handle.session : await selectModel(handle, sessionId, model.id, configId);
+        const effortOpt = effortOption(modelConfig);
         catalog.push({
-          id: m.id,
-          name: m.name,
-          default: m.default,
-          efforts: (eff?.options ?? []).map((o) => o.value).filter((v): v is string => Boolean(v)),
-          defaultEffort: eff?.currentValue ?? null,
+          id: model.id,
+          name: model.name,
+          default: model.default,
+          efforts: (effortOpt?.options ?? []).map((option) => option.value).filter((value): value is string => Boolean(value)),
+          defaultEffort: effortOpt?.currentValue ?? null,
         });
       }
       return catalog;
@@ -480,8 +480,8 @@ export async function readAntigravityModels(authMode: AntigravityAuthMode, apiKe
 }
 
 export function readAntigravityQuota(): { groups?: AntigravityQuotaGroup[]; error?: string; updatedAt: number } {
-  const exe = findAgyExecutable();
-  if (!exe) return { error: "Antigravity CLI not found.", updatedAt: Date.now() };
+  const executable = findAgyExecutable();
+  if (!executable) return { error: "Antigravity CLI not found.", updatedAt: Date.now() };
   let envSetup: AcpEnvSetup;
   try {
     envSetup = buildAcpEnv("oauth", "");
@@ -489,30 +489,30 @@ export function readAntigravityQuota(): { groups?: AntigravityQuotaGroup[]; erro
     return { error: err instanceof Error ? err.message : "Antigravity usage unavailable.", updatedAt: Date.now() };
   }
   try {
-    const res = spawnBinSync(exe, ["usage", "--json"], {
+    const result = spawnBinSync(executable, ["usage", "--json"], {
       env: envSetup.env, encoding: "utf8", timeout: 20_000, windowsHide: true,
     });
-    if (res.status !== 0 || !res.stdout) return { error: "Antigravity usage is temporarily unavailable.", updatedAt: Date.now() };
-    const parsed = JSON.parse(res.stdout.replace(/^\uFEFF/, "")) as {
+    if (result.status !== 0 || !result.stdout) return { error: "Antigravity usage is temporarily unavailable.", updatedAt: Date.now() };
+    const parsed = JSON.parse(result.stdout.replace(/^\uFEFF/, "")) as {
       status?: string;
       command?: { name?: string; data?: { groups?: Array<{ name: string; description?: string; buckets?: Array<{ name?: string; window?: string; remaining_fraction?: number; reset_time?: string }> }> } };
     };
     if (parsed.status !== "SUCCESS" || parsed.command?.name !== "usage") {
       return { error: "Antigravity did not return a usage report.", updatedAt: Date.now() };
     }
-    const groups: AntigravityQuotaGroup[] = (parsed.command.data?.groups ?? []).map((g) => ({
-      name: g.name,
-      description: g.description ?? null,
-      windows: (g.buckets ?? []).map((b) => {
-        const f = b.remaining_fraction;
+    const groups: AntigravityQuotaGroup[] = (parsed.command.data?.groups ?? []).map((group) => ({
+      name: group.name,
+      description: group.description ?? null,
+      windows: (group.buckets ?? []).map((bucket) => {
+        const fraction = bucket.remaining_fraction;
         let resetsAt: string | null = null;
-        if (typeof b.reset_time === "string") {
-          const d = new Date(b.reset_time);
-          if (Number.isFinite(d.getTime()) && d.getTime() > 0) resetsAt = d.toISOString();
+        if (typeof bucket.reset_time === "string") {
+          const resetDate = new Date(bucket.reset_time);
+          if (Number.isFinite(resetDate.getTime()) && resetDate.getTime() > 0) resetsAt = resetDate.toISOString();
         }
         return {
-          name: b.name || b.window || "Remaining",
-          remaining: typeof f === "number" && f >= 0 && f <= 1 ? f * 100 : null,
+          name: bucket.name || bucket.window || "Remaining",
+          remaining: typeof fraction === "number" && fraction >= 0 && fraction <= 1 ? fraction * 100 : null,
           resetsAt,
         };
       }),
@@ -545,8 +545,8 @@ probe.rmdir()
 function regularJobFile(folder: string, name: string): string | null {
   const full = join(folder, name);
   try {
-    const lst = lstatSync(full);
-    if (!lst.isFile() || lst.isSymbolicLink()) return null;
+    const fileStats = lstatSync(full);
+    if (!fileStats.isFile() || fileStats.isSymbolicLink()) return null;
     const expected = join(realpathSync(folder), name);
     const actual = realpathSync(full);
     if (process.platform === "win32" ? actual.toLowerCase() !== expected.toLowerCase() : actual !== expected) return null;
@@ -557,14 +557,14 @@ function regularJobFile(folder: string, name: string): string | null {
 }
 
 function pythonScriptCommand(pythonExe: string, scriptPath: string): string {
-  const py = realpathSync(pythonExe);
+  const resolvedPython = realpathSync(pythonExe);
   if (process.platform === "win32") {
-    const pyArg = py.includes(" ") ? `& '${py.replace(/'/g, "''")}'` : py;
+    const pyArg = resolvedPython.includes(" ") ? `& '${resolvedPython.replace(/'/g, "''")}'` : resolvedPython;
     const scArg = `'${scriptPath.replace(/'/g, "''")}'`;
     return `${pyArg} ${scArg}`;
   }
-  const q = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
-  return `${q(py)} ${q(scriptPath)}`;
+  const quoteArg = (arg: string) => `'${arg.replace(/'/g, "'\\''")}'`;
+  return `${quoteArg(resolvedPython)} ${quoteArg(scriptPath)}`;
 }
 
 function findNativeScratch(sessionId: string, customGeminiDir: string | null): string {
@@ -586,41 +586,41 @@ function findNativeScratch(sessionId: string, customGeminiDir: string | null): s
 const SHELL_UNSAFE_RE = /[;|`<>\r\n]|\$\(|&&/;
 
 function tokenizeCommand(cmd: string): string[] | null {
-  let s = cmd.trim();
-  if (!s || SHELL_UNSAFE_RE.test(s)) return null;
-  if (s.startsWith("& ")) s = s.slice(2).trim();
+  let trimmed = cmd.trim();
+  if (!trimmed || SHELL_UNSAFE_RE.test(trimmed)) return null;
+  if (trimmed.startsWith("& ")) trimmed = trimmed.slice(2).trim();
   const tokens: string[] = [];
-  let i = 0;
-  while (i < s.length) {
-    while (i < s.length && /\s/.test(s.charAt(i))) i++;
-    if (i >= s.length) break;
-    let tok = "";
-    const q = s[i];
-    if (q === "'" || q === '"') {
-      i++;
-      while (i < s.length) {
-        if (q === "'" && s[i] === "'" && s[i + 1] === "'") {
-          tok += "'";
-          i += 2;
+  let index = 0;
+  while (index < trimmed.length) {
+    while (index < trimmed.length && /\s/.test(trimmed.charAt(index))) index++;
+    if (index >= trimmed.length) break;
+    let token = "";
+    const quote = trimmed[index];
+    if (quote === "'" || quote === '"') {
+      index++;
+      while (index < trimmed.length) {
+        if (quote === "'" && trimmed[index] === "'" && trimmed[index + 1] === "'") {
+          token += "'";
+          index += 2;
           continue;
         }
-        if (s[i] === q) {
-          i++;
+        if (trimmed[index] === quote) {
+          index++;
           break;
         }
-        tok += s[i++];
+        token += trimmed[index++];
       }
     } else {
-      while (i < s.length && !/\s/.test(s.charAt(i))) tok += s.charAt(i++);
+      while (index < trimmed.length && !/\s/.test(trimmed.charAt(index))) token += trimmed.charAt(index++);
     }
-    tokens.push(tok);
+    tokens.push(token);
   }
   return tokens;
 }
 
-function normPath(p: string): string {
-  const n = resolve(p);
-  return process.platform === "win32" ? n.toLowerCase() : n;
+function normPath(filePath: string): string {
+  const resolved = resolve(filePath);
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 }
 
 /** Validates that a command runs ONLY `<python> <folder>/<scriptName>` with no extra flags or shell chaining. */
@@ -652,9 +652,9 @@ export function matchesPythonScript(
     || normPath(exeTok) === expectedPy;
   if (!exeOk) return false;
   const candidates = [scriptTok, join(folder, scriptTok), ...(cwd ? [join(cwd, scriptTok)] : [])];
-  return candidates.some((c) => {
+  return candidates.some((candidate) => {
     try {
-      return existsSync(c) && normPath(realpathSync(c)) === expectedScript;
+      return existsSync(candidate) && normPath(realpathSync(candidate)) === expectedScript;
     } catch {
       return false;
     }
@@ -714,7 +714,7 @@ function editorPermission(
   const options = (request.options as Array<{ kind?: string; name?: string; optionId?: string }> | undefined) ?? [];
   for (const opt of options) {
     const label = String(opt.name ?? "").toLowerCase();
-    if (opt.kind === "allow_once" && !["bypass", "unsandbox", "outside"].some((w) => label.includes(w))) {
+    if (opt.kind === "allow_once" && !["bypass", "unsandbox", "outside"].some((word) => label.includes(word))) {
       return opt.optionId ?? null;
     }
   }
@@ -725,7 +725,7 @@ function editorPermission(
  * Runs a single Antigravity ACP edit session in its native sandbox scratch directory.
  * Mirrors local-watermark-removal/antigravity_video.py for both videos and images, with no separate review step.
  */
-export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Promise<void> {
+export async function runAntigravityRemoval(options: RunAntigravityRemovalOpts): Promise<void> {
   const pythonExe = findPythonExecutable();
   if (!pythonExe) throw new Error("Python was not found on PATH.");
 
@@ -736,26 +736,26 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
   try {
     handle = await openAcpSession({
       cwd: initialDir,
-      authMode: opts.authMode,
-      apiKey: opts.apiKey,
-      onLog: opts.onLog,
+      authMode: options.authMode,
+      apiKey: options.apiKey,
+      onLog: options.onLog,
       timeoutMs: 30_000,
-      signal: opts.signal,
+      signal: options.signal,
       retainFailedContext: true,
     });
     const sessionId = String(handle.session.sessionId ?? "");
     const scratch = findNativeScratch(sessionId, handle.geminiDir);
     staging = realpathSync(mkdtempSync(join(scratch, "studio-render-")));
-    opts.onPhase("Staging the render in the Antigravity session scratch directory");
-    opts.onLog("PHASE Staging the render in the Antigravity session scratch directory");
+    options.onPhase("Staging the render in the Antigravity session scratch directory");
+    options.onLog("PHASE Staging the render in the Antigravity session scratch directory");
 
-    const ext = extname(opts.sourcePath).toLowerCase() || (opts.kind === "video" ? ".mp4" : ".png");
-    const candidateName = opts.kind === "video" ? "candidate.mp4" : `candidate${ext}`;
-    const partialName = opts.kind === "video" ? "candidate.partial.mp4" : `candidate.partial${ext}`;
+    const ext = extname(options.sourcePath).toLowerCase() || (options.kind === "video" ? ".mp4" : ".png");
+    const candidateName = options.kind === "video" ? "candidate.mp4" : `candidate${ext}`;
+    const partialName = options.kind === "video" ? "candidate.partial.mp4" : `candidate.partial${ext}`;
     const localSource = join(staging, "source" + ext);
-    copyFileSync(opts.sourcePath, localSource);
-    for (const ref of opts.referenceImages) {
-      copyFileSync(ref.path, join(staging, basename(ref.path)));
+    copyFileSync(options.sourcePath, localSource);
+    for (const reference of options.referenceImages) {
+      copyFileSync(reference.path, join(staging, basename(reference.path)));
     }
 
     const probeScript = join(staging, "studio_write_probe.py");
@@ -763,11 +763,11 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
     const probeCommand = pythonScriptCommand(pythonExe, probeScript);
     const repairCommand = pythonScriptCommand(pythonExe, join(staging, "repair.py"));
 
-    const remainingSec = opts.deadlineMs ? Math.max(0, Math.floor((opts.deadlineMs - Date.now()) / 1000)) : 0;
+    const remainingSec = options.deadlineMs ? Math.max(0, Math.floor((options.deadlineMs - Date.now()) / 1000)) : 0;
     const timeGuidance = remainingSec ? `The job has about ${remainingSec} seconds left. ` : "";
-    const dimNote = opts.frameSize ? `The source dimensions are ${opts.frameSize.width}x${opts.frameSize.height}. ` : "";
+    const dimNote = options.frameSize ? `The source dimensions are ${options.frameSize.width}x${options.frameSize.height}. ` : "";
 
-    const prompt = opts.kind === "video"
+    const prompt = options.kind === "video"
       ? (
         `Use your native session scratch workspace at ${staging}. Create a real MP4 there. ` +
         `Before analyzing the video, run exactly ${probeCommand}. ` +
@@ -805,9 +805,9 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
       );
 
     const content: Array<Record<string, unknown>> = [{ type: "text", text: prompt }];
-    for (const ref of opts.referenceImages) {
-      const data = readFileSync(ref.path).toString("base64");
-      content.push({ type: "image", mimeType: ref.mime, data });
+    for (const reference of options.referenceImages) {
+      const data = readFileSync(reference.path).toString("base64");
+      content.push({ type: "image", mimeType: reference.mime, data });
     }
 
     const updates = new Map<string, Record<string, unknown>>();
@@ -822,8 +822,8 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
     const syncProbeDone = () => {
       if (!probeCompleted && probeReady()) {
         probeCompleted = true;
-        opts.onLog("IMPLEMENTATION_CLI Antigravity: Python and FFmpeg sandbox write probe passed");
-        opts.onPhase("Workspace ready · analyzing watermark");
+        options.onLog("IMPLEMENTATION_CLI Antigravity: Python and FFmpeg sandbox write probe passed");
+        options.onPhase("Workspace ready · analyzing watermark");
       }
       return probeCompleted;
     };
@@ -832,36 +832,36 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
       syncProbeDone();
       const probeFile = regularJobFile(staging!, "studio_write_probe.py");
       if (probeFile && readFileSync(probeFile, "utf8") === WRITE_PROBE_PY) {
-        const ok = editorPermission(staging!, probeCommand, pythonExe, updates, request, "studio_write_probe.py", initialDir);
-        if (ok) return ok;
+        const optionId = editorPermission(staging!, probeCommand, pythonExe, updates, request, "studio_write_probe.py", initialDir);
+        if (optionId) return optionId;
       }
       if (!syncProbeDone()) return null;
       return editorPermission(staging!, repairCommand, pythonExe, updates, request, "repair.py", initialDir);
     });
 
     await setSessionMode(handle, handle.session, "accept-edits");
-    opts.onLog("IMPLEMENTATION_CLI Antigravity: mode · accept-edits");
+    options.onLog("IMPLEMENTATION_CLI Antigravity: mode · accept-edits");
 
     const { models, configId } = modelsIn(handle.session);
-    const chosenModel = opts.model || models.find((m) => m.default)?.id || models[0]?.id;
-    if (!chosenModel || !models.some((m) => m.id === chosenModel)) {
+    const chosenModel = options.model || models.find((model) => model.default)?.id || models[0]?.id;
+    if (!chosenModel || !models.some((model) => model.id === chosenModel)) {
       throw new Error("Selected Antigravity model is not available on this account.");
     }
-    const cfg = await selectModel(handle, sessionId, chosenModel, configId);
-    opts.onLog(`IMPLEMENTATION_CLI Antigravity: model · ${chosenModel}`);
-    if (opts.effort) {
-      const eff = effortOption(cfg);
-      if (!eff || !(eff.options ?? []).some((o) => o.value === opts.effort)) {
+    const modelConfig = await selectModel(handle, sessionId, chosenModel, configId);
+    options.onLog(`IMPLEMENTATION_CLI Antigravity: model · ${chosenModel}`);
+    if (options.effort) {
+      const effortOpt = effortOption(modelConfig);
+      if (!effortOpt || !(effortOpt.options ?? []).some((option) => option.value === options.effort)) {
         throw new Error("Selected effort is not offered by this Antigravity model.");
       }
-      await handle.call("session/set_config_option", { sessionId, configId: eff.id, value: opts.effort });
-      opts.onLog(`IMPLEMENTATION_CLI Antigravity: effort · ${opts.effort}`);
+      await handle.call("session/set_config_option", { sessionId, configId: effortOpt.id, value: options.effort });
+      options.onLog(`IMPLEMENTATION_CLI Antigravity: effort · ${options.effort}`);
     }
 
-    opts.onPhase(`Antigravity is removing watermark from your ${opts.kind}`);
-    opts.onLog(`PHASE Antigravity is editing and rendering the ${opts.kind}`);
+    options.onPhase(`Antigravity is removing watermark from your ${options.kind}`);
+    options.onLog(`PHASE Antigravity is editing and rendering the ${options.kind}`);
 
-    const promptTimeoutMs = opts.deadlineMs ? Math.max(1, opts.deadlineMs - Date.now()) : 30 * 60_000;
+    const promptTimeoutMs = options.deadlineMs ? Math.max(1, options.deadlineMs - Date.now()) : 30 * 60_000;
     let rejectedCandidateVersion: string | undefined;
     const findValidatedCandidate = () => {
       const candidate = regularJobFile(staging!, candidateName);
@@ -870,7 +870,7 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
       if (!stat?.size) return null;
       const version = `${stat.ino}:${stat.ctimeMs}:${stat.mtimeMs}:${stat.size}`;
       if (version === rejectedCandidateVersion) return null;
-      if (opts.validateOutput(candidate)) return candidate;
+      if (options.validateOutput(candidate)) return candidate;
       rejectedCandidateVersion = version;
       return null;
     };
@@ -893,8 +893,8 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
       const turn = handle.call("session/prompt", { sessionId, prompt: content }, (update) => {
         const kind = update.sessionUpdate;
         if (kind === "agent_message_chunk") {
-          const blk = (update.content ?? {}) as Record<string, unknown>;
-          if (blk.type === "text" && typeof blk.text === "string") agentText.push(blk.text);
+          const block = (update.content ?? {}) as Record<string, unknown>;
+          if (block.type === "text" && typeof block.text === "string") agentText.push(block.text);
         }
         const callId = update.toolCallId ? String(update.toolCallId) : "";
         if ((kind === "tool_call" || kind === "tool_call_update") && callId) {
@@ -902,11 +902,11 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
           const merged = { ...prev, ...update };
           updates.set(callId, merged);
           const { cmd } = extractCommandLine(merged);
-          const st = String(merged.status ?? "");
+          const toolStatus = String(merged.status ?? "");
           const isProbe = Boolean(cmd && matchesPythonScript(cmd, probeCommand, pythonExe, staging!, "studio_write_probe.py", initialDir));
-          if (st === "completed" || st === "failed") {
+          if (toolStatus === "completed" || toolStatus === "failed") {
             if (isProbe) {
-              if (st !== "completed" || !probeReady()) {
+              if (toolStatus !== "completed" || !probeReady()) {
                 throw new Error("Antigravity could not write in its sandbox workspace. The repair was not started.");
               }
               syncProbeDone();
@@ -928,7 +928,7 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
     }
 
     syncProbeDone();
-    opts.onLog(`IMPLEMENTATION_CLI Antigravity: turn finished · ${stopReason}`);
+    options.onLog(`IMPLEMENTATION_CLI Antigravity: turn finished · ${stopReason}`);
     const note = agentText.join("").replace(/\s+/g, " ").trim().slice(0, 260);
     if (/Error 429|exceeded your current quota/i.test(note)) {
       throw new Error(`Antigravity quota exceeded (429): ${note}`);
@@ -940,7 +940,7 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
           : `Antigravity did not complete the sandbox write probe (stop reason: ${stopReason}). The repair was not started.`,
       );
     }
-    opts.signal.throwIfAborted();
+    options.signal.throwIfAborted();
     const candidate = validatedCandidate ?? regularJobFile(staging, candidateName);
     if (!candidate || statSync(candidate).size === 0) {
       throw new Error(
@@ -949,13 +949,13 @@ export async function runAntigravityRemoval(opts: RunAntigravityRemovalOpts): Pr
           : `Antigravity did not write ${candidateName} (stop reason: ${stopReason}).`,
       );
     }
-    if (!validatedCandidate && !opts.validateOutput(candidate)) {
-      throw new Error(`The repaired ${opts.kind} did not match the original dimensions or could not be decoded.`);
+    if (!validatedCandidate && !options.validateOutput(candidate)) {
+      throw new Error(`The repaired ${options.kind} did not match the original dimensions or could not be decoded.`);
     }
-    mkdirSync(resolve(opts.outputPath, ".."), { recursive: true });
-    copyFileSync(candidate, opts.outputPath);
+    mkdirSync(resolve(options.outputPath, ".."), { recursive: true });
+    copyFileSync(candidate, options.outputPath);
     outcome = "output-saved";
-    opts.onOutputReady?.();
+    options.onOutputReady?.();
   } finally {
     handle?.setPermission(null);
     if (handle) await handle.close(outcome);
@@ -968,8 +968,8 @@ export function extractLoginUrl(line: string): string | null {
   const matches = line.match(/https:\/\/[^\s\x1b<>"']+/g) ?? [];
   for (const raw of matches) {
     try {
-      const u = new URL(raw.replace(/[.,)]+$/, ""));
-      if (u.hostname === "accounts.google.com" && u.pathname.length > 1) return u.toString();
+      const parsedUrl = new URL(raw.replace(/[.,)]+$/, ""));
+      if (parsedUrl.hostname === "accounts.google.com" && parsedUrl.pathname.length > 1) return parsedUrl.toString();
     } catch {}
   }
   return null;

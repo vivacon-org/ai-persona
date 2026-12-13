@@ -16,9 +16,9 @@ export abstract class CloudMediaStore implements MediaStore {
   abstract remove(key: string): Promise<void>;
 
   async fetchRemote(url: string): Promise<Uint8Array> {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`Download failed: HTTP ${res.status}`);
-    return new Uint8Array(await res.arrayBuffer());
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
+    return new Uint8Array(await response.arrayBuffer());
   }
   publicUrl(key: string): string | null {
     return this.publicBase && key.startsWith("results/") ? `${this.publicBase.replace(/\/$/, "")}/${key}` : null;

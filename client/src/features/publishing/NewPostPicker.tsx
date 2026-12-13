@@ -14,13 +14,13 @@ export function NewPostPicker({ ready, onClose, onCreate }: { ready: FlowResult[
         <button className="close" onClick={onClose} aria-label="Close">✕</button>
       </header>
       <div className="pickgrid modal-scroll">
-        {ready.map((r) => {
-          const n = chosen.indexOf(r.id);
+        {ready.map((result) => {
+          const selectedIndex = chosen.indexOf(result.id);
           return (
-            <button type="button" key={r.id} className={"pick " + (n >= 0 ? "selected" : "")} aria-pressed={n >= 0}
-              onClick={() => setChosen(n >= 0 ? chosen.filter((x) => x !== r.id) : [...chosen, r.id].slice(0, 10))}>
-              <ResultMedia file={r.file} alt={`Good Flow result${n >= 0 ? `, number ${n + 1} in the post` : ""}`} />
-              {n >= 0 && <span className="order">{n + 1}</span>}
+            <button type="button" key={result.id} className={"pick " + (selectedIndex >= 0 ? "selected" : "")} aria-pressed={selectedIndex >= 0}
+              onClick={() => setChosen(selectedIndex >= 0 ? chosen.filter((selectedId) => selectedId !== result.id) : [...chosen, result.id].slice(0, 10))}>
+              <ResultMedia file={result.file} alt={`Good Flow result${selectedIndex >= 0 ? `, number ${selectedIndex + 1} in the post` : ""}`} />
+              {selectedIndex >= 0 && <span className="order">{selectedIndex + 1}</span>}
             </button>
           );
         })}
