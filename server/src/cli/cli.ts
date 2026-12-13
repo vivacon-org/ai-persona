@@ -1,4 +1,4 @@
-import { makeContainer } from "./container";
+import { makeContainer } from "../app/container";
 
 // npm run fetch: one trend fetch without the server (for testing).
 const c = await makeContainer();

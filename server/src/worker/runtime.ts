@@ -8,7 +8,7 @@ import { R2MediaStore } from "../modules/shared/infra/storage/r2-media-store";
 import type { R2Bucket } from "../modules/shared/infra/storage/model/r2-bucket";
 import { ConsoleSink } from "../modules/shared/infra/logging/console-sink";
 import { PASSWORD_ROUNDS } from "../modules/shared/infra/config/secrets";
-import type { Runtime } from "../runtime";
+import type { Runtime } from "../app/runtime";
 
 /** The image store bindings: wrangler.jsonc has one of them, R2 (MEDIA) or KV (MEDIA_KV). */
 export interface MediaBindings {

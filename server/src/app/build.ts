@@ -1,22 +1,22 @@
-import { SourcesService, TrendsService, TrendFetcher, MetaTrendFeed } from "./modules/trends";
-import { CandidatesService, CleanupService, GeminiWriter } from "./modules/studio";
+import { SourcesService, TrendsService, TrendFetcher, MetaTrendFeed } from "../modules/trends";
+import { CandidatesService, CleanupService, GeminiWriter } from "../modules/studio";
 import {
   PostsService, PostLookup, PublishingService, InsightsService, InstagramPublisher, FacebookPublisher, MetaInsights,
-} from "./modules/publishing";
-import { Auth, TuningStore, StoredPersona } from "./modules/settings";
-import type { Clock } from "./modules/shared/domain/port/clock";
-import { AppLogger } from "./modules/shared/infra/logging/app-logger";
-import { DbSink } from "./modules/shared/infra/logging/db-sink";
-import type { Config } from "./modules/shared/domain/valueobject/config";
-import { GeminiClient } from "./modules/shared/infra/client/gemini-client";
-import { ModelCatalog } from "./modules/shared/infra/client/model-catalog";
-import { RateLimiter } from "./modules/shared/infra/client/rate-limiter";
-import { MetaGraph } from "./modules/shared/infra/client/meta-graph";
-import { SqliteCallLog } from "./modules/shared/infra/persistence/sqlite-call-log";
-import { SqliteCandidateRepo, SqliteResultRepo } from "./modules/studio";
-import { SqliteHashtagCache, SqlitePostRepo, SqliteSourceRepo, SqliteSourceStatsRepo } from "./modules/trends";
-import { SqlitePublicationRepo, SqliteMetricsRepo } from "./modules/publishing";
-import { SqliteLogRepo, SqliteSettings } from "./modules/settings";
+} from "../modules/publishing";
+import { Auth, TuningStore, StoredPersona } from "../modules/settings";
+import type { Clock } from "../modules/shared/domain/port/clock";
+import { AppLogger } from "../modules/shared/infra/logging/app-logger";
+import { DbSink } from "../modules/shared/infra/logging/db-sink";
+import type { Config } from "../modules/shared/domain/valueobject/config";
+import { GeminiClient } from "../modules/shared/infra/client/gemini-client";
+import { ModelCatalog } from "../modules/shared/infra/client/model-catalog";
+import { RateLimiter } from "../modules/shared/infra/client/rate-limiter";
+import { MetaGraph } from "../modules/shared/infra/client/meta-graph";
+import { SqliteCallLog } from "../modules/shared/infra/persistence/sqlite-call-log";
+import { SqliteCandidateRepo, SqliteResultRepo } from "../modules/studio";
+import { SqliteHashtagCache, SqlitePostRepo, SqliteSourceRepo, SqliteSourceStatsRepo } from "../modules/trends";
+import { SqlitePublicationRepo, SqliteMetricsRepo } from "../modules/publishing";
+import { SqliteLogRepo, SqliteSettings } from "../modules/settings";
 import type { Runtime } from "./runtime";
 
 export type Container = ReturnType<typeof buildContainer>;

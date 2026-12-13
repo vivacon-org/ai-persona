@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import type { PublicationPatch } from "./domain/valueobject/publication-patch";
-import type { Container } from "../../build";
+import type { Container } from "../../app/build";
 import { body } from "../shared/infra/config/http";
 
 /** Posts: drafts, checks, sending, and insights of published posts. */

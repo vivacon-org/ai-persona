@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { Container } from "../../build";
+import type { Container } from "../../app/build";
 import { pacificDayStart } from "../shared/infra/client/rate-limiter";
 import { keyList, testKeys } from "./domain/service/keys";
 import { PERSONA_MAX } from "./domain/valueobject/key-info";

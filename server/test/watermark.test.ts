@@ -10,9 +10,9 @@ import * as acp from "../src/modules/watermark/infra/acp";
 import * as customRunner from "../src/modules/watermark/infra/custom-runner-node";
 import { matchesPythonScript, spawnBinSync } from "../src/modules/watermark/infra/acp";
 import { createWatermarkFeature } from "../src/modules/watermark/infra/local";
-import { makeApp } from "../src/app";
-import { buildContainer } from "../src/build";
-import { macRuntime } from "../src/container";
+import { makeApp } from "../src/app/app";
+import { buildContainer } from "../src/app/build";
+import { macRuntime } from "../src/app/container";
 import { readJson, testConfig } from "./helpers";
 
 const testProfile = vi.hoisted(() => ({ path: null as string | null }));
