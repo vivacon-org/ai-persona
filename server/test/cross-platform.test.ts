@@ -5,14 +5,19 @@ import { describe, expect, it } from "vitest";
 const WEB = join(import.meta.dirname, "../..");
 
 describe("cross-platform build and deploy scripts", () => {
-  const pkg = JSON.parse(readFileSync(join(WEB, "package.json"), "utf8")) as {
+  const clientPkg = JSON.parse(readFileSync(join(WEB, "client", "package.json"), "utf8")) as {
+    scripts: Record<string, string>;
+  };
+  const serverPkg = JSON.parse(readFileSync(join(WEB, "server", "package.json"), "utf8")) as {
     scripts: Record<string, string>;
   };
 
-  // Scripts intended to work on Windows, Linux, and macOS
-  const crossPlatformScripts = Object.entries(pkg.scripts).filter(([name]) => name !== "install-server");
+  const crossPlatformScripts = [
+    ...Object.entries(clientPkg.scripts).map(([k, v]) => [`client:${k}`, v] as const),
+    ...Object.entries(serverPkg.scripts).map(([k, v]) => [`server:${k}`, v] as const),
+  ];
 
-  it("package.json build, test, and cf scripts avoid POSIX-only shell syntax", () => {
+  it("client and server package.json scripts avoid POSIX-only shell syntax", () => {
     for (const [name, cmd] of crossPlatformScripts) {
       expect(cmd, `script "${name}" should not use POSIX ./`).not.toMatch(/(^|\s)\.\//);
       expect(cmd, `script "${name}" should not use POSIX inline VAR=val`).not.toMatch(/^[A-Z0-9_]+=/);
@@ -21,8 +26,7 @@ describe("cross-platform build and deploy scripts", () => {
   });
 
   it("Cloudflare build and check scripts use cross-platform Node entrypoints", () => {
-    expect(pkg.scripts["build:cf"]).toBe("node scripts/cf-build.mjs");
-    expect(pkg.scripts["cf:check"]).toBe("node scripts/cf-check.mjs");
+    expect(clientPkg.scripts["build:cf"]).toBe("node ../scripts/cf-build.mjs");
     expect(existsSync(join(WEB, "scripts", "cf-build.mjs"))).toBe(true);
     expect(existsSync(join(WEB, "scripts", "cf-check.mjs"))).toBe(true);
   });

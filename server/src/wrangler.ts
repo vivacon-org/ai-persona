@@ -34,7 +34,7 @@ export function targetFromArgs(args = process.argv): D1Target | null {
  * the SQL and secrets passed as arguments), and no fixed node_modules layout.
  */
 function wranglerScript(): string {
-  const require = createRequire(join(WEB_DIR, "package.json"));
+  const require = createRequire(join(WEB_DIR, "server/package.json"));
   const pkgFile = require.resolve("wrangler/package.json");
   const { bin } = require(pkgFile) as { bin: string | Record<string, string> };
   return join(dirname(pkgFile), typeof bin === "string" ? bin : (bin.wrangler ?? "bin/wrangler.js"));

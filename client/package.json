@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite --config vite.config.ts",
     "build": "vite build --config vite.config.ts",
+    "build:cf": "node ../scripts/cf-build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
