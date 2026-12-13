@@ -1,11 +1,11 @@
-import type { Config } from "../src/modules/shared/domain/valueobject/config";
-import type { AccountProfile, FetchedPost, TrendFeed } from "../src/modules/trends";
-import type { AiWriter } from "../src/modules/studio";
-import type { MediaStore } from "../src/modules/shared/domain/port/media-store";
-import type { PersonaProvider } from "../src/modules/shared/domain/port/persona-provider";
-import type { Publisher, PublishRequest } from "../src/modules/publishing";
-import type { Brief } from "../src/modules/studio";
-import type { PlatformResult } from "../src/modules/publishing";
+import type { Config } from "../../src/modules/shared/domain/valueobject/config";
+import type { AccountProfile, FetchedPost, TrendFeed } from "../../src/modules/trends";
+import type { AiWriter } from "../../src/modules/studio";
+import type { MediaStore } from "../../src/modules/shared/domain/port/media-store";
+import type { PersonaProvider } from "../../src/modules/shared/domain/port/persona-provider";
+import type { Publisher, PublishRequest } from "../../src/modules/publishing";
+import type { Brief } from "../../src/modules/studio";
+import type { PlatformResult } from "../../src/modules/publishing";
 
 export const HOUR = 3_600_000;
 

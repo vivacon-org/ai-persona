@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv } from "../src/modules/shared/infra/config/config";
-import { GeminiClient } from "../src/modules/shared/infra/client/gemini-client";
-import { pacificDayStart, RateLimiter } from "../src/modules/shared/infra/client/rate-limiter";
-import { MetaGraph } from "../src/modules/shared/infra/client/meta-graph";
-import { MetaTrendFeed, parsePost } from "../src/modules/trends";
-import { MetaInsights, InstagramPublisher, FacebookPublisher } from "../src/modules/publishing";
-import { PublicationFormat } from "../src/modules/publishing";
-import { parseName } from "../src/modules/settings/infra/persistence/persona";
-import { SqliteCallLog } from "../src/modules/shared/infra/persistence/sqlite-call-log";
-import type { Sql } from "../src/modules/shared/infra/persistence/sqlite";
-import { SqliteHashtagCache, SqlitePostRepo, SqliteSourceStatsRepo } from "../src/modules/trends";
-import { loadMigrations } from "../src/modules/shared/infra/persistence/node-db";
-import { perHour } from "../src/modules/trends";
-import type { Post, Snapshot } from "../src/modules/trends";
-import { openNodeSql } from "../src/modules/shared/infra/persistence/node-db";
-import { QuotaExhausted } from "../src/modules/shared/domain/valueobject/quota-exhausted";
+import { parseEnv } from "../../src/modules/shared/infra/config/config";
+import { GeminiClient } from "../../src/modules/shared/infra/client/gemini-client";
+import { pacificDayStart, RateLimiter } from "../../src/modules/shared/infra/client/rate-limiter";
+import { MetaGraph } from "../../src/modules/shared/infra/client/meta-graph";
+import { MetaTrendFeed, parsePost } from "../../src/modules/trends";
+import { MetaInsights, InstagramPublisher, FacebookPublisher } from "../../src/modules/publishing";
+import { PublicationFormat } from "../../src/modules/publishing";
+import { parseName } from "../../src/modules/settings/infra/persistence/persona";
+import { SqliteCallLog } from "../../src/modules/shared/infra/persistence/sqlite-call-log";
+import type { Sql } from "../../src/modules/shared/infra/persistence/sqlite";
+import { SqliteHashtagCache, SqlitePostRepo, SqliteSourceStatsRepo } from "../../src/modules/trends";
+import { loadMigrations } from "../../src/modules/shared/infra/persistence/node-db";
+import { perHour } from "../../src/modules/trends";
+import type { Post, Snapshot } from "../../src/modules/trends";
+import { openNodeSql } from "../../src/modules/shared/infra/persistence/node-db";
+import { QuotaExhausted } from "../../src/modules/shared/domain/valueobject/quota-exhausted";
 
 describe("config", () => {
   it("parses quotes, comments, export and values with spaces", () => {
@@ -269,7 +269,7 @@ describe("test safety", () => {
 });
 
 describe("secrets", async () => {
-  const { Signer, hashPassword, verifyPassword } = await import("../src/modules/shared/infra/config/secrets");
+  const { Signer, hashPassword, verifyPassword } = await import("../../src/modules/shared/infra/config/secrets");
   it("hashes passwords with a salt and the APP_SECRET pepper", async () => {
     const h = await hashPassword("pass word 1", "pepper");
     expect(h).not.toContain("pass word 1");
@@ -279,7 +279,7 @@ describe("secrets", async () => {
     expect((await verifyPassword("pass word 1", h, "other secret")).ok).toBe(false); // the database alone is not enough
   });
   it("still accepts an old hash made without the pepper, and asks to rehash it", async () => {
-    const { b64u } = await import("../src/modules/shared/infra/config/secrets");
+    const { b64u } = await import("../../src/modules/shared/infra/config/secrets");
     const salt = new Uint8Array(16);
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("old pw 123"), "PBKDF2", false, ["deriveBits"]);
     const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 1000 }, key, 256));

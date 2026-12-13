@@ -2,18 +2,18 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { loadConfig } from "../src/modules/shared/infra/config/config-node";
-import type { AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaSlice, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView } from "../src/modules/watermark/domain/types";
-import { classifyWatermarkMedia, cleanUploadFilename, validateMediaUrl, WatermarkService } from "../src/modules/watermark/domain/service";
-import { LocalWatermarkRunner } from "../src/modules/watermark/infra/runner-node";
-import * as acp from "../src/modules/watermark/infra/acp";
-import * as customRunner from "../src/modules/watermark/infra/custom-runner-node";
-import { matchesPythonScript, spawnBinSync } from "../src/modules/watermark/infra/acp";
-import { createWatermarkFeature } from "../src/modules/watermark/infra/local";
-import { makeApp } from "../src/app/app";
-import { buildContainer } from "../src/app/build";
-import { macRuntime } from "../src/app/container";
-import { readJson, testConfig } from "./helpers";
+import { loadConfig } from "../../src/modules/shared/infra/config/config-node";
+import type { AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaSlice, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView } from "../../src/modules/watermark/domain/types";
+import { classifyWatermarkMedia, cleanUploadFilename, validateMediaUrl, WatermarkService } from "../../src/modules/watermark/domain/service";
+import { LocalWatermarkRunner } from "../../src/modules/watermark/infra/runner-node";
+import * as acp from "../../src/modules/watermark/infra/acp";
+import * as customRunner from "../../src/modules/watermark/infra/custom-runner-node";
+import { matchesPythonScript, spawnBinSync } from "../../src/modules/watermark/infra/acp";
+import { createWatermarkFeature } from "../../src/modules/watermark/infra/local";
+import { makeApp } from "../../src/app/app";
+import { buildContainer } from "../../src/app/build";
+import { macRuntime } from "../../src/app/container";
+import { readJson, testConfig } from "../support/helpers";
 
 const testProfile = vi.hoisted(() => ({ path: null as string | null }));
 vi.mock("node:os", async (importOriginal) => {

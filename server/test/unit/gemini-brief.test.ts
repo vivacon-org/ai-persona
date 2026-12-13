@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { GeminiClient } from "../src/modules/shared/infra/client/gemini-client";
-import { GeminiWriter } from "../src/modules/studio";
+import type { GeminiClient } from "../../src/modules/shared/infra/client/gemini-client";
+import { GeminiWriter } from "../../src/modules/studio";
 
 /** A Gemini client that records what it was asked and answers with the given JSON. */
 function fakeClient(answer: Record<string, unknown>) {

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const WEB = join(import.meta.dirname, "../..");
+const WEB = join(import.meta.dirname, "../../..");
 
 describe("cross-platform build and deploy scripts", () => {
   const clientPkg = JSON.parse(readFileSync(join(WEB, "client", "package.json"), "utf8")) as {

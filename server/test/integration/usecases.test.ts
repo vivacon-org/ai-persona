@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { SourcesService, TrendsService, TrendFetcher } from "../src/modules/trends";
-import { CandidatesService } from "../src/modules/studio";
-import { PostsService, PostLookup, PublishingService, InsightsService } from "../src/modules/publishing";
-import { SqliteCandidateRepo, SqliteResultRepo } from "../src/modules/studio";
-import { SqliteMetricsRepo, SqlitePublicationRepo } from "../src/modules/publishing";
-import { SqlitePostRepo, SqliteSourceRepo, SqliteSourceStatsRepo } from "../src/modules/trends";
-import type { InsightsFeed } from "../src/modules/publishing";
-import { openNodeSql } from "../src/modules/shared/infra/persistence/node-db";
-import { FakeAi, FakeClock, FakeFeed, FakePublisher, MemoryStore, fetched, HOUR, persona } from "./helpers";
+import { SourcesService, TrendsService, TrendFetcher } from "../../src/modules/trends";
+import { CandidatesService } from "../../src/modules/studio";
+import { PostsService, PostLookup, PublishingService, InsightsService } from "../../src/modules/publishing";
+import { SqliteCandidateRepo, SqliteResultRepo } from "../../src/modules/studio";
+import { SqliteMetricsRepo, SqlitePublicationRepo } from "../../src/modules/publishing";
+import { SqlitePostRepo, SqliteSourceRepo, SqliteSourceStatsRepo } from "../../src/modules/trends";
+import type { InsightsFeed } from "../../src/modules/publishing";
+import { openNodeSql } from "../../src/modules/shared/infra/persistence/node-db";
+import { FakeAi, FakeClock, FakeFeed, FakePublisher, MemoryStore, fetched, HOUR, persona } from "../support/helpers";
 
 async function setup(publicBase: string | null = null) {
   const db = await openNodeSql(":memory:");
