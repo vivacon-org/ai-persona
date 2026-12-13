@@ -6,5 +6,6 @@ export { flowPrompt, hashtagsIn } from "./domain/prompt";
 export { CandidatesService, type PostRefresher } from "./domain/candidates";
 export { CleanupService } from "./domain/cleanup";
 export { GeminiWriter } from "./infra/gemini-writer";
-export { SqliteCandidateRepo, SqliteResultRepo } from "./infra/sqlite-studio-repo";
+export { SqliteCandidateRepo } from "./infra/sqlite-candidate-repo";
+export { SqliteResultRepo } from "./infra/sqlite-result-repo";
 export { studioRoutes, computeCounts } from "./routes";

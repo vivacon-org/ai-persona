@@ -9,8 +9,8 @@ export interface D1Database {
   batch(statements: D1Statement[]): Promise<unknown[]>;
 }
 interface D1Statement {
-  all<T = Record<string, any>>(): Promise<{ results: T[] }>;
-  first<T = Record<string, any>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
   run(): Promise<unknown>;
 }
 export interface R2Bucket {

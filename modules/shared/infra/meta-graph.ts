@@ -1,5 +1,20 @@
 const HOUR = 3_600_000;
-type Json = Record<string, any>;
+export interface MetaPayload {
+  id: string;
+  post_id?: string;
+  video_id?: string;
+  access_token?: string;
+  permalink?: string;
+  permalink_url?: string;
+  success?: boolean;
+  status_code?: string;
+  name?: string;
+  username?: string;
+  like_count?: number;
+  comments_count?: number;
+  error?: { message?: string; error_user_msg?: string };
+  [key: string]: unknown;
+}
 type Fetch = typeof fetch;
 
 export class MetaError extends Error {}
@@ -50,12 +65,12 @@ export class MetaGraph {
     return !!this.token && !!this.igUserId;
   }
 
-  async get(path: string, query: Record<string, string> = {}, token = this.token): Promise<Json> {
-    return this.call("GET", path, query, token);
+  async get<T = MetaPayload>(path: string, query: Record<string, string> = {}, token = this.token): Promise<T> {
+    return this.call("GET", path, query, token) as Promise<T>;
   }
 
-  async post(path: string, body: Record<string, string>, token = this.token): Promise<Json> {
-    return this.call("POST", path, body, token);
+  async post<T = MetaPayload>(path: string, body: Record<string, string>, token = this.token): Promise<T> {
+    return this.call("POST", path, body, token) as Promise<T>;
   }
 
   async uploadHostedVideo(videoId: string, mediaUrl: string, pageToken: string): Promise<void> {
@@ -63,11 +78,11 @@ export class MetaGraph {
     const response = await this.http(url, {
       method: "POST", redirect: "error", headers: { Authorization: `OAuth ${pageToken}`, file_url: mediaUrl },
     });
-    const payload = (await response.json().catch(() => ({}))) as Json;
+    const payload = (await response.json().catch(() => ({}))) as { success?: boolean };
     if (!response.ok || payload.success !== true) throw new MetaError(`Facebook could not upload the hosted video (HTTP ${response.status}).`);
   }
 
-  private async call(method: string, path: string, params: Record<string, string>, token: string): Promise<Json> {
+  private async call(method: string, path: string, params: Record<string, string>, token: string): Promise<MetaPayload> {
     if (!this.configured) throw new MetaError("META_ACCESS_TOKEN or META_IG_USER_ID is not set (Mac: ~/ai-persona/.env; Cloudflare: npm run cf:secrets and wrangler.jsonc)");
     await this.sync();
     const paused = this.pausedUntil;
@@ -90,7 +105,7 @@ export class MetaGraph {
       this.savedUsage = this.usage;
       await this.shared.save({ usage: this.usage, at: this.usageAt }).catch(() => {});
     }
-    const json = (await res.json().catch(() => ({}))) as Json;
+    const json = (await res.json().catch(() => ({}))) as MetaPayload;
     if (!res.ok || json.error) {
       const msg = json.error?.error_user_msg || json.error?.message || `HTTP ${res.status}`;
       throw new MetaError(friendly(msg));

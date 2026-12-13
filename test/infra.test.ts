@@ -332,7 +332,7 @@ describe("snapshots: only what the ranking needs is kept", () => {
     const sql: Sql = await openNodeSql(":memory:");
     for (const m of [0, 60, 120, 130, 140]) await sql.run("INSERT INTO snapshots VALUES (?,?,?,?)", "p", m * MIN, m, 0);
     for (const stmt of loadMigrations()[6]!.split(";").map((s) => s.trim()).filter(Boolean)) await sql.exec(stmt);
-    expect((await sql.all("SELECT at FROM snapshots ORDER BY at")).map((r) => r.at / MIN)).toEqual([60, 120, 130, 140]);
+    expect((await sql.all("SELECT at FROM snapshots ORDER BY at")).map((r) => Number(r.at) / MIN)).toEqual([60, 120, 130, 140]);
   });
 });
 
@@ -354,7 +354,7 @@ describe("housekeeping: tables that grow are pruned", () => {
     await stats.add("account:b", now - 40 * DAY, 50); // only old readings: the newest stays
     await stats.add("account:b", now - 30 * DAY, 60);
     await stats.prune(now - 8 * DAY);
-    const left = (await db.all("SELECT source_id, at FROM source_stats ORDER BY source_id, at")).map((r) => `${r.source_id}@${(now - r.at) / DAY}`);
+    const left = (await db.all("SELECT source_id, at FROM source_stats ORDER BY source_id, at")).map((r) => `${r.source_id}@${(now - Number(r.at)) / DAY}`);
     expect(left).toEqual(["account:a@9", "account:a@2", "account:a@0", "account:b@30"]);
     expect((await stats.growth(now - 7 * DAY))[0]).toEqual({ sourceId: "account:a", followers: 1000, before: 998, beforeAt: now - 2 * DAY });
   });

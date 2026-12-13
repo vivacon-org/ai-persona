@@ -47,7 +47,7 @@ export function wrangler(args: string[], input?: string): string {
 }
 
 /** Runs SQL on D1 and returns the rows of the last statement. */
-export function d1(sql: string, target: D1Target): Record<string, any>[] {
+export function d1(sql: string, target: D1Target): Record<string, unknown>[] {
   const out = wrangler(["d1", "execute", D1_NAME, `--${target}`, "--json", "--command", sql]);
   const parsed = JSON.parse(out.slice(out.indexOf("[")));
   return parsed.at(-1)?.results ?? [];

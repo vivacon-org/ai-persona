@@ -1,9 +1,13 @@
 import { QuotaExhausted } from "../domain/errors";
 import type { SqliteCallLog } from "./sqlite";
 
-type Json = Record<string, any>;
+interface GeminiResponse {
+  error?: { message?: string; details?: { retryDelay?: string }[] };
+  candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
+  promptFeedback?: { blockReason?: string };
+}
 type Fetch = typeof fetch;
-type Schema = Json;
+type Schema = Record<string, unknown>;
 
 const MINUTE = 60_000;
 
@@ -98,7 +102,7 @@ export class GeminiClient {
   }
 
   /** Asks the models in order; moves to the next one when a model's quota is used up. */
-  async json(models: string[], system: string, text: string, images: Uint8Array[], schema: Schema, temperature: number): Promise<Json> {
+  async json(models: string[], system: string, text: string, images: Uint8Array[], schema: Schema, temperature: number): Promise<Record<string, unknown>> {
     if (!this.apiKey) throw new Error("GEMINI_API_KEY is empty (.env on the Mac, wrangler secret on Cloudflare)");
     let last: Error | null = null;
     for (const model of models) {
@@ -112,7 +116,7 @@ export class GeminiClient {
     throw last ?? new Error("No Gemini model configured");
   }
 
-  private async once(model: string, system: string, text: string, images: Uint8Array[], schema: Schema, temperature: number): Promise<Json> {
+  private async once(model: string, system: string, text: string, images: Uint8Array[], schema: Schema, temperature: number): Promise<Record<string, unknown>> {
     for (let attempt = 0; attempt < 3; attempt++) {
       await this.limiter.acquire(model);
       const res = await this.http(this.url(`/v1beta/models/${model}:generateContent`), {
@@ -124,7 +128,7 @@ export class GeminiClient {
           generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature },
         }),
       });
-      const json = (await res.json().catch(() => ({}))) as Json;
+      const json = (await res.json().catch(() => ({}))) as GeminiResponse;
       if (res.status === 429) {
         const retry = retrySeconds(json);
         if (retry === null || retry > 120 || /PerDay/i.test(JSON.stringify(json))) {
@@ -136,7 +140,7 @@ export class GeminiClient {
       if (!res.ok) throw new Error(`Gemini ${model} HTTP ${res.status}: ${json.error?.message ?? ""}`);
       const cand = json.candidates?.[0];
       if (!cand?.content) throw new Error(`Gemini ${model} gave no answer (${json.promptFeedback?.blockReason ?? cand?.finishReason ?? "unknown"})`);
-      const out = (cand.content.parts ?? []).map((p: Json) => p.text ?? "").join("");
+      const out = (cand.content.parts ?? []).map((p) => p.text ?? "").join("");
       try {
         return JSON.parse(out);
       } catch {
@@ -147,7 +151,7 @@ export class GeminiClient {
   }
 }
 
-function retrySeconds(json: Json): number | null {
+function retrySeconds(json: GeminiResponse): number | null {
   for (const d of json.error?.details ?? []) {
     const m = String(d.retryDelay ?? "").match(/^([\d.]+)s$/);
     if (m) return Number(m[1]);
