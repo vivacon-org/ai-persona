@@ -1,12 +1,12 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Config } from "../modules/shared/infra/config";
-import { loadConfig } from "../modules/shared/infra/config-node";
-import { LocalMediaStore } from "../modules/shared/infra/files";
-import { ConsoleSink } from "../modules/shared/infra/console-sink";
-import { FileSink } from "../modules/shared/infra/log-node";
-import { openNodeSql } from "../modules/shared/infra/node-db";
-import { PASSWORD_ROUNDS } from "../modules/shared/infra/secrets";
+import type { Config } from "../modules/shared/domain/valueobject/config";
+import { loadConfig } from "../modules/shared/infra/config/config-node";
+import { LocalMediaStore } from "../modules/shared/infra/storage/files";
+import { ConsoleSink } from "../modules/shared/infra/logging/console-sink";
+import { FileSink } from "../modules/shared/infra/logging/log-node";
+import { openNodeSql } from "../modules/shared/infra/persistence/node-db";
+import { PASSWORD_ROUNDS } from "../modules/shared/infra/config/secrets";
 import { buildContainer, type Container } from "./build";
 import type { Runtime, WatermarkFeature } from "./runtime";
 

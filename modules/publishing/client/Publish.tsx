@@ -1,4 +1,4 @@
-import { PublicationStatus } from "../domain/publication";
+import { PublicationStatus } from "../domain/valueobject/publication-status";
 import { ResultStatus } from "../../studio";
 import { useEffect, useState } from "react";
 import { api, type FlowResult, type MetricsRow, type Publication } from "../../../client/api";

@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
-import type { MediaStore } from "../modules/shared/domain/media";
-import type { LogSink } from "../modules/shared/infra/app-logger";
-import type { Sql } from "../modules/shared/infra/sqlite";
+import type { MediaStore } from "../modules/shared/domain/port/media-store";
+import type { LogSink } from "../modules/shared/infra/logging/log-sink";
+import type { Sql } from "../modules/shared/infra/persistence/sqlite";
 
 /** Watermark routes provided by the current runtime. */
 export interface WatermarkFeature {

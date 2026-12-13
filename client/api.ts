@@ -1,4 +1,4 @@
-import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "../modules/shared/domain/media";
+import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "../modules/shared/domain/valueobject/media-item";
 import type { Candidate, FlowResult } from "../modules/studio";
 import type { Platform, Publication, PublishMode } from "../modules/publishing";
 import type { Post, RankedPost, Source } from "../modules/trends";

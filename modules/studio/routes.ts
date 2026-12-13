@@ -1,9 +1,9 @@
 import type { Hono } from "hono";
 import type { Container } from "../../server/build";
-import { DomainError } from "../shared/domain/domain-error";
-import { MAX_UPLOAD_BYTES, UPLOAD_TYPES, contentTypeOf } from "../shared/domain/media";
-import { ResultStatus } from "./domain/flow-result";
-import { body } from "../shared/infra/http";
+import { DomainError } from "../shared/domain/valueobject/domain-error";
+import { MAX_UPLOAD_BYTES, UPLOAD_TYPES, contentTypeOf } from "../shared/domain/valueobject/media-item";
+import { ResultStatus } from "./domain/valueobject/result-status";
+import { body } from "../shared/infra/config/http";
 
 export async function computeCounts(c: Container) {
   const [cands, results, pubs] = await Promise.all([

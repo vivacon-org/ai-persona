@@ -1,10 +1,10 @@
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { contentType } from "../modules/shared/infra/cloud-media-store";
-import { loadConfig } from "../modules/shared/infra/config-node";
-import { loadMigrations } from "../modules/shared/infra/node-db";
-import type { SqlRow } from "../modules/shared/infra/sqlite";
+import { contentType } from "../modules/shared/infra/storage/cloud-media-store";
+import { loadConfig } from "../modules/shared/infra/config/config-node";
+import { loadMigrations } from "../modules/shared/infra/persistence/node-db";
+import type { SqlRow } from "../modules/shared/infra/persistence/sqlite";
 import { d1, D1_NAME, lit, mediaStoreKind, putImage, schemaReady, targetFromArgs, wrangler } from "./wrangler";
 
 // npm run cf:migrate -- --remote   copies the local data to Cloudflare: database rows to D1, Flow images to KV or R2

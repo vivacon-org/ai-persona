@@ -1,11 +1,12 @@
 import type { Hono } from "hono";
 import type { Container } from "../../server/build";
-import { DomainError } from "../shared/domain/domain-error";
-import { PostStatus } from "./domain/post";
-import { body } from "../shared/infra/http";
+import { DomainError } from "../shared/domain/valueobject/domain-error";
+import { PostStatus } from "./domain/valueobject/post-status";
+import { body } from "../shared/infra/config/http";
 
 /** Watched sources and the Trends list (fetch, load more, pick, skip). */
-import type { FetchProgress, FetchSummary } from "./domain/trend-fetcher";
+import type { FetchProgress } from "./domain/valueobject/fetch-progress";
+import type { FetchSummary } from "./domain/valueobject/fetch-summary";
 
 export function trendRoutes(
   app: Hono,

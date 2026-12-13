@@ -2,8 +2,8 @@ import type { Hono } from "hono";
 import type { Container } from "../../server/build";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { SESSION_COOKIE, SESSION_DAYS } from "./domain/auth";
-import { body } from "../shared/infra/http";
+import { SESSION_COOKIE, SESSION_DAYS } from "./domain/valueobject/auth-error";
+import { body } from "../shared/infra/config/http";
 
 /** Login, logout and the guard that protects /api and /media. Must be registered before the other routes. */
 export function authRoutes(app: Hono, c: Container) {

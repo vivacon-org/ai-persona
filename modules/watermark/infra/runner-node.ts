@@ -4,18 +4,12 @@ import { existsSync, mkdirSync, openSync, closeSync, readFileSync, readSync, rea
 import { homedir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import { DomainError } from "../../shared/domain/domain-error";
-import type {
-  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkJobResult,
-  WatermarkMediaInfo, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView,
-} from "../domain/types";
+import { DomainError } from "../../shared/domain/valueobject/domain-error";
+import type { AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkJobResult, WatermarkMediaInfo, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView } from "../domain/types";
 import { CUSTOM_WATERMARK_STEP_PREFIX, findCustomWatermarkScript } from "../domain/custom-scripts";
 import { runCustomWatermarkScript } from "./custom-runner-node";
 import { classifyWatermarkMedia, VIDEO_EXTENSIONS, IMAGE_EXTENSIONS, WATERMARK_MIME } from "../domain/service";
-import {
-  buildAcpEnv, extractLoginUrl, findAgyExecutable, findPythonExecutable, randomId, readAntigravityModels,
-  readAntigravityQuota, runAntigravityRemoval, safeRm, sanitizeLogLine, spawnBin, spawnBinSync, whichBin,
-} from "./acp";
+import { buildAcpEnv, extractLoginUrl, findAgyExecutable, findPythonExecutable, randomId, readAntigravityModels, readAntigravityQuota, runAntigravityRemoval, safeRm, sanitizeLogLine, spawnBin, spawnBinSync, whichBin } from "./acp";
 
 const MAX_URL_BYTES = 500 * 1024 * 1024;
 const ACCOUNT_CACHE_MS = 30_000;

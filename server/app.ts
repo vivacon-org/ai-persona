@@ -1,11 +1,11 @@
 import { Hono } from "hono";
 import { matchedRoutes, routePath } from "hono/route";
-import { DomainError } from "../modules/shared/domain/domain-error";
-import { QuotaExhausted } from "../modules/shared/domain/quota-exhausted";
-import { MetaError } from "../modules/shared/infra/meta-error";
+import { DomainError } from "../modules/shared/domain/valueobject/domain-error";
+import { QuotaExhausted } from "../modules/shared/domain/valueobject/quota-exhausted";
+import { MetaError } from "../modules/shared/infra/client/meta-error";
 import type { FetchProgress, FetchSummary } from "../modules/trends";
 import type { Container } from "./build";
-import { AuthError } from "../modules/settings/domain/auth";
+import { AuthError } from "../modules/settings/domain/valueobject/auth-error";
 import { authRoutes } from "../modules/settings/auth-routes";
 import { imageRepairRoutes } from "./image-repair";
 import { postRoutes } from "../modules/publishing/routes";
