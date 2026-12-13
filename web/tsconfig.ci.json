@@ -1,7 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "exclude": [
-    "src/watermark",
-    "test/watermark.test.ts"
-  ]
-}

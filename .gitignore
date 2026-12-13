@@ -9,3 +9,9 @@ flow-results/
 logs/
 *.bak*
 .DS_Store
+
+# Node / Vite / Wrangler
+node_modules/
+dist/
+.dev.vars
+.wrangler/
