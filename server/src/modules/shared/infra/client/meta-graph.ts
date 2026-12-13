@@ -1,5 +1,5 @@
 import { MetaError } from "./meta-error";
-import type { MetaPayload } from "./meta-payload";
+import type { MetaPayload } from "./model/meta-payload";
 import type { UsageStore } from "./usage-store";
 
 const HOUR = 3_600_000;

@@ -1,4 +1,4 @@
-import type { AntigravityAuthMode, WatermarkMediaKind } from "../domain/types";
+import type { AntigravityAuthMode, WatermarkMediaKind } from "../../domain/types";
 
 export interface RunAntigravityRemovalOpts {
   sourcePath: string;

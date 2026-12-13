@@ -10,8 +10,8 @@ import { CUSTOM_WATERMARK_STEP_PREFIX, findCustomWatermarkScript } from "../doma
 import { runCustomWatermarkScript } from "./custom-runner-node";
 import { classifyWatermarkMedia, VIDEO_EXTENSIONS, IMAGE_EXTENSIONS, WATERMARK_MIME } from "../domain/service";
 import { buildAcpEnv, extractLoginUrl, findAgyExecutable, findPythonExecutable, randomId, readAntigravityModels, readAntigravityQuota, runAntigravityRemoval, safeRm, sanitizeLogLine, spawnBin, spawnBinSync, whichBin } from "./acp";
-import type { ProbeMeta } from "./probe-meta";
-import type { QueueEntry } from "./queue-entry";
+import type { ProbeMeta } from "./model/probe-meta";
+import type { QueueEntry } from "./model/queue-entry";
 
 const MAX_URL_BYTES = 500 * 1024 * 1024;
 const ACCOUNT_CACHE_MS = 30_000;

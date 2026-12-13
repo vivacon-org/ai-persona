@@ -2,7 +2,7 @@ import { makeApp } from "../app";
 import { buildContainer, type Container } from "../build";
 import { configFrom } from "../modules/shared/infra/config/config";
 import type { LogData } from "../modules/shared/domain/valueobject/log-level";
-import type { D1Database } from "../modules/shared/infra/persistence/d1-database";
+import type { D1Database } from "../modules/shared/infra/persistence/model/d1-database";
 import { AppLogger } from "../modules/shared/infra/logging/app-logger";
 import { ConsoleSink } from "../modules/shared/infra/logging/console-sink";
 import { cloudflareMedia, cloudflareRuntime, type MediaBindings } from "./runtime";

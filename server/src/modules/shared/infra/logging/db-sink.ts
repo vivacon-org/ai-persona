@@ -1,5 +1,5 @@
-import type { LogEntry } from "./log-entry";
-import type { LogSink } from "./log-sink";
+import type { LogEntry } from "./model/log-entry";
+import type { LogSink } from "./model/log-sink";
 
 /** The database, so Settings → Logs can show the last days on both runtimes. Old lines are pruned by the hourly job. */
 export class DbSink implements LogSink {

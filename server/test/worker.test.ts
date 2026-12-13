@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { Miniflare } from "miniflare";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { D1Sql } from "../src/modules/shared/infra/persistence/d1-sql";
-import type { D1Database } from "../src/modules/shared/infra/persistence/d1-database";
+import type { D1Database } from "../src/modules/shared/infra/persistence/model/d1-database";
 import { loadMigrations } from "../src/modules/shared/infra/persistence/node-db";
 import { PASSWORD_ROUNDS } from "../src/modules/shared/infra/config/secrets";
 import { SqliteCandidateRepo } from "../src/modules/studio";

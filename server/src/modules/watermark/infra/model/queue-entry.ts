@@ -1,4 +1,4 @@
-import type { WatermarkItemStatus, WatermarkJobResult, WatermarkMediaInfo } from "../domain/types";
+import type { WatermarkItemStatus, WatermarkJobResult, WatermarkMediaInfo } from "../../domain/types";
 
 export interface QueueEntry {
   id: string;

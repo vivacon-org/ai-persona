@@ -1,7 +1,7 @@
 import { QuotaExhausted } from "../../domain/valueobject/quota-exhausted";
-import type { GeminiResponse } from "./gemini-response";
+import type { GeminiResponse } from "./model/gemini-response";
 import type { RateLimiter } from "./rate-limiter";
-import type { SchemaNode } from "./schema-node";
+import type { SchemaNode } from "./model/schema-node";
 
 type Fetch = typeof fetch;
 

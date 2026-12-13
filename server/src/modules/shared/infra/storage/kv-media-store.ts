@@ -1,5 +1,5 @@
 import { CloudMediaStore } from "./cloud-media-store";
-import type { KVNamespace } from "./kv-namespace";
+import type { KVNamespace } from "./model/kv-namespace";
 
 /** Days a Flow image is kept when it lives in KV (1 GB): 15 images a day of 10 MB at most stay under 1 GB. */
 export const KV_MAX_AGE_DAYS = 5;

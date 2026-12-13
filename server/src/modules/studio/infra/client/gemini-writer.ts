@@ -1,9 +1,9 @@
 import type { GeminiClient } from "../../../shared/infra/client/gemini-client";
-import type { SchemaNode } from "../../../shared/infra/client/schema-node";
+import type { SchemaNode } from "../../../shared/infra/client/model/schema-node";
 import type { AiWriter } from "../../domain/port/ai-writer";
 import type { Brief, PromptKind } from "../../domain/valueobject/brief";
-import type { BriefJson } from "./brief-json";
-import type { DraftJson } from "./draft-json";
+import type { BriefJson } from "./model/brief-json";
+import type { DraftJson } from "./model/draft-json";
 
 const str: SchemaNode = { type: "STRING" };
 const list: SchemaNode = { type: "ARRAY", items: str };

@@ -1,4 +1,4 @@
-import type { LogData, LogLevel } from "../../../shared/domain/valueobject/log-level";
+import type { LogData, LogLevel } from "../../../../shared/domain/valueobject/log-level";
 
 export interface LogRow {
   at: number;

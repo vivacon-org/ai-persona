@@ -1,4 +1,4 @@
-import type { LogData, LogLevel } from "../../domain/valueobject/log-level";
+import type { LogData, LogLevel } from "../../../domain/valueobject/log-level";
 
 export interface LogEntry {
   at: number;
