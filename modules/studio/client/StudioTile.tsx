@@ -1,4 +1,4 @@
-import { ResultStatus } from "../../../shared/domain/model";
+import { ResultStatus } from "../../shared/domain/model";
 import { type CandidateView } from "../../../client/api";
 import { IgImage } from "../../../client/components";
 import { Stage } from "../../../client/stage";

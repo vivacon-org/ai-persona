@@ -23,19 +23,15 @@
     "noEmit": true,
     "paths": {
       "@watermark-tab": [
-        "./watermark/client/WatermarkTab.tsx"
+        "./modules/watermark/client/WatermarkTab.tsx"
       ]
     }
   },
   "include": [
     "modules",
-    "shared",
     "client",
     "server",
-    "worker",
-    "watermark",
     "test",
-    "test-worker",
     "vite.config.ts",
     "vitest.worker.config.ts"
   ]

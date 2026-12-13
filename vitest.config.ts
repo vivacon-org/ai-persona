@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     root: ".",
     include: ["test/**/*.test.ts"],
+    exclude: ["test/worker.test.ts"],
     setupFiles: ["test/no-network.ts"],
   },
 });

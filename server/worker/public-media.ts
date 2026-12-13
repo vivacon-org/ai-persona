@@ -1,5 +1,5 @@
-import type { MediaStore } from "../shared/domain/ports";
-import { contentType } from "../shared/infra/cloudflare";
+import type { MediaStore } from "../../modules/shared/domain/ports";
+import { contentType } from "../../modules/shared/infra/cloudflare";
 
 /** Public Flow results are the media URLs supplied to the publishing APIs. */
 export async function servePublicMedia(request: Request, pathname: string, mediaStore: MediaStore): Promise<Response> {

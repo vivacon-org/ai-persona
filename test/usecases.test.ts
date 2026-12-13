@@ -5,9 +5,9 @@ import { PostsService, PostLookup, PublishingService, InsightsService } from "..
 import {
   SqliteCandidateRepo, SqliteMetricsRepo, SqlitePostRepo, SqlitePublicationRepo, SqliteResultRepo, SqliteSourceRepo,
   SqliteSourceStatsRepo,
-} from "../shared/infra/sqlite";
-import type { InsightsFeed } from "../shared/domain/ports";
-import { openNodeSql } from "../shared/infra/node-db";
+} from "../modules/shared/infra/sqlite";
+import type { InsightsFeed } from "../modules/shared/domain/ports";
+import { openNodeSql } from "../modules/shared/infra/node-db";
 import { FakeAi, FakeClock, FakeFeed, FakePublisher, MemoryStore, fetched, HOUR, persona } from "./helpers";
 
 async function setup(publicBase: string | null = null) {

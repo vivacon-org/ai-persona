@@ -1,6 +1,6 @@
-import { PublicationStatus } from "../../../shared/domain/model";
-import { DomainError, type Publication } from "../../../shared/domain/model";
-import type { PublicationRepo, ResultRepo } from "../../../shared/domain/ports";
+import { PublicationStatus } from "../../shared/domain/model";
+import { DomainError, type Publication } from "../../shared/domain/model";
+import type { PublicationRepo, ResultRepo } from "../../shared/domain/ports";
 import { checkPost, type Issue } from "./post-rules";
 
 /** Finds a post and checks it. Shared by PostsService (editing) and PublishingService (sending). */

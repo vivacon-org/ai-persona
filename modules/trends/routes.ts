@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import type { Container } from "../../server/build";
-import { DomainError, PostStatus } from "../../shared/domain/model";
-import { body } from "../../shared/infra/http";
+import { DomainError, PostStatus } from "../shared/domain/model";
+import { body } from "../shared/infra/http";
 
 /** Watched sources and the Trends list (fetch, load more, pick, skip). */
 export function trendRoutes(app: Hono, c: Container, opts: { onFetch?: (ids: string[]) => Promise<unknown>; fetchProgress?: () => unknown }) {

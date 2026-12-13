@@ -1,5 +1,5 @@
-import { fingerprint, hashPassword, PASSWORD_ROUNDS, Signer, verifyPassword } from "../../../shared/infra/secrets";
-import type { SettingsStore } from "../../../shared/domain/ports";
+import { fingerprint, hashPassword, PASSWORD_ROUNDS, Signer, verifyPassword } from "../../shared/infra/secrets";
+import type { SettingsStore } from "../../shared/domain/ports";
 
 const DAY = 86_400_000;
 export const SESSION_COOKIE = "aip_session";

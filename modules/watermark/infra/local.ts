@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { WatermarkFeature } from "../../server/runtime";
+import type { WatermarkFeature } from "../../../server/runtime";
 import { LocalWatermarkRunner } from "./runner-node";
 import { watermarkRoutes } from "../routes";
 import { WatermarkService } from "../domain/service";

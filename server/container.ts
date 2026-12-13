@@ -1,12 +1,12 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Config } from "../shared/infra/config";
-import { loadConfig } from "../shared/infra/config-node";
-import { LocalMediaStore } from "../shared/infra/files";
-import { ConsoleSink } from "../shared/infra/log";
-import { FileSink } from "../shared/infra/log-node";
-import { openNodeSql } from "../shared/infra/node-db";
-import { PASSWORD_ROUNDS } from "../shared/infra/secrets";
+import type { Config } from "../modules/shared/infra/config";
+import { loadConfig } from "../modules/shared/infra/config-node";
+import { LocalMediaStore } from "../modules/shared/infra/files";
+import { ConsoleSink } from "../modules/shared/infra/log";
+import { FileSink } from "../modules/shared/infra/log-node";
+import { openNodeSql } from "../modules/shared/infra/node-db";
+import { PASSWORD_ROUNDS } from "../modules/shared/infra/secrets";
 import { buildContainer, type Container } from "./build";
 import type { Runtime, WatermarkFeature } from "./runtime";
 
@@ -14,7 +14,7 @@ export type { Container };
 
 /** Loads the local watermark plugin without pulling its Node runner into the Worker. */
 async function loadLocalWatermark(config: Config): Promise<WatermarkFeature> {
-  const modPath = "../../watermark/infra/local";
+  const modPath = "../modules/watermark/infra/local";
   const mod = (await import(/* @vite-ignore */ modPath)) as {
     createLocalWatermarkFeature: (dataDir: string, apiKey: string, generalEnabled: boolean) => WatermarkFeature;
   };

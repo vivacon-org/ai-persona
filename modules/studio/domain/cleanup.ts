@@ -1,6 +1,6 @@
-import { CandidateStatus, ResultStatus, PublicationStatus } from "../../../shared/domain/model";
-import type { CandidateRepo, Clock, Log, MediaStore, PublicationRepo, ResultRepo } from "../../../shared/domain/ports";
-import { quietLog } from "../../../shared/domain/ports";
+import { CandidateStatus, ResultStatus, PublicationStatus } from "../../shared/domain/model";
+import type { CandidateRepo, Clock, Log, MediaStore, PublicationRepo, ResultRepo } from "../../shared/domain/ports";
+import { quietLog } from "../../shared/domain/ports";
 import { DAY } from "../../trends";
 
 /** Deletes Flow images nobody needs any more, so the disk (Mac) or R2 (Cloudflare) does not fill up. */

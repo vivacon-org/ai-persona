@@ -29,29 +29,31 @@ function importsIn(filePath: string): string[] {
   return specs.map((spec) => toPosix(relative(ROOT, resolve(dirname(filePath), spec))).replace(/\.(ts|tsx)$/, ""));
 }
 
-const MODULES = ["trends", "studio", "publishing", "settings"] as const;
+const DEPLOYED_MODULES = ["trends", "studio", "publishing", "settings"] as const;
 
 describe("modular monolith architecture boundaries", () => {
-  it("never imports watermark/ from worker, modules, shared, server/build, or server/app", () => {
+  it("never imports modules/watermark/ from worker, deployed modules, shared, server/build, or server/app", () => {
     const guarded = [
-      ...walkTs(resolve(ROOT, "worker")),
-      ...walkTs(resolve(ROOT, "modules")),
-      ...walkTs(resolve(ROOT, "shared")),
+      ...walkTs(resolve(ROOT, "server/worker")),
+      ...DEPLOYED_MODULES.flatMap((m) => walkTs(resolve(ROOT, "modules", m))),
+      ...walkTs(resolve(ROOT, "modules/shared")),
       resolve(ROOT, "server/build.ts"),
       resolve(ROOT, "server/app.ts"),
     ];
     for (const file of guarded) {
-      const bad = importsIn(file).filter((target) => target === "watermark" || target.startsWith("watermark/"));
-      expect(bad, `${toPosix(relative(ROOT, file))} must not import watermark/`).toEqual([]);
+      const bad = importsIn(file).filter(
+        (target) => target === "modules/watermark" || target.startsWith("modules/watermark/"),
+      );
+      expect(bad, `${toPosix(relative(ROOT, file))} must not import modules/watermark/`).toEqual([]);
     }
   });
 
   it("enforces cross-module encapsulation (only public modules/<other>/index.ts)", () => {
-    for (const mod of MODULES) {
+    for (const mod of DEPLOYED_MODULES) {
       for (const file of walkTs(resolve(ROOT, "modules", mod))) {
         const bad = importsIn(file).filter((target) => {
           const m = /^modules\/([^/]+)(?:\/(.*))?$/.exec(target);
-          if (!m || m[1] === mod) return false;
+          if (!m || m[1] === mod || m[1] === "shared") return false;
           return m[2] !== undefined && m[2] !== "index" && m[2] !== "client/index" && m[2] !== "client";
         });
         expect(bad, `${toPosix(relative(ROOT, file))} must only import another module via its index.ts`).toEqual([]);
@@ -60,7 +62,7 @@ describe("modular monolith architecture boundaries", () => {
   });
 
   it("enforces Clean Architecture dependency direction inside each module", () => {
-    for (const mod of MODULES) {
+    for (const mod of DEPLOYED_MODULES) {
       const domainDir = resolve(ROOT, "modules", mod, "domain");
       for (const file of walkTs(domainDir)) {
         const bad = importsIn(file).filter(
@@ -69,8 +71,7 @@ describe("modular monolith architecture boundaries", () => {
             target === `modules/${mod}/routes` ||
             target === `modules/${mod}/auth-routes` ||
             target.startsWith(`modules/${mod}/client/`) ||
-            target.startsWith("server/") ||
-            target.startsWith("worker/"),
+            target.startsWith("server/"),
         );
         expect(bad, `${toPosix(relative(ROOT, file))} (domain) must not depend on outer layers`).toEqual([]);
       }
@@ -86,12 +87,14 @@ describe("modular monolith architecture boundaries", () => {
     }
   });
 
-  it("keeps shared/ pure (no imports from modules, server, worker, client, or watermark)", () => {
-    for (const file of walkTs(resolve(ROOT, "shared"))) {
-      const bad = importsIn(file).filter((target) =>
-        /^(modules|server|worker|client|watermark)\//.test(target),
-      );
-      expect(bad, `${toPosix(relative(ROOT, file))} must not depend on modules or runtimes`).toEqual([]);
+  it("keeps modules/shared/ pure (no imports from domain modules, watermark, server, or client)", () => {
+    for (const file of walkTs(resolve(ROOT, "modules/shared"))) {
+      const bad = importsIn(file).filter((target) => {
+        if (/^(server|client)\//.test(target)) return true;
+        const m = /^modules\/([^/]+)\//.exec(target);
+        return Boolean(m && m[1] !== "shared");
+      });
+      expect(bad, `${toPosix(relative(ROOT, file))} must not depend on domain modules or runtimes`).toEqual([]);
     }
   });
 });

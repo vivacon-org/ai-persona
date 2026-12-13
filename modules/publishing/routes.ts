@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import type { Container } from "../../server/build";
-import { body } from "../../shared/infra/http";
+import { body } from "../shared/infra/http";
 
 /** Posts: drafts, checks, sending, and insights of published posts. */
 export function postRoutes(app: Hono, c: Container) {

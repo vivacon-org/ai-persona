@@ -1,11 +1,11 @@
-import type { MediaStore } from "../shared/domain/ports";
-import type { Config } from "../shared/infra/config";
+import type { MediaStore } from "../../modules/shared/domain/ports";
+import type { Config } from "../../modules/shared/infra/config";
 import {
   D1Sql, KV_MAX_AGE_DAYS, KvMediaStore, R2MediaStore, type D1Database, type KVNamespace, type R2Bucket,
-} from "../shared/infra/cloudflare";
-import { ConsoleSink } from "../shared/infra/log";
-import { PASSWORD_ROUNDS } from "../shared/infra/secrets";
-import type { Runtime } from "../server/runtime";
+} from "../../modules/shared/infra/cloudflare";
+import { ConsoleSink } from "../../modules/shared/infra/log";
+import { PASSWORD_ROUNDS } from "../../modules/shared/infra/secrets";
+import type { Runtime } from "../runtime";
 
 /** The image store bindings: wrangler.jsonc has one of them, R2 (MEDIA) or KV (MEDIA_KV). */
 export interface MediaBindings {

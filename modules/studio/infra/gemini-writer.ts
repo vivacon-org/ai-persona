@@ -1,6 +1,6 @@
-import type { Brief, PromptKind } from "../../../shared/domain/model";
-import type { AiWriter } from "../../../shared/domain/ports";
-import type { GeminiClient } from "../../../shared/infra/gemini-client";
+import type { Brief, PromptKind } from "../../shared/domain/model";
+import type { AiWriter } from "../../shared/domain/ports";
+import type { GeminiClient } from "../../shared/infra/gemini-client";
 
 type Json = Record<string, any>;
 
