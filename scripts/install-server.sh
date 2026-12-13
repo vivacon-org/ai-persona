@@ -7,9 +7,11 @@ LABEL=com.aipersona.web
 PLIST=~/Library/LaunchAgents/$LABEL.plist
 ROOT=${0:A:h:h}
 NODE_DIR=${$(command -v node):h}
+PORT=${WEB_PORT:-8787}
 LOGS=$ROOT/server/logs
 mkdir -p "$LOGS"
 launchctl bootout gui/$UID/$LABEL 2>/dev/null || true
+lsof -ti tcp:"$PORT" | xargs kill -9 2>/dev/null || true
 if [[ "${1:-}" == "--remove" ]]; then rm -f "$PLIST"; echo "Removed."; exit 0; fi
 [[ -d "$ROOT/client/node_modules" ]] || (cd "$ROOT/client" && npm install)
 [[ -d "$ROOT/server/node_modules" ]] || (cd "$ROOT/server" && npm install)
