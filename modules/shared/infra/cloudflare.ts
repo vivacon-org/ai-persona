@@ -1,5 +1,5 @@
-import { contentTypeOf } from "../domain/model";
-import type { MediaStore } from "../domain/ports";
+import { contentTypeOf } from "../domain/media";
+import type { MediaStore } from "../domain/media";
 import type { Sql } from "./sqlite";
 
 // Minimal shapes of the Cloudflare bindings we use (no extra type package needed).

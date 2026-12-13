@@ -1,4 +1,4 @@
-import { PublicationStatus } from "../modules/shared/domain/model";
+import { PublicationStatus } from "../modules/publishing";
 import { useEffect, useState } from "react";
 import { ago, api, compact, type MetricsRow, type Publication, type RankedPost } from "./api";
 import { IgImage } from "./components";

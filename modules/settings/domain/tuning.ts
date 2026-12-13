@@ -1,5 +1,5 @@
 import type { Config } from "../../shared/domain/config";
-import type { SettingsStore } from "../../shared/domain/ports";
+import type { SettingsStore } from "../../shared/domain/settings-store";
 import { AuthError } from "./auth";
 
 /** One setting the user can change in the app. Values are always one of the choices, or a number inside min..max. */

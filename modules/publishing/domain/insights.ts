@@ -1,6 +1,8 @@
-import { PublicationFormat, PublicationStatus } from "../../shared/domain/model";
-import { quietLog, type Log } from "../../shared/domain/ports";
-import type { Clock, InsightsFeed, MetricsRepo, MetricsRow, PublicationRepo } from "../../shared/domain/ports";
+import { PublicationFormat, PublicationStatus } from "./publication";
+import { quietLog, type Log } from "../../shared/domain/logger";
+import type { Clock } from "../../shared/domain/clock";
+import type { InsightsFeed, MetricsRepo, MetricsRow } from "./insights-port";
+import type { PublicationRepo } from "./publication";
 
 /** Numbers of her published posts (reach, likes, saves…), read a few times after posting. */
 export class InsightsService {

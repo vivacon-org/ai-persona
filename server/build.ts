@@ -4,15 +4,16 @@ import {
   PostsService, PostLookup, PublishingService, InsightsService, InstagramPublisher, FacebookPublisher, MetaInsights,
 } from "../modules/publishing";
 import { Auth, TuningStore, StoredPersona } from "../modules/settings";
-import type { Clock } from "../modules/shared/domain/ports";
+import type { Clock } from "../modules/shared/domain/clock";
 import { AppLogger, DbSink } from "../modules/shared/infra/log";
 import type { Config } from "../modules/shared/infra/config";
 import { GeminiClient, ModelCatalog, RateLimiter } from "../modules/shared/infra/gemini-client";
 import { MetaGraph } from "../modules/shared/infra/meta-graph";
-import {
-  SqliteCallLog, SqliteCandidateRepo, SqliteHashtagCache, SqlitePostRepo, SqlitePublicationRepo, SqliteResultRepo,
-  SqliteLogRepo, SqliteMetricsRepo, SqliteSettings, SqliteSourceRepo, SqliteSourceStatsRepo,
-} from "../modules/shared/infra/sqlite";
+import { SqliteCallLog } from "../modules/shared/infra/sqlite";
+import { SqliteCandidateRepo, SqliteResultRepo } from "../modules/studio";
+import { SqliteHashtagCache, SqlitePostRepo, SqliteSourceRepo, SqliteSourceStatsRepo } from "../modules/trends";
+import { SqlitePublicationRepo, SqliteMetricsRepo } from "../modules/publishing";
+import { SqliteLogRepo, SqliteSettings } from "../modules/settings";
 import type { Runtime } from "./runtime";
 
 export type Container = ReturnType<typeof buildContainer>;

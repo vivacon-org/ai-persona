@@ -1,4 +1,4 @@
-import { CandidateStatus, ResultStatus } from "../modules/shared/domain/model";
+import { CandidateStatus, ResultStatus } from "../modules/studio";
 import type { CandidateView, Publication } from "./api";
 
 /** Where a candidate is in the workflow. */

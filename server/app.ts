@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { matchedRoutes, routePath } from "hono/route";
-import { DomainError, QuotaExhausted } from "../modules/shared/domain/model";
+import { DomainError, QuotaExhausted } from "../modules/shared/domain/errors";
 import { MetaError } from "../modules/shared/infra/meta-graph";
 import type { Container } from "./build";
 import { AuthError } from "../modules/settings/domain/auth";

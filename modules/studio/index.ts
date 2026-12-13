@@ -1,5 +1,10 @@
-export { CandidatesService } from "./domain/candidates";
-export { CleanupService } from "./domain/cleanup";
+export { promptKindOf, type Brief, type PromptKind, type PostDraft } from "./domain/brief";
+export { CandidateStatus, type Idea, type Candidate, type CandidateRepo } from "./domain/candidate";
+export { ResultStatus, type FlowResult, type ResultRepo } from "./domain/flow-result";
+export type { AiWriter } from "./domain/ai-writer";
 export { flowPrompt, hashtagsIn } from "./domain/prompt";
+export { CandidatesService, type PostRefresher } from "./domain/candidates";
+export { CleanupService } from "./domain/cleanup";
 export { GeminiWriter } from "./infra/gemini-writer";
+export { SqliteCandidateRepo, SqliteResultRepo } from "./infra/sqlite-studio-repo";
 export { studioRoutes, computeCounts } from "./routes";

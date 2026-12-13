@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { MediaStore } from "../modules/shared/domain/ports";
+import type { MediaStore } from "../modules/shared/domain/media";
 import type { LogSink } from "../modules/shared/infra/log";
 import type { Sql } from "../modules/shared/infra/sqlite";
 

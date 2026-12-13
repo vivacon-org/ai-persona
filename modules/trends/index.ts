@@ -1,6 +1,12 @@
+export { sourceId, normalizeName, type SourceKind, type Source, type SourceRepo } from "./domain/source";
+export { PostStatus, engagementOf, type Post, type Snapshot, type RankedPost, type PostRepo } from "./domain/post";
+export type { FetchedPost, FeedPage, AccountProfile, TrendFeed } from "./domain/trend-feed";
+export type { SourceStatsRepo } from "./domain/source-stats-repo";
+export { perHour, median, rank, RATE_GAP_MS } from "./domain/scoring";
 export { SourcesService } from "./domain/sources";
 export { TrendsService } from "./domain/trends";
 export { TrendFetcher, type FetchProgress, type FetchSummary } from "./domain/trend-fetcher";
 export { DAY, newId, stripUndefined } from "./domain/shared";
 export { MetaTrendFeed, parsePost } from "./infra/meta-trends";
+export { SqliteSourceRepo, SqlitePostRepo, SqliteHashtagCache, SqliteSourceStatsRepo } from "./infra/sqlite-trends-repo";
 export { trendRoutes } from "./routes";

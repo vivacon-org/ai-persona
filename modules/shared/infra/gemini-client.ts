@@ -1,4 +1,4 @@
-import { QuotaExhausted } from "../domain/model";
+import { QuotaExhausted } from "../domain/errors";
 import type { SqliteCallLog } from "./sqlite";
 
 type Json = Record<string, any>;

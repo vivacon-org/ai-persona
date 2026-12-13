@@ -2,11 +2,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SourcesService, TrendsService, TrendFetcher } from "../modules/trends";
 import { CandidatesService } from "../modules/studio";
 import { PostsService, PostLookup, PublishingService, InsightsService } from "../modules/publishing";
-import {
-  SqliteCandidateRepo, SqliteMetricsRepo, SqlitePostRepo, SqlitePublicationRepo, SqliteResultRepo, SqliteSourceRepo,
-  SqliteSourceStatsRepo,
-} from "../modules/shared/infra/sqlite";
-import type { InsightsFeed } from "../modules/shared/domain/ports";
+import { SqliteCandidateRepo, SqliteResultRepo } from "../modules/studio";
+import { SqliteMetricsRepo, SqlitePublicationRepo } from "../modules/publishing";
+import { SqlitePostRepo, SqliteSourceRepo, SqliteSourceStatsRepo } from "../modules/trends";
+import type { InsightsFeed } from "../modules/publishing";
 import { openNodeSql } from "../modules/shared/infra/node-db";
 import { FakeAi, FakeClock, FakeFeed, FakePublisher, MemoryStore, fetched, HOUR, persona } from "./helpers";
 

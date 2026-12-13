@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { imageUrlOf, isVideoFile, type MediaItem } from "../modules/shared/domain/model";
+import { imageUrlOf, isVideoFile, type MediaItem } from "../modules/shared/domain/media";
 import { mediaUrl } from "./api";
 
 /** A stored Flow result: a video plays (muted, with controls), an image shows as an image. */

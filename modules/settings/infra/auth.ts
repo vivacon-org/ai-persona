@@ -1,5 +1,5 @@
 import { fingerprint, hashPassword, PASSWORD_ROUNDS, Signer, verifyPassword } from "../../shared/infra/secrets";
-import type { SettingsStore } from "../../shared/domain/ports";
+import type { SettingsStore } from "../../shared/domain/settings-store";
 import { AuthError, SESSION_COOKIE, SESSION_DAYS, type AuthService } from "../domain/auth";
 
 export { AuthError, SESSION_COOKIE, SESSION_DAYS };

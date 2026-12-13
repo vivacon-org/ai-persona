@@ -1,4 +1,5 @@
-import { PublicationStatus, ResultStatus } from "../../shared/domain/model";
+import { PublicationStatus } from "../domain/publication";
+import { ResultStatus } from "../../studio";
 import { useEffect, useState } from "react";
 import { api, type FlowResult, type MetricsRow, type Publication } from "../../../client/api";
 import { LinkButton, ResultMedia, useBusy } from "../../../client/components";

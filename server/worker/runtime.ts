@@ -1,4 +1,4 @@
-import type { MediaStore } from "../../modules/shared/domain/ports";
+import type { MediaStore } from "../../modules/shared/domain/media";
 import type { Config } from "../../modules/shared/infra/config";
 import {
   D1Sql, KV_MAX_AGE_DAYS, KvMediaStore, R2MediaStore, type D1Database, type KVNamespace, type R2Bucket,

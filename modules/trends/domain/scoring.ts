@@ -1,4 +1,4 @@
-import { engagementOf, type Post, type RankedPost, type Snapshot } from "./model";
+import { engagementOf, type Post, type RankedPost, type Snapshot } from "./post";
 
 const HOUR = 3_600_000;
 /** Growth is measured between snapshots at least this far apart. Storage keeps only what that needs (SqlitePostRepo.addSnapshot). */

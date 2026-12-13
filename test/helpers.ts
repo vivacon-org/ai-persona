@@ -1,6 +1,11 @@
 import type { Config } from "../modules/shared/infra/config";
-import type { AccountProfile, AiWriter, FetchedPost, MediaStore, PersonaInfo, Publisher, PublishRequest, TrendFeed } from "../modules/shared/domain/ports";
-import type { Brief, PlatformResult } from "../modules/shared/domain/model";
+import type { AccountProfile, FetchedPost, TrendFeed } from "../modules/trends";
+import type { AiWriter } from "../modules/studio";
+import type { MediaStore } from "../modules/shared/domain/media";
+import type { PersonaInfo } from "../modules/shared/domain/persona-info";
+import type { Publisher, PublishRequest } from "../modules/publishing";
+import type { Brief } from "../modules/studio";
+import type { PlatformResult } from "../modules/publishing";
 
 export const HOUR = 3_600_000;
 
