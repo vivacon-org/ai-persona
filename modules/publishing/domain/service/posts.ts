@@ -6,7 +6,7 @@ import { ResultStatus } from "../../../studio";
 import { normalizeName } from "../../../trends";
 import type { AiWriter, CandidateRepo, ResultRepo } from "../../../studio";
 import type { Clock } from "../../../shared/domain/port/clock";
-import type { PersonaInfo } from "../../../shared/domain/port/persona-info";
+import type { PersonaProvider } from "../../../shared/domain/port/persona-provider";
 import type { PostRepo } from "../../../trends";
 import type { PublicationRepo } from "../port/publication-repo";
 import { hashtagsIn } from "../../../studio";
@@ -23,7 +23,7 @@ export class PostsService {
     private candidateRepo: CandidateRepo,
     private postRepo: PostRepo,
     private ai: AiWriter,
-    private persona: PersonaInfo,
+    private persona: PersonaProvider,
     private clock: Clock,
     private postLookupService: PostLookup,
   ) {}

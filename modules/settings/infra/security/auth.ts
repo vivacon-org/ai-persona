@@ -1,5 +1,5 @@
 import { fingerprint, hashPassword, PASSWORD_ROUNDS, Signer, verifyPassword } from "../../../shared/infra/config/secrets";
-import type { SettingsStore } from "../../../shared/domain/port/settings-store";
+import type { SettingsRepo } from "../../../shared/domain/port/settings-repo";
 import { AuthError, SESSION_COOKIE, SESSION_DAYS } from "../../domain/valueobject/auth-error";
 import type { AuthService } from "../../domain/port/auth-service";
 
@@ -14,58 +14,58 @@ const LOCK_KEY = "state.loginLock";
 export class Auth implements AuthService {
   private signer: Signer;
   /** rounds: PBKDF2 rounds of this runtime (PASSWORD_ROUNDS). */
-  constructor(private settings: SettingsStore, private secret: string, private now = Date.now, private rounds: number = PASSWORD_ROUNDS.mac) {
+  constructor(private settingsRepo: SettingsRepo, private secret: string, private now = Date.now, private rounds: number = PASSWORD_ROUNDS.mac) {
     this.signer = new Signer(secret);
   }
 
   /** Failed tries are kept in the database, so every copy of the app (Cloudflare runs several) counts the same. */
   private async lock(): Promise<{ fails: number; until: number }> {
     try {
-      return { fails: 0, until: 0, ...JSON.parse((await this.settings.get(LOCK_KEY)) ?? "{}") };
+      return { fails: 0, until: 0, ...JSON.parse((await this.settingsRepo.get(LOCK_KEY)) ?? "{}") };
     } catch {
       return { fails: 0, until: 0 };
     }
   }
 
   async needsSetup() {
-    return !(await this.settings.get("auth.password"));
+    return !(await this.settingsRepo.get("auth.password"));
   }
 
   /** The one account. Only the server command (npm run account) calls this; there is no web route for it. */
   async setAccount(email: string, password: string): Promise<void> {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw new AuthError("Enter a valid email", 400);
     checkStrength(password);
-    await this.settings.set("auth.email", email.trim().toLowerCase());
-    await this.settings.set("auth.password", await hashPassword(password, this.secret, this.rounds));
-    await this.settings.delete(LOCK_KEY);
+    await this.settingsRepo.set("auth.email", email.trim().toLowerCase());
+    await this.settingsRepo.set("auth.password", await hashPassword(password, this.secret, this.rounds));
+    await this.settingsRepo.delete(LOCK_KEY);
   }
 
   async email() {
-    return this.settings.get("auth.email");
+    return this.settingsRepo.get("auth.email");
   }
 
   async login(email: string, password: string): Promise<string> {
     const lock = await this.lock();
     if (this.now() < lock.until) throw new AuthError(`Too many tries. Wait ${Math.ceil((lock.until - this.now()) / 1000)} s.`, 429);
-    const stored = await this.settings.get("auth.password");
+    const stored = await this.settingsRepo.get("auth.password");
     if (!stored) throw new AuthError("No account yet: run npm run account on the server", 409);
-    const owner = await this.settings.get("auth.email");
+    const owner = await this.settingsRepo.get("auth.email");
     const emailOk = !owner || owner === email.trim().toLowerCase(); // accounts made before emails existed: password only
     const check = await verifyPassword(password, stored, this.secret, this.rounds);
     if (!check.ok || !emailOk) {
       const fails = lock.fails + 1;
-      await this.settings.set(LOCK_KEY, JSON.stringify(fails >= MAX_FAILS ? { fails: 0, until: this.now() + LOCK_MS } : { fails, until: 0 }));
+      await this.settingsRepo.set(LOCK_KEY, JSON.stringify(fails >= MAX_FAILS ? { fails: 0, until: this.now() + LOCK_MS } : { fails, until: 0 }));
       throw new AuthError("Wrong email or password", 401);
     }
-    if (lock.fails || lock.until) await this.settings.delete(LOCK_KEY);
+    if (lock.fails || lock.until) await this.settingsRepo.delete(LOCK_KEY);
     // old hash without the pepper, or made with other rounds: replace it now that we know the password
-    if (check.rehash) await this.settings.set("auth.password", await hashPassword(password, this.secret, this.rounds));
+    if (check.rehash) await this.settingsRepo.set("auth.password", await hashPassword(password, this.secret, this.rounds));
     return this.issue();
   }
 
   /** "<expires>.<password fingerprint>.<signature>" */
   private async issue(): Promise<string> {
-    const body = `${this.now() + SESSION_DAYS * DAY}.${await fingerprint((await this.settings.get("auth.password")) ?? "")}`;
+    const body = `${this.now() + SESSION_DAYS * DAY}.${await fingerprint((await this.settingsRepo.get("auth.password")) ?? "")}`;
     return `${body}.${await this.signer.sign(body)}`;
   }
 
@@ -73,7 +73,7 @@ export class Auth implements AuthService {
     if (!cookie) return false;
     const [exp, fp, sig] = cookie.split(".");
     if (!exp || !fp || !sig || Number(exp) < this.now()) return false;
-    const stored = await this.settings.get("auth.password");
+    const stored = await this.settingsRepo.get("auth.password");
     if (!stored || fp !== (await fingerprint(stored))) return false;
     return this.signer.verify(`${exp}.${fp}`, sig);
   }

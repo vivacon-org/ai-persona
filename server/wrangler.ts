@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import type { SettingsStore } from "../modules/shared/domain/port/settings-store";
+import type { SettingsRepo } from "../modules/shared/domain/port/settings-repo";
 
 // Mac-side tools that talk to Cloudflare through the wrangler command (it uses your wrangler login or CLOUDFLARE_API_TOKEN).
 
@@ -60,7 +60,7 @@ export const lit = (v: SqlValue): string =>
   v === null || v === undefined ? "NULL" : typeof v === "number" || typeof v === "bigint" ? String(v) : `'${String(v).replaceAll("'", "''")}'`;
 
 /** The settings table of the Cloudflare database, used from the Mac (npm run account -- --remote). */
-export class WranglerSettings implements SettingsStore {
+export class WranglerSettings implements SettingsRepo {
   constructor(private target: D1Target) {}
   async get(key: string) {
     return (d1(`SELECT value FROM settings WHERE key = ${lit(key)}`, this.target)[0]?.value as string | undefined) ?? null;
