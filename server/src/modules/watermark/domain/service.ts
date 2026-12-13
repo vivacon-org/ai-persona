@@ -1,6 +1,9 @@
 import { DomainError } from "../../shared/domain/valueobject/domain-error";
 import { findCustomWatermarkScript } from "./custom-scripts";
 import type { AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunner, WatermarkStatusView } from "./types";
+import type { StartWatermarkOptions } from "./valueobject/start-watermark-options";
+
+export type { StartWatermarkOptions };
 
 export const VIDEO_EXTENSIONS = new Set([".mp4", ".mov", ".mkv", ".avi", ".m4v", ".webm"]);
 export const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
@@ -75,13 +78,6 @@ export function validateMediaUrl(raw: string): string {
     throw new DomainError("Local and private network URLs are not allowed.", "invalid");
   }
   return parsed.toString();
-}
-
-export interface StartWatermarkOptions {
-  model?: string;
-  scriptId?: string;
-  effort?: string | null;
-  minutes?: number | null;
 }
 
 /** Coordinates watermark removal requests and validates inputs before invoking the runtime runner. */

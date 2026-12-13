@@ -4,7 +4,13 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSy
 import { homedir, tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import type { AntigravityAuthMode, AntigravityModel, AntigravityQuotaGroup, WatermarkMediaKind } from "../domain/types";
+import type { AntigravityAuthMode, AntigravityModel, AntigravityQuotaGroup } from "../domain/types";
+import type { AcpEnvSetup } from "./acp-env-setup";
+import type { AcpSessionHandle } from "./acp-session-handle";
+import type { RawOption } from "./raw-option";
+import type { RunAntigravityRemovalOpts } from "./run-antigravity-removal-opts";
+
+export type { RunAntigravityRemovalOpts };
 
 const PRIVATE_FIELDS = new Set([
   "authorization", "accesstoken", "refreshtoken", "apikey", "password", "secret",
@@ -106,13 +112,6 @@ export function findPythonExecutable(): string | null {
   return null;
 }
 
-interface AcpEnvSetup {
-  env: NodeJS.ProcessEnv;
-  extraArgs: string[];
-  geminiDir: string | null;
-  cleanup: () => void;
-}
-
 /**
  * Prepares the Antigravity CLI environment for the selected auth mode:
  * - "oauth": personal Google sign-in via Antigravity CLI (strips API key env vars, like local-watermark-removal).
@@ -168,16 +167,6 @@ type JsonRpcMessage = {
   result?: Record<string, unknown>;
   error?: { code?: number; message?: string };
 };
-
-interface AcpSessionHandle {
-  session: Record<string, unknown>;
-  info: Record<string, unknown>;
-  geminiDir: string | null;
-  call: (method: string, params: Record<string, unknown>, onUpdate?: (u: Record<string, unknown>) => void, timeoutMs?: number) => Promise<Record<string, unknown>>;
-  setPermission: (fn: ((req: Record<string, unknown>) => string | null) | null) => void;
-  close: (outcome?: "output-saved") => Promise<void>;
-  proc: ChildProcess;
-}
 
 /** Discard only the conversation created for this repair. The CLI manages its own conversation storage. */
 function discardAcpConversation(exe: string, sessionId: string, cwd: string, env: NodeJS.ProcessEnv): Promise<boolean> {
@@ -406,14 +395,6 @@ export async function openAcpSession(opts: {
     await close();
     throw err;
   }
-}
-
-interface RawOption {
-  id?: string;
-  category?: string;
-  type?: string;
-  currentValue?: string;
-  options?: Array<{ value?: string; name?: string; options?: Array<{ value?: string; name?: string }> }>;
 }
 
 function modelsIn(session: Record<string, unknown>): { models: { id: string; name: string; default: boolean }[]; configId: string | null } {
@@ -738,24 +719,6 @@ function editorPermission(
     }
   }
   return null;
-}
-
-export interface RunAntigravityRemovalOpts {
-  sourcePath: string;
-  kind: WatermarkMediaKind;
-  outputPath: string;
-  authMode: AntigravityAuthMode;
-  apiKey: string;
-  model: string;
-  effort: string | null;
-  referenceImages: { path: string; mime: string }[];
-  frameSize: { width: number; height: number } | null;
-  deadlineMs: number;
-  signal: AbortSignal;
-  onPhase: (phase: string) => void;
-  onLog: (line: string) => void;
-  onOutputReady?: () => void;
-  validateOutput: (candidatePath: string) => boolean;
 }
 
 /**

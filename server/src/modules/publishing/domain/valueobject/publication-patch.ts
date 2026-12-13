@@ -1,4 +1,5 @@
-import type { Platform, PublishMode } from "./publication-status";
+import type { Platform } from "./platform";
+import type { PublishMode } from "./publish-mode";
 import type { PublicationFormat } from "./publication-format";
 
 export interface PublicationPatch {

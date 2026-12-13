@@ -1,6 +1,7 @@
 import { DomainError } from "../../../shared/domain/valueobject/domain-error";
 import { isVideoFile } from "../../../shared/domain/valueobject/media-item";
-import { PublicationStatus, type PublishMode } from "../valueobject/publication-status";
+import { PublicationStatus } from "../valueobject/publication-status";
+import type { PublishMode } from "../valueobject/publish-mode";
 import type { PlatformResult } from "../valueobject/platform-result";
 import type { Publication } from "../entity/publication";
 import { quietLog, type Log } from "../../../shared/domain/port/logger";

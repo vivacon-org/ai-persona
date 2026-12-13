@@ -114,7 +114,7 @@ describe("logs", () => {
     const get = async (q: string) => (await (await app.request("/api/logs" + q, { headers: { cookie } })).json() as { msg: string }[]).map((r) => r.msg);
     expect(await get("")).toEqual(["watch out"]);
     expect(await get("?level=all")).toEqual(expect.arrayContaining(["all good", "watch out"]));
-    expect(existsSync(join(dir, "logs"))).toBe(true);
+    expect(existsSync(join(dir, "server", "logs"))).toBe(true);
   });
 });
 

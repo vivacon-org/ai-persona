@@ -1,135 +1,15 @@
-export type WatermarkMediaKind = "video" | "image";
-export type WatermarkMode = "general" | "custom";
-
-export type WatermarkRunOptions =
-  | { model: string; effort?: string | null; minutes: number | null }
-  | { scriptId: string; minutes: number | null };
-
-export interface WatermarkMediaInfo {
-  name: string;
-  kind: WatermarkMediaKind;
-  mime: string;
-  bytes: number;
-  width: number | null;
-  height: number | null;
-  durationSec: number | null;
-  sourceUrl: string | null;
-}
-
-export type AntigravityAuthMode = "oauth" | "api-key";
-
-export interface AntigravityModel {
-  id: string;
-  name: string;
-  default: boolean;
-  efforts: string[];
-  defaultEffort?: string | null;
-}
-
-export interface AntigravityQuotaWindow {
-  name: string;
-  remaining: number | null;
-  resetsAt: string | null;
-}
-
-export interface AntigravityQuotaGroup {
-  name: string;
-  description?: string | null;
-  windows: AntigravityQuotaWindow[];
-}
-
-export interface AntigravityAccountStatus {
-  supported: boolean;
-  authMode: AntigravityAuthMode;
-  apiKeySet: boolean;
-  authenticated: boolean | null;
-  available: boolean;
-  models: AntigravityModel[];
-  blocked?: string;
-  error?: string;
-  authPending?: "authenticate" | "sign-out";
-  authUrl?: string;
-  authNeedsCode?: boolean;
-  authError?: string;
-  quota?: { groups?: AntigravityQuotaGroup[]; error?: string; updatedAt?: number };
-}
-
-export enum WatermarkItemStatus {
-  READY = "ready",
-  QUEUED = "queued",
-  RUNNING = "running",
-  COMPLETED = "completed",
-  FAILED = "failed",
-  CANCELLED = "cancelled",
-}
-
-export function canStartWatermarkItem(status: `${WatermarkItemStatus}`): boolean {
-  return status === WatermarkItemStatus.READY || status === WatermarkItemStatus.FAILED || status === WatermarkItemStatus.CANCELLED;
-}
-
-export interface WatermarkJobResult {
-  name: string;
-  kind: WatermarkMediaKind;
-  mime: string;
-  bytes: number;
-}
-
-export interface WatermarkItemView {
-  id: string;
-  media: WatermarkMediaInfo;
-  hasThumb: boolean;
-  status: `${WatermarkItemStatus}`;
-  model: string | null;
-  scriptId?: string;
-  effort: string | null;
-  started: number | null;
-  finished: number | null;
-  deadline: number;
-  phase: string;
-  progress: number | null;
-  cancel: boolean;
-  error: string | null;
-  logCount: number;
-  result: WatermarkJobResult | null;
-}
-
-export interface WatermarkStatusView {
-  supported: boolean;
-  reason?: string;
-  running: boolean;
-  activeItemId: string | null;
-  uploading: boolean;
-  fetchingUrl: boolean;
-  items: WatermarkItemView[];
-  logsItemId: string | null;
-  logs: string[];
-  logOffset: number;
-  logNext: number;
-  logMore: boolean;
-}
-
-export interface WatermarkMediaSlice {
-  bytes: Uint8Array;
-  total: number;
-  start: number;
-  end: number;
-  partial: boolean;
-  mime: string;
-  name: string;
-}
-
-/** Queue and processing operations for a watermark workspace. */
-export interface WatermarkRunner {
-  accountStatus(forceRefresh?: boolean): Promise<AntigravityAccountStatus>;
-  setAuthMode(mode: AntigravityAuthMode): Promise<AntigravityAccountStatus>;
-  changeAuth(action: "authenticate" | "sign-out" | "cancel" | "submit-code", code?: string): Promise<AntigravityAccountStatus>;
-  status(itemId?: string, logOffset?: number): Promise<WatermarkStatusView>;
-  uploadFile(filename: string, bytes: Uint8Array): Promise<WatermarkItemView>;
-  fetchFromUrl(url: string): Promise<WatermarkItemView>;
-  removeItem(itemId: string): Promise<void>;
-  reorderItems(ids: string[]): Promise<WatermarkItemView[]>;
-  start(opts: WatermarkRunOptions, itemId?: string): Promise<{ started: true; count: number }>;
-  stop(itemId?: string): Promise<{ stopping: boolean }>;
-  readThumb(itemId: string): Promise<{ bytes: Uint8Array; mime: string } | null>;
-  readMedia(itemId: string, which: "before" | "after", rangeHeader?: string | null): Promise<WatermarkMediaSlice | null>;
-}
+export type { WatermarkMediaKind } from "./valueobject/watermark-media-kind";
+export type { WatermarkMode } from "./valueobject/watermark-mode";
+export type { WatermarkRunOptions } from "./valueobject/watermark-run-options";
+export type { WatermarkMediaInfo } from "./valueobject/watermark-media-info";
+export type { AntigravityAuthMode } from "./valueobject/antigravity-auth-mode";
+export type { AntigravityModel } from "./valueobject/antigravity-model";
+export type { AntigravityQuotaWindow } from "./valueobject/antigravity-quota-window";
+export type { AntigravityQuotaGroup } from "./valueobject/antigravity-quota-group";
+export type { AntigravityAccountStatus } from "./valueobject/antigravity-account-status";
+export { WatermarkItemStatus, canStartWatermarkItem } from "./valueobject/watermark-item-status";
+export type { WatermarkJobResult } from "./valueobject/watermark-job-result";
+export type { WatermarkItemView } from "./valueobject/watermark-item-view";
+export type { WatermarkStatusView } from "./valueobject/watermark-status-view";
+export type { WatermarkMediaSlice } from "./valueobject/watermark-media-slice";
+export type { WatermarkRunner } from "./port/watermark-runner";
