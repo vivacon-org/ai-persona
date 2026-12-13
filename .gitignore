@@ -8,11 +8,28 @@ web-data/
 flow-results/
 logs/
 *.bak*
-.DS_Store
 
-# Node / Vite / Wrangler
+# OS & Editor junk
+.DS_Store
+._.DS_Store
+._*
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Node / Vite / Wrangler / TypeScript
 node_modules/
 dist/
 .dev.vars
 .wrangler/
-.idea/
+*.tsbuildinfo
+
+# Python / local watermark venvs
+__pycache__/
+*.pyc
+.venv/
+venv/
