@@ -1,4 +1,4 @@
-import { DomainError } from "../../shared/domain/errors";
+import { DomainError } from "../../shared/domain/domain-error";
 import { normalizeName, sourceId, type Source, type SourceKind } from "./source";
 import type { Clock } from "../../shared/domain/clock";
 import type { PostRepo } from "./post";

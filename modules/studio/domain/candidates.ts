@@ -1,5 +1,6 @@
 import { CandidateStatus, type Candidate } from "./candidate";
-import { DomainError, QuotaExhausted } from "../../shared/domain/errors";
+import { DomainError } from "../../shared/domain/domain-error";
+import { QuotaExhausted } from "../../shared/domain/quota-exhausted";
 import { MAX_UPLOAD_BYTES, imageUrlOf } from "../../shared/domain/media";
 import { ResultStatus, type FlowResult } from "./flow-result";
 import { promptKindOf } from "./brief";

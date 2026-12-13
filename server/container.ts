@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Config } from "../modules/shared/infra/config";
 import { loadConfig } from "../modules/shared/infra/config-node";
 import { LocalMediaStore } from "../modules/shared/infra/files";
-import { ConsoleSink } from "../modules/shared/infra/log";
+import { ConsoleSink } from "../modules/shared/infra/console-sink";
 import { FileSink } from "../modules/shared/infra/log-node";
 import { openNodeSql } from "../modules/shared/infra/node-db";
 import { PASSWORD_ROUNDS } from "../modules/shared/infra/secrets";

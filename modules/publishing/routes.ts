@@ -1,4 +1,5 @@
 import type { Hono } from "hono";
+import type { PublicationPatch } from "./domain/posts";
 import type { Container } from "../../server/build";
 import { body } from "../shared/infra/http";
 
@@ -15,7 +16,7 @@ export function postRoutes(app: Hono, c: Container) {
     return ctx.json({ results, publications, insights });
   });
   app.post("/api/publications", async (ctx) => ctx.json(await c.postsService.create((await body<{ resultIds: string[] }>(ctx)).resultIds ?? [])));
-  app.patch("/api/publications/:id", async (ctx) => ctx.json(await c.postsService.update(ctx.req.param("id"), await body(ctx))));
+  app.patch("/api/publications/:id", async (ctx) => ctx.json(await c.postsService.update(ctx.req.param("id"), await body<PublicationPatch>(ctx))));
   app.get("/api/publications/:id/check", async (ctx) => ctx.json(await c.postsService.check(ctx.req.param("id"))));
   app.post("/api/publications/:id/fill/:from{draft|original}", async (ctx) =>
     ctx.json(await c.postsService.fill(ctx.req.param("id"), ctx.req.param("from") as "draft" | "original")));

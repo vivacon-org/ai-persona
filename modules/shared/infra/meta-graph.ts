@@ -1,4 +1,7 @@
+import { MetaError } from "./meta-error";
+
 const HOUR = 3_600_000;
+
 export interface MetaPayload {
   id: string;
   post_id?: string;
@@ -13,11 +16,9 @@ export interface MetaPayload {
   like_count?: number;
   comments_count?: number;
   error?: { message?: string; error_user_msg?: string };
-  [key: string]: unknown;
 }
-type Fetch = typeof fetch;
 
-export class MetaError extends Error {}
+type Fetch = typeof fetch;
 
 /** Where the last Meta usage reading is shared between copies of the app (Cloudflare runs several at once). */
 export interface UsageStore {
@@ -25,28 +26,29 @@ export interface UsageStore {
   save(v: { usage: number; at: number }): Promise<void>;
 }
 
-/** Instagram Graph API (Facebook Login). The token goes in a header, never in a URL or a log line. */
+/**
+ * Minimal Meta Graph API client: adds the bearer token, watches the rate-limit header, and turns Meta's error JSON
+ * into a short message. Everything about trends or publishing lives in MetaTrendFeed and the publishers.
+ */
 export class MetaGraph {
-  /** Highest x-app-usage percentage seen in the last response, and when. */
   usage = 0;
-  usageAt = 0;
-  private syncedAt = 0;
+  private usageAt = 0;
   private savedAt = 0;
   private savedUsage = -1;
+  private loaded = false;
 
   constructor(
     private token: string,
     readonly igUserId: string,
-    readonly version: string,
+    private version = "v21.0",
     private http: Fetch = ((input, init) => fetch(input, init)) as Fetch, // wrapped: Workers reject a detached fetch
     private now: () => number = Date.now,
-    private shared: UsageStore | null = null,
+    private shared?: UsageStore,
   ) {}
 
-  /** Reads the newest usage another copy saw (at most every 30 s), so all copies pause together at 90%. */
-  async sync(force = false) {
-    if (!this.shared || (!force && this.now() - this.syncedAt < 30_000)) return;
-    this.syncedAt = this.now();
+  async sync(force = false): Promise<void> {
+    if ((this.loaded && !force) || !this.shared) return;
+    this.loaded = true;
     const s = await this.shared.load().catch(() => null);
     if (s && s.at > this.usageAt) {
       this.usage = s.usage;
@@ -56,12 +58,11 @@ export class MetaGraph {
     }
   }
 
-  /** Meta's usage window is one hour: after 90% we pause, and try again one hour after the last reading. */
   get pausedUntil(): number | null {
     return this.usage >= 90 && this.now() - this.usageAt < HOUR ? this.usageAt + HOUR : null;
   }
 
-  get configured() {
+  get configured(): boolean {
     return !!this.token && !!this.igUserId;
   }
 
@@ -97,7 +98,6 @@ export class MetaGraph {
     const before = this.usage;
     this.usage = usageOf(res.headers.get("x-app-usage"));
     this.usageAt = this.now();
-    // Save immediately at >=75% (for pause coordination), otherwise throttle to at most once per 60s when usage changed.
     const high = this.usage >= 75 || before >= 75;
     const due = this.usageAt - this.savedAt >= 60_000 && this.usage !== this.savedUsage;
     if (this.shared && (high || due)) {
@@ -117,7 +117,7 @@ export class MetaGraph {
 function usageOf(header: string | null): number {
   if (!header) return 0;
   try {
-    const u = JSON.parse(header);
+    const u = JSON.parse(header) as { call_count?: number; total_cputime?: number; total_time?: number };
     return Math.max(u.call_count ?? 0, u.total_cputime ?? 0, u.total_time ?? 0);
   } catch {
     return 0;

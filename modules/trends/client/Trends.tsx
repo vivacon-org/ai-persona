@@ -10,7 +10,7 @@ interface FetchProgress {
   total: number;
   startedAt: number;
   queued?: boolean;
-  summary: { posts: number; newPosts: number; errors: unknown[] } | null;
+  summary: { posts: number; newPosts: number; errors: { source: string; error: string }[] } | null;
 }
 import type { TabProps } from "../../../client/App";
 

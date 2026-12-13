@@ -1,16 +1,17 @@
+import type { LogData } from "../../shared/domain/logger";
 import type { Sql } from "../../shared/infra/sqlite";
 
 export interface LogRow {
   at: number;
   level: "info" | "warn" | "error";
   msg: string;
-  data: Record<string, unknown> | null;
+  data: LogData | null;
 }
 
 /** The app log in the database: what Settings → Logs shows, on the Mac and on Cloudflare alike. */
 export class SqliteLogRepo {
   constructor(private db: Sql) {}
-  async add(e: Omit<LogRow, "data"> & { data?: Record<string, unknown> }): Promise<void> {
+  async add(e: Omit<LogRow, "data"> & { data?: LogData }): Promise<void> {
     await this.db.run("INSERT INTO logs (at, level, msg, data) VALUES (?,?,?,?)", e.at, e.level, e.msg.slice(0, 2000), e.data ? JSON.stringify(e.data) : null);
   }
   /** Newest first. levels: which levels to return. */
@@ -22,7 +23,7 @@ export class SqliteLogRepo {
       at: r.at as number,
       level: r.level as "info" | "warn" | "error",
       msg: r.msg as string,
-      data: r.data ? (JSON.parse(r.data as string) as Record<string, unknown>) : null,
+      data: r.data ? (JSON.parse(r.data as string) as LogData) : null,
     }));
   }
   async prune(before: number): Promise<void> {

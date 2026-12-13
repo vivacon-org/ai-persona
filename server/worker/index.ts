@@ -1,8 +1,10 @@
 import { makeApp } from "../app";
 import { buildContainer, type Container } from "../build";
 import { configFrom } from "../../modules/shared/infra/config";
-import type { D1Database } from "../../modules/shared/infra/cloudflare";
-import { AppLogger, ConsoleSink } from "../../modules/shared/infra/log";
+import type { LogData } from "../../modules/shared/domain/logger";
+import type { D1Database } from "../../modules/shared/infra/d1-sql";
+import { AppLogger } from "../../modules/shared/infra/app-logger";
+import { ConsoleSink } from "../../modules/shared/infra/console-sink";
 import { cloudflareMedia, cloudflareRuntime, type MediaBindings } from "./runtime";
 import { servePublicMedia } from "./public-media";
 
@@ -12,12 +14,12 @@ import { servePublicMedia } from "./public-media";
 
 interface Env extends MediaBindings {
   DB: D1Database;
-  FETCH_QUEUE: { sendBatch(messages: { body: unknown }[]): Promise<void> };
+  FETCH_QUEUE: { sendBatch(messages: { body: QueueJob }[]): Promise<void> };
   ASSETS: { fetch(req: Request): Promise<Response> };
-  [key: string]: unknown;
+  [key: string]: string | D1Database | { sendBatch(messages: { body: QueueJob }[]): Promise<void> } | { fetch(req: Request): Promise<Response> } | MediaBindings[keyof MediaBindings];
 }
 interface Ctx {
-  waitUntil(p: Promise<unknown>): void;
+  waitUntil(p: Promise<void>): void;
 }
 
 let ready: Promise<Container> | null = null;
@@ -61,7 +63,7 @@ async function enqueueFetch(env: Env, ids: string[]) {
 // also builds the container.
 const trace = new AppLogger([new ConsoleSink(true)]);
 let warm = false;
-async function timed<T>(kind: string, info: Record<string, unknown>, run: () => Promise<T>, shouldLog: (res: T) => boolean = () => true): Promise<T> {
+async function timed<T>(kind: string, info: LogData, run: () => Promise<T>, shouldLog: (res: T) => boolean = () => true): Promise<T> {
   const cold = !warm;
   warm = true;
   const t0 = Date.now();
@@ -86,7 +88,7 @@ export default {
   async fetch(req: Request, env: Env, ctx: Ctx): Promise<Response> {
     const url = new URL(req.url);
     if (!url.pathname.startsWith("/api/") && !url.pathname.startsWith("/media/") && !url.pathname.startsWith("/pub/")) return env.ASSETS.fetch(req);
-    const info: Record<string, unknown> = { method: req.method, route: url.pathname, bytesIn: Number(req.headers.get("content-length")) || 0 };
+    const info: LogData = { method: req.method, route: url.pathname, bytesIn: Number(req.headers.get("content-length")) || 0 };
     return timed("request", info, async () => {
       const res = await handle(req, url, env, ctx, (route) => (info.route = route));
       info.status = res.status;

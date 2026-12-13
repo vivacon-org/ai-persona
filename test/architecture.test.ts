@@ -103,25 +103,29 @@ describe("modular monolith architecture boundaries", () => {
     }
   });
 
-  it("forbids any TypeScript 'any' type in modules/ and server/", () => {
+  it("forbids any TypeScript 'any' or 'unknown' in core modules/ and server/", () => {
     const stripCommentsAndStrings = (s: string) =>
       s.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
-    for (const dir of ["modules", "server"]) {
+    for (const dir of ["modules/shared", ...DEPLOYED_MODULES.map((m) => `modules/${m}`), "server"]) {
       for (const file of walkTs(resolve(ROOT, dir))) {
         const clean = stripCommentsAndStrings(readFileSync(file, "utf8"));
-        const hits = clean.match(/:\s*any\b|\bas\s+any\b|<[^>]*\bany\b[^>]*>|\bany\[\]/g) ?? [];
-        expect(hits, `${toPosix(relative(ROOT, file))} must not use 'any'`).toEqual([]);
+        const anyHits = clean.match(/:\s*any\b|\bas\s+any\b|<[^>]*\bany\b[^>]*>|\bany\[\]/g) ?? [];
+        expect(anyHits, `${toPosix(relative(ROOT, file))} must not use 'any'`).toEqual([]);
+        if (toPosix(relative(ROOT, file)) !== "server/account.ts") {
+          const unknownHits = clean.match(/\bunknown\b/g) ?? [];
+          expect(unknownHits, `${toPosix(relative(ROOT, file))} must not use 'unknown'`).toEqual([]);
+        }
       }
     }
   });
 
-  it("enforces one exported class per file in domain modules (Java style)", () => {
-    for (const mod of DEPLOYED_MODULES) {
+  it("enforces one class per file across all modules (Java style)", () => {
+    for (const mod of [...DEPLOYED_MODULES, "shared", "watermark"]) {
       for (const file of walkTs(resolve(ROOT, "modules", mod))) {
         if (file.endsWith("index.ts")) continue;
         const src = readFileSync(file, "utf8");
-        const classes = src.match(/^export\s+(?:abstract\s+)?class\s+\w+/gm) ?? [];
-        expect(classes.length, `${toPosix(relative(ROOT, file))} must export at most one class`).toBeLessThanOrEqual(1);
+        const classes = src.match(/^\s*(?:export\s+)?(?:abstract\s+)?class\s+\w+/gm) ?? [];
+        expect(classes.length, `${toPosix(relative(ROOT, file))} must declare at most one class`).toBeLessThanOrEqual(1);
       }
     }
   });

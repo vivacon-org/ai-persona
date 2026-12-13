@@ -1,4 +1,4 @@
-import { DomainError } from "../../shared/domain/errors";
+import { DomainError } from "../../shared/domain/domain-error";
 import { findCustomWatermarkScript } from "./custom-scripts";
 import type {
   AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunner, WatermarkStatusView,

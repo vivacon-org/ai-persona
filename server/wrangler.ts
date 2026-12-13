@@ -47,14 +47,16 @@ export function wrangler(args: string[], input?: string): string {
 }
 
 /** Runs SQL on D1 and returns the rows of the last statement. */
-export function d1(sql: string, target: D1Target): Record<string, unknown>[] {
+import type { SqlRow, SqlValue } from "../modules/shared/infra/sqlite";
+
+export function d1(sql: string, target: D1Target): SqlRow[] {
   const out = wrangler(["d1", "execute", D1_NAME, `--${target}`, "--json", "--command", sql]);
   const parsed = JSON.parse(out.slice(out.indexOf("[")));
   return parsed.at(-1)?.results ?? [];
 }
 
 /** A SQL literal (D1 --command takes no parameters). */
-export const lit = (v: unknown) =>
+export const lit = (v: SqlValue): string =>
   v === null || v === undefined ? "NULL" : typeof v === "number" || typeof v === "bigint" ? String(v) : `'${String(v).replaceAll("'", "''")}'`;
 
 /** The settings table of the Cloudflare database, used from the Mac (npm run account -- --remote). */

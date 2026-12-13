@@ -1,5 +1,5 @@
 import { PublicationStatus } from "./publication";
-import { DomainError } from "../../shared/domain/errors";
+import { DomainError } from "../../shared/domain/domain-error";
 import type { Publication } from "./publication";
 import type { PublicationRepo } from "./publication";
 import type { ResultRepo } from "../../studio";

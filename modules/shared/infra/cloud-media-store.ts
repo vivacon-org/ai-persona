@@ -1,0 +1,25 @@
+import { contentTypeOf, type MediaStore } from "../domain/media";
+
+/** Content-Type of a stored file (images and Flow videos). */
+export const contentType = contentTypeOf;
+
+/**
+ * What the Cloudflare stores share: only your Flow images are kept (Instagram images are never stored), and only Flow results
+ * get a public URL (served by the Worker at /pub/), so Meta can fetch them.
+ */
+export abstract class CloudMediaStore implements MediaStore {
+  constructor(private publicBase: string | null) {}
+
+  abstract put(key: string, bytes: Uint8Array): Promise<string>;
+  abstract read(key: string): Promise<Uint8Array>;
+  abstract remove(key: string): Promise<void>;
+
+  async fetchRemote(url: string): Promise<Uint8Array> {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`Download failed: HTTP ${res.status}`);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+  publicUrl(key: string): string | null {
+    return this.publicBase && key.startsWith("results/") ? `${this.publicBase.replace(/\/$/, "")}/${key}` : null;
+  }
+}

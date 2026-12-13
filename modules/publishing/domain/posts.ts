@@ -1,4 +1,4 @@
-import { DomainError } from "../../shared/domain/errors";
+import { DomainError } from "../../shared/domain/domain-error";
 import { PublicationFormat, PublicationStatus, type Platform, type Publication } from "./publication";
 import { ResultStatus } from "../../studio";
 import { normalizeName } from "../../trends";

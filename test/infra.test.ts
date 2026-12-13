@@ -1,18 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { parseEnv } from "../modules/shared/infra/config";
-import { GeminiClient, pacificDayStart, RateLimiter } from "../modules/shared/infra/gemini-client";
+import { GeminiClient } from "../modules/shared/infra/gemini-client";
+import { pacificDayStart, RateLimiter } from "../modules/shared/infra/rate-limiter";
 import { MetaGraph } from "../modules/shared/infra/meta-graph";
 import { MetaTrendFeed, parsePost } from "../modules/trends";
 import { MetaInsights, InstagramPublisher, FacebookPublisher } from "../modules/publishing";
 import { PublicationFormat } from "../modules/publishing";
 import { parseName } from "../modules/settings/infra/persona";
-import { SqliteCallLog, type Sql } from "../modules/shared/infra/sqlite";
+import { SqliteCallLog } from "../modules/shared/infra/sqlite-call-log";
+import type { Sql } from "../modules/shared/infra/sqlite";
 import { SqliteHashtagCache, SqlitePostRepo, SqliteSourceStatsRepo } from "../modules/trends";
 import { loadMigrations } from "../modules/shared/infra/node-db";
 import { perHour } from "../modules/trends";
 import type { Post, Snapshot } from "../modules/trends";
 import { openNodeSql } from "../modules/shared/infra/node-db";
-import { QuotaExhausted } from "../modules/shared/domain/errors";
+import { QuotaExhausted } from "../modules/shared/domain/quota-exhausted";
 
 describe("config", () => {
   it("parses quotes, comments, export and values with spaces", () => {
