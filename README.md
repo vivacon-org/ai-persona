@@ -2,17 +2,30 @@
 
 Find Instagram trends, generate prompts for Google Flow, review the result, and publish to Instagram or a Facebook Page.
 
+## Quick start (Node.js 24+)
+
+Copy `.env.example` to `.env` at the project root, set `APP_SECRET`, and add credentials for the integrations you use.
+
 ```sh
-cd web
-npm ci
-npm run account
-yarn start
+cd client && npm install && npm run build
+cd ../server && npm install && npm run account && npm start
 ```
 
-Use Node.js 24 or newer. Copy `.env.example` to `.env` at the project root, set `APP_SECRET`, and add credentials for the integrations you use. `yarn start` rebuilds the client and starts the local server. [Open the app](http://localhost:8787).
+Open [http://localhost:8787](http://localhost:8787).
 
-- [Architecture and request flows](web/docs/ARCHITECTURE.md)
-- [Cloudflare deployment](web/docs/CLOUDFLARE.md)
-- [Local video watermark setup](web/docs/WATERMARK.md)
+## Project structure & standards
 
-Run `npm test` for the app, `npm run test:worker` for the Cloudflare runtime, and `yarn format .` to format the web project.
+`client/` and `server/` are **100% standalone** apps with separate `package.json`, `tsconfig.json`, `vitest.config.ts`, `src/`, and `test/` folders (zero cross-imports).
+
+- **Client (`client/src/`):** Feature-based React + Vite (`app/`, `features/{today,trends,studio,publishing,settings,watermark}/`, `shared/`).
+- **Server (`server/src/`):** Clean Architecture modular monolith (`app/`, `cli/`, `node/`, `worker/`, `modules/<name>/{domain,infra}`, `server/migrations/`).
+- **Standards & rules:** All architectural boundaries, strict TypeScript rules, and conventions are documented in [AGENTS.md](AGENTS.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and automatically enforced by [server/test/unit/architecture.test.ts](server/test/unit/architecture.test.ts).
+
+## Docs & checks
+
+- [Architecture and rules](docs/ARCHITECTURE.md)
+- [Agent & contributor rules](AGENTS.md)
+- [Cloudflare deployment](docs/CLOUDFLARE.md)
+- [Local video watermark setup](docs/WATERMARK.md)
+
+Run `node scripts/cf-check.mjs` to run all typechecks, client tests, server unit/integration/architecture tests, Cloudflare client build, and local Worker tests.

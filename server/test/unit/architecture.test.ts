@@ -264,4 +264,49 @@ describe("modular monolith architecture boundaries", () => {
     };
     for (const mod of mods) visit(mod, []);
   });
+
+  it("keeps pure infra DTO/model files inside model/ subfolders", () => {
+    const stripCommentsAndStrings = (s: string) =>
+      s.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
+    for (const mod of [...ALL_DOMAIN_MODULES, "shared"]) {
+      const infraDir = resolve(ROOT, "server/src/modules", mod, "infra");
+      for (const file of walkTs(infraDir)) {
+        const rel = toPosix(relative(ROOT, file));
+        if (rel.includes("/model/")) continue;
+        const clean = stripCommentsAndStrings(readFileSync(file, "utf8"));
+        const hasRuntimeCode = /\b(?:class|function|enum)\b|\b(?:export\s+)?(?:const|let)\b/.test(clean);
+        expect(hasRuntimeCode, `${rel} is a pure model/interface file in infra/ and should live in a model/ subfolder`).toBe(true);
+      }
+    }
+  });
+
+  it("enforces strictest TypeScript compiler flags in both client/ and server/", () => {
+    const requiredFlags = [
+      "strict",
+      "strictNullChecks",
+      "strictPropertyInitialization",
+      "noImplicitAny",
+      "strictFunctionTypes",
+      "strictBindCallApply",
+      "useUnknownInCatchVariables",
+      "alwaysStrict",
+      "noImplicitThis",
+      "exactOptionalPropertyTypes",
+      "noUncheckedIndexedAccess",
+      "verbatimModuleSyntax",
+      "noImplicitReturns",
+      "noUnusedLocals",
+      "noUnusedParameters",
+      "noImplicitOverride",
+      "forceConsistentCasingInFileNames",
+    ] as const;
+    for (const cfgPath of ["client/tsconfig.json", "server/tsconfig.json"]) {
+      const parsed = JSON.parse(readFileSync(resolve(ROOT, cfgPath), "utf8")) as {
+        compilerOptions: Record<string, unknown>;
+      };
+      for (const flag of requiredFlags) {
+        expect(parsed.compilerOptions[flag], `${cfgPath} must keep compilerOptions.${flag} = true`).toBe(true);
+      }
+    }
+  });
 });

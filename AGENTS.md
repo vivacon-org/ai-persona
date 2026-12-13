@@ -22,7 +22,8 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - **Frontend boundaries (`client/src/`):**
   - `shared/` never imports `features/` or `app/`. `features/<name>/` never imports `app/` or another feature's internals (only `@/features/<other>` barrel).
   - `features/watermark/` is only imported via the `@watermark-tab` Vite/TS alias (`stub.tsx` in `CF_BUILD=1`).
-- **TypeScript strictness:** both `client/tsconfig.json` and `server/tsconfig.json` enforce `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `noImplicitReturns`, `noUnusedLocals`, `noUnusedParameters`, and zero `any` (enforced by `server/test/architecture.test.ts`).
+- **TypeScript strictness & naming:** both `client/tsconfig.json` and `server/tsconfig.json` enforce `strict` (including all sub-flags), `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `noImplicitReturns`, `noUnusedLocals`, `noUnusedParameters`, `noImplicitOverride`, `forceConsistentCasingInFileNames`, and zero `any` (enforced by `server/test/unit/architecture.test.ts`; `noPropertyAccessFromIndexSignature` stays `false` for readability). Use clear, descriptive variable and parameter names (avoid single-letter names outside numeric loop indices).
+- **Tests:** `client/test/` holds client unit tests; `server/test/` is organized by scope into `unit/`, `integration/`, `worker/`, and `support/`. Keep `architecture.test.ts` passing on every change.
 - **Secrets:** never print, cat, or copy `.env` or any token. A command may load it inside one command only.
 - **Real accounts:** never publish to the real Instagram / Facebook account, and never deploy, without the owner's yes.
 - **Quotas:** tests must not use the network (`server/test/no-network.ts` enforces it). Don't run live Gemini or Meta calls in loops. Meta allows 30 different hashtags per 7 days.
@@ -34,8 +35,9 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - **Publishing & Tabs:** auto-publishing checks format rules in `server/src/modules/publishing/domain/service/post-rules.ts`; retries never re-post to already-succeeded platforms; insights collect at 1 h, 1 d, 3 d, 7 d. UI tabs stay mounted and reload when `active` turns `true`.
 
 ## Commands
-- `node scripts/cf-check.mjs` — full check: `client/` typecheck + tests, `server/` typecheck + unit tests + `build:cf` + `test:worker` (local D1/KV/queue, no network)
+- `node scripts/cf-check.mjs` — full check: `client/` typecheck + tests, `server/` typecheck + unit/integration/architecture tests + `build:cf` + `test:worker` (local D1/KV/queue, no network)
 - `cd client && npm run dev | build | typecheck | test` — client dev server, build into `client/dist/`, types, unit tests
 - `cd server && npm run dev | start | typecheck | test | test:worker | run cf:dev` — server dev/start on `http://localhost:8787`, tests, Cloudflare simulator
+- `scripts/install-server.sh` (macOS) / `scripts/install-server.bat` (Windows) — install/restart local background server (kills existing process on `WEB_PORT` / `8787` first)
 
 After a code change, rebuild `client/` (`npm run build`) and restart `server/`.
