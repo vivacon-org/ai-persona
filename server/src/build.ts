@@ -1,0 +1,107 @@
+import { SourcesService, TrendsService, TrendFetcher, MetaTrendFeed } from "./modules/trends";
+import { CandidatesService, CleanupService, GeminiWriter } from "./modules/studio";
+import {
+  PostsService, PostLookup, PublishingService, InsightsService, InstagramPublisher, FacebookPublisher, MetaInsights,
+} from "./modules/publishing";
+import { Auth, TuningStore, StoredPersona } from "./modules/settings";
+import type { Clock } from "./modules/shared/domain/port/clock";
+import { AppLogger } from "./modules/shared/infra/logging/app-logger";
+import { DbSink } from "./modules/shared/infra/logging/db-sink";
+import type { Config } from "./modules/shared/domain/valueobject/config";
+import { GeminiClient } from "./modules/shared/infra/client/gemini-client";
+import { ModelCatalog } from "./modules/shared/infra/client/model-catalog";
+import { RateLimiter } from "./modules/shared/infra/client/rate-limiter";
+import { MetaGraph } from "./modules/shared/infra/client/meta-graph";
+import { SqliteCallLog } from "./modules/shared/infra/persistence/sqlite-call-log";
+import { SqliteCandidateRepo, SqliteResultRepo } from "./modules/studio";
+import { SqliteHashtagCache, SqlitePostRepo, SqliteSourceRepo, SqliteSourceStatsRepo } from "./modules/trends";
+import { SqlitePublicationRepo, SqliteMetricsRepo } from "./modules/publishing";
+import { SqliteLogRepo, SqliteSettings } from "./modules/settings";
+import type { Runtime } from "./runtime";
+
+export type Container = ReturnType<typeof buildContainer>;
+
+const DAY = 86_400_000;
+
+/**
+ * How long rows are kept (housekeeping, hourly on both runtimes). Every table that grows is listed here or trimmed on write:
+ * snapshots (SqlitePostRepo.addSnapshot), trend posts (TrendFetcher.prune). Kept for good: sources, candidates, results in use,
+ * publications and their insights (post_metrics), settings, hashtags (30 per week at most).
+ */
+export const RETENTION_DAYS = {
+  logs: DbSink.KEEP_DAYS,
+  /** Gemini rate limiter: looks back one (Pacific) day at most. */
+  apiCalls: 2,
+  /** Follower growth shows 7 days. */
+  sourceStats: 8,
+};
+
+/** Composition root shared by the Mac and Cloudflare: the only place that knows the concrete classes. What differs comes in rt. */
+export function buildContainer(config: Config, rt: Runtime) {
+  if (!config.appSecret) throw new Error("APP_SECRET is empty: add it to ~/ai-persona/.env (Mac) or run npm run cf:secrets (Cloudflare)");
+  const { sql: db, media: files } = rt;
+  const clock: Clock = { now: () => Date.now() };
+  const logRepo = new SqliteLogRepo(db);
+  const log = new AppLogger([...rt.logSinks, new DbSink(logRepo)], clock.now);
+  const settings = new SqliteSettings(db);
+  const persona = new StoredPersona(settings);
+  const sourceRepo = new SqliteSourceRepo(db);
+  const postRepo = new SqlitePostRepo(db);
+  const candidateRepo = new SqliteCandidateRepo(db);
+  const resultRepo = new SqliteResultRepo(db);
+  const publicationRepo = new SqlitePublicationRepo(db);
+  const hashtags = new SqliteHashtagCache(db);
+  const callLog = new SqliteCallLog(db);
+  // The Meta usage reading is shared through the database, so every copy of the app pauses at 90%.
+  const meta = new MetaGraph(config.meta.token, config.meta.igUserId, config.meta.version, undefined, clock.now, {
+    load: async () => JSON.parse((await settings.get("state.metaUsage")) ?? "null"),
+    save: (v) => settings.set("state.metaUsage", JSON.stringify(v)),
+  });
+  const feed = new MetaTrendFeed(meta, hashtags);
+  const limiter = new RateLimiter(callLog, config.gemini.limits);
+  const gemini = new GeminiClient(config.gemini.apiKey, limiter, undefined, config.gemini.baseUrl, config.gemini.gatewayToken);
+  const ai = new GeminiWriter(gemini, config.gemini.textModels);
+  const publishers = [new InstagramPublisher(meta), new FacebookPublisher(meta, config.meta.pageId)];
+
+  const auth = new Auth(settings, config.appSecret, clock.now, rt.passwordRounds);
+
+  // One options object shared with TrendsService, updated in place when a setting changes.
+  const trendOpts = { pageSize: { account: 0, hashtag: 0 }, everyHours: { account: 0, hashtag: 0 }, accountPriority: 1 };
+  const syncTrends = () => {
+    trendOpts.pageSize.account = config.trends.accountPage;
+    trendOpts.pageSize.hashtag = config.trends.hashtagPage;
+    trendOpts.everyHours.account = config.trends.accountEveryHours;
+    trendOpts.everyHours.hashtag = config.trends.hashtagEveryHours;
+    trendOpts.accountPriority = config.trends.accountPriority;
+  };
+  syncTrends();
+  const sourceStatsRepo = new SqliteSourceStatsRepo(db);
+  const metricsRepo = new SqliteMetricsRepo(db);
+  const trendFetchService = new TrendFetcher(sourceRepo, postRepo, feed, clock, trendOpts, sourceStatsRepo);
+  const postLookupService = new PostLookup(publicationRepo, resultRepo);
+  const tuning = new TuningStore(settings, config, syncTrends, clock.now);
+  const cleanupService = new CleanupService(resultRepo, candidateRepo, publicationRepo, files, clock);
+  const sourcesService = new SourcesService(sourceRepo, postRepo, clock);
+  const trendsService = new TrendsService(sourceRepo, postRepo, candidateRepo, clock, trendOpts);
+  const candidatesService = new CandidatesService(candidateRepo, postRepo, resultRepo, files, ai, persona, trendFetchService, clock, publicationRepo);
+  const postsService = new PostsService(publicationRepo, resultRepo, candidateRepo, postRepo, ai, persona, clock, postLookupService);
+  const publishingService = new PublishingService(publicationRepo, resultRepo, files, publishers, clock, postLookupService);
+  const insightsService = new InsightsService(publicationRepo, new MetaInsights(meta), metricsRepo, clock);
+  return {
+    runtime: rt.name, log, logRepo, cleanupService,
+    config, db, files, meta, gemini, limiter, hashtags, sourceStatsRepo, auth, tuning, persona, models: new ModelCatalog(gemini, clock.now),
+    sourcesService, trendFetchService, trendsService, candidatesService, postsService, publishingService, insightsService,
+    watermark: rt.watermark ?? null,
+    /** Hourly on both runtimes: old trend posts, discarded Flow images (all images past mediaMaxAgeDays on KV), rows past RETENTION_DAYS. */
+    housekeeping: async () => {
+      const ago = (days: number) => clock.now() - days * DAY;
+      await trendFetchService.prune();
+      await cleanupService.discardedImages(log);
+      if (rt.mediaMaxAgeDays !== null) await cleanupService.staleImages(rt.mediaMaxAgeDays, log);
+      await logRepo.prune(ago(RETENTION_DAYS.logs));
+      await callLog.prune(ago(RETENTION_DAYS.apiCalls));
+      await sourceStatsRepo.prune(ago(RETENTION_DAYS.sourceStats));
+    },
+  };
+}
+

@@ -1,0 +1,36 @@
+{
+  "name": "ai-persona-server",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "tsx watch src/node.ts",
+    "start": "tsx src/node.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project unit",
+    "test:worker": "wrangler deploy --config wrangler.jsonc --dry-run --outdir ../.wrangler/test-build && vitest run --project worker",
+    "fetch": "tsx src/cli.ts fetch",
+    "account": "tsx src/account.ts",
+    "cf:dev": "wrangler d1 migrations apply ai-persona --config wrangler.jsonc --local && wrangler dev --config wrangler.jsonc --local --port 8788 --test-scheduled --var APP_SECRET:local-test-only --var FEATURE_WATERMARK_GENERAL_TAB:false",
+    "cf:deploy": "wrangler d1 migrations apply ai-persona --config wrangler.jsonc --remote && wrangler deploy --config wrangler.jsonc",
+    "cf:secrets": "tsx src/cf-secrets.ts",
+    "cf:migrate": "tsx src/cf-migrate.ts",
+    "cf:logs": "wrangler tail --config wrangler.jsonc --format pretty",
+    "watermark:check": "tsx src/modules/watermark/infra/setup.ts --check",
+    "watermark:setup": "tsx src/modules/watermark/infra/setup.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "miniflare": "^5.20261207.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
+  }
+}
