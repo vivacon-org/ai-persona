@@ -30,6 +30,7 @@ function importsIn(filePath: string): string[] {
 }
 
 const DEPLOYED_MODULES = ["trends", "studio", "publishing", "settings"] as const;
+const ALL_DOMAIN_MODULES = [...DEPLOYED_MODULES, "watermark"] as const;
 
 describe("modular monolith architecture boundaries", () => {
   it("never imports modules/watermark/ from worker, deployed modules, shared, server/build, or server/app", () => {
@@ -61,19 +62,19 @@ describe("modular monolith architecture boundaries", () => {
     }
   });
 
-  it("enforces Clean Architecture dependency direction inside each module", () => {
-    for (const mod of DEPLOYED_MODULES) {
+  it("enforces Clean Architecture dependency direction inside every module (no domain -> infra)", () => {
+    for (const mod of ALL_DOMAIN_MODULES) {
       const domainDir = resolve(ROOT, "modules", mod, "domain");
       for (const file of walkTs(domainDir)) {
         const bad = importsIn(file).filter(
           (target) =>
-            target.startsWith(`modules/${mod}/infra/`) ||
+            target.includes("/infra/") ||
             target === `modules/${mod}/routes` ||
             target === `modules/${mod}/auth-routes` ||
             target.startsWith(`modules/${mod}/client/`) ||
             target.startsWith("server/"),
         );
-        expect(bad, `${toPosix(relative(ROOT, file))} (domain) must not depend on outer layers`).toEqual([]);
+        expect(bad, `${toPosix(relative(ROOT, file))} (domain) must not depend on infra or outer layers`).toEqual([]);
       }
 
       const outerFiles = [
@@ -87,7 +88,11 @@ describe("modular monolith architecture boundaries", () => {
     }
   });
 
-  it("keeps modules/shared/ pure (no imports from domain modules, watermark, server, or client)", () => {
+  it("keeps modules/shared/ and modules/shared/domain/ pure", () => {
+    for (const file of walkTs(resolve(ROOT, "modules/shared/domain"))) {
+      const bad = importsIn(file).filter((target) => !target.startsWith("modules/shared/domain/"));
+      expect(bad, `${toPosix(relative(ROOT, file))} must only import modules/shared/domain/`).toEqual([]);
+    }
     for (const file of walkTs(resolve(ROOT, "modules/shared"))) {
       const bad = importsIn(file).filter((target) => {
         if (/^(server|client)\//.test(target)) return true;
@@ -95,6 +100,30 @@ describe("modular monolith architecture boundaries", () => {
         return Boolean(m && m[1] !== "shared");
       });
       expect(bad, `${toPosix(relative(ROOT, file))} must not depend on domain modules or runtimes`).toEqual([]);
+    }
+  });
+
+  it("forbids explicit any in modules/ and server/", () => {
+    for (const dir of ["modules", "server"]) {
+      for (const file of walkTs(resolve(ROOT, dir))) {
+        const src = readFileSync(file, "utf8");
+        const hits = src.match(/:\s*any\b|\bas\s+any\b/g) ?? [];
+        expect(hits, `${toPosix(relative(ROOT, file))} must not use explicit 'any'`).toEqual([]);
+      }
+    }
+  });
+
+  it("enforces Repo/Service naming suffixes on injected domain constructor dependencies", () => {
+    for (const mod of ["trends", "studio", "publishing"] as const) {
+      for (const file of walkTs(resolve(ROOT, "modules", mod, "domain"))) {
+        const src = readFileSync(file, "utf8");
+        for (const m of src.matchAll(/\b(?:private|public|readonly)\s+(\w+)\s*:\s*([A-Z]\w*Repo)\b/g)) {
+          expect(m[1].endsWith("Repo"), `${toPosix(relative(ROOT, file))}: param '${m[1]}: ${m[2]}' must end with 'Repo'`).toBe(true);
+        }
+        for (const m of src.matchAll(/\b(?:private|public|readonly)\s+(\w+)\s*:\s*([A-Z]\w*Service)\b/g)) {
+          expect(m[1].endsWith("Service"), `${toPosix(relative(ROOT, file))}: param '${m[1]}: ${m[2]}' must end with 'Service'`).toBe(true);
+        }
+      }
     }
   });
 });

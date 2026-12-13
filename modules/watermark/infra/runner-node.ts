@@ -9,7 +9,7 @@ import type {
   AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkJobResult,
   WatermarkMediaInfo, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView,
 } from "../domain/types";
-import { CUSTOM_WATERMARK_STEP_PREFIX, findCustomWatermarkScript } from "./custom-scripts";
+import { CUSTOM_WATERMARK_STEP_PREFIX, findCustomWatermarkScript } from "../domain/custom-scripts";
 import { runCustomWatermarkScript } from "./custom-runner-node";
 import { classifyWatermarkMedia, VIDEO_EXTENSIONS, IMAGE_EXTENSIONS, WATERMARK_MIME } from "../domain/service";
 import {

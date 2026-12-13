@@ -1,7 +1,7 @@
 import { WatermarkItemStatus } from "../domain/types";
 import { useEffect, useId, useMemo, useState } from "react";
 import type { WatermarkItemView } from "../domain/types";
-import { parseCustomWatermarkStep, type CustomWatermarkScript } from "../infra/custom-scripts";
+import { parseCustomWatermarkStep, type CustomWatermarkScript } from "../domain/custom-scripts";
 
 enum StepState {
   DONE = "done",

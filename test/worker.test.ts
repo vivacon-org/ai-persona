@@ -7,7 +7,7 @@ import { loadMigrations } from "../modules/shared/infra/node-db";
 import { PASSWORD_ROUNDS } from "../modules/shared/infra/secrets";
 import { SqliteCandidateRepo, SqlitePublicationRepo, SqliteSettings } from "../modules/shared/infra/sqlite";
 import { PublicationStatus, type Candidate, type Publication } from "../modules/shared/domain/model";
-import { Auth } from "../modules/settings/domain/auth";
+import { Auth } from "../modules/settings";
 
 // The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, KV and a queue.
 // This checks what the Node tests cannot: D1's SQL, KV, the cron and queue handlers, and the migration files on D1.
