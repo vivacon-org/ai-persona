@@ -1,7 +1,13 @@
 import type { InsightsFeed, MediaMetrics } from "../domain/insights-port";
 import type { MetaGraph } from "../../shared/infra/meta-graph";
 
-type Json = Record<string, any>;
+interface InsightsApiResponse {
+  data?: { name: string; values?: { value?: number }[]; total_value?: { value?: number } }[];
+}
+
+interface MediaListResponse {
+  data?: { id: string; permalink?: string }[];
+}
 
 /** Insights of her own Instagram posts. */
 export class MetaInsights implements InsightsFeed {
@@ -16,7 +22,7 @@ export class MetaInsights implements InsightsFeed {
     // Insights: Meta rejects the whole call when one metric is not offered, so fall back to a smaller set.
     for (const metric of ["reach,saved,shares,views", "reach,saved"]) {
       try {
-        const r = await this.meta.get(`${mediaId}/insights`, { metric });
+        const r = await this.meta.get<InsightsApiResponse>(`${mediaId}/insights`, { metric });
         for (const d of r.data ?? []) {
           const v = d.values?.[0]?.value ?? d.total_value?.value;
           if (typeof v === "number" && d.name in out) (out as unknown as Record<string, number>)[d.name] = v;
@@ -31,7 +37,7 @@ export class MetaInsights implements InsightsFeed {
 
   async findMediaId(permalink: string): Promise<string | null> {
     const key = (u: string) => u.split("?")[0].replace(/\/$/, "").replace(/^https?:\/\/(www\.)?/, "");
-    const r = await this.meta.get(`${this.meta.igUserId}/media`, { fields: "id,permalink", limit: "50" });
-    return (r.data ?? []).find((x: Json) => x.permalink && key(x.permalink) === key(permalink))?.id ?? null;
+    const r = await this.meta.get<MediaListResponse>(`${this.meta.igUserId}/media`, { fields: "id,permalink", limit: "50" });
+    return (r.data ?? []).find((x) => x.permalink && key(x.permalink) === key(permalink))?.id ?? null;
   }
 }

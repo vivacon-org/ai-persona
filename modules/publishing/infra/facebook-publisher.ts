@@ -10,7 +10,7 @@ export class FacebookPublisher implements Publisher {
   async publish(request: PublishRequest): Promise<PlatformResult> {
     if (!this.pageId) return { platform: this.platform, ok: false, error: "META_PAGE_ID is empty" };
     const page = await this.metaApi.get(this.pageId, { fields: "access_token" });
-    const pageToken: string = page.access_token;
+    const pageToken = page.access_token;
     if (!pageToken) throw new MetaError("Meta did not return a Facebook Page access token.");
     const postId = await this.publishToPage(request, pageToken);
     if (!postId) throw new MetaError("Facebook did not return a published media ID.");

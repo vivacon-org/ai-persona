@@ -2,11 +2,11 @@ import type { Brief, PromptKind } from "../domain/brief";
 import type { AiWriter } from "../domain/ai-writer";
 import type { GeminiClient } from "../../shared/infra/gemini-client";
 
-type Json = Record<string, any>;
+type SchemaNode = Record<string, unknown>;
 
-const str = { type: "STRING" };
-const list = { type: "ARRAY", items: str };
-const object = (props: Record<string, Json>) => ({ type: "OBJECT", properties: props, required: Object.keys(props) });
+const str: SchemaNode = { type: "STRING" };
+const list: SchemaNode = { type: "ARRAY", items: str };
+const object = (props: Record<string, SchemaNode>): SchemaNode => ({ type: "OBJECT", properties: props, required: Object.keys(props) });
 
 const POST_RULES = `- caption: 1-3 short lines, natural and warm, max 300 characters, up to 3 emojis, no hashtags inside.
 - hashtags: 8-15 relevant hashtags without the # sign, mix of popular and niche, no brand or real person names.
@@ -14,9 +14,9 @@ const POST_RULES = `- caption: 1-3 short lines, natural and warm, max 300 charac
 
 const VIDEO_KEYS = ["action", "camera_move", "sound"];
 
-const toDraft = (json: Json) => ({
+const toDraft = (json: Record<string, unknown>) => ({
   caption: String(json.caption ?? ""),
-  hashtags: (json.hashtags ?? []).map((h: string) => String(h).replace(/^#/, "")),
+  hashtags: (Array.isArray(json.hashtags) ? json.hashtags : []).map((h) => String(h).replace(/^#/, "")),
   altText: String(json.alt_text ?? ""),
 });
 

@@ -103,12 +103,25 @@ describe("modular monolith architecture boundaries", () => {
     }
   });
 
-  it("forbids explicit any in modules/ and server/", () => {
+  it("forbids any TypeScript 'any' type in modules/ and server/", () => {
+    const stripCommentsAndStrings = (s: string) =>
+      s.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
     for (const dir of ["modules", "server"]) {
       for (const file of walkTs(resolve(ROOT, dir))) {
+        const clean = stripCommentsAndStrings(readFileSync(file, "utf8"));
+        const hits = clean.match(/:\s*any\b|\bas\s+any\b|<[^>]*\bany\b[^>]*>|\bany\[\]/g) ?? [];
+        expect(hits, `${toPosix(relative(ROOT, file))} must not use 'any'`).toEqual([]);
+      }
+    }
+  });
+
+  it("enforces one exported class per file in domain modules (Java style)", () => {
+    for (const mod of DEPLOYED_MODULES) {
+      for (const file of walkTs(resolve(ROOT, "modules", mod))) {
+        if (file.endsWith("index.ts")) continue;
         const src = readFileSync(file, "utf8");
-        const hits = src.match(/:\s*any\b|\bas\s+any\b/g) ?? [];
-        expect(hits, `${toPosix(relative(ROOT, file))} must not use explicit 'any'`).toEqual([]);
+        const classes = src.match(/^export\s+(?:abstract\s+)?class\s+\w+/gm) ?? [];
+        expect(classes.length, `${toPosix(relative(ROOT, file))} must export at most one class`).toBeLessThanOrEqual(1);
       }
     }
   });

@@ -12,5 +12,6 @@ export { publicationFormatOf } from "./domain/publication-format";
 export { InstagramPublisher } from "./infra/instagram-publisher";
 export { FacebookPublisher } from "./infra/facebook-publisher";
 export { MetaInsights } from "./infra/meta-insights";
-export { SqlitePublicationRepo, SqliteMetricsRepo } from "./infra/sqlite-publishing-repo";
+export { SqlitePublicationRepo } from "./infra/sqlite-publication-repo";
+export { SqliteMetricsRepo } from "./infra/sqlite-metrics-repo";
 export { postRoutes } from "./routes";
