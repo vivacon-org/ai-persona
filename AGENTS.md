@@ -2,36 +2,41 @@
 
 Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `docs/CLOUDFLARE.md` (deploy).
 
-## Rules
-- **Secrets**: never print, cat or copy `~/ai-persona/.env` or any token. A command may load it inside one command only.
-- **Real accounts**: never publish to the real Instagram / Facebook account, and never deploy, without the owner's yes.
-- **Quotas**: tests must not use the network (`test/no-network.ts` enforces it). Don't run live Gemini or Meta calls in loops.
-  Meta allows 30 different hashtags per 7 days: don't search new hashtags just to try something.
-- **Instagram content**: store links only, never image files of other people's posts. Prompts never describe the face or identity of the person in a reference post.
-- **Layers**: `src/domain` has no I/O and no Node or Cloudflare imports. New services go behind a port in `ports.ts` with an adapter in `src/infra`, wired in `src/server/build.ts`.
-- **Database**: tables change only through a new file in `migrations/` (`npx wrangler d1 migrations create ai-persona <name>`); never edit an applied one. The Mac applies them at start, wrangler applies them to D1 in `cf:deploy`/`cf:dev`; the Worker never changes tables. SQL must work on both SQLite and D1.
-- **Sorting**: every sort has a final tie-breaker (id).
-- **Growth**: a new table that gains rows over time needs a prune in `housekeeping` (`RETENTION_DAYS` in `src/server/build.ts`) or a trim on write.
-- **Workers**: don't pass the global `fetch` as a value (Workers throw "Illegal invocation"); wrap it.
+## Project Structure (Standalone `client/` & `server/`)
+- `client/` and `server/` are **100% standalone** apps with their own `package.json`, `tsconfig.json`, `vitest.config.ts`, `src/`, and `test/`. Never import from `server/` in `client/` or from `client/` in `server/`.
+- **Client (`client/src/`):** feature-based React + Vite (`app/`, `features/<name>/`, `shared/`). Built into `client/dist/`.
+- **Server (`server/src/`):**
+  - `app/`: HTTP app (`app.ts`), DI composition root (`build.ts`), runtime wiring (`container.ts`, `runtime.ts`)
+  - `cli/`: admin & ops CLIs (`account.ts`, `cli.ts`, `cf-migrate.ts`, `cf-secrets.ts`, `wrangler.ts`)
+  - `image-repair/`: `POST /api/watermark/repair` endpoint and edge-inpainting algorithm (`image-repair.ts`, `image-repair-algo.ts`)
+  - `node/`: local Node.js entrypoint (`node.ts`)
+  - `worker/`: Cloudflare Worker entrypoint (`index.ts`, `public-media.ts`, `runtime.ts`)
+  - `modules/<name>/`: Clean Architecture modules (`trends`, `studio`, `publishing`, `settings`, `shared`, `watermark`)
 
-## Commands (in this folder)
-    npm test            # unit tests
-    npm run test:worker # the built Worker in workerd (local D1, R2, queue, crons), no network
-    npx tsc --noEmit    # types
-    npx vite build      # client into dist/
-    npm start           # local server on http://localhost:8787
-    npm run cf:dev      # Cloudflare simulator with a test APP_SECRET (no secrets file needed)
+## Architecture & Code Rules
+- **Clean Architecture (`server/src/modules/<name>/`):**
+  - `domain/` (`entity/`, `port/`, `service/`, `valueobject/`) has **no I/O**, **no `node:*` imports**, and **never imports `infra/`, `routes.ts`, or outer `server/src/`**.
+  - Cross-module imports go **only** through `server/src/modules/<other>/index.ts` (and module dependencies must remain acyclic).
+  - Pure infra DTOs/models inside `infra/` live in `model/` subfolders (`infra/client/model/`, `infra/persistence/model/`, etc.).
+  - One class/interface/enum per file across all modules; inject repositories as `...Repo` and services as `...Service`.
+  - `modules/watermark/` is local-only and must never be imported by `worker/`, deployed modules, `shared/`, `app/build.ts`, or `app/app.ts`.
+- **Frontend boundaries (`client/src/`):**
+  - `shared/` never imports `features/` or `app/`. `features/<name>/` never imports `app/` or another feature's internals (only `@/features/<other>` barrel).
+  - `features/watermark/` is only imported via the `@watermark-tab` Vite/TS alias (`stub.tsx` in `CF_BUILD=1`).
+- **TypeScript strictness:** both `client/tsconfig.json` and `server/tsconfig.json` enforce `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `noImplicitReturns`, `noUnusedLocals`, `noUnusedParameters`, and zero `any` (enforced by `server/test/architecture.test.ts`).
+- **Secrets:** never print, cat, or copy `.env` or any token. A command may load it inside one command only.
+- **Real accounts:** never publish to the real Instagram / Facebook account, and never deploy, without the owner's yes.
+- **Quotas:** tests must not use the network (`server/test/no-network.ts` enforces it). Don't run live Gemini or Meta calls in loops. Meta allows 30 different hashtags per 7 days.
+- **Instagram content:** store links only, never image files of other people's posts. Prompts never describe the face or identity of the person in a reference post.
+- **Database:** tables change only through a new file in `migrations/` (`npx wrangler d1 migrations create ai-persona <name>`); never edit an applied one. SQL must work on both SQLite and D1.
+- **Sorting & Retention:** every sort has a final tie-breaker (`id`). Any new table that grows over time needs a prune in `housekeeping` (`RETENTION_DAYS` in `server/src/app/build.ts`) or a trim on write.
+- **Workers & Runtime:** one `Runtime` (`server/src/app/runtime.ts`) per entry point; never branch on platform elsewhere. Don't pass global `fetch` as a value (wrap it). Keep one source per queue message; don't add work to the every-minute cron.
+- **Logging:** use `c.log` / the `Log` port, never `console.*` in app code (`domain/`, `routes.ts`, `app.ts`). Local logs write to `server/logs/`.
+- **Publishing & Tabs:** auto-publishing checks format rules in `server/src/modules/publishing/domain/service/post-rules.ts`; retries never re-post to already-succeeded platforms; insights collect at 1 h, 1 d, 3 d, 7 d. UI tabs stay mounted and reload when `active` turns `true`.
 
-After a code change, rebuild the client and restart the server.
+## Commands
+- `node scripts/cf-check.mjs` — full check: `client/` typecheck + tests, `server/` typecheck + unit tests + `build:cf` + `test:worker` (local D1/KV/queue, no network)
+- `cd client && npm run dev | build | typecheck | test` — client dev server, build into `client/dist/`, types, unit tests
+- `cd server && npm run dev | start | typecheck | test | test:worker | run cf:dev` — server dev/start on `http://localhost:8787`, tests, Cloudflare simulator
 
-## Added 2026-12-10
-- Auto-publishing checks the selected format in `src/domain/services/post-rules.ts`. Feed photos use JPEG, the feed aspect-ratio limits and an 8 MB cap. Reels, Stories and carousels use format-specific rules. Manual posting is never blocked.
-- A retry must never post again to a platform that already worked (`publish` keeps ok results).
-- Insights need the `instagram_manage_insights` permission on the Meta token. Readings happen 1 h, 1 day, 3 days, 7 days after a post (`collectMetrics`, hourly).
-- Tabs stay mounted and get `active`; reload data when `active` turns true, not on mount only.
-
-- Login + API keys: src/server/auth.ts, src/infra/secrets.ts. Keys only from the environment, never stored; never send a full key to the client; tests log in first (test/api.test.ts). `npm run account` creates or replaces the one account (no web sign-up).
-- SOLID / clean architecture: one responsibility per module (`src/domain/services/`, `src/server/routes/`, `src/client/tabs/<screen>/`). Name injected repositories `...Repo` and service instances `...Service`. The domain imports only its own files. New dependencies go through a port and are wired in `build.ts`.
-- Mac vs Cloudflare: one `Runtime` (`src/server/runtime.ts`) per entry point; never branch on the platform elsewhere. State shared between Worker copies (lockout, Meta pause, settings) lives in the database.
-- Logging: use `c.log` / the `Log` port, never `console.*` in app code. Settings → Logs reads the `logs` table (7 days).
-- Cloudflare free plan: 10 ms CPU and 50 outside requests per run. Keep one source per queue message; don't add work to the every-minute cron.
+After a code change, rebuild `client/` (`npm run build`) and restart `server/`.
