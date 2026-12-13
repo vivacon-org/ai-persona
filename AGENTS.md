@@ -27,7 +27,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - **Real accounts:** never publish to the real Instagram / Facebook account, and never deploy, without the owner's yes.
 - **Quotas:** tests must not use the network (`server/test/no-network.ts` enforces it). Don't run live Gemini or Meta calls in loops. Meta allows 30 different hashtags per 7 days.
 - **Instagram content:** store links only, never image files of other people's posts. Prompts never describe the face or identity of the person in a reference post.
-- **Database:** tables change only through a new file in `migrations/` (`npx wrangler d1 migrations create ai-persona <name>`); never edit an applied one. SQL must work on both SQLite and D1.
+- **Database:** tables change only through a new file in `server/migrations/` (`npx wrangler d1 migrations create ai-persona <name>`); never edit an applied one. SQL must work on both SQLite and D1.
 - **Sorting & Retention:** every sort has a final tie-breaker (`id`). Any new table that grows over time needs a prune in `housekeeping` (`RETENTION_DAYS` in `server/src/app/build.ts`) or a trim on write.
 - **Workers & Runtime:** one `Runtime` (`server/src/app/runtime.ts`) per entry point; never branch on platform elsewhere. Don't pass global `fetch` as a value (wrap it). Keep one source per queue message; don't add work to the every-minute cron.
 - **Logging:** use `c.log` / the `Log` port, never `console.*` in app code (`domain/`, `routes.ts`, `app.ts`). Local logs write to `server/logs/`.
