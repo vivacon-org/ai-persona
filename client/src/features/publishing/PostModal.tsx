@@ -1,16 +1,19 @@
+import "./publishing.css";
 import { PublicationFormat } from "@/shared/lib/publication-format";
 import { PublicationStatus } from "@/shared/lib/publication-status";
 import { useEffect, useState } from "react";
-import { api, fullCaption, mediaUrl, type Check, type FlowResult, type Platform, type Publication, type PublishMode } from "@/shared/api/api";
+import { api, mediaUrl } from "@/shared/api/api";
+import type { FlowResult } from "@/features/studio";
+import { fullCaption, type Check, type Platform, type Publication, type PublishMode } from "./api";
 import { Modal, ResultMedia, Working, copy, useBusy } from "@/shared/components/components";
 import { isVideoFile } from "@/shared/lib/media-item";
 import type { Notify } from "@/shared/types/tab";
 
-export const PLATFORMS: [Platform, string][] = [["instagram", "Instagram"], ["facebook", "Facebook Page"]];
+const PLATFORMS: [Platform, string][] = [["instagram", "Instagram"], ["facebook", "Facebook Page"]];
 
-export const EDITABLE = ["resultIds", "format", "caption", "hashtags", "altText", "locationId", "collaborators", "platforms"] as const;
+const EDITABLE = ["resultIds", "format", "caption", "hashtags", "altText", "locationId", "collaborators", "platforms"] as const;
 
-export function toLocalInput(ms: number) {
+function toLocalInput(ms: number) {
   const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000);
   return d.toISOString().slice(0, 16);
 }
@@ -267,4 +270,4 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
   );
 }
 
-export const editableOf = (p: Publication) => JSON.stringify(EDITABLE.map((k) => p[k]));
+const editableOf = (p: Publication) => JSON.stringify(EDITABLE.map((k) => p[k]));

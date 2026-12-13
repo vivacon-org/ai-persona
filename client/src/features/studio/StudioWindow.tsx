@@ -1,8 +1,7 @@
 import { ResultStatus } from "@/shared/lib/result-status";
 import { useEffect, useState } from "react";
-import {
-  api, mediaUrl, prepareUpload, typing as isTyping, type CandidateView, type FlowResult, type MetricsRow, type Publication,
-} from "@/shared/api/api";
+import { api, mediaUrl, prepareUpload, typing as isTyping } from "@/shared/api/api";
+import type { CandidateView, FlowResult } from "./api";
 import { extractVideoFrames } from "@/shared/lib/video-frames";
 import { IgImage, Modal, ResultMedia, Working, copy, useBusy } from "@/shared/components/components";
 import { Compare, DropZone, ResultButtons, shapeOk } from "@/features/studio/flow";
@@ -12,7 +11,7 @@ import { FLOW_URL } from "./CandidatesTab";
 import { Steps } from "./Steps";
 import type { Step } from "./Steps";
 import { stepOf } from "./Steps";
-import { PostModal, bestHoursOf } from "@/features/publishing";
+import { PostModal, bestHoursOf, type MetricsRow, type Publication } from "@/features/publishing";
 
 /** One post idea in a large window: reference on the left, the chosen step on the right. */
 export function StudioWindow({ c, stage, inPost, notify, go, autoPublish, watermarkEnabled, position, onPrev, onNext, onClose, onChanged }: {

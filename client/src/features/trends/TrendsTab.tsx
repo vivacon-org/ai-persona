@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ago, api, compact, typing, type RankedPost, type Source } from "@/shared/api/api";
+import { ago, api, compact, typing } from "@/shared/api/api";
+import type { RankedPost, Source } from "./api";
 import { LinkButton, MediaViewer, useBusy } from "@/shared/components/components";
 import { HOT } from "@/shared/lib/constants";
 

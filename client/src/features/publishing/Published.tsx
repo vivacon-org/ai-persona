@@ -1,4 +1,5 @@
-import { compact, fullCaption, type MetricsRow, type Publication } from "@/shared/api/api";
+import { compact } from "@/shared/api/api";
+import { fullCaption, type MetricsRow, type Publication } from "./api";
 import { ResultMedia } from "@/shared/components/components";
 
 /** Published posts with their latest insights, plus the best ones. */
@@ -70,4 +71,4 @@ export function Published({ list, fileOf, latest, metrics, busy, onCollect, onDi
   );
 }
 
-export const NUMS = [["reach", "Reach"], ["likes", "♥"], ["comments", "💬"], ["saved", "Saved"], ["shares", "Shares"], ["views", "Views"]] as const;
+const NUMS = [["reach", "Reach"], ["likes", "♥"], ["comments", "💬"], ["saved", "Saved"], ["shares", "Shares"], ["views", "Views"]] as const;

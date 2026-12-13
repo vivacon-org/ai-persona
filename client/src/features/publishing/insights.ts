@@ -1,4 +1,4 @@
-import { type MetricsRow, type Publication } from "@/shared/api/api";
+import type { MetricsRow, Publication } from "./api";
 
 /** Hours of the day whose posts had the best average reach (needs 3+ measured posts). */
 export function bestHoursOf(pubs: Publication[], metrics: MetricsRow[]): number[] {

@@ -28,7 +28,7 @@ const DAY = 86_400_000;
  * snapshots (SqlitePostRepo.addSnapshot), trend posts (TrendFetcher.prune). Kept for good: sources, candidates, results in use,
  * publications and their insights (post_metrics), settings, hashtags (30 per week at most).
  */
-export const RETENTION_DAYS = {
+const RETENTION_DAYS = {
   logs: DbSink.KEEP_DAYS,
   /** Gemini rate limiter: looks back one (Pacific) day at most. */
   apiCalls: 2,

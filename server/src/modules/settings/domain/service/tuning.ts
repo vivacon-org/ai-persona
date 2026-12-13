@@ -7,7 +7,7 @@ const hours: { value: string; label: string }[] = [["0", "Off (only the Refresh 
   .map(([value, label]) => ({ value: value ?? "0", label: label ?? "" }));
 const n = (...xs: number[]) => xs.map((x) => ({ value: String(x), label: String(x) }));
 
-export const TUNING: TuningDef[] = [
+const TUNING: TuningDef[] = [
   { key: "model1", label: "Model tried first", group: "ai", kind: "model", help: "Writes prompts and captions. A fast, cheap model is best here." },
   { key: "model1Rpm", label: "Its limit per minute", group: "ai", kind: "number", min: 1, max: 1000, help: "Copy from aistudio.google.com/rate-limit (RPM)." },
   { key: "model1Rpd", label: "Its limit per day", group: "ai", kind: "number", min: 1, max: 100000, help: "Copy from aistudio.google.com/rate-limit (RPD)." },

@@ -5,7 +5,7 @@ import { NodeSql } from "./node-sql";
 import { migrate } from "./sqlite";
 
 /** web/migrations: the same files wrangler applies to D1 ("wrangler d1 migrations apply"). */
-export const MIGRATIONS_DIR = join(import.meta.dirname, "../../../../../../migrations");
+const MIGRATIONS_DIR = join(import.meta.dirname, "../../../../../../migrations");
 
 /** The migration files' SQL, in order (0001_…, 0002_…). */
 export function loadMigrations(dir = MIGRATIONS_DIR): string[] {

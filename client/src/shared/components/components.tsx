@@ -58,7 +58,7 @@ export function copy(text: string) {
 }
 
 /** Seconds since the component appeared. */
-export function useElapsed() {
+function useElapsed() {
   const [start] = useState(Date.now());
   const [, tick] = useState(0);
   useEffect(() => {

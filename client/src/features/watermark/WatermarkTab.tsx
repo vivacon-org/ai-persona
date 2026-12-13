@@ -1,3 +1,4 @@
+import "./watermark.css";
 import { useId, useState } from "react";
 import type { TabProps } from "@/shared/types/tab";
 import type { WatermarkMode } from "./types";

@@ -1,8 +1,4 @@
 import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "@/shared/lib/media-item";
-import type { Candidate, FlowResult, Platform, Post, Publication, PublishMode, RankedPost, Source } from "./types";
-
-export type { Candidate, FlowResult, Platform, Post, Publication, PublishMode, RankedPost, Source };
-export type CandidateView = Candidate & { post: Post | null; results: FlowResult[] };
 
 export interface Status {
   meta: boolean;
@@ -60,36 +56,6 @@ export function ago(ms: number): string {
 }
 
 export const compact = (n: number) => Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n);
-export const fullCaption = (p: Pick<Publication, "caption" | "hashtags">) =>
-  [p.caption.trim(), p.hashtags.map((h) => "#" + h).join(" ")].filter(Boolean).join("\n\n");
-
-export interface Check {
-  level: "error" | "warn";
-  text: string;
-}
-export interface MetricsRow {
-  publicationId: string;
-  at: number;
-  mediaId: string | null;
-  reach: number | null;
-  likes: number | null;
-  comments: number | null;
-  saved: number | null;
-  shares: number | null;
-  views: number | null;
-  error: string | null;
-}
-export interface HashtagSlot {
-  name: string;
-  lastUsedAt: number;
-  freeAt: number;
-}
-export interface Growth {
-  sourceId: string;
-  followers: number;
-  before: number | null;
-  beforeAt: number | null;
-}
 
 /** True when focus is in a text field (keyboard shortcuts must not fire then). */
 export const typing = (e: KeyboardEvent) => {
@@ -130,7 +96,7 @@ function videoSize(file: File): Promise<{ width: number; height: number }> {
  * Prepares a Flow image for Instagram: converts PNG / WEBP to JPEG (auto-publishing accepts JPEG only)
  * and measures its size. Runs in the browser, so the server needs no image library.
  */
-export async function toJpeg(file: File): Promise<{ file: File; width: number; height: number }> {
+async function toJpeg(file: File): Promise<{ file: File; width: number; height: number }> {
   const bitmap = await createImageBitmap(file);
   const { width, height } = bitmap;
   if (file.type === "image/jpeg") {

@@ -5,7 +5,7 @@ const enc = new TextEncoder();
 const subtle = () => globalThis.crypto.subtle;
 
 export const b64u = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-export const unb64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (ch) => ch.charCodeAt(0));
+const unb64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (ch) => ch.charCodeAt(0));
 export const randomBytes = (n: number) => globalThis.crypto.getRandomValues(new Uint8Array(n));
 
 /**

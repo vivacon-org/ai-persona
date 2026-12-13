@@ -7,10 +7,10 @@ import type { SettingsRepo } from "../modules/shared/domain/port/settings-repo";
 // Mac-side tools that talk to Cloudflare through the wrangler command (it uses your wrangler login or CLOUDFLARE_API_TOKEN).
 
 export type D1Target = "local" | "remote";
-export const WEB_DIR = join(import.meta.dirname, "../../..");
+const WEB_DIR = join(import.meta.dirname, "../../..");
 export const D1_NAME = "ai-persona";
-export const R2_BUCKET = "ai-persona-media";
-export const KV_BINDING = "MEDIA_KV";
+const R2_BUCKET = "ai-persona-media";
+const KV_BINDING = "MEDIA_KV";
 
 /** Which image store wrangler.jsonc turns on: KV ("kv_namespaces") or R2 ("r2_buckets"). Commented-out lines do not count. */
 export function mediaStoreKind(): "kv" | "r2" {
