@@ -41,8 +41,6 @@ flowchart LR
     Minute["Every-minute cron"]
     Queue["ai-persona-fetch queue"]
     Consumer["Queue consumer (one job per invocation)"]
-    RepairWorker["Separate watermark Worker"]
-    RepairObject["Image repair Durable Object"]
   end
 
   Browser --> Assets
@@ -61,8 +59,6 @@ flowchart LR
   Queue --> Consumer
   Consumer -->|"Fetch feed pages, publish, or read insights"| Meta
   Consumer -->|"Write posts, trimmed snapshots, and job results"| D1
-  Browser -->|"Optional image repair site"| RepairWorker
-  RepairWorker -->|"Authenticated pixel patch"| RepairObject
 ```
 
 ## Request flows
@@ -72,7 +68,7 @@ flowchart LR
 | Generate a prompt | `POST /api/candidates/:id/prompt` awaits Gemini and returns the prompt and draft in the same response. The Cloudflare deployment routes Gemini requests through AI Gateway. Network wait is wall time. Image loading, encoding and JSON handling use CPU. |
 | Refresh trends | The API or hourly cron enqueues one message per source. A consumer fetches one Meta page, reads existing IDs in one query and writes posts and trimmed snapshots in one D1 batch. Existing workflow status and known media survive refreshes. |
 | Publish | The API publishes a draft immediately. The every-minute cron queues due scheduled posts and the consumer publishes them. Both paths claim the post in D1 and save each platform result so retries can skip completed platforms. |
-| Repair an image | The independent Worker authenticates a pixel patch and forwards it to its Durable Object. The object repairs a small selected rectangle in TypeScript. The browser keeps the full image and exports the result. |
+| Repair an image patch | The app authenticates the API request and returns the repaired RGBA patch. |
 
 The reported queue CPU baseline was **17.43 ms average and 23 ms maximum across seven invocations**. This change reduces D1 round trips and avoids decoding each existing post's media JSON during ingestion. It requires a production measurement to establish the new CPU distribution. [Cloudflare Queues limits](https://developers.cloudflare.com/queues/platform/limits/)
 
@@ -93,7 +89,7 @@ Old drafts infer the format from their media. Explicit Story selection is requir
 - `src/domain/services` owns use cases and business rules. Services depend on ports. Repository dependencies use the `Repo` suffix and service instances use the `Service` suffix.
 - `src/infra` implements persistence and API clients. The Instagram and Facebook publishers each own their platform's publishing flow.
 - `src/server/build.ts` composes services. Local uses SQLite and the filesystem. Cloudflare uses D1 and KV or R2.
-- `src/watermark-worker` is independently deployable. The local Antigravity/FFmpeg runner remains under `src/watermark`.
+- `src/watermark` contains the image repair algorithm, the watermark client and the local Antigravity/FFmpeg runners. `src/server/routes/image-repair.ts` serves image repair in both runtimes.
 
 - [Cloudflare deployment](CLOUDFLARE.md)
 - [Local watermark setup](WATERMARK.md)
