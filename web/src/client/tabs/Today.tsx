@@ -1,7 +1,7 @@
 import { PublicationStatus } from "../../domain/model";
 import { useEffect, useState } from "react";
 import { ago, api, compact, type MetricsRow, type Publication, type RankedPost } from "../api";
-import { IgImage } from "../components";
+import { MediaThumbnail, postPreviews } from "../media-popup";
 import type { Tab, TabProps } from "../App";
 import { LimitRow } from "../limits";
 import { limitItems } from "../limits";
@@ -98,11 +98,13 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
       ) : (
         <div className="hot-row">
           {hot.map((p) => (
-            <button key={p.id} className="hot-card" onClick={() => go("trends")} title="Open Trends to pick it">
-              <IgImage item={p.media[0]} title={p.caption.slice(0, 80)} />
+            <article key={p.id} className="hot-card">
+              <MediaThumbnail items={postPreviews(p.media, p.permalink)} index={0} />
               <span className="badge hot">{p.boost.toFixed(1)}×</span>
-              <span className="small">{p.username ? "@" + p.username : p.sourceId.replace(/^hashtag:/, "#").replace(/^account:/, "@")} · {ago(p.postedAt)}</span>
-            </button>
+              <button type="button" className="small link" onClick={() => go("trends")} title="Open Trends to pick it">
+                {p.username ? "@" + p.username : p.sourceId.replace(/^hashtag:/, "#").replace(/^account:/, "@")} · {ago(p.postedAt)}
+              </button>
+            </article>
           ))}
         </div>
       )}

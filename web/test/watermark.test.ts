@@ -328,9 +328,9 @@ describe("watermark domain rules", () => {
     expect(loadConfig({ AI_PERSONA_ROOT: dir, FEATURE_WATERMARK_GENERAL_TAB: "true" }).features.watermarkGeneralTab).toBe(true);
     const cfg = { ...testConfig(dir), features };
     const rt = await macRuntime(cfg, ":memory:");
-    expect(rt.watermark?.generalAvailable).toBe(false);
-    expect(rt.watermark?.customAvailable).toBe(true);
     const c = buildContainer(cfg, rt);
+    expect(c.watermark?.generalAvailable).toBe(false);
+    expect(c.watermark?.customAvailable).toBe(true);
     await c.tuning.load();
     await c.auth.setAccount("owner@example.com", "correct horse");
     const appOff = makeApp(c);
@@ -494,6 +494,76 @@ it("accepts and processes image uploads in custom watermark mode with matching i
   expect(runScript).toHaveBeenCalledOnce();
 });
 
+it("records General and Custom image phases in the global logs", async ({ onTestFinished }) => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=", "base64");
+  const root = mkdtempSync(join(tmpdir(), "aip-wm-global-log-"));
+  const save = (path: string) => {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, png);
+  };
+  const account = vi.spyOn(LocalWatermarkRunner.prototype, "accountStatus").mockImplementation(() => new FakeWatermarkRunner().accountStatus());
+  const general = vi.spyOn(acp, "runAntigravityRemoval").mockImplementation(async ({ onPhase, onLog, onOutputReady, outputPath }) => {
+    onPhase("Analyzing watermark");
+    onLog("PROGRESS 10 Rendering image");
+    onLog("PROGRESS 60 Rendering image");
+    save(outputPath);
+    onOutputReady?.();
+  });
+  const custom = vi.spyOn(customRunner, "runCustomWatermarkScript").mockImplementation(async ({ onStep }) => {
+    onStep("inspect", "Reading image metadata");
+    onStep("detect", "Detecting the Gemini watermark");
+    throw new Error("Test processor failure");
+  });
+  onTestFinished(() => {
+    account.mockRestore();
+    general.mockRestore();
+    custom.mockRestore();
+    acp.safeRm(root);
+  });
+
+  const cfg = { ...testConfig(root), features: { watermarkGeneralTab: true } };
+  const rt = await macRuntime(cfg, ":memory:");
+  const recorded: string[] = [];
+  const c = buildContainer(cfg, { ...rt, logSinks: [{ write: (entry) => { recorded.push(entry.msg); } }] });
+  await c.auth.setAccount("owner@example.com", "correct horse");
+  const app = makeApp(c);
+  const token = await c.auth.login("owner@example.com", "correct horse");
+  const headers = { cookie: `aip_session=${token}` };
+  for (const { base, name, options } of [
+    { base: "/api/watermark", name: "general.png", options: { model: "gemini-4-neon", minutes: null } },
+    { base: "/api/watermark/custom", name: "custom.png", options: { scriptId: "01", minutes: null } },
+  ]) {
+    const upload = await app.request(`${base}/upload`, {
+      method: "POST", headers: { ...headers, "x-file-name": name }, body: png,
+    });
+    expect(upload.status).toBe(200);
+    const start = await app.request(`${base}/start`, {
+      method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify(options),
+    });
+    expect(start.status).toBe(200);
+    await vi.waitFor(async () => {
+      const status = await (await app.request(`${base}/status`, { headers })).json() as WatermarkStatusView;
+      expect(status.running).toBe(false);
+    });
+  }
+  const generalPhases = [
+    "Ready", "Queued", "Starting Antigravity session", "Preparing image for Antigravity",
+    "Analyzing watermark", "Rendering image", "Finalizing output and clearing Antigravity context", "Complete",
+  ];
+  const customPhases = [
+    "Ready", "Queued", "Starting Gemini watermark script", "Reading image metadata", "Detecting the Gemini watermark", "Needs attention",
+  ];
+  expect(recorded.filter((msg) => msg.startsWith("Watermark "))).toEqual([
+    ...generalPhases.map((phase) => `Watermark General · general.png · ${phase}`),
+    ...customPhases.map((phase) => `Watermark Custom · custom.png · ${phase}`),
+  ]);
+  await c.log.flush();
+  const logs = await (await app.request("/api/logs?level=all", { headers })).json() as Array<{ msg: string }>;
+  expect(logs.map((row) => row.msg).sort()).toEqual(recorded.toSorted());
+  const problems = await (await app.request("/api/logs", { headers })).json();
+  expect(problems).toMatchObject([{ level: "error", data: { mode: "custom", status: "failed", phase: "Needs attention" } }]);
+});
+
 describe("watermark API routes", () => {
   const root = mkdtempSync(join(tmpdir(), "aip-wm-"));
   const fake = new FakeWatermarkRunner();
@@ -504,7 +574,7 @@ describe("watermark API routes", () => {
 
   beforeAll(async () => {
     const cfg = { ...testConfig(root), features: { watermarkGeneralTab: true } };
-    const rt = { ...(await macRuntime(cfg, ":memory:")), watermark: createWatermarkFeature(fake, "", custom) };
+    const rt = { ...(await macRuntime(cfg, ":memory:")), watermark: () => createWatermarkFeature(fake, "", custom) };
     const c = buildContainer(cfg, rt);
     await c.tuning.load();
     raw = makeApp(c);

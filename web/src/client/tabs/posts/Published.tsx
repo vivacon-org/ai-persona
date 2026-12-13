@@ -1,5 +1,5 @@
 import { compact, fullCaption, type MetricsRow, type Publication } from "../../api";
-import { ResultMedia } from "../../components";
+import { MediaThumbnail, publicationPreviews } from "../../media-popup";
 
 /** Published posts with their latest insights, plus the best ones. */
 export function Published({ list, fileOf, latest, metrics, busy, onCollect, onDiscard }: {
@@ -36,7 +36,7 @@ export function Published({ list, fileOf, latest, metrics, busy, onCollect, onDi
             const ig = p.results.find((r) => r.platform === "instagram");
             return (
               <div key={p.id} className="list-row static">
-                <div className="mini">{p.resultIds.slice(0, 4).map((id) => fileOf(id) && <ResultMedia key={id} file={fileOf(id)!} />)}</div>
+                <PublicationThumbnails ids={p.resultIds} fileOf={fileOf} />
                 <div className="grow">
                   <div className="small muted">{p.publishedAt && new Date(p.publishedAt).toLocaleString()} · {p.mode === "manual" ? "posted by hand" : "auto"}</div>
                   <pre className="preview small">{fullCaption(p).slice(0, 300)}</pre>
@@ -68,6 +68,11 @@ export function Published({ list, fileOf, latest, metrics, busy, onCollect, onDi
       )}
     </>
   );
+}
+
+export function PublicationThumbnails({ ids, fileOf }: { ids: string[]; fileOf: (id: string) => string | undefined }) {
+  const media = publicationPreviews(ids, fileOf);
+  return <div className="mini">{media.slice(0, 4).map(({ id }, index) => <MediaThumbnail key={id} items={media} index={index} />)}</div>;
 }
 
 export const NUMS = [["reach", "Reach"], ["likes", "♥"], ["comments", "💬"], ["saved", "Saved"], ["shares", "Shares"], ["views", "Views"]] as const;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { imageUrlOf, isVideoFile, type MediaItem } from "../domain/model";
 import { mediaUrl } from "./api";
+import { MediaThumbnail, postPreviews } from "./media-popup";
 
 /** A stored Flow result: a video plays (muted, with controls), an image shows as an image. */
 export function ResultMedia({ file, alt = "" }: { file: string; alt?: string }) {
@@ -9,7 +10,7 @@ export function ResultMedia({ file, alt = "" }: { file: string; alt?: string }) 
     : <img src={mediaUrl(file)} alt={alt} />;
 }
 
-/** Shows every image of a post; videos play when Meta gives the file, else the thumbnail links to Instagram. */
+/** Inline post preview. Clicking the current media opens the full carousel. */
 export function MediaViewer({ media, permalink, index, onIndex }: {
   media: MediaItem[]; permalink: string; index: number; onIndex: (i: number) => void;
 }) {
@@ -17,20 +18,11 @@ export function MediaViewer({ media, permalink, index, onIndex }: {
   if (!item) return <div className="media empty">No preview</div>;
   return (
     <div className="media">
-      {item.type === "VIDEO" && item.url ? (
-        <video src={item.url} poster={item.thumbnailUrl ?? undefined} controls muted playsInline preload="none" />
-      ) : item.type === "VIDEO" ? (
-        <a href={permalink} target="_blank" rel="noreferrer" className="video-link">
-          {item.thumbnailUrl && <img src={item.thumbnailUrl} referrerPolicy="no-referrer" loading="lazy" />}
-          <span>▶ Play on Instagram</span>
-        </a>
-      ) : (
-        <img src={item.url ?? item.thumbnailUrl ?? ""} alt={`Image ${index + 1} of the post`} referrerPolicy="no-referrer" loading="lazy" />
-      )}
+      <MediaThumbnail items={postPreviews(media, permalink)} index={index} />
       {media.length > 1 && (
         <>
-          <button className="nav prev" aria-label="Previous image" onClick={() => onIndex((index - 1 + media.length) % media.length)}>‹</button>
-          <button className="nav next" aria-label="Next image" onClick={() => onIndex((index + 1) % media.length)}>›</button>
+          <button className="nav prev" aria-label="Previous media on card" onClick={() => onIndex((index - 1 + media.length) % media.length)}>‹</button>
+          <button className="nav next" aria-label="Next media on card" onClick={() => onIndex((index + 1) % media.length)}>›</button>
           <div className="counter">{index + 1}/{media.length}</div>
         </>
       )}

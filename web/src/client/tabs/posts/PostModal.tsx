@@ -1,7 +1,8 @@
 import { PublicationFormat, PublicationStatus } from "../../../domain/model";
 import { useEffect, useState } from "react";
 import { api, fullCaption, mediaUrl, type Check, type FlowResult, type Platform, type Publication, type PublishMode } from "../../api";
-import { Modal, ResultMedia, Working, copy, useBusy } from "../../components";
+import { Modal, Working, copy, useBusy } from "../../components";
+import { MediaThumbnail, publicationPreviews } from "../../media-popup";
 import { isVideoFile } from "../../../domain/model";
 import type { Notify } from "../../App";
 
@@ -76,7 +77,7 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
 
   const over = full.length > 2200;
   const errors = checks?.filter((c) => c.level === "error") ?? [];
-  const first = p.resultIds[0] && fileOf(p.resultIds[0]);
+  const media = publicationPreviews(p.resultIds, fileOf);
   return (
     <Modal title="Post editor" onClose={close}>
         <header className="bar">
@@ -99,7 +100,7 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
             <label>Media ({p.resultIds.length}/10)</label>
             {p.resultIds.map((id, i) => (
               <div key={id} className="img-row">
-                {fileOf(id) && <ResultMedia file={fileOf(id)!} />}
+                <MediaThumbnail items={media} index={media.findIndex((item) => item.id === id)} />
                 {!locked && (
                   <div className="col">
                     <button disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
@@ -210,7 +211,7 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
             <label>Preview</label>
             <div className="phone">
               <div className="phone-head"><span className="avatar" /> <b>melitaceline.mt</b></div>
-              {first ? <ResultMedia file={first} alt="First image" /> : <div className="expired">No image</div>}
+              {media.length ? <MediaThumbnail items={media} index={0} /> : <div className="expired">No media</div>}
               {p.resultIds.length > 1 && <div className="dots">{p.resultIds.map((id, i) => <span key={id} className={i === 0 ? "on" : ""} />)}</div>}
               <p className="phone-caption"><b>melitaceline.mt</b> {full ? (full.length > 125 ? full.slice(0, 125) + "… more" : full) : <span className="muted">(empty caption)</span>}</p>
             </div>

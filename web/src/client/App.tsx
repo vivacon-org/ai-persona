@@ -8,6 +8,7 @@ import { WatermarkTab } from "../watermark/client/WatermarkTab";
 import { PublishTab } from "./tabs/Publish";
 import { SetupTab } from "./tabs/Setup";
 import { Icon } from "./icons";
+import { MediaPopupProvider } from "./media-popup";
 
 const TABS = [
   ["today", "Today"],
@@ -68,7 +69,7 @@ export function App() {
   }, []);
   if (!auth) return null;
   if (!auth.loggedIn) return <Login auth={auth} onDone={check} />;
-  return <Shell />;
+  return <MediaPopupProvider><Shell /></MediaPopupProvider>;
 }
 
 function Shell() {

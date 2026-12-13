@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { MediaStore } from "../domain/ports";
+import type { Log, MediaStore } from "../domain/ports";
 import type { LogSink } from "../infra/log";
 import type { Sql } from "../infra/sqlite";
 
@@ -28,6 +28,6 @@ export interface Runtime {
   logSinks: LogSink[];
   /** PBKDF2 rounds for password hashes (lighter on Cloudflare's free plan: 10 ms CPU per request). */
   passwordRounds: number;
-  /** Optional watermark processing backend. */
-  watermark?: WatermarkFeature | null;
+  /** Optional watermark processing backend, built with the app's logger. */
+  watermark?: ((log: Log) => WatermarkFeature) | null;
 }

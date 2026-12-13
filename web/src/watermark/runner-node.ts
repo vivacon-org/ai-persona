@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { DomainError } from "../domain/model";
+import { quietLog, type Log } from "../domain/ports";
 import type {
   AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkJobResult,
   WatermarkMediaInfo, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView,
@@ -268,6 +269,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     private apiKey: string,
     private http: typeof fetch = ((input, init) => fetch(input, init)) as typeof fetch,
     private mode: WatermarkMode = "general",
+    private log: Log = quietLog,
   ) {
     this.rootDir = mode === "custom" ? join(dataDir, "watermark", "custom") : join(dataDir, "watermark");
     this.uploadsDir = join(this.rootDir, "uploads");
@@ -598,6 +600,23 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     };
   }
 
+  private logPhase(entry: QueueEntry) {
+    const mode = this.mode === "general" ? "General" : "Custom";
+    const name = sanitizeLogLine(entry.media.name);
+    const phase = sanitizeLogLine(entry.phase).replace(/[\x00-\x1f]+/g, " ").slice(0, 240);
+    const message = `Watermark ${mode} · ${name} · ${phase}`;
+    const data = { itemId: entry.id, mode: this.mode, name, kind: entry.media.kind, status: entry.status, phase };
+    if (entry.status === WatermarkItemStatus.FAILED) this.log.error(message, data);
+    else this.log.info(message, data);
+  }
+
+  private setPhase(entry: QueueEntry, phase: string, status = entry.status) {
+    if (entry.phase === phase && entry.status === status) return;
+    entry.phase = phase;
+    entry.status = status;
+    this.logPhase(entry);
+  }
+
   private createEntry(id: string, folder: string, filePath: string, media: WatermarkMediaInfo): QueueEntry {
     const thumbPath = buildThumbnail(filePath, media.kind, join(folder, "thumb.jpg"), media.durationSec);
     const entry: QueueEntry = {
@@ -624,6 +643,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       abort: null,
     };
     this.items.push(entry);
+    this.logPhase(entry);
     return entry;
   }
 
@@ -848,7 +868,6 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     }
 
     for (const entry of targets) {
-      entry.status = WatermarkItemStatus.QUEUED;
       entry.model = "model" in opts ? opts.model : null;
       entry.scriptId = scriptId;
       entry.effort = "model" in opts ? opts.effort ?? null : null;
@@ -856,7 +875,6 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       entry.started = null;
       entry.finished = null;
       entry.deadline = 0;
-      entry.phase = "Queued";
       entry.progress = null;
       entry.cancel = false;
       entry.error = null;
@@ -864,6 +882,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       entry.outputPath = null;
       entry.logs = [];
       entry.abort = null;
+      this.setPhase(entry, "Queued", WatermarkItemStatus.QUEUED);
     }
 
     if (!this.batchRunning) {
@@ -885,8 +904,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     } finally {
       for (const e of this.items) {
         if (e.status === WatermarkItemStatus.QUEUED) {
-          e.status = WatermarkItemStatus.READY;
-          e.phase = "Ready";
+          this.setPhase(e, "Ready", WatermarkItemStatus.READY);
         }
       }
       this.activeItemId = null;
@@ -905,11 +923,10 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     const outPath = join(this.outputsDir, entry.id, outName);
 
     const now = Date.now();
-    entry.status = WatermarkItemStatus.RUNNING;
     entry.started = now;
     entry.finished = null;
     entry.deadline = minutes !== null ? now + minutes * 60_000 : 0;
-    entry.phase = script ? `Starting ${script.name} watermark script` : "Starting Antigravity session";
+    this.setPhase(entry, script ? `Starting ${script.name} watermark script` : "Starting Antigravity session", WatermarkItemStatus.RUNNING);
     entry.progress = null;
     entry.cancel = false;
     entry.error = null;
@@ -941,7 +958,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
           workDir: runFolder,
           signal: controller.signal,
           onStep: (id, message) => {
-            entry.phase = message;
+            this.setPhase(entry, message);
             entry.logs.push(CUSTOM_WATERMARK_STEP_PREFIX + JSON.stringify({ id, message }));
           },
           onLog: (message) => entry.logs.push(message),
@@ -955,7 +972,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
           if (deadlineTimer) clearTimeout(deadlineTimer);
           entry.abort = null;
           entry.progress = 99;
-          entry.phase = "Finalizing output and clearing Antigravity context";
+          this.setPhase(entry, "Finalizing output and clearing Antigravity context");
           entry.logs.push(`PHASE ${entry.phase}`);
         });
       }
@@ -970,19 +987,16 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         bytes: outStats.size,
       };
       entry.progress = 100;
-      entry.phase = "Complete";
-      entry.status = WatermarkItemStatus.COMPLETED;
+      this.setPhase(entry, "Complete", WatermarkItemStatus.COMPLETED);
       entry.logs.push(`Remove watermark successfully · ${outName}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (entry.cancel || this.batchCancel) {
-        entry.status = WatermarkItemStatus.CANCELLED;
-        entry.phase = "Stopped";
+        this.setPhase(entry, "Stopped", WatermarkItemStatus.CANCELLED);
         entry.logs.push("Job stopped by user.");
       } else {
-        entry.status = WatermarkItemStatus.FAILED;
-        entry.phase = "Needs attention";
         entry.error = msg;
+        this.setPhase(entry, "Needs attention", WatermarkItemStatus.FAILED);
         entry.logs.push(`ERROR: ${msg}`);
       }
     } finally {
@@ -998,13 +1012,13 @@ export class LocalWatermarkRunner implements WatermarkRunner {
   ): Promise<void> {
     let refs: { path: string; mime: string }[] = [];
     if (entry.media.kind === "video") {
-      entry.phase = "Extracting video preview frames";
+      this.setPhase(entry, "Extracting video preview frames");
       entry.logs.push("PHASE Extracting video preview frames for Antigravity");
       const sheet = join(runFolder, "source-overview.jpg");
       buildVideoContactSheet(entry.sourcePath, sheet, entry.media.durationSec);
       refs = [{ path: sheet, mime: "image/jpeg" }];
     } else {
-      entry.phase = "Preparing image for Antigravity";
+      this.setPhase(entry, "Preparing image for Antigravity");
       entry.logs.push("PHASE Preparing image for Antigravity");
       refs = [prepareImageReference(entry.sourcePath, join(runFolder, "source-preview.jpg"))];
     }
@@ -1022,7 +1036,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       frameSize,
       deadlineMs: entry.deadline,
       signal,
-      onPhase: (phase) => { entry.phase = phase; },
+      onPhase: (phase) => this.setPhase(entry, phase),
       onOutputReady,
       onLog: (line) => {
         entry.logs.push(line);
@@ -1030,7 +1044,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         const nextProgress = m ? Math.min(98, Number(m[1])) : 0;
         if (m && nextProgress >= (entry.progress ?? 0)) {
           entry.progress = nextProgress;
-          entry.phase = m[2];
+          this.setPhase(entry, m[2]);
         }
       },
       validateOutput: (candidatePath) => {
@@ -1049,6 +1063,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     if (entry.cancel) return true;
     if (!entry.abort) return false;
     entry.cancel = true;
+    this.setPhase(entry, "Stopping");
     entry.logs.push("STOP REQUESTED: stopping watermark removal…");
     entry.abort.abort(new Error("Stopped by user."));
     return true;
@@ -1059,9 +1074,8 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       const entry = this.items.find((x) => x.id === itemId);
       if (!entry) throw new DomainError("Media item not found.", "not_found");
       if (entry.status === WatermarkItemStatus.QUEUED) {
-        entry.status = WatermarkItemStatus.CANCELLED;
         entry.cancel = true;
-        entry.phase = "Stopped";
+        this.setPhase(entry, "Stopped", WatermarkItemStatus.CANCELLED);
         entry.finished = Date.now();
         entry.logs.push("Job stopped by user.");
         return { stopping: true };

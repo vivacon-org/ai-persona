@@ -1,12 +1,12 @@
 import { PublicationStatus, ResultStatus } from "../../domain/model";
 import { useEffect, useState } from "react";
 import { api, type FlowResult, type MetricsRow, type Publication } from "../api";
-import { LinkButton, ResultMedia, useBusy } from "../components";
+import { LinkButton, useBusy } from "../components";
 import type { TabProps } from "../App";
 import { PostModal } from "./posts/PostModal";
 import { bestHoursOf } from "../insights";
 import { NewPostPicker } from "./posts/NewPostPicker";
-import { Published } from "./posts/Published";
+import { Published, PublicationThumbnails } from "./posts/Published";
 
 type View = Exclude<PublicationStatus, PublicationStatus.PUBLISHING>;
 const VIEWS: [View, string][] = [[PublicationStatus.DRAFT, "Drafts"], [PublicationStatus.SCHEDULED, "Scheduled"], [PublicationStatus.FAILED, "Failed"], [PublicationStatus.PUBLISHED, "Published"]];
@@ -87,9 +87,8 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
       ) : (
         <div className="list">
           {list.map((p) => (
-            <div key={p.id} role="button" tabIndex={0} className="list-row" onClick={() => setEditing(p)}
-              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setEditing(p))}>
-              <div className="mini">{p.resultIds.slice(0, 4).map((id) => fileOf(id) && <ResultMedia key={id} file={fileOf(id)!} />)}</div>
+            <div key={p.id} className="list-row" onClick={() => setEditing(p)}>
+              <PublicationThumbnails ids={p.resultIds} fileOf={fileOf} />
               <div className="grow">
                 <div>{p.caption.slice(0, 90) || <span className="muted">No caption yet</span>}</div>
                 <div className="small muted">{p.platforms.join(" + ")} · {p.resultIds.length} image(s)</div>
@@ -110,7 +109,9 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
                   }, (m) => notify(m, "error"));
                 }}>Discard</button>
               )}
-              <span className="small muted">{p.status === PublicationStatus.SCHEDULED ? "Open" : "Edit"} →</span>
+              <button type="button" className="link" onClick={(event) => { event.stopPropagation(); setEditing(p); }}>
+                {p.status === PublicationStatus.SCHEDULED ? "Open post" : "Edit post"}
+              </button>
             </div>
           ))}
         </div>
