@@ -1,3 +1,5 @@
+export const MAX_PATCH_SIDE = 512;
+
 /** Fill the rectangle interior from the four surrounding edges. The one-pixel border is preserved. */
 export function repairImagePatch(pixels: Uint8Array, width: number, height: number): void {
   const stride = width * 4;
