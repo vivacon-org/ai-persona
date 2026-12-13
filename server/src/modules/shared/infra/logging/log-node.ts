@@ -1,8 +1,8 @@
 import { appendFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { stamp } from "./app-logger";
-import type { LogEntry } from "./log-entry";
-import type { LogSink } from "./log-sink";
+import type { LogEntry } from "./model/log-entry";
+import type { LogSink } from "./model/log-sink";
 
 /** Mac only: one file per day, ~/ai-persona/logs/app-2026-12-10.log. Files older than keepDays are deleted. */
 export class FileSink implements LogSink {

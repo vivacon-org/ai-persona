@@ -6,9 +6,9 @@ import type { AccountProfile } from "../../domain/valueobject/account-profile";
 import type { FeedPage } from "../../domain/valueobject/feed-page";
 import type { FetchedPost } from "../../domain/valueobject/fetched-post";
 import type { SqliteHashtagCache } from "../persistence/sqlite-hashtag-cache";
-import type { PagedRawPosts } from "./paged-raw-posts";
-import type { RawMediaItem } from "./raw-media-item";
-import type { RawPost } from "./raw-post";
+import type { PagedRawPosts } from "./model/paged-raw-posts";
+import type { RawMediaItem } from "./model/raw-media-item";
+import type { RawPost } from "./model/raw-post";
 
 const WEEK = 7 * 86_400_000;
 const POST_FIELDS = "id,caption,like_count,comments_count,media_type,media_product_type,timestamp,permalink,media_url,thumbnail_url";

@@ -8,7 +8,7 @@ import type { Publication } from "../src/modules/publishing";
 import { KV_MAX_AGE_DAYS, KvMediaStore } from "../src/modules/shared/infra/storage/kv-media-store";
 import { R2MediaStore } from "../src/modules/shared/infra/storage/r2-media-store";
 import { AppLogger } from "../src/modules/shared/infra/logging/app-logger";
-import type { LogEntry } from "../src/modules/shared/infra/logging/log-entry";
+import type { LogEntry } from "../src/modules/shared/infra/logging/model/log-entry";
 import { DbSink } from "../src/modules/shared/infra/logging/db-sink";
 import { FileSink } from "../src/modules/shared/infra/logging/log-node";
 import { openNodeSql } from "../src/modules/shared/infra/persistence/node-db";

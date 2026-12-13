@@ -1,7 +1,7 @@
 import type { Logger } from "../../domain/port/logger";
 import type { LogData, LogLevel } from "../../domain/valueobject/log-level";
-import type { LogEntry } from "./log-entry";
-import type { LogSink } from "./log-sink";
+import type { LogEntry } from "./model/log-entry";
+import type { LogSink } from "./model/log-sink";
 
 /** Local time, "2026-12-10 15:04:05". */
 export function stamp(ms: number): string {

@@ -1,6 +1,6 @@
 import type { LogData, LogLevel } from "../../../shared/domain/valueobject/log-level";
 import type { Sql } from "../../../shared/infra/persistence/sqlite";
-import type { LogRow } from "./log-row";
+import type { LogRow } from "./model/log-row";
 
 /** The app log in the database: what Settings → Logs shows, on the Mac and on Cloudflare alike. */
 export class SqliteLogRepo {

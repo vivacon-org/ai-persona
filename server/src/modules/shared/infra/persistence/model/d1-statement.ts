@@ -1,4 +1,4 @@
-import type { SqlRow } from "./sqlite";
+import type { SqlRow } from "../sqlite";
 
 export interface D1Statement {
   all<T = SqlRow>(): Promise<{ results: T[] }>;

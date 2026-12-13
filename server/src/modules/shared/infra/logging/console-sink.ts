@@ -1,6 +1,6 @@
 import { stamp } from "./app-logger";
-import type { LogEntry } from "./log-entry";
-import type { LogSink } from "./log-sink";
+import type { LogEntry } from "./model/log-entry";
+import type { LogSink } from "./model/log-sink";
 
 /** Console. json: one JSON object per line (Cloudflare Workers Logs indexes its fields); otherwise "[time] LEVEL text". */
 export class ConsoleSink implements LogSink {

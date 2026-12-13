@@ -1,6 +1,6 @@
 import type { Sql, SqlRow, SqlValue } from "./sqlite";
-import type { D1Database } from "./d1-database";
-import type { D1Statement } from "./d1-statement";
+import type { D1Database } from "./model/d1-database";
+import type { D1Statement } from "./model/d1-statement";
 
 /** Cloudflare D1: same SQL as the Mac. */
 export class D1Sql implements Sql {

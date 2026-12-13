@@ -1,5 +1,5 @@
 import { CloudMediaStore, contentType } from "./cloud-media-store";
-import type { R2Bucket } from "./r2-bucket";
+import type { R2Bucket } from "./model/r2-bucket";
 
 /** Cloudflare R2 (10 GB free; needs R2 turned on in the dashboard). */
 export class R2MediaStore extends CloudMediaStore {

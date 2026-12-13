@@ -5,10 +5,10 @@ import { homedir, tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import type { AntigravityAuthMode, AntigravityModel, AntigravityQuotaGroup } from "../domain/types";
-import type { AcpEnvSetup } from "./acp-env-setup";
-import type { AcpSessionHandle } from "./acp-session-handle";
-import type { RawOption } from "./raw-option";
-import type { RunAntigravityRemovalOpts } from "./run-antigravity-removal-opts";
+import type { AcpEnvSetup } from "./model/acp-env-setup";
+import type { AcpSessionHandle } from "./model/acp-session-handle";
+import type { RawOption } from "./model/raw-option";
+import type { RunAntigravityRemovalOpts } from "./model/run-antigravity-removal-opts";
 
 export type { RunAntigravityRemovalOpts };
 
