@@ -1,5 +1,5 @@
-import { DomainError, PublicationFormat, PublicationStatus, ResultStatus, normalizeName, type Platform, type Publication } from "../../../shared/domain/model";
-import type { AiWriter, CandidateRepo, Clock, PersonaInfo, PostRepo, PublicationRepo, ResultRepo } from "../../../shared/domain/ports";
+import { DomainError, PublicationFormat, PublicationStatus, ResultStatus, normalizeName, type Platform, type Publication } from "../../shared/domain/model";
+import type { AiWriter, CandidateRepo, Clock, PersonaInfo, PostRepo, PublicationRepo, ResultRepo } from "../../shared/domain/ports";
 import { hashtagsIn } from "../../studio";
 import { LIMITS, cleanDraft, type Issue } from "./post-rules";
 import type { PostLookup } from "./post-lookup";

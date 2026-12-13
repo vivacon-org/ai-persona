@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GeminiClient } from "../shared/infra/gemini-client";
+import type { GeminiClient } from "../modules/shared/infra/gemini-client";
 import { GeminiWriter } from "../modules/studio";
 
 /** A Gemini client that records what it was asked and answers with the given JSON. */

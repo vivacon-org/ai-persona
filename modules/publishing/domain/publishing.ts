@@ -1,6 +1,6 @@
-import { DomainError, isVideoFile, PublicationStatus, type PlatformResult, type Publication, type PublishMode } from "../../../shared/domain/model";
-import { quietLog, type Log } from "../../../shared/domain/ports";
-import type { Clock, MediaStore, PublicationRepo, PublishRequest, Publisher, ResultRepo } from "../../../shared/domain/ports";
+import { DomainError, isVideoFile, PublicationStatus, type PlatformResult, type Publication, type PublishMode } from "../../shared/domain/model";
+import { quietLog, type Log } from "../../shared/domain/ports";
+import type { Clock, MediaStore, PublicationRepo, PublishRequest, Publisher, ResultRepo } from "../../shared/domain/ports";
 import { fullCaptionOf, mergeResults } from "./post-rules";
 import type { PostLookup } from "./post-lookup";
 import { publicationFormatOf } from "./publication-format";

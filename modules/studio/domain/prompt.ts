@@ -1,4 +1,4 @@
-import type { Brief, PromptKind } from "../../../shared/domain/model";
+import type { Brief, PromptKind } from "../../shared/domain/model";
 
 /**
  * Prompt to paste into Google Flow, where the character is already saved.

@@ -1,4 +1,4 @@
-import { ResultStatus } from "../../../shared/domain/model";
+import { ResultStatus } from "../../shared/domain/model";
 import { useEffect, useState } from "react";
 import {
   api, mediaUrl, prepareUpload, typing as isTyping, type CandidateView, type FlowResult, type MetricsRow, type Publication,

@@ -4,7 +4,7 @@ export const CUSTOM_WATERMARK_SCRIPTS = [
   {
     id: "01",
     name: "Gemini",
-    scriptFile: "watermark/scripts/remove-google-flow-watermark.mjs",
+    scriptFile: "modules/watermark/scripts/remove-google-flow-watermark.mjs",
     logCollapses: [
       { id: "inspect", title: "Inspect media" },
       { id: "detect", title: "Detect Gemini watermark" },

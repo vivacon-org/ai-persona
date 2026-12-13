@@ -1,4 +1,4 @@
-import { isVideoFile, normalizeName, PublicationFormat, type PlatformResult, type PostDraft, type Publication } from "../../../shared/domain/model";
+import { isVideoFile, normalizeName, PublicationFormat, type PlatformResult, type PostDraft, type Publication } from "../../shared/domain/model";
 import { publicationFormatOf } from "./publication-format";
 
 /** Instagram limits for one post. */

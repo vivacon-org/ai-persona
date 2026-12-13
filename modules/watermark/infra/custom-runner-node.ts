@@ -27,7 +27,7 @@ export async function runCustomWatermarkScript(options: {
 }): Promise<void> {
   const script = findCustomWatermarkScript(options.scriptId);
   if (!script) throw new Error("Unsupported watermark type.");
-  const scriptPath = resolve(import.meta.dirname, "../..", script.scriptFile);
+  const scriptPath = resolve(import.meta.dirname, "../../..", script.scriptFile);
   if (!existsSync(scriptPath)) throw new Error(`${script.name} watermark script is missing.`);
   options.signal.throwIfAborted();
 

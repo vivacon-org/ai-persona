@@ -1,7 +1,7 @@
 import { canStartWatermarkItem } from "../domain/types";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { api } from "../../client/api";
-import type { TabProps } from "../../client/App";
+import { api } from "../../../client/api";
+import type { TabProps } from "../../../client/App";
 import type { WatermarkItemView, WatermarkMode, WatermarkStatusView } from "../domain/types";
 import { CUSTOM_WATERMARK_SCRIPTS, findCustomWatermarkScript } from "../infra/custom-scripts";
 import { AntigravityBar } from "./AntigravityBar";

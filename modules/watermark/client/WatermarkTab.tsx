@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import type { TabProps } from "../../client/App";
+import type { TabProps } from "../../../client/App";
 import type { WatermarkMode } from "../domain/types";
 import { WatermarkWorkspace } from "./WatermarkWorkspace";
 

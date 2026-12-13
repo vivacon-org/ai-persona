@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseEnv } from "../shared/infra/config";
-import { projectRoot } from "../shared/infra/config-node";
+import { parseEnv } from "../modules/shared/infra/config";
+import { projectRoot } from "../modules/shared/infra/config-node";
 import { wrangler } from "./wrangler";
 
 // npm run cf:secrets: gives the secrets in <project>/.env to the Worker (wrangler secret put).

@@ -1,4 +1,4 @@
-import { isVideoFile, PublicationFormat, type Publication } from "../../../shared/domain/model";
+import { isVideoFile, PublicationFormat, type Publication } from "../../shared/domain/model";
 
 export function publicationFormatOf(publication: Pick<Publication, "format" | "resultIds">, files: (string | undefined)[]): PublicationFormat {
   if (publication.format) return publication.format;

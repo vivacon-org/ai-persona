@@ -12,7 +12,7 @@ export default defineConfig({
     alias: {
       "@watermark-tab": resolve(
         import.meta.dirname,
-        cfBuild ? "client/watermark-stub.tsx" : "watermark/client/WatermarkTab.tsx",
+        cfBuild ? "client/watermark-stub.tsx" : "modules/watermark/client/WatermarkTab.tsx",
       ),
     },
   },

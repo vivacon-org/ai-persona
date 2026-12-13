@@ -8,7 +8,7 @@
     }
   },
   "exclude": [
-    "watermark",
+    "modules/watermark",
     "test/watermark.test.ts"
   ]
 }

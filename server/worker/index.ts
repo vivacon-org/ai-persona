@@ -1,8 +1,8 @@
-import { makeApp } from "../server/app";
-import { buildContainer, type Container } from "../server/build";
-import { configFrom } from "../shared/infra/config";
-import type { D1Database } from "../shared/infra/cloudflare";
-import { AppLogger, ConsoleSink } from "../shared/infra/log";
+import { makeApp } from "../app";
+import { buildContainer, type Container } from "../build";
+import { configFrom } from "../../modules/shared/infra/config";
+import type { D1Database } from "../../modules/shared/infra/cloudflare";
+import { AppLogger, ConsoleSink } from "../../modules/shared/infra/log";
 import { cloudflareMedia, cloudflareRuntime, type MediaBindings } from "./runtime";
 import { servePublicMedia } from "./public-media";
 

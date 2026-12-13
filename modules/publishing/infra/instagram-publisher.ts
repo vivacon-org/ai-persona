@@ -1,6 +1,6 @@
-import { PublicationFormat, type PlatformResult } from "../../../shared/domain/model";
-import type { PublishRequest, Publisher } from "../../../shared/domain/ports";
-import { MetaError, type MetaGraph } from "../../../shared/infra/meta-graph";
+import { PublicationFormat, type PlatformResult } from "../../shared/domain/model";
+import type { PublishRequest, Publisher } from "../../shared/domain/ports";
+import { MetaError, type MetaGraph } from "../../shared/infra/meta-graph";
 
 export class InstagramPublisher implements Publisher {
   readonly platform = "instagram";

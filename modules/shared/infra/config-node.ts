@@ -7,7 +7,7 @@ import { configFrom, parseEnv, type Config } from "./config";
  * own place (web/src/infra → three levels up), so the app works wherever the folder is cloned, on Mac, Windows or Linux.
  */
 export function projectRoot(env: Record<string, string | undefined> = process.env): string {
-  return env.AI_PERSONA_ROOT || join(import.meta.dirname, "..", "..");
+  return env.AI_PERSONA_ROOT || join(import.meta.dirname, "..", "..", "..");
 }
 
 /** <project>/.env, with the process environment winning. Secrets stay in memory only. */

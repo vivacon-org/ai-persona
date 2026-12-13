@@ -1,5 +1,5 @@
-import { DomainError, normalizeName, sourceId, type Source, type SourceKind } from "../../../shared/domain/model";
-import type { Clock, PostRepo, SourceRepo } from "../../../shared/domain/ports";
+import { DomainError, normalizeName, sourceId, type Source, type SourceKind } from "../../shared/domain/model";
+import type { Clock, PostRepo, SourceRepo } from "../../shared/domain/ports";
 
 /** The accounts and hashtags the app watches. */
 export class SourcesService {

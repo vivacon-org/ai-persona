@@ -1,6 +1,6 @@
-import { PostStatus, type Post, type Source, type SourceKind } from "../../../shared/domain/model";
-import { quietLog, type Log } from "../../../shared/domain/ports";
-import type { Clock, FetchedPost, PostRepo, SourceRepo, SourceStatsRepo, TrendFeed } from "../../../shared/domain/ports";
+import { PostStatus, type Post, type Source, type SourceKind } from "../../shared/domain/model";
+import { quietLog, type Log } from "../../shared/domain/ports";
+import type { Clock, FetchedPost, PostRepo, SourceRepo, SourceStatsRepo, TrendFeed } from "../../shared/domain/ports";
 import { DAY, HOUR } from "./shared";
 
 export interface TrendOptions {

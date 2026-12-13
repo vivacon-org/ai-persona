@@ -1,5 +1,5 @@
-import { CandidateStatus, DomainError, MAX_UPLOAD_BYTES, QuotaExhausted, ResultStatus, imageUrlOf, promptKindOf, type Candidate, type FlowResult, type Post } from "../../../shared/domain/model";
-import type { AiWriter, CandidateRepo, Clock, MediaStore, PersonaInfo, PostRepo, PublicationRepo, ResultRepo } from "../../../shared/domain/ports";
+import { CandidateStatus, DomainError, MAX_UPLOAD_BYTES, QuotaExhausted, ResultStatus, imageUrlOf, promptKindOf, type Candidate, type FlowResult, type Post } from "../../shared/domain/model";
+import type { AiWriter, CandidateRepo, Clock, MediaStore, PersonaInfo, PostRepo, PublicationRepo, ResultRepo } from "../../shared/domain/ports";
 import { flowPrompt } from "./prompt";
 import { cleanDraft } from "../../publishing";
 import { DAY, newId } from "../../trends";
