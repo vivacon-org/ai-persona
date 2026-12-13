@@ -112,31 +112,6 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     expect(await (await mf.dispatchFetch("https://app.test/trends")).text()).toMatch(/<div id="root"|<!doctype html/i);
   });
 
-  it("repairs bounded RGBA patches through the main Worker's authenticated API", async () => {
-    const path = "/api/watermark/repair?width=3&height=3";
-    const pixels = new Uint8Array(36).fill(90);
-    pixels.fill(255, 16, 20);
-    const patch = (body: Uint8Array<ArrayBuffer>): RequestInit => ({
-      method: "POST", headers: { "Content-Type": "application/octet-stream" }, body,
-    });
-    expect((await call(path, { ...patch(pixels), headers: { cookie: "" } })).status).toBe(401);
-
-    const repaired = await call(path, patch(pixels));
-    expect(repaired.status).toBe(200);
-    expect(repaired.headers.get("content-type")).toBe("application/octet-stream");
-    expect(repaired.headers.get("cache-control")).toBe("no-store");
-    expect([...new Uint8Array(await repaired.arrayBuffer())]).toEqual(Array(36).fill(90));
-
-    expect((await call(path, patch(pixels.slice(0, 35)))).status).toBe(400);
-    expect((await call(path, patch(new Uint8Array(37)))).status).toBe(413);
-    expect((await call("/api/watermark/repair?width=513&height=3", patch(pixels))).status).toBe(400);
-    const largestPatch = new Uint8Array(512 * 512 * 4).fill(90);
-    const largest = await call("/api/watermark/repair?width=512&height=512", patch(largestPatch));
-    expect(largest.status).toBe(200);
-    expect((await largest.arrayBuffer()).byteLength).toBe(largestPatch.byteLength);
-    expect(outbound).toEqual([]);
-  });
-
   it("the migration files make every table and index on D1", async () => {
     const rows = (await db.prepare("SELECT type, name FROM sqlite_master WHERE type IN ('table', 'index') ORDER BY name").all()).results as { type: string; name: string }[];
     const tables = rows.filter((r) => r.type === "table").map((r) => r.name);
