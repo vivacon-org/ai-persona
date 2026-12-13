@@ -6,6 +6,7 @@ const ROOT = resolve(import.meta.dirname, "../..");
 
 function walkTs(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
+    if (name === "node_modules" || name === "dist" || name === ".wrangler") continue;
     const full = resolve(dir, name);
     if (statSync(full).isDirectory()) walkTs(full, out);
     else if (/\.(ts|tsx)$/.test(name)) out.push(full);
@@ -187,5 +188,82 @@ describe("modular monolith architecture boundaries", () => {
         }
       }
     }
+  });
+
+  it("forbids 'any' in client/src/ and server/src/modules/watermark/", () => {
+    const stripCommentsAndStrings = (s: string) =>
+      s.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
+    for (const dir of ["client/src", "server/src/modules/watermark"]) {
+      for (const file of walkTs(resolve(ROOT, dir))) {
+        const clean = stripCommentsAndStrings(readFileSync(file, "utf8"));
+        const anyHits = clean.match(/:\s*any\b|\bas\s+any\b|<[^>]*\bany\b[^>]*>|\bany\[\]/g) ?? [];
+        expect(anyHits, `${toPosix(relative(ROOT, file))} must not use 'any'`).toEqual([]);
+      }
+    }
+  });
+
+  it("forbids node:* imports in domain/ and client/src/, and forbids server/ -> client/ imports", () => {
+    const nodeRe = /(?:from|import)\s+["']node:[^"']+["']/g;
+    for (const mod of [...ALL_DOMAIN_MODULES, "shared"]) {
+      for (const file of walkTs(resolve(ROOT, "server/src/modules", mod, "domain"))) {
+        const hits = readFileSync(file, "utf8").match(nodeRe) ?? [];
+        expect(hits, `${toPosix(relative(ROOT, file))} (domain) must not import node:*`).toEqual([]);
+      }
+    }
+    for (const file of walkTs(resolve(ROOT, "client/src"))) {
+      const hits = readFileSync(file, "utf8").match(nodeRe) ?? [];
+      expect(hits, `${toPosix(relative(ROOT, file))} (client) must not import node:*`).toEqual([]);
+    }
+    for (const file of walkTs(resolve(ROOT, "server"))) {
+      const bad = importsIn(file, { includeTypeOnly: true }).filter((target) => target.startsWith("client/"));
+      expect(bad, `${toPosix(relative(ROOT, file))} must not import anything from client/`).toEqual([]);
+    }
+  });
+
+  it("forbids console.* in domain/, routes.ts, and app/app.ts (use Log port)", () => {
+    const stripCommentsAndStrings = (s: string) =>
+      s.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, '""');
+    const guarded = [
+      ...ALL_DOMAIN_MODULES.flatMap((m) => [
+        ...walkTs(resolve(ROOT, "server/src/modules", m, "domain")),
+        resolve(ROOT, "server/src/modules", m, "routes.ts"),
+      ]),
+      ...walkTs(resolve(ROOT, "server/src/modules/shared/domain")),
+      resolve(ROOT, "server/src/app/app.ts"),
+    ];
+    for (const file of guarded) {
+      const clean = stripCommentsAndStrings(readFileSync(file, "utf8"));
+      const hits = clean.match(/\bconsole\.(log|warn|error|info|debug)\b/g) ?? [];
+      expect(hits, `${toPosix(relative(ROOT, file))} must use Log port instead of console.*`).toEqual([]);
+    }
+  });
+
+  it("enforces an acyclic dependency graph across server/src/modules/*", () => {
+    const mods = [...ALL_DOMAIN_MODULES, "shared"] as const;
+    const edges = new Map<string, Set<string>>();
+    for (const mod of mods) {
+      const deps = new Set<string>();
+      for (const file of walkTs(resolve(ROOT, "server/src/modules", mod))) {
+        for (const target of importsIn(file, { includeTypeOnly: true })) {
+          const m = /^server\/src\/modules\/([^/]+)\//.exec(target);
+          if (m && m[1] && m[1] !== mod) deps.add(m[1]);
+        }
+      }
+      edges.set(mod, deps);
+    }
+
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const visit = (node: string, stack: string[]) => {
+      if (visited.has(node)) return;
+      if (visiting.has(node)) {
+        throw new Error(`Circular module dependency: ${[...stack, node].join(" -> ")}`);
+      }
+      visiting.add(node);
+      for (const dep of edges.get(node) ?? []) visit(dep, [...stack, node]);
+      visiting.delete(node);
+      visited.add(node);
+    };
+    for (const mod of mods) visit(mod, []);
   });
 });
