@@ -7,7 +7,6 @@ import type { FetchProgress, FetchSummary } from "../modules/trends";
 import type { Container } from "./build";
 import { AuthError } from "../modules/settings/domain/valueobject/auth-error";
 import { authRoutes } from "../modules/settings/auth-routes";
-import { imageRepairRoutes } from "../image-repair/image-repair";
 import { postRoutes } from "../modules/publishing/routes";
 import { settingsRoutes } from "../modules/settings/routes";
 import { studioRoutes } from "../modules/studio/routes";
@@ -51,7 +50,6 @@ export function makeApp(c: Container, opts: AppOptions = {}) {
     return ctx.json({ ok: true, runtime: c.runtime, ...(c.config.buildCommit ? { commit: c.config.buildCommit } : {}) });
   });
   authRoutes(app, c); // its guard protects everything registered after it
-  imageRepairRoutes(app); // image repair needs only the authenticated request and its pixel data
   // Settings and the Meta pause may have been changed by another copy of the app (Cloudflare runs several).
   app.use("/api/*", async (_ctx, next) => {
     await Promise.all([c.tuning.refresh(), c.meta.sync()]);

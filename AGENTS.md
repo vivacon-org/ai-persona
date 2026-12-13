@@ -8,7 +8,6 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - **Server (`server/src/`):**
   - `app/`: HTTP app (`app.ts`), DI composition root (`build.ts`), runtime wiring (`container.ts`, `runtime.ts`)
   - `cli/`: admin & ops CLIs (`account.ts`, `cli.ts`, `cf-migrate.ts`, `cf-secrets.ts`, `wrangler.ts`)
-  - `image-repair/`: `POST /api/watermark/repair` endpoint and edge-inpainting algorithm (`image-repair.ts`, `image-repair-algo.ts`)
   - `node/`: local Node.js entrypoint (`node.ts`)
   - `worker/`: Cloudflare Worker entrypoint (`index.ts`, `public-media.ts`, `runtime.ts`)
   - `modules/<name>/`: Clean Architecture modules (`trends`, `studio`, `publishing`, `settings`, `shared`, `watermark`)
