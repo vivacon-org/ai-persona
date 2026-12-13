@@ -89,8 +89,12 @@ function Shell() {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
+  const watermarkAvailable = !status?.features || Boolean(status.features.watermarkGeneralTab || status.features.watermarkCustomAvailable);
+  const visibleTabs = watermarkAvailable ? MAIN_TABS : MAIN_TABS.filter(([id]) => id !== "watermark");
+  const activeTab: Tab = !watermarkAvailable && tab === "watermark" ? "today" : tab;
+
   // Tabs stay mounted (hidden when not shown), so they keep scroll position, loaded pages and typed text.
-  const props = (id: Tab) => ({ notify, go, status, counts, refresh, active: tab === id });
+  const props = (id: Tab) => ({ notify, go, status, counts, refresh, active: activeTab === id });
   return (
     <div className="app">
       <nav aria-label="Workflow">
@@ -98,10 +102,10 @@ function Shell() {
           <div className="logo" aria-hidden="true">C</div>
           <div><b>AI Persona</b><span>@melitaceline.mt</span></div>
         </div>
-        {MAIN_TABS.map(([id, label]) => {
+        {visibleTabs.map(([id, label]) => {
           const n = badgeOf(id, counts);
           return (
-            <button key={id} className={tab === id ? "active" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
+            <button key={id} className={activeTab === id ? "active" : ""} aria-current={activeTab === id ? "page" : undefined} onClick={() => go(id)}>
               <Icon name={id} />
               <span className="label">{label}</span>
               {n > 0 && <span className="count" aria-label={`${n} waiting`}>{n}</span>}
@@ -114,18 +118,18 @@ function Shell() {
           <span><i className={"dot " + (status ? (status.gemini ? "on" : "off") : "")} />Gemini</span>
           <span><i className={"dot " + (status?.autoPublish ? "on" : "")} />Auto-publish {status?.autoPublish ? "ON" : "OFF"}</span>
         </button>
-        <button className={"settings" + (tab === "setup" ? " active" : "")} aria-current={tab === "setup" ? "page" : undefined} onClick={() => go("setup")}>
+        <button className={"settings" + (activeTab === "setup" ? " active" : "")} aria-current={activeTab === "setup" ? "page" : undefined} onClick={() => go("setup")}>
           <Icon name="setup" />
           <span className="label">Settings</span>
         </button>
       </nav>
       <main>
-        <div hidden={tab !== "today"}><TodayTab {...props("today")} /></div>
-        <div hidden={tab !== "trends"}><TrendsTab {...props("trends")} /></div>
-        <div hidden={tab !== "candidates"}><CandidatesTab {...props("candidates")} /></div>
-        <div hidden={tab !== "watermark"}><WatermarkTab {...props("watermark")} /></div>
-        <div hidden={tab !== "publish"}><PublishTab {...props("publish")} /></div>
-        <div hidden={tab !== "setup"}><SetupTab {...props("setup")} /></div>
+        <div hidden={activeTab !== "today"}><TodayTab {...props("today")} /></div>
+        <div hidden={activeTab !== "trends"}><TrendsTab {...props("trends")} /></div>
+        <div hidden={activeTab !== "candidates"}><CandidatesTab {...props("candidates")} /></div>
+        {watermarkAvailable && <div hidden={activeTab !== "watermark"}><WatermarkTab {...props("watermark")} /></div>}
+        <div hidden={activeTab !== "publish"}><PublishTab {...props("publish")} /></div>
+        <div hidden={activeTab !== "setup"}><SetupTab {...props("setup")} /></div>
       </main>
       {toast && (
         <div className={"toast " + toast.kind} role="status" aria-live="polite">
