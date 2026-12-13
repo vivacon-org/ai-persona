@@ -1,6 +1,6 @@
 import { MetaError } from "./meta-error";
 import type { MetaPayload } from "./model/meta-payload";
-import type { UsageStore } from "./usage-store";
+import type { UsageStore } from "./model/usage-store";
 
 const HOUR = 3_600_000;
 type Fetch = typeof fetch;
