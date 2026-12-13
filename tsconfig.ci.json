@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@watermark-tab": [
+        "./src/client/watermark-stub.tsx"
+      ]
+    }
+  },
+  "exclude": [
+    "watermark",
+    "test/watermark.test.ts"
+  ]
+}

@@ -17,10 +17,6 @@ env:
   # General uses the local Antigravity runner.
   FEATURE_WATERMARK_GENERAL_TAB: "false"
 
-defaults:
-  run:
-    working-directory: web
-
 jobs:
   check-os:
     name: check (${{ matrix.os }})
@@ -36,7 +32,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
       - name: Types (Cloudflare and shared client)
         run: npm run typecheck:ci
@@ -93,7 +89,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: package-lock.json
       - if: steps.latest.outputs.deploy == 'true'
         run: npm ci
       - name: Clean build output
