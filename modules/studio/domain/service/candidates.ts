@@ -11,7 +11,7 @@ import type { AiWriter } from "../port/ai-writer";
 import type { CandidateRepo } from "../port/candidate-repo";
 import type { Clock } from "../../../shared/domain/port/clock";
 import type { MediaStore } from "../../../shared/domain/port/media-store";
-import type { PersonaInfo } from "../../../shared/domain/port/persona-info";
+import type { PersonaProvider } from "../../../shared/domain/port/persona-provider";
 import type { PostRepo } from "../../../trends";
 import type { PublicationRepo } from "../../../publishing";
 import type { ResultRepo } from "../port/result-repo";
@@ -28,7 +28,7 @@ export class CandidatesService {
     private resultRepo: ResultRepo,
     private mediaStore: MediaStore,
     private ai: AiWriter,
-    private persona: PersonaInfo,
+    private persona: PersonaProvider,
     private refresher: PostRefresher,
     private clock: Clock,
     private publicationRepo?: PublicationRepo,

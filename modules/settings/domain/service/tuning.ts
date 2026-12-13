@@ -1,5 +1,5 @@
 import type { Config } from "../../../shared/domain/valueobject/config";
-import type { SettingsStore } from "../../../shared/domain/port/settings-store";
+import type { SettingsRepo } from "../../../shared/domain/port/settings-repo";
 import { AuthError } from "../valueobject/auth-error";
 import type { TuningDef } from "../valueobject/tuning-def";
 
@@ -40,13 +40,13 @@ function fromConfig(c: Config): TuningValues {
 export class TuningStore {
   private defaults: TuningValues;
   private loadedAt = 0;
-  constructor(private settings: SettingsStore, private config: Config, private apply: () => void, private now: () => number = Date.now) {
+  constructor(private settingsRepo: SettingsRepo, private config: Config, private apply: () => void, private now: () => number = Date.now) {
     this.defaults = fromConfig(config);
   }
 
   /** One database read for all settings. */
   async load() {
-    const saved = await this.settings.list("tune.");
+    const saved = await this.settingsRepo.list("tune.");
     const v = { ...this.defaults };
     for (const d of TUNING) if (saved["tune." + d.key] !== undefined) v[d.key] = saved["tune." + d.key];
     this.loadedAt = this.now();
@@ -91,7 +91,7 @@ export class TuningStore {
       const other = key === "model1" ? v.model2 : v.model1;
       if (value && value === other) throw new AuthError("Pick two different models", 400);
     }
-    await this.settings.set("tune." + key, value);
+    await this.settingsRepo.set("tune." + key, value);
     this.write({ ...v, [key]: value });
   }
 

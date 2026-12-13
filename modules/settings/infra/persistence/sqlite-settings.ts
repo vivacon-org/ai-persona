@@ -1,8 +1,8 @@
-import type { SettingsStore } from "../../../shared/domain/port/settings-store";
+import type { SettingsRepo } from "../../../shared/domain/port/settings-repo";
 import type { Sql } from "../../../shared/infra/persistence/sqlite";
 
 /** Key/value settings. Secret values are stored already encrypted by the caller. */
-export class SqliteSettings implements SettingsStore {
+export class SqliteSettings implements SettingsRepo {
   constructor(private db: Sql) {}
   async get(key: string): Promise<string | null> {
     return ((await this.db.get("SELECT value FROM settings WHERE key = ?", key))?.value as string | undefined) ?? null;

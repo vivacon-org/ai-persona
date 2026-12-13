@@ -1,5 +1,5 @@
-import type { PersonaInfo } from "../../../shared/domain/port/persona-info";
-import type { SettingsStore } from "../../../shared/domain/port/settings-store";
+import type { PersonaProvider } from "../../../shared/domain/port/persona-provider";
+import type { SettingsRepo } from "../../../shared/domain/port/settings-repo";
 
 export const PERSONA_MAX = 20_000;
 
@@ -15,16 +15,16 @@ export function parseName(text: string): string | null {
 }
 
 /** Her profile (name, style, voice, rules), saved in the database and edited in Settings → Persona. Same on the Mac and Cloudflare. */
-export class StoredPersona implements PersonaInfo {
-  constructor(private settings: SettingsStore) {}
+export class StoredPersona implements PersonaProvider {
+  constructor(private settingsRepo: SettingsRepo) {}
   async profile() {
-    return (await this.settings.get("persona.text")) ?? "";
+    return (await this.settingsRepo.get("persona.text")) ?? "";
   }
   async characterName() {
     return parseName(await this.profile());
   }
   async save(text: string) {
     if (text.length > PERSONA_MAX) throw new Error(`Too long: max ${PERSONA_MAX} characters`);
-    await this.settings.set("persona.text", text.replace(/\r\n/g, "\n"));
+    await this.settingsRepo.set("persona.text", text.replace(/\r\n/g, "\n"));
   }
 }
