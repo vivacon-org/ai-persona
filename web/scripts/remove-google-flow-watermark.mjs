@@ -56,6 +56,8 @@ const EXIT_NO_MATCH = 2;
 
 const FFMPEG_BIN = process.env.FFMPEG_PATH || "ffmpeg";
 const FFPROBE_BIN = process.env.FFPROBE_PATH || "ffprobe";
+const FFMPEG_THREADS = process.env.WATERMARK_FFMPEG_THREADS || "2";
+const FFMPEG_X264_PRESET = process.env.WATERMARK_X264_PRESET || "veryfast";
 
 // Supported video bounds: any aspect ratio / orientation up to 4K (UHD 3840x2160, DCI 4096x2160, portrait 2160x3840/2160x4096, square up to 4096x4096)
 const MIN_VIDEO_DIM = 240;
@@ -133,6 +135,17 @@ const CALIBRATED_PROFILES = {
     useEmpirical48: true,
     peakAlpha: DEFAULT_PEAK_ALPHA,
     edgeBlurSigma: 2.2,
+  },
+  "1080x1920": {
+    id: "google-flow-1080x1920-portrait",
+    width: 1080,
+    height: 1920,
+    iconX: 864,
+    iconY: 1704,
+    iconSize: 72,
+    useEmpirical48: false,
+    peakAlpha: 0.288,
+    edgeBlurSigma: 2.8,
   },
 };
 
@@ -674,16 +687,22 @@ function buildRepairMaskBuffers(spec) {
   const dil1 = dilateBinary(starBin, PW, PH);
   const ero1 = erodeBinary(starBin, PW, PH);
   const dil2 = dilateBinary(dil1, PW, PH);
+  const dil3 = dilateBinary(dil2, PW, PH);
   const ero2 = erodeBinary(ero1, PW, PH);
+  const ero3 = erodeBinary(ero2, PW, PH);
 
   const ringYBytes = new Uint8Array(PW * PH);
   for (let i = 0; i < PW * PH; i++) {
     if (dil1[i] && !ero1[i]) {
       ringYBytes[i] = 255;
-    } else if (ero1[i] && !ero2[i]) {
-      ringYBytes[i] = 140;
     } else if (dil2[i] && !dil1[i]) {
-      ringYBytes[i] = 100;
+      ringYBytes[i] = 255;
+    } else if (ero1[i] && !ero2[i]) {
+      ringYBytes[i] = 255;
+    } else if (S >= 60 && ero2[i] && !ero3[i]) {
+      ringYBytes[i] = 160;
+    } else if (S >= 60 && dil3[i] && !dil2[i]) {
+      ringYBytes[i] = 160;
     } else {
       ringYBytes[i] = 0;
     }
@@ -819,6 +838,7 @@ async function sampleGrayFrames(
   const raw = await runTool(
     FFMPEG_BIN,
     [
+      "-threads", "1",
       "-v", "error",
       "-i", filePath,
       "-map", `0:${meta.videoStreamIndex ?? 0}`,
@@ -1081,7 +1101,7 @@ async function measureRgbOverlayNeutrality(filePath, meta, iconX, iconY, iconSiz
   const cropH = cropY2 - cropY;
 
   const isImage = Boolean(meta.isImageFormat);
-  const maxSamples = isImage ? 1 : 12;
+  const maxSamples = isImage ? 1 : 4;
   const vfParts = [];
   if (!isImage) {
     const safeDur = meta.duration && meta.duration > 0.2 ? meta.duration : 6.0;
@@ -1093,6 +1113,7 @@ async function measureRgbOverlayNeutrality(filePath, meta, iconX, iconY, iconSiz
   const raw = await runTool(
     FFMPEG_BIN,
     [
+      "-threads", "1",
       "-v", "error",
       "-i", filePath,
       "-map", `0:${meta.videoStreamIndex ?? 0}`,
@@ -1364,7 +1385,7 @@ async function coarseCornerSearch(filePath, meta) {
 
   // Build temporal mean image of the downscaled corner
   const frameSize = outW * outH;
-  const meanImg = new Float64Array(frameSize);
+  const meanImg = new Float32Array(frameSize);
   for (let f = 0; f < nFrames; f++) {
     const base = f * frameSize;
     for (let i = 0; i < frameSize; i++) {
@@ -1409,7 +1430,7 @@ async function coarseCornerSearch(filePath, meta) {
     let tMean = 0;
     for (let i = 0; i < nPix; i++) tMean += tpl[i];
     tMean /= nPix;
-    const tz = new Float64Array(nPix);
+    const tz = new Float32Array(nPix);
     let tNormSq = 0;
     for (let i = 0; i < nPix; i++) {
       tz[i] = tpl[i] - tMean;
@@ -1487,7 +1508,7 @@ async function locateAndDetectWatermark(filePath, meta) {
       calibrated.iconX,
       calibrated.iconY,
       calibrated.iconSize,
-      { useEmpirical48: Boolean(calibrated.useEmpirical48), maxSamples: 24 },
+      { useEmpirical48: Boolean(calibrated.useEmpirical48), maxSamples: 8 },
     );
     let calScore = ev.score;
     if (calScore && isDetectionValid(calScore, { calibrated: true })) {
@@ -1550,7 +1571,14 @@ async function locateAndDetectWatermark(filePath, meta) {
   const propX = clamp(W - propMargin - propSize, 0, W - propSize);
   const propY = clamp(H - propMargin - propSize, 0, H - propSize);
 
-  const propEval = await evaluateNativeCandidate(filePath, meta, propX, propY, propSize, { maxSamples: 16 });
+  const propEval = await evaluateNativeCandidate(filePath, meta, propX, propY, propSize, { maxSamples: 12 });
+  if (propEval.score && propEval.score.corr >= 0.90 && propEval.score.gradCorr >= 0.80 && propEval.score.estAlpha >= DETECT_THRESHOLDS.minAlpha) {
+    const rgb = await measureRgbOverlayNeutrality(filePath, meta, propX, propY, propSize);
+    const score = rgb ? { ...propEval.score, ...rgb } : propEval.score;
+    if (isDetectionValid(score, { calibrated: false })) {
+      return buildAdaptiveMatch(W, H, { iconX: propX, iconY: propY, iconSize: propSize, score }, "proportional-fast-path", null, { isImage });
+    }
+  }
   if (propEval.score && propEval.score.corr >= 0.62 && propEval.score.estAlpha >= 0.10) {
     const refined = await refineNativeCandidate(
       filePath,
@@ -1686,7 +1714,7 @@ async function removeWatermarkVideo(inputPath, tempOutputPath, meta, spec, maskD
     `[${vIn}]format=yuv420p,split=2[bg][src]`,
     `[src]crop=${PW}:${PH}:${PX}:${PY}:exact=1[roi]`,
     `[roi][1:v]lut2=c0='${lutY}':c1='${lutUV}':c2='${lutUV}':eof_action=repeat,split=2[inv_a][inv_b]`,
-    `[inv_b]gblur=sigma=${spec.edgeBlurSigma}[sm]`,
+    `[inv_b]median=radius=2,gblur=sigma=2.8[sm]`,
     `[inv_a][sm][2:v]maskedmerge[fixed]`,
     `[bg][fixed]overlay=${PX}:${PY}:shortest=1[vout]`,
   ].join(";");
@@ -1698,6 +1726,9 @@ async function removeWatermarkVideo(inputPath, tempOutputPath, meta, spec, maskD
   const ffmpegArgs = [
     "-y",
     "-v", "error",
+    "-threads", FFMPEG_THREADS,
+    "-filter_threads", "1",
+    "-filter_complex_threads", "1",
     "-i", inputPath,
     "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", `${PW}x${PH}`, "-i", alphaPath,
     "-stream_loop", "-1", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", `${PW}x${PH}`, "-i", ringPath,
@@ -1707,7 +1738,8 @@ async function removeWatermarkVideo(inputPath, tempOutputPath, meta, spec, maskD
     "-fps_mode", "passthrough",
     "-c:v", "libx264",
     "-crf", "17",
-    "-preset", "medium",
+    "-preset", FFMPEG_X264_PRESET,
+    "-x264-params", "rc-lookahead=10:ref=1:bframes=2",
     "-pix_fmt", "yuv420p",
     ...buildColorOutputArgs(meta),
     ...audioArgs,
@@ -1775,6 +1807,9 @@ async function removeWatermarkImage(inputPath, tempOutputPath, meta, spec, maskD
   const ffmpegArgs = [
     "-y",
     "-v", "error",
+    "-threads", FFMPEG_THREADS,
+    "-filter_threads", "1",
+    "-filter_complex_threads", "1",
     "-i", inputPath,
     "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${PW}x${PH}`, "-i", alphaPath,
     "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${PW}x${PH}`, "-i", ringPath,
@@ -1848,7 +1883,7 @@ async function verifyOutput(tempOutputPath, inputMeta, spec, { audioTranscodedTo
     spec.iconX,
     spec.iconY,
     spec.iconSize,
-    { useEmpirical48: Boolean(spec.useEmpirical48), maxSamples: 24 },
+    { useEmpirical48: Boolean(spec.useEmpirical48), maxSamples: 8 },
   );
   const postScore = postEval.score;
   const stillVisible =
