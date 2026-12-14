@@ -6,15 +6,18 @@ import type { ResultStatus } from "../../domain/valueobject/result-status";
 export class SqliteResultRepo implements ResultRepo {
   constructor(private db: Sql) {}
   async find(id: string): Promise<FlowResult | null> {
-    const row = await this.db.get("SELECT * FROM results WHERE id = ?", id);
+    const row: SqlRow | undefined = await this.db.get("SELECT * FROM results WHERE id = ?", id);
     return row ? toResult(row) : null;
   }
   async findMany(ids: string[]): Promise<Map<string, FlowResult>> {
-    const out = new Map<string, FlowResult>();
-    const unique = [...new Set(ids)].filter(Boolean);
-    for (let i = 0; i < unique.length; i += 900) {
-      const chunk = unique.slice(i, i + 900);
-      const rows = await this.db.all(`SELECT * FROM results WHERE id IN (${placeholders(chunk.length)})`, ...chunk);
+    const out: Map<string, FlowResult> = new Map<string, FlowResult>();
+    const unique: string[] = [...new Set(ids)].filter(Boolean);
+    for (let i: number = 0; i < unique.length; i += 900) {
+      const chunk: string[] = unique.slice(i, i + 900);
+      const rows: SqlRow[] = await this.db.all(
+        `SELECT * FROM results WHERE id IN (${placeholders(chunk.length)})`,
+        ...chunk,
+      );
       for (const row of rows) out.set(row.id as string, toResult(row));
     }
     return out;
@@ -23,22 +26,34 @@ export class SqliteResultRepo implements ResultRepo {
     return (await this.db.all("SELECT * FROM results ORDER BY created_at DESC, id")).map(toResult);
   }
   async save(result: FlowResult): Promise<void> {
-    await this.db.run(`INSERT OR REPLACE INTO results (id, candidate_id, file, status, created_at, media_index, width, height, bytes, status_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?)`, result.id, result.candidateId, result.file, result.status, result.createdAt, result.mediaIndex, result.width ?? null, result.height ?? null, result.bytes ?? null, result.statusAt ?? null);
+    await this.db.run(
+      `INSERT OR REPLACE INTO results (id, candidate_id, file, status, created_at, media_index, width, height, bytes, status_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      result.id,
+      result.candidateId,
+      result.file,
+      result.status,
+      result.createdAt,
+      result.mediaIndex,
+      result.width ?? null,
+      result.height ?? null,
+      result.bytes ?? null,
+      result.statusAt ?? null,
+    );
   }
   async remove(id: string): Promise<void> {
     await this.db.run("DELETE FROM results WHERE id = ?", id);
   }
   async removeMany(ids: string[]): Promise<void> {
-    const unique = [...new Set(ids)].filter(Boolean);
-    for (let i = 0; i < unique.length; i += 900) {
-      const chunk = unique.slice(i, i + 900);
+    const unique: string[] = [...new Set(ids)].filter(Boolean);
+    for (let i: number = 0; i < unique.length; i += 900) {
+      const chunk: string[] = unique.slice(i, i + 900);
       await this.db.run(`DELETE FROM results WHERE id IN (${placeholders(chunk.length)})`, ...chunk);
     }
   }
 }
 
-const toResult = (row: SqlRow): FlowResult => ({
+const toResult: (row: SqlRow) => FlowResult = (row: SqlRow): FlowResult => ({
   id: row.id as string,
   candidateId: row.candidate_id as string,
   mediaIndex: (row.media_index as number | null) ?? null,

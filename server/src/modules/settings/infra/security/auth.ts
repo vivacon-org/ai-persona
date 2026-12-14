@@ -1,20 +1,31 @@
-import { fingerprint, hashPassword, PASSWORD_ROUNDS, Signer, verifyPassword } from "../../../shared/infra/config/secrets";
+import {
+  fingerprint,
+  hashPassword,
+  PASSWORD_ROUNDS,
+  Signer,
+  verifyPassword,
+} from "../../../shared/infra/config/secrets";
 import type { SettingsRepo } from "../../../shared/domain/port/settings-repo";
 import { AuthError, SESSION_COOKIE, SESSION_DAYS } from "../../domain/valueobject/auth-error";
 import type { AuthService } from "../../domain/port/auth-service";
 
 export { AuthError, SESSION_COOKIE, SESSION_DAYS };
 
-const DAY = 86_400_000;
-const MAX_FAILS = 5;
-const LOCK_MS = 60_000;
-const LOCK_KEY = "state.loginLock";
+const DAY: 86400000 = 86_400_000;
+const MAX_FAILS: 5 = 5;
+const LOCK_MS: 60000 = 60_000;
+const LOCK_KEY: "state.loginLock" = "state.loginLock";
 
 /** One owner account (email + PBKDF2 password hash), made only from the server command line. Login cookies are signed, not stored. */
 export class Auth implements AuthService {
   private signer: Signer;
   /** rounds: PBKDF2 rounds of this runtime (PASSWORD_ROUNDS). */
-  constructor(private settingsRepo: SettingsRepo, private secret: string, private now = Date.now, private rounds: number = PASSWORD_ROUNDS.mac) {
+  constructor(
+    private settingsRepo: SettingsRepo,
+    private secret: string,
+    private now: () => number = Date.now,
+    private rounds: number = PASSWORD_ROUNDS.mac,
+  ) {
     this.signer = new Signer(secret);
   }
 
@@ -45,35 +56,40 @@ export class Auth implements AuthService {
   }
 
   async login(email: string, password: string): Promise<string> {
-    const lock = await this.lock();
-    if (this.now() < lock.until) throw new AuthError(`Too many tries. Wait ${Math.ceil((lock.until - this.now()) / 1000)} s.`, 429);
-    const stored = await this.settingsRepo.get("auth.password");
+    const lock: { fails: number; until: number } = await this.lock();
+    if (this.now() < lock.until)
+      throw new AuthError(`Too many tries. Wait ${Math.ceil((lock.until - this.now()) / 1000)} s.`, 429);
+    const stored: string | null = await this.settingsRepo.get("auth.password");
     if (!stored) throw new AuthError("No account yet: run npm run account on the server", 409);
-    const owner = await this.settingsRepo.get("auth.email");
-    const emailOk = !owner || owner === email.trim().toLowerCase(); // accounts made before emails existed: password only
-    const check = await verifyPassword(password, stored, this.secret, this.rounds);
+    const owner: string | null = await this.settingsRepo.get("auth.email");
+    const emailOk: boolean = !owner || owner === email.trim().toLowerCase(); // accounts made before emails existed: password only
+    const check: { ok: boolean; rehash: boolean } = await verifyPassword(password, stored, this.secret, this.rounds);
     if (!check.ok || !emailOk) {
-      const fails = lock.fails + 1;
-      await this.settingsRepo.set(LOCK_KEY, JSON.stringify(fails >= MAX_FAILS ? { fails: 0, until: this.now() + LOCK_MS } : { fails, until: 0 }));
+      const fails: number = lock.fails + 1;
+      await this.settingsRepo.set(
+        LOCK_KEY,
+        JSON.stringify(fails >= MAX_FAILS ? { fails: 0, until: this.now() + LOCK_MS } : { fails, until: 0 }),
+      );
       throw new AuthError("Wrong email or password", 401);
     }
     if (lock.fails || lock.until) await this.settingsRepo.delete(LOCK_KEY);
     // old hash without the pepper, or made with other rounds: replace it now that we know the password
-    if (check.rehash) await this.settingsRepo.set("auth.password", await hashPassword(password, this.secret, this.rounds));
+    if (check.rehash)
+      await this.settingsRepo.set("auth.password", await hashPassword(password, this.secret, this.rounds));
     return this.issue();
   }
 
   /** "<expires>.<password fingerprint>.<signature>" */
   private async issue(): Promise<string> {
-    const body = `${this.now() + SESSION_DAYS * DAY}.${await fingerprint((await this.settingsRepo.get("auth.password")) ?? "")}`;
+    const body: string = `${this.now() + SESSION_DAYS * DAY}.${await fingerprint((await this.settingsRepo.get("auth.password")) ?? "")}`;
     return `${body}.${await this.signer.sign(body)}`;
   }
 
   async check(cookie: string | undefined): Promise<boolean> {
     if (!cookie) return false;
-    const [expiresAt, passwordFingerprint, signature] = cookie.split(".");
+    const [expiresAt, passwordFingerprint, signature]: string[] = cookie.split(".");
     if (!expiresAt || !passwordFingerprint || !signature || Number(expiresAt) < this.now()) return false;
-    const stored = await this.settingsRepo.get("auth.password");
+    const stored: string | null = await this.settingsRepo.get("auth.password");
     if (!stored || passwordFingerprint !== (await fingerprint(stored))) return false;
     return this.signer.verify(`${expiresAt}.${passwordFingerprint}`, signature);
   }

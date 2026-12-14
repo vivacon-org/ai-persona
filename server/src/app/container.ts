@@ -15,11 +15,29 @@ export type { Container };
 
 /** Loads the local watermark plugin without pulling its Node runner into the Worker. */
 async function loadLocalWatermark(config: Config): Promise<NonNullable<Runtime["watermark"]>> {
-  const modulePath = "../modules/watermark/infra/local";
-  const watermarkModule = (await import(/* @vite-ignore */ modulePath)) as {
-    createLocalWatermarkFeature: (dataDir: string, apiKey: string, generalEnabled: boolean, log: Log) => WatermarkFeature;
+  const modulePath: "../modules/watermark/infra/local" = "../modules/watermark/infra/local";
+  const watermarkModule: {
+    createLocalWatermarkFeature: (
+      dataDir: string,
+      apiKey: string,
+      generalEnabled: boolean,
+      log: Log,
+    ) => WatermarkFeature;
+  } = (await import(/* @vite-ignore */ modulePath)) as {
+    createLocalWatermarkFeature: (
+      dataDir: string,
+      apiKey: string,
+      generalEnabled: boolean,
+      log: Log,
+    ) => WatermarkFeature;
   };
-  return (log) => watermarkModule.createLocalWatermarkFeature(config.dataDir, config.antigravity.apiKey, config.features.watermarkGeneralTab, log);
+  return (log) =>
+    watermarkModule.createLocalWatermarkFeature(
+      config.dataDir,
+      config.antigravity.apiKey,
+      config.features.watermarkGeneralTab,
+      log,
+    );
 }
 
 /** The Mac runtime: SQLite file, media folder, logs to the console and ~/ai-persona/logs/app-<day>.log. */
@@ -38,7 +56,7 @@ export async function macRuntime(config: Config, dbPath?: string): Promise<Runti
 
 /** Local (Mac) container. Secrets come from ~/ai-persona/.env; settings and persona are in the database. */
 export async function makeContainer(config: Config = loadConfig(), dbPath?: string) {
-  const container = buildContainer(config, await macRuntime(config, dbPath));
+  const container: ReturnType<typeof buildContainer> = buildContainer(config, await macRuntime(config, dbPath));
   await container.tuning.load();
   return container;
 }

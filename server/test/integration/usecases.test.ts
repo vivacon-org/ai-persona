@@ -10,31 +10,61 @@ import { openNodeSql } from "../../src/modules/shared/infra/persistence/node-db"
 import { FakeAi, FakeClock, FakeFeed, FakePublisher, MemoryStore, fetched, HOUR, persona } from "../support/helpers";
 
 async function setup(publicBase: string | null = null) {
-  const db = await openNodeSql(":memory:");
-  const clock = new FakeClock();
-  const repos = {
-    sources: new SqliteSourceRepo(db), posts: new SqlitePostRepo(db), candidates: new SqliteCandidateRepo(db),
-    results: new SqliteResultRepo(db), pubs: new SqlitePublicationRepo(db),
+  const db: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql = await openNodeSql(":memory:");
+  const clock: FakeClock = new FakeClock();
+  const repos: {
+    sources: SqliteSourceRepo;
+    posts: SqlitePostRepo;
+    candidates: SqliteCandidateRepo;
+    results: SqliteResultRepo;
+    pubs: SqlitePublicationRepo;
+  } = {
+    sources: new SqliteSourceRepo(db),
+    posts: new SqlitePostRepo(db),
+    candidates: new SqliteCandidateRepo(db),
+    results: new SqliteResultRepo(db),
+    pubs: new SqlitePublicationRepo(db),
   };
-  const feed = new FakeFeed();
-  const store = new MemoryStore(publicBase);
-  const ai = new FakeAi();
-  const ig = new FakePublisher("instagram");
-  const fb = new FakePublisher("facebook", { ok: false, error: "page token expired" });
-  const stats = new SqliteSourceStatsRepo(db);
-  const trendFetch = new TrendFetcher(repos.sources, repos.posts, feed, clock, undefined, stats);
-  const lookup = new PostLookup(repos.pubs, repos.results);
+  const feed: FakeFeed = new FakeFeed();
+  const store: MemoryStore = new MemoryStore(publicBase);
+  const ai: FakeAi = new FakeAi();
+  const ig: FakePublisher = new FakePublisher("instagram");
+  const fb: FakePublisher = new FakePublisher("facebook", { ok: false, error: "page token expired" });
+  const stats: SqliteSourceStatsRepo = new SqliteSourceStatsRepo(db);
+  const trendFetch: TrendFetcher = new TrendFetcher(repos.sources, repos.posts, feed, clock, undefined, stats);
+  const lookup: PostLookup = new PostLookup(repos.pubs, repos.results);
   const insightCalls: string[] = [];
   const insights: InsightsFeed = {
-    metrics: async (id) => (insightCalls.push(id), { reach: 100, likes: 10, comments: 1, saved: 2, shares: 0, views: null }),
+    metrics: async (id) => (
+      insightCalls.push(id),
+      { reach: 100, likes: 10, comments: 1, saved: 2, shares: 0, views: null }
+    ),
     findMediaId: async () => "found-id",
   };
   return {
-    clock, feed, store, ai, ig, fb, repos, stats, insightCalls,
+    clock,
+    feed,
+    store,
+    ai,
+    ig,
+    fb,
+    repos,
+    stats,
+    insightCalls,
     sources: new SourcesService(repos.sources, repos.posts, clock),
     trendFetch,
     trends: new TrendsService(repos.sources, repos.posts, repos.candidates, clock),
-    candidates: new CandidatesService(repos.candidates, repos.posts, repos.results, store, ai, persona, trendFetch, clock, repos.pubs),
+    candidates: new CandidatesService(
+      repos.candidates,
+      repos.posts,
+      repos.results,
+      store,
+      ai,
+      persona,
+      trendFetch,
+      clock,
+      repos.pubs,
+    ),
     posts: new PostsService(repos.pubs, repos.results, repos.candidates, repos.posts, ai, persona, clock, lookup),
     publishing: new PublishingService(repos.pubs, repos.results, store, [ig, fb], clock, lookup),
     insights: new InsightsService(repos.pubs, insights, new SqliteMetricsRepo(db), clock),
@@ -52,7 +82,7 @@ describe("trends", () => {
   it("fetches all sources, keeps going when one fails, and records the error", async () => {
     t.feed.accounts.set("tina", [fetched("1"), fetched("2")]);
     t.feed.tags.set("ootd", new Error("limit"));
-    const s = await t.trendFetch.fetchAll();
+    const s: import("../../src/modules/trends/index").FetchSummary = await t.trendFetch.fetchAll();
     expect(s).toMatchObject({ sources: 2, posts: 2, newPosts: 2 });
     expect(s.errors).toEqual([{ source: "hashtag:ootd", error: "limit" }]);
     expect((await t.repos.sources.find("hashtag:ootd"))?.lastError).toBe("limit");
@@ -63,9 +93,9 @@ describe("trends", () => {
     await t.trendFetch.fetchAll();
     t.clock.advance(2 * HOUR);
     t.feed.accounts.set("tina", [fetched("1", { likes: 120 }), fetched("2", { likes: 900 })]);
-    const again = await t.trendFetch.fetchAll();
+    const again: import("../../src/modules/trends/index").FetchSummary = await t.trendFetch.fetchAll();
     expect(again.newPosts).toBe(0);
-    const list = await t.trends.list();
+    const list: import("../../src/modules/trends/index").RankedPost[] = await t.trends.list();
     expect(list[0]!.id).toBe("2");
     expect(list[0]!.perHour).toBe(400);
   });
@@ -78,7 +108,7 @@ describe("trends", () => {
   it("pick keeps only the Instagram links: no image is stored", async () => {
     t.feed.accounts.set("tina", [fetched("c", { mediaType: "CAROUSEL_ALBUM", media: carousel })]);
     await t.trendFetch.fetchAll();
-    const c = await t.trends.pick("c", 2);
+    const c: import("../../src/modules/studio/index").Candidate = await t.trends.pick("c", 2);
     expect(c.media).toEqual(carousel);
     expect(c.ideas).toEqual([null, null, null]);
     expect(c.mediaIndex).toBe(2);
@@ -99,14 +129,16 @@ describe("trends", () => {
 
 describe("sources", () => {
   it("add is idempotent", async () => {
-    const t = await setup();
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
     await t.sources.add("account", "@Tina");
     await t.sources.add("account", "tina");
     expect(await t.sources.list()).toHaveLength(1);
   });
 });
 
-const carousel = [
+const carousel: (
+  { type: "IMAGE"; url: string; thumbnailUrl: null } | { type: "VIDEO"; url: string; thumbnailUrl: string }
+)[] = [
   { type: "IMAGE" as const, url: "https://cdn/a", thumbnailUrl: null },
   { type: "IMAGE" as const, url: "https://cdn/b", thumbnailUrl: null },
   { type: "VIDEO" as const, url: "https://cdn/v.mp4", thumbnailUrl: "https://cdn/vt" },
@@ -116,25 +148,29 @@ async function goodImage(t: Awaited<ReturnType<typeof setup>>) {
   await t.sources.add("account", "tina");
   t.feed.accounts.set("tina", [fetched("1")]);
   await t.trendFetch.fetchAll();
-  const c = await t.trends.pick("1");
+  const c: import("../../src/modules/studio/index").Candidate = await t.trends.pick("1");
   await t.candidates.writePrompt(c.id, "beach");
-  const r = await t.candidates.addResult(c.id, new Uint8Array([1]), "jpg");
+  const r: import("../../src/modules/studio/index").FlowResult = await t.candidates.addResult(
+    c.id,
+    new Uint8Array([1]),
+    "jpg",
+  );
   await t.candidates.setResult(r.id, "good");
   return { c, r };
 }
 
 describe("accounts first", () => {
   it("ranks account posts higher and fetches accounts more often than hashtags", async () => {
-    const t = await setup();
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
     await t.sources.add("account", "tina");
     await t.sources.add("hashtag", "ootd");
     // Real boosts: a1 is about 1.2x its usual, h1 about 1.5x. Accounts count 2x, so a1 comes first.
     t.feed.accounts.set("tina", [fetched("a1", { likes: 300 }), fetched("a2", { likes: 200 })]);
     t.feed.tags.set("ootd", [fetched("h1", { likes: 400 }), fetched("h2", { likes: 100 })]);
     await t.trendFetch.fetchAll();
-    const list = await t.trends.list();
-    const ids = list.map((p) => p.id);
-    const boost = (id: string) => list.find((p) => p.id === id)!.boost;
+    const list: import("../../src/modules/trends/index").RankedPost[] = await t.trends.list();
+    const ids: string[] = list.map((p) => p.id);
+    const boost: (id: string) => number = (id: string) => list.find((p) => p.id === id)!.boost;
     expect(boost("h1")).toBeGreaterThan(boost("a1")); // the hashtag post grows faster...
     expect(ids[0]).toBe("a1"); // ...but the account post is shown first
     expect(ids.at(-1)).toBe("h2");
@@ -150,7 +186,7 @@ describe("accounts first", () => {
 
 describe("setup changes", () => {
   it("pause hides a source's posts, resume shows them, remove deletes them", async () => {
-    const t = await setup();
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
     await t.sources.add("account", "tina");
     await t.sources.add("hashtag", "ootd");
     t.feed.accounts.set("tina", [fetched("a"), fetched("k")]);
@@ -170,7 +206,7 @@ describe("setup changes", () => {
 
 describe("start fresh", () => {
   it("clears waiting posts but keeps picked and skipped ones", async () => {
-    const t = await setup();
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
     await t.sources.add("account", "tina");
     t.feed.accounts.set("tina", [fetched("a"), fetched("b"), fetched("c")]);
     await t.trendFetch.fetchAll();
@@ -187,9 +223,12 @@ describe("start fresh", () => {
 
 describe("load more", () => {
   it("hashtags come 8 at a time; load more gets the next page until Meta has no more", async () => {
-    const t = await setup();
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
     await t.sources.add("hashtag", "ootd");
-    t.feed.tags.set("ootd", Array.from({ length: 23 }, (_, i) => fetched("p" + i)));
+    t.feed.tags.set(
+      "ootd",
+      Array.from({ length: 23 }, (_, i) => fetched("p" + i)),
+    );
     expect((await t.trendFetch.fetchAll()).posts).toBe(8);
     expect(await t.trendFetch.loadMore()).toEqual({ newPosts: 8, hasMore: true });
     expect(await t.trendFetch.loadMore("hashtag:ootd")).toEqual({ newPosts: 7, hasMore: false });
@@ -203,31 +242,44 @@ describe("load more", () => {
 
 describe("candidates and results", () => {
   it("keeps one prompt per image; switching images switches the prompt", async () => {
-    const t = await setup();
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
     await t.sources.add("account", "tina");
     t.feed.accounts.set("tina", [fetched("c", { mediaType: "CAROUSEL_ALBUM", media: carousel })]);
     await t.trendFetch.fetchAll();
-    const c = await t.trends.pick("c", 0);
-    const a = await t.candidates.writePrompt(c.id);
+    const c: import("../../src/modules/studio/index").Candidate = await t.trends.pick("c", 0);
+    const a: import("../../src/modules/studio/index").Candidate = await t.candidates.writePrompt(c.id);
     expect(a.ideas[0]?.prompt).toContain("Celine");
     expect(a.ideas[1]).toBeNull();
     await t.candidates.update(c.id, { mediaIndex: 1 });
     await expect(t.candidates.update(c.id, { prompt: "x" })).rejects.toThrow("first");
     await t.candidates.writePrompt(c.id);
-    const edited = await t.candidates.update(c.id, { prompt: "my own prompt" });
+    const edited: {
+      mediaIndex: number;
+      ideas: (import("../../src/modules/studio/index").Idea | null)[];
+      id: string;
+      postId: string;
+      media: import("../../src/modules/shared/domain/valueobject/media-item").MediaItem[];
+      status: `${import("../../src/modules/studio/index").CandidateStatus}`;
+      error: string | null;
+      createdAt: number;
+    } = await t.candidates.update(c.id, { prompt: "my own prompt" });
     expect(edited.ideas[1]?.prompt).toBe("my own prompt");
     expect(edited.ideas[0]?.draft?.caption).toBe("Golden hour");
     expect(edited.ideas[1]?.draft?.caption).toBe("Golden hour 2");
     // The third item is a Reel: its prompt is a video prompt, and the AI is told so.
     await t.candidates.update(c.id, { mediaIndex: 2 });
-    const v = await t.candidates.writePrompt(c.id);
+    const v: import("../../src/modules/studio/index").Candidate = await t.candidates.writePrompt(c.id);
     expect(t.ai.kinds).toEqual(["image", "image", "video"]);
     expect(v.ideas[2]).toMatchObject({ kind: "video" });
     expect(v.ideas[2]?.prompt).toContain("Instagram Reel");
     expect(v.ideas[0]?.kind).toBe("image");
     await t.candidates.update(c.id, { mediaIndex: 1 });
     // A Flow image uploaded while image 2 is shown gets image 2's caption in Publish.
-    const r = await t.candidates.addResult(c.id, new Uint8Array([1]), "jpg");
+    const r: import("../../src/modules/studio/index").FlowResult = await t.candidates.addResult(
+      c.id,
+      new Uint8Array([1]),
+      "jpg",
+    );
     expect(r.mediaIndex).toBe(1);
     await t.candidates.setResult(r.id, "good");
     expect((await t.posts.create([r.id])).caption).toBe("Golden hour 2");
@@ -235,15 +287,17 @@ describe("candidates and results", () => {
   });
 
   it("gets a fresh link from Meta when the Instagram link has expired", async () => {
-    const t = await setup();
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
     await t.sources.add("account", "tina");
     t.feed.accounts.set("tina", [fetched("c", { mediaType: "CAROUSEL_ALBUM", media: carousel })]);
     await t.trendFetch.fetchAll();
-    const c = await t.trends.pick("c", 0);
+    const c: import("../../src/modules/studio/index").Candidate = await t.trends.pick("c", 0);
     t.store.broken.add("https://cdn/a");
-    const fresh = [{ type: "IMAGE" as const, url: "https://cdn/a2", thumbnailUrl: null }, ...carousel.slice(1)];
+    const fresh: (
+      { type: "IMAGE"; url: string; thumbnailUrl: null } | { type: "VIDEO"; url: string; thumbnailUrl: string }
+    )[] = [{ type: "IMAGE" as const, url: "https://cdn/a2", thumbnailUrl: null }, ...carousel.slice(1)];
     t.feed.accounts.set("tina", [fetched("c", { mediaType: "CAROUSEL_ALBUM", media: fresh })]);
-    const done = await t.candidates.writePrompt(c.id);
+    const done: import("../../src/modules/studio/index").Candidate = await t.candidates.writePrompt(c.id);
     expect(done.media[0]!.url).toBe("https://cdn/a2");
     t.feed.accounts.set("tina", []);
     t.store.broken.add("https://cdn/a2");
@@ -251,11 +305,28 @@ describe("candidates and results", () => {
   });
 
   it("writes a prompt with the note and the original caption, and marks done on Good enough", async () => {
-    const t = await setup();
-    const { c, r } = await goodImage(t);
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
+    const {
+      c,
+      r,
+    }: {
+      c: import("../../src/modules/studio/index").Candidate;
+      r: import("../../src/modules/studio/index").FlowResult;
+    } = await goodImage(t);
     expect(t.ai.calls[0]).toContain("beach");
     expect(t.ai.calls[0]).toContain("Original caption: hi #ootd");
-    const list = await t.candidates.list();
+    const list: {
+      post: import("../../src/modules/trends/index").Post | null;
+      results: import("../../src/modules/studio/index").FlowResult[];
+      id: string;
+      postId: string;
+      mediaIndex: number;
+      media: import("../../src/modules/shared/domain/valueobject/media-item").MediaItem[];
+      ideas: (import("../../src/modules/studio/index").Idea | null)[];
+      status: `${import("../../src/modules/studio/index").CandidateStatus}`;
+      error: string | null;
+      createdAt: number;
+    }[] = await t.candidates.list();
     expect(list[0]!.ideas[0]?.prompt).toContain("Celine Melita (my saved character)");
     expect(list[0]!.status).toBe("done");
     expect(list[0]!.results.map((x) => x.id)).toEqual([r.id]);
@@ -266,112 +337,178 @@ describe("candidates and results", () => {
 
 describe("publishing", () => {
   it("prefills the post from the prompt call: one AI call per post", async () => {
-    const t = await setup();
-    const { r } = await goodImage(t);
-    const p = await t.posts.create([r.id]);
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
+    const {
+      r,
+    }: {
+      c: import("../../src/modules/studio/index").Candidate;
+      r: import("../../src/modules/studio/index").FlowResult;
+    } = await goodImage(t);
+    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
     expect(p).toMatchObject({ caption: "Golden hour", hashtags: ["sunset", "ootd"], altText: "A woman at sunset" });
     expect(t.ai.calls).toHaveLength(1);
-    const orig = await t.posts.fill(p.id, "original");
+    const orig: import("../../src/modules/publishing/index").Publication = await t.posts.fill(p.id, "original");
     expect(orig).toMatchObject({ caption: "hi", hashtags: ["ootd"] });
     expect((await t.posts.fill(p.id, "draft")).caption).toBe("Golden hour");
     expect(t.ai.calls).toHaveLength(1);
   });
 
   it("manual flow: new AI caption on request, mark posted", async () => {
-    const t = await setup();
-    const { r } = await goodImage(t);
-    const p = await t.posts.create([r.id]);
-    const drafted = await t.posts.draftCaption(p.id);
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
+    const {
+      r,
+    }: {
+      c: import("../../src/modules/studio/index").Candidate;
+      r: import("../../src/modules/studio/index").FlowResult;
+    } = await goodImage(t);
+    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const drafted: import("../../src/modules/publishing/index").Publication = await t.posts.draftCaption(p.id);
     expect(drafted.hashtags).toEqual(["beach", "summer"]);
     expect(t.ai.calls).toEqual([expect.stringContaining("brief:"), "caption"]);
     await expect(t.publishing.submit(p.id, "now", null)).rejects.toThrow("public link");
-    const done = await t.publishing.markPosted(p.id, "https://instagram.com/p/abc");
+    const done: import("../../src/modules/publishing/index").Publication = await t.publishing.markPosted(
+      p.id,
+      "https://instagram.com/p/abc",
+    );
     expect(done.status).toBe("published");
     await expect(t.posts.update(p.id, { caption: "x" })).rejects.toThrow("published");
   });
 
   it("validates images, caption length and collaborators", async () => {
-    const t = await setup();
-    const { r } = await goodImage(t);
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
+    const {
+      r,
+    }: {
+      c: import("../../src/modules/studio/index").Candidate;
+      r: import("../../src/modules/studio/index").FlowResult;
+    } = await goodImage(t);
     await expect(t.posts.create([])).rejects.toThrow("1 to 10");
     await expect(t.posts.create([r.id, r.id])).rejects.toThrow("twice");
-    const p = await t.posts.create([r.id]);
+    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
     await expect(t.posts.update(p.id, { caption: "x".repeat(2201) })).rejects.toThrow("2200");
     await expect(t.posts.update(p.id, { collaborators: ["a", "b", "c", "d"] })).rejects.toThrow("3");
   });
 
   it("scheduled posts are published by publishDue; one failing platform marks the post failed", async () => {
-    const t = await setup("https://media.example");
-    const { r } = await goodImage(t);
-    const p = await t.posts.create([r.id]);
+    const t: Awaited<ReturnType<typeof setup>> = await setup("https://media.example");
+    const {
+      r,
+    }: {
+      c: import("../../src/modules/studio/index").Candidate;
+      r: import("../../src/modules/studio/index").FlowResult;
+    } = await goodImage(t);
+    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
     await t.posts.update(p.id, { caption: "Hello", hashtags: ["a"], platforms: ["instagram", "facebook"] });
     await expect(t.publishing.submit(p.id, "schedule", t.clock.now())).rejects.toThrow("1 minute");
     await t.publishing.submit(p.id, "schedule", t.clock.now() + HOUR);
     expect(await t.publishing.publishDue()).toBe(0);
     t.clock.advance(HOUR);
     expect(await t.publishing.publishDue()).toBe(1);
-    expect(t.ig.requests[0]).toMatchObject({ media: [{ url: `https://media.example/results/${r.id}.jpg`, kind: "image" }], caption: "Hello\n\n#a" });
-    const after = (await t.posts.list())[0]!;
+    expect(t.ig.requests[0]).toMatchObject({
+      media: [{ url: `https://media.example/results/${r.id}.jpg`, kind: "image" }],
+      caption: "Hello\n\n#a",
+    });
+    const after: import("../../src/modules/publishing/index").Publication = (await t.posts.list())[0]!;
     expect(after.status).toBe("failed");
     expect(after.results.find((x) => x.platform === "facebook")?.error).toBe("page token expired");
   });
 
   it("post now succeeds when every platform succeeds", async () => {
-    const t = await setup("https://media.example");
-    const { r } = await goodImage(t);
-    const p = await t.posts.create([r.id]);
-    const done = await t.publishing.submit(p.id, "now", null);
+    const t: Awaited<ReturnType<typeof setup>> = await setup("https://media.example");
+    const {
+      r,
+    }: {
+      c: import("../../src/modules/studio/index").Candidate;
+      r: import("../../src/modules/studio/index").FlowResult;
+    } = await goodImage(t);
+    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const done: import("../../src/modules/publishing/index").Publication = await t.publishing.submit(p.id, "now", null);
     expect(done.status).toBe("published");
     expect(done.results[0]!.permalink).toBe("https://instagram.com/p/x");
   });
 
   it("only one concurrent submit claims the same publication", async () => {
-    const t = await setup("https://media.example");
-    const { r } = await goodImage(t);
-    const post = await t.posts.create([r.id]);
-    const outcomes = await Promise.allSettled([t.publishing.submit(post.id, "now", null), t.publishing.submit(post.id, "now", null)]);
+    const t: Awaited<ReturnType<typeof setup>> = await setup("https://media.example");
+    const {
+      r,
+    }: {
+      c: import("../../src/modules/studio/index").Candidate;
+      r: import("../../src/modules/studio/index").FlowResult;
+    } = await goodImage(t);
+    const post: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const outcomes: [
+      PromiseSettledResult<import("../../src/modules/publishing/index").Publication>,
+      PromiseSettledResult<import("../../src/modules/publishing/index").Publication>,
+    ] = await Promise.allSettled([
+      t.publishing.submit(post.id, "now", null),
+      t.publishing.submit(post.id, "now", null),
+    ]);
     expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
     expect(t.ig.requests).toHaveLength(1);
   });
 
   it("a retry after a partial failure only posts to the platform that failed (no double post)", async () => {
-    const t = await setup("https://media.example");
-    const { r } = await goodImage(t);
-    const p = await t.posts.create([r.id]);
+    const t: Awaited<ReturnType<typeof setup>> = await setup("https://media.example");
+    const {
+      r,
+    }: {
+      c: import("../../src/modules/studio/index").Candidate;
+      r: import("../../src/modules/studio/index").FlowResult;
+    } = await goodImage(t);
+    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
     await t.posts.update(p.id, { caption: "Hi #aigenerated", platforms: ["instagram", "facebook"] });
     expect((await t.publishing.submit(p.id, "now", null)).status).toBe("failed");
     t.fb.result = {};
-    const retry = await t.publishing.submit(p.id, "now", null);
+    const retry: import("../../src/modules/publishing/index").Publication = await t.publishing.submit(
+      p.id,
+      "now",
+      null,
+    );
     expect(retry.status).toBe("published");
     expect(t.ig.requests).toHaveLength(1);
     expect(t.fb.requests).toHaveLength(2);
   });
 
   it("frees a post stuck in publishing, and marks an impossible scheduled post failed", async () => {
-    const t = await setup("https://media.example");
-    const { r } = await goodImage(t);
-    const p = await t.posts.create([r.id]);
+    const t: Awaited<ReturnType<typeof setup>> = await setup("https://media.example");
+    const {
+      r,
+    }: {
+      c: import("../../src/modules/studio/index").Candidate;
+      r: import("../../src/modules/studio/index").FlowResult;
+    } = await goodImage(t);
+    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
     await t.repos.pubs.save({ ...p, status: "publishing", updatedAt: t.clock.now() });
     t.clock.advance(20 * 60_000);
     await t.publishing.publishDue();
     expect((await t.repos.pubs.find(p.id))?.status).toBe("failed");
 
-    const s = await t.posts.create([r.id]);
+    const s: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
     await t.publishing.submit(s.id, "schedule", t.clock.now() + HOUR);
     await t.repos.results.save({ ...(await t.repos.results.find(r.id))!, file: "results/x.png" }); // not possible any more
     t.clock.advance(HOUR);
     await t.publishing.publishDue();
-    const after = await t.repos.pubs.find(s.id);
+    const after: import("../../src/modules/publishing/index").Publication | null = await t.repos.pubs.find(s.id);
     expect(after?.status).toBe("failed");
     expect(after?.results[0]!.error).toContain("JPEG");
   });
 
   it("checks before posting: format, shape, reused image, AI label", async () => {
-    const t = await setup("https://media.example");
-    const { r } = await goodImage(t);
-    await t.repos.results.save({ ...(await t.repos.results.find(r.id))!, file: "results/a.png", width: 1000, height: 2000 });
-    const p = await t.posts.create([r.id]);
-    const texts = (await t.posts.check(p.id)).map((x) => x.level + ": " + x.text).join("\n");
+    const t: Awaited<ReturnType<typeof setup>> = await setup("https://media.example");
+    const {
+      r,
+    }: {
+      c: import("../../src/modules/studio/index").Candidate;
+      r: import("../../src/modules/studio/index").FlowResult;
+    } = await goodImage(t);
+    await t.repos.results.save({
+      ...(await t.repos.results.find(r.id))!,
+      file: "results/a.png",
+      width: 1000,
+      height: 2000,
+    });
+    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const texts: string = (await t.posts.check(p.id)).map((x) => x.level + ": " + x.text).join("\n");
     expect(texts).toContain("error: The image is not a JPEG");
     expect(texts).toContain("1000×2000");
     expect(texts).toContain("warn: No AI disclosure");
@@ -381,9 +518,14 @@ describe("publishing", () => {
   });
 
   it("reads insights 1 h, 1 day, 3 days and 7 days after posting", async () => {
-    const t = await setup("https://media.example");
-    const { r } = await goodImage(t);
-    const p = await t.posts.create([r.id]);
+    const t: Awaited<ReturnType<typeof setup>> = await setup("https://media.example");
+    const {
+      r,
+    }: {
+      c: import("../../src/modules/studio/index").Candidate;
+      r: import("../../src/modules/studio/index").FlowResult;
+    } = await goodImage(t);
+    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
     await t.publishing.markPosted(p.id, "https://instagram.com/p/abc");
     expect(await t.insights.collectMetrics()).toBe(0);
     t.clock.advance(HOUR);
@@ -394,7 +536,7 @@ describe("publishing", () => {
     t.clock.advance(200 * HOUR); // app was off: the 3-day and 7-day checks are both late, one reading covers them
     expect(await t.insights.collectMetrics()).toBe(1);
     expect(await t.insights.collectMetrics()).toBe(0);
-    const rows = await t.insights.listMetrics();
+    const rows: import("../../src/modules/publishing/index").MetricsRow[] = await t.insights.listMetrics();
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({ mediaId: "found-id", reach: 100, likes: 10 });
   });
@@ -402,29 +544,30 @@ describe("publishing", () => {
 
 describe("variety and growth", () => {
   it("tells Gemini which outfits and settings were used lately", async () => {
-    const t = await setup();
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
     await t.sources.add("account", "tina");
     t.feed.accounts.set("tina", [fetched("1"), fetched("2")]);
     await t.trendFetch.fetchAll();
-    const a = await t.trends.pick("1");
+    const a: import("../../src/modules/studio/index").Candidate = await t.trends.pick("1");
     await t.candidates.writePrompt(a.id, "");
-    const b = await t.trends.pick("2");
+    const b: import("../../src/modules/studio/index").Candidate = await t.trends.pick("2");
     await t.candidates.writePrompt(b.id, "");
     expect(t.ai.calls.at(-1)).toContain("Recent posts already used these");
   });
 
   it("saves followers of watched accounts and shows growth", async () => {
-    const t = await setup();
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
     await t.sources.add("account", "tina");
     await t.trendFetch.fetchAll();
     t.clock.advance(25 * HOUR);
     await t.trendFetch.fetchAll();
-    const g = await t.stats.growth(t.clock.now() - 7 * 24 * HOUR);
+    const g: { sourceId: string; followers: number; before: number | null; beforeAt: number | null }[] =
+      await t.stats.growth(t.clock.now() - 7 * 24 * HOUR);
     expect(g).toEqual([expect.objectContaining({ sourceId: "account:tina", followers: 1000, before: 1000 })]);
   });
 
   it("Refresh skips sources read in the last 15 min; a busy Meta reads accounts only", async () => {
-    const t = await setup();
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
     await t.sources.add("account", "tina");
     await t.sources.add("hashtag", "#ootd");
     expect(await t.trendFetch.fetchPlan("refresh")).toHaveLength(2);
@@ -438,7 +581,7 @@ describe("variety and growth", () => {
   });
 
   it("a source fetched 59 minutes ago is already due for the hourly cron", async () => {
-    const t = await setup();
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
     await t.sources.add("account", "tina");
     await t.trendFetch.fetchAll();
     t.clock.advance(59 * 60_000);
@@ -446,20 +589,26 @@ describe("variety and growth", () => {
   });
 
   it("video prompt uses uploaded frames when present, cleans them up, and falls back to cover image otherwise", async () => {
-    const t = await setup();
-    t.feed.accounts.set("tina", [fetched("reel1", {
-      mediaType: "VIDEO",
-      productType: "REELS",
-      media: [{ type: "VIDEO", url: "https://cdn/reel1.mp4", thumbnailUrl: "https://cdn/reel1.jpg" }],
-    })]);
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
+    t.feed.accounts.set("tina", [
+      fetched("reel1", {
+        mediaType: "VIDEO",
+        productType: "REELS",
+        media: [{ type: "VIDEO", url: "https://cdn/reel1.mp4", thumbnailUrl: "https://cdn/reel1.jpg" }],
+      }),
+    ]);
     await t.sources.add("account", "tina");
     await t.trendFetch.fetchAll();
-    const c = await t.trends.pick("reel1");
+    const c: import("../../src/modules/studio/index").Candidate = await t.trends.pick("reel1");
 
-    for (let i = 0; i < 5; i++) {
+    for (let i: number = 0; i < 5; i++) {
       await t.candidates.addFrame(c.id, 0, i, new Uint8Array([0xff, 0xd8, i]));
     }
-    const prompted = await t.candidates.writePrompt(c.id, "sunset", { frameCount: 5, durationSec: 10 });
+    const prompted: import("../../src/modules/studio/index").Candidate = await t.candidates.writePrompt(
+      c.id,
+      "sunset",
+      { frameCount: 5, durationSec: 10 },
+    );
     expect(prompted.ideas[0]?.kind).toBe("video");
     expect(t.ai.frameCounts).toEqual([5]);
     expect(t.ai.calls[0]).toContain("Reference video duration: ~10s.");
@@ -471,9 +620,15 @@ describe("variety and growth", () => {
   });
 
   it("discarding a post returns images to Studio; discarding in Studio returns the Instagram post to Trends", async () => {
-    const t = await setup();
-    const { c, r } = await goodImage(t);
-    const p = await t.posts.create([r.id]);
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
+    const {
+      c,
+      r,
+    }: {
+      c: import("../../src/modules/studio/index").Candidate;
+      r: import("../../src/modules/studio/index").FlowResult;
+    } = await goodImage(t);
+    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
     expect((await t.posts.list()).map((x) => x.id)).toEqual([p.id]);
 
     // Discard post -> image returns to Studio / ready
@@ -488,11 +643,16 @@ describe("variety and growth", () => {
   });
 
   it("discarding a published post removes it from History and returns its images to Studio", async () => {
-    const t = await setup("https://media.example");
-    const { r } = await goodImage(t);
-    const p = await t.posts.create([r.id]);
+    const t: Awaited<ReturnType<typeof setup>> = await setup("https://media.example");
+    const {
+      r,
+    }: {
+      c: import("../../src/modules/studio/index").Candidate;
+      r: import("../../src/modules/studio/index").FlowResult;
+    } = await goodImage(t);
+    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
     await t.posts.update(p.id, { caption: "Hello", hashtags: ["a"], platforms: ["instagram"] });
-    const pub = await t.publishing.submit(p.id, "now", null);
+    const pub: import("../../src/modules/publishing/index").Publication = await t.publishing.submit(p.id, "now", null);
     expect(pub.status).toBe("published");
 
     await t.posts.remove(pub.id);
@@ -501,9 +661,15 @@ describe("variety and growth", () => {
   });
 
   it("blocks discarding or deleting an image/candidate while it is in a post, and allows permanent delete once removed", async () => {
-    const t = await setup();
-    const { c, r } = await goodImage(t);
-    const p = await t.posts.create([r.id]);
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
+    const {
+      c,
+      r,
+    }: {
+      c: import("../../src/modules/studio/index").Candidate;
+      r: import("../../src/modules/studio/index").FlowResult;
+    } = await goodImage(t);
+    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
 
     await expect(t.candidates.discard(c.id)).rejects.toThrow("Discard the post in Posts first");
     await expect(t.candidates.setResult(r.id, "pending")).rejects.toThrow("Discard the post in Posts first");

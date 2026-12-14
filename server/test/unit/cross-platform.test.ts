@@ -2,17 +2,21 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const WEB = join(import.meta.dirname, "../../..");
+const WEB: string = join(import.meta.dirname, "../../..");
 
 describe("cross-platform build and deploy scripts", () => {
-  const clientPkg = JSON.parse(readFileSync(join(WEB, "client", "package.json"), "utf8")) as {
+  const clientPkg: { scripts: Record<string, string> } = JSON.parse(
+    readFileSync(join(WEB, "client", "package.json"), "utf8"),
+  ) as {
     scripts: Record<string, string>;
   };
-  const serverPkg = JSON.parse(readFileSync(join(WEB, "server", "package.json"), "utf8")) as {
+  const serverPkg: { scripts: Record<string, string> } = JSON.parse(
+    readFileSync(join(WEB, "server", "package.json"), "utf8"),
+  ) as {
     scripts: Record<string, string>;
   };
 
-  const crossPlatformScripts = [
+  const crossPlatformScripts: (readonly [`client:${string}`, string] | readonly [`server:${string}`, string])[] = [
     ...Object.entries(clientPkg.scripts).map(([k, v]) => [`client:${k}`, v] as const),
     ...Object.entries(serverPkg.scripts).map(([k, v]) => [`server:${k}`, v] as const),
   ];
@@ -32,7 +36,7 @@ describe("cross-platform build and deploy scripts", () => {
   });
 
   it("wrangler.jsonc configures the Worker and disables the General watermark tab", () => {
-    const raw = readFileSync(join(WEB, "server/wrangler.jsonc"), "utf8");
+    const raw: string = readFileSync(join(WEB, "server/wrangler.jsonc"), "utf8");
     expect(raw).toContain('"main": "src/worker/index.ts"');
     expect(raw).toContain('"directory": "../client/dist"');
     expect(raw).toContain('"FEATURE_WATERMARK_GENERAL_TAB": "false"');

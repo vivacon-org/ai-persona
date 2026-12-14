@@ -1,14 +1,14 @@
 import type { PersonaProvider } from "../../../shared/domain/port/persona-provider";
 import type { SettingsRepo } from "../../../shared/domain/port/settings-repo";
 
-export const PERSONA_MAX = 20_000;
+export const PERSONA_MAX: 20000 = 20_000;
 
 export function parseName(text: string): string | null {
   for (const raw of text.split(/\r?\n/)) {
-    let line = raw.replaceAll("*", "").trim();
+    let line: string = raw.replaceAll("*", "").trim();
     if (line.startsWith("- ")) line = line.slice(2);
     if (!line.toLowerCase().startsWith("name:")) continue;
-    const name = line.slice(5).trim();
+    const name: string = line.slice(5).trim();
     return !name || name.includes("(fill in") ? null : name;
   }
   return null;

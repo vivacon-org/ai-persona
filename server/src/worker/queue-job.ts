@@ -1,4 +1,1 @@
-export type QueueJob =
-  | { sourceId: string }
-  | { insightPubId: string }
-  | { publishId: string };
+export type QueueJob = { sourceId: string } | { insightPubId: string } | { publishId: string };

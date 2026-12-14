@@ -13,14 +13,14 @@ export function projectRoot(env: Record<string, string | undefined> = process.en
 
 /** <project>/.env, with the process environment winning. Secrets stay in memory only. */
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
-  const root = projectRoot(env);
+  const root: string = projectRoot(env);
   let file: Record<string, string> = {};
   try {
     file = parseEnv(readFileSync(join(root, ".env"), "utf8"));
   } catch {
     // no .env yet
   }
-  const values = { ...file };
+  const values: { [x: string]: string } = { ...file };
   for (const [name, value] of Object.entries(env)) {
     if (value) values[name] = value;
   }

@@ -10,18 +10,23 @@ export function flowPrompt(brief: Brief, characterName: string | null, kind: Pro
   return kind === "video" ? videoPrompt(brief, characterName) : imagePrompt(brief, characterName);
 }
 
-const trimTrailingPunctuation = (text: string) => text.trim().replace(/[.\s]+$/, ""); // no ".." when the brief ends with a period
-const whoIs = (characterName: string | null) => (characterName ? `${characterName} (my saved character)` : "My saved character");
-const REALISM = "visible skin texture and pores, faint freckles, a little redness on cheeks and nose, flyaway hairs and frizz, " +
+const trimTrailingPunctuation: (text: string) => string = (text: string) => text.trim().replace(/[.\s]+$/, ""); // no ".." when the brief ends with a period
+const whoIs: (characterName: string | null) => string = (characterName: string | null) =>
+  characterName ? `${characterName} (my saved character)` : "My saved character";
+const REALISM: string =
+  "visible skin texture and pores, faint freckles, a little redness on cheeks and nose, flyaway hairs and frizz, " +
   "small natural asymmetry in face and pose, light phone-camera grain, true-to-life colors";
-const AVOID = "studio lighting, airbrushed or glossy skin, plastic look, perfect symmetry, catalog-perfect room, stiff stock-photo smile " +
+const AVOID: string =
+  "studio lighting, airbrushed or glossy skin, plastic look, perfect symmetry, catalog-perfect room, stiff stock-photo smile " +
   "straight at the camera, HDR, oversaturated colors, cinematic color grading";
 
 function imagePrompt(brief: Brief, characterName: string | null): string {
   return [
     `${whoIs(characterName)} in a real, unedited iPhone photo posted on Instagram, vertical 4:5. An everyday snapshot, not a professional shoot.`,
     brief.shot ? `Who took it: ${trimTrailingPunctuation(brief.shot)}` : "",
-    brief.moment ? `Moment: ${trimTrailingPunctuation(brief.moment)}. Caught in the middle of it, not posing for a photoshoot.` : "",
+    brief.moment
+      ? `Moment: ${trimTrailingPunctuation(brief.moment)}. Caught in the middle of it, not posing for a photoshoot.`
+      : "",
     `Pose: ${trimTrailingPunctuation(brief.pose)}`,
     `Outfit: ${trimTrailingPunctuation(brief.outfit)}. Real fabric with small wrinkles and natural folds.`,
     `Setting: ${trimTrailingPunctuation(brief.setting)}. A real, lived-in place with everyday details, not a staged showroom.`,
@@ -31,16 +36,20 @@ function imagePrompt(brief: Brief, characterName: string | null): string {
     `Realism: ${REALISM}.`,
     `Avoid: ${AVOID}, text, logos, watermarks.`,
     "IMPORTANT: never add a watermark in the image.",
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function videoPrompt(brief: Brief, characterName: string | null): string {
-  const action = brief.action || brief.moment;
+  const action: string | undefined = brief.action || brief.moment;
   return [
     `${whoIs(characterName)} in a real, unedited vertical 9:16 iPhone video posted as an Instagram Reel, about 10 seconds, ` +
       "one continuous shot with no cuts. An everyday clip, not a professional production.",
     brief.shot ? `Who is filming: ${trimTrailingPunctuation(brief.shot)}` : "",
-    action ? `Action: ${trimTrailingPunctuation(action)}. One smooth, natural movement from start to end, at normal speed.` : "",
+    action
+      ? `Action: ${trimTrailingPunctuation(action)}. One smooth, natural movement from start to end, at normal speed.`
+      : "",
     `Starting pose: ${trimTrailingPunctuation(brief.pose)}`,
     `Outfit: ${trimTrailingPunctuation(brief.outfit)}. Real fabric that moves and folds naturally.`,
     `Setting: ${trimTrailingPunctuation(brief.setting)}. A real, lived-in place with everyday details, not a staged showroom.`,
@@ -53,7 +62,9 @@ function videoPrompt(brief: Brief, characterName: string | null): string {
     `Realism: ${REALISM}; natural body movement, hair and fabric moving with her, the same face and hands in every frame.`,
     `Avoid: ${AVOID}, slow motion, jump cuts, scene changes, morphing or warping, flickering, extra fingers, watermarks.`,
     "IMPORTANT: never add a watermark in the video.",
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 export function hashtagsIn(text: string): string[] {

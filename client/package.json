@@ -7,17 +7,32 @@
     "build": "vite build --config vite.config.ts",
     "build:cf": "node ../scripts/cf-build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "format": "prettier --write",
+    "format:check": "prettier --check .",
+    "i18n:keys": "node scripts/generate-i18n-keys.mjs",
+    "lint": "npm run i18n:keys -- --check && node scripts/lint.mjs",
+    "precommit": "npm run lint && npm run format:check && npm run typecheck && npm test"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
+    "i18next": "^27.2.12",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.3"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
+    "sass": "^1.109.0",
     "typescript": "^7.0.2",
+    "typescript-ast": "npm:typescript@^5.9.3",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
   }

@@ -1,6 +1,6 @@
 import type { RemovalEngineMode } from "../export-script-node";
 
-export interface PreparedWatermarkScript {
+export type PreparedWatermarkScript = {
   ok: boolean;
   name?: string;
   preferredSlug?: string;
@@ -8,4 +8,4 @@ export interface PreparedWatermarkScript {
   scriptSource?: string;
   mode?: RemovalEngineMode;
   reason?: string;
-}
+};

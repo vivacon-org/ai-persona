@@ -10,15 +10,18 @@ import { computeCounts } from "../studio";
 export function settingsRoutes(app: Hono, container: Container) {
   app.get("/api/keys", (ctx) => ctx.json(keyList(container.config)));
   app.post("/api/keys/test/:group", async (ctx) => {
-    const rawGroup = ctx.req.param("group");
-    const group = rawGroup === "gemini" ? "gemini" : rawGroup === "antigravity" ? "antigravity" : "meta";
+    const rawGroup: string = ctx.req.param("group");
+    const group: "meta" | "gemini" | "antigravity" =
+      rawGroup === "gemini" ? "gemini" : rawGroup === "antigravity" ? "antigravity" : "meta";
     return ctx.json(await testKeys(container, group));
   });
 
   // Persona: her profile text, used in every Gemini call.
-  app.get("/api/persona", async (ctx) => ctx.json({ text: await container.persona.profile(), name: await container.persona.characterName() }));
+  app.get("/api/persona", async (ctx) =>
+    ctx.json({ text: await container.persona.profile(), name: await container.persona.characterName() }),
+  );
   app.put("/api/persona", async (ctx) => {
-    const payload = await body<{ text?: string }>(ctx);
+    const payload: { text?: string } = await body<{ text?: string }>(ctx);
     if (typeof payload.text !== "string") return ctx.json({ error: "text is required" }, 400);
     if (payload.text.length > PERSONA_MAX) return ctx.json({ error: `Too long: max ${PERSONA_MAX} characters` }, 400);
     await container.persona.save(payload.text);
@@ -27,24 +30,28 @@ export function settingsRoutes(app: Hono, container: Container) {
 
   // App log of the last 7 days (Settings → Logs). Problems only, unless ?level=all.
   app.get("/api/logs", async (ctx) => {
-    const levels = ctx.req.query("level") === "all" ? ["info", "warn", "error"] : ["warn", "error"];
+    const levels: string[] = ctx.req.query("level") === "all" ? ["info", "warn", "error"] : ["warn", "error"];
     return ctx.json(await container.logRepo.list(Date.now() - 7 * 86_400_000, levels));
   });
 
   // App settings (models, limits, fetch timing). Only valid values are accepted (tuning.ts).
   app.get("/api/settings", async (ctx) => {
-    const list = await container.models.list();
+    const list: string[] = await container.models.list();
     return ctx.json({ modelsReadable: list.length > 0, items: container.tuning.list(list) });
   });
   app.put("/api/settings/:key", async (ctx) => {
-    const payload = await body<{ value?: string }>(ctx);
-    const list = await container.models.list();
+    const payload: { value?: string } = await body<{ value?: string }>(ctx);
+    const list: string[] = await container.models.list();
     await container.tuning.set(ctx.req.param("key"), String(payload.value ?? ""), list);
     return ctx.json({ modelsReadable: list.length > 0, items: container.tuning.list(list) });
   });
 
   app.get("/api/setup", async (ctx) => {
-    const [sources, hashtags, growth] = await Promise.all([
+    const [sources, hashtags, growth]: [
+      Awaited<ReturnType<Container["sourcesService"]["list"]>>,
+      { name: string; lastUsedAt: number; freeAt: number }[],
+      { sourceId: string; followers: number; before: number | null; beforeAt: number | null }[],
+    ] = await Promise.all([
       container.sourcesService.list(),
       container.hashtags.window(Date.now() - 7 * 86_400_000, 7 * 86_400_000),
       container.sourceStatsRepo.growth(Date.now() - 8 * 86_400_000),
@@ -54,9 +61,27 @@ export function settingsRoutes(app: Hono, container: Container) {
 
   // Setup / status
   app.get("/api/status", async (ctx) => {
-    const models = container.config.gemini.textModels;
-    const [geminiUsage, hashtagsThisWeek, counts] = await Promise.all([
-      Promise.all(models.map(async (model) => ({ model, used: await container.limiter.usedToday(model), limit: container.config.gemini.limits[model] ?? null }))),
+    const models: string[] = container.config.gemini.textModels;
+    const [geminiUsage, hashtagsThisWeek, counts]: [
+      { model: string; used: number; limit: { rpm: number; rpd: number } | null }[],
+      number,
+      {
+        needPrompt: number;
+        needImages: number;
+        toReview: number;
+        ready: number;
+        drafts: number;
+        failed: number;
+        scheduled: number;
+      },
+    ] = await Promise.all([
+      Promise.all(
+        models.map(async (model) => ({
+          model,
+          used: await container.limiter.usedToday(model),
+          limit: container.config.gemini.limits[model] ?? null,
+        })),
+      ),
       container.hashtags.usedSince(Date.now() - 7 * 86_400_000),
       computeCounts(container),
     ]);
@@ -81,6 +106,10 @@ export function settingsRoutes(app: Hono, container: Container) {
   });
 
   // Hashtag budget: which hashtags hold a slot and when each slot frees up
-  app.get("/api/hashtags", async (ctx) => ctx.json(await container.hashtags.window(Date.now() - 7 * 86_400_000, 7 * 86_400_000)));
-  app.get("/api/sources/growth", async (ctx) => ctx.json(await container.sourceStatsRepo.growth(Date.now() - 7 * 86_400_000)));
+  app.get("/api/hashtags", async (ctx) =>
+    ctx.json(await container.hashtags.window(Date.now() - 7 * 86_400_000, 7 * 86_400_000)),
+  );
+  app.get("/api/sources/growth", async (ctx) =>
+    ctx.json(await container.sourceStatsRepo.growth(Date.now() - 7 * 86_400_000)),
+  );
 }

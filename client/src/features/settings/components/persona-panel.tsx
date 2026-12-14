@@ -1,0 +1,101 @@
+import { I18N_KEYS, locale, tr } from "@/shared/i18n";
+import type { State, TabProps } from "@/shared/types";
+import { useEffect, useState } from "react";
+import { api } from "@/shared/api";
+import { useBusy } from "@/shared/hooks";
+import { Panel } from "@/shared/components";
+
+/** Her profile: name, look, style, voice, rules. Gemini reads it for every prompt and caption. */
+export function PersonaPanel({ notify, active }: Pick<TabProps, "notify" | "active">) {
+  const [saved, setSaved]: State<{ text: string; name: string | null } | null> = useState<{
+    text: string;
+    name: string | null;
+  } | null>(null);
+  const [text, setText]: State<string> = useState("");
+  const [busy, run]: readonly [
+    string | null,
+    (key: string, action: () => Promise<void>, onError: (message: string) => void) => Promise<void>,
+  ] = useBusy();
+  useEffect(() => {
+    if (active && !saved)
+      api<{ text: string; name: string | null }>("/api/persona")
+        .then((persona) => {
+          setSaved(persona);
+          setText(persona.text);
+        })
+        .catch((error) => notify(error.message, "error"));
+  }, [active]);
+  const dirty: boolean = !!saved && text !== saved.text;
+  const save: () => Promise<void> = () =>
+    run(
+      "save",
+      async () => {
+        const persona: { text: string; name: string | null } = await api<{ text: string; name: string | null }>(
+          "/api/persona",
+          { method: "PUT", json: { text } },
+        );
+        setSaved(persona);
+        setText(persona.text);
+        notify(
+          persona.name
+            ? tr(I18N_KEYS.PERSONA_SAVED_VALUE1, { value1: persona.name })
+            : tr(I18N_KEYS.PERSONA_SAVED_TIP_ADD),
+        );
+      },
+      (message) => notify(message, "error"),
+    );
+  const download: () => void = () => {
+    const url: string = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+    const link: HTMLAnchorElement & { href: string; download: string } = Object.assign(document.createElement("a"), {
+      href: url,
+      download: "persona.md",
+    });
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+  return (
+    <Panel
+      id="persona"
+      title={tr(I18N_KEYS.PERSONA)}
+      keepExtra
+      extra={
+        <>
+          {dirty && <span className="small error-text">{tr(I18N_KEYS.NOT_SAVED)}</span>}
+          {saved?.name && <span className="badge published">{saved.name}</span>}
+        </>
+      }
+    >
+      <p className="muted small">{tr(I18N_KEYS.HER_NAME_LOOK_STYLE)}</p>
+      <textarea
+        className="persona-text"
+        rows={14}
+        spellCheck={false}
+        value={text}
+        placeholder={tr(I18N_KEYS.NAME_AGE_STYLE_VOICE)}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if ((event.metaKey || event.ctrlKey) && event.key === "s") {
+            event.preventDefault();
+            if (dirty) save();
+          }
+        }}
+      />
+      <div className="row">
+        <span className="small muted">
+          {text.length.toLocaleString(locale())} {tr(I18N_KEYS.NUMBER_20_000_CHARACTERS)}
+          {dirty ? " " + tr(I18N_KEYS.NOT_SAVED_WITH_SEPARATOR) : ""}
+        </span>
+        <span className="grow" />
+        <button type="button" disabled={!text} onClick={download}>
+          {tr(I18N_KEYS.DOWNLOAD_MD)}
+        </button>
+        <button type="button" disabled={!dirty || !!busy} onClick={() => setText(saved!.text)}>
+          {tr(I18N_KEYS.UNDO_CHANGES)}
+        </button>
+        <button className="primary" disabled={!dirty || !!busy} onClick={save}>
+          {busy ? tr(I18N_KEYS.SAVING) : tr(I18N_KEYS.SAVE)}
+        </button>
+      </div>
+    </Panel>
+  );
+}

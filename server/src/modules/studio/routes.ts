@@ -1,22 +1,41 @@
 import type { Hono } from "hono";
+import type { FlowResult } from "./domain/entity/flow-result";
 import type { Container } from "../../app/build";
 import { DomainError } from "../shared/domain/valueobject/domain-error";
 import { MAX_UPLOAD_BYTES, UPLOAD_TYPES, contentTypeOf } from "../shared/domain/valueobject/media-item";
 import { ResultStatus } from "./domain/valueobject/result-status";
 import { body } from "../shared/infra/config/http";
 
+type CandidateView = Awaited<ReturnType<Container["candidatesService"]["list"]>>[number];
+
 export async function computeCounts(container: Container) {
-  const [candidates, results, publications] = await Promise.all([
+  const [candidates, results, publications]: [
+    CandidateView[],
+    FlowResult[],
+    Awaited<ReturnType<Container["postsService"]["list"]>>,
+  ] = await Promise.all([
     container.candidatesService.list(),
     container.candidatesService.listResults(),
     container.postsService.list(),
   ]);
-  const hasResults = new Set(results.map((result) => result.candidateId));
-  const hasGood = new Set(results.filter((result) => result.status === "good").map((result) => result.candidateId));
-  const used = new Set(publications.filter((publication) => publication.status !== "draft" && publication.status !== "failed").flatMap((publication) => publication.resultIds));
-  const inDraft = new Set(publications.filter((publication) => publication.status === "draft" || publication.status === "failed").flatMap((publication) => publication.resultIds));
-  const inPost = new Set([...used, ...inDraft]);
-  let needPrompt = 0, needImages = 0, toReview = 0;
+  const hasResults: Set<string> = new Set(results.map((result) => result.candidateId));
+  const hasGood: Set<string> = new Set(
+    results.filter((result) => result.status === "good").map((result) => result.candidateId),
+  );
+  const used: Set<string> = new Set(
+    publications
+      .filter((publication) => publication.status !== "draft" && publication.status !== "failed")
+      .flatMap((publication) => publication.resultIds),
+  );
+  const inDraft: Set<string> = new Set(
+    publications
+      .filter((publication) => publication.status === "draft" || publication.status === "failed")
+      .flatMap((publication) => publication.resultIds),
+  );
+  const inPost: Set<string> = new Set([...used, ...inDraft]);
+  let needPrompt: number = 0,
+    needImages: number = 0,
+    toReview: number = 0;
   for (const candidate of candidates) {
     if (candidate.results.some((result) => inPost.has(result.id))) continue;
     if (!candidate.ideas.some(Boolean)) needPrompt++;
@@ -39,29 +58,44 @@ export function studioRoutes(app: Hono, container: Container) {
   // Candidates and Flow results
   app.get("/api/candidates", async (ctx) => ctx.json(await container.candidatesService.list()));
   app.get("/api/studio", async (ctx) => {
-    const [candidates, publications] = await Promise.all([container.candidatesService.list(), container.postsService.list()]);
+    const [candidates, publications]: [CandidateView[], Awaited<ReturnType<Container["postsService"]["list"]>>] =
+      await Promise.all([container.candidatesService.list(), container.postsService.list()]);
     return ctx.json({ candidates, publications });
   });
   app.get("/api/counts", async (ctx) => ctx.json(await computeCounts(container)));
   app.post("/api/candidates/:id/frames", async (ctx) => {
-    const type = (ctx.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
-    const ext = UPLOAD_TYPES[type];
+    const type: string = (ctx.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+    const ext: string | undefined = UPLOAD_TYPES[type];
     if (!ext || ext === "mp4" || ext === "mov") throw new DomainError("Send a JPEG, PNG or WEBP frame");
-    if (Number(ctx.req.header("content-length")) > MAX_UPLOAD_BYTES) return ctx.json({ error: "The frame is over 25 MB" }, 413);
-    const bytes = new Uint8Array(await ctx.req.arrayBuffer());
+    if (Number(ctx.req.header("content-length")) > MAX_UPLOAD_BYTES)
+      return ctx.json({ error: "The frame is over 25 MB" }, 413);
+    const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(await ctx.req.arrayBuffer());
     if (!bytes.length) throw new DomainError("No frame in the upload");
-    const mediaIndex = Number(ctx.req.query("mediaIndex") ?? 0);
-    const frame = Number(ctx.req.query("frame") ?? 0);
+    const mediaIndex: number = Number(ctx.req.query("mediaIndex") ?? 0);
+    const frame: number = Number(ctx.req.query("frame") ?? 0);
     return ctx.json(await container.candidatesService.addFrame(ctx.req.param("id"), mediaIndex, frame, bytes));
   });
   app.post("/api/candidates/:id/prompt", async (ctx) => {
-    const payload = await body<{ note?: string; frameCount?: number; durationSec?: number }>(ctx);
-    return ctx.json(await container.candidatesService.writePrompt(ctx.req.param("id"), payload.note ?? "", {
-      ...(payload.frameCount !== undefined ? { frameCount: payload.frameCount } : {}),
-      ...(payload.durationSec !== undefined ? { durationSec: payload.durationSec } : {}),
-    }));
+    const payload: { note?: string; frameCount?: number; durationSec?: number } = await body<{
+      note?: string;
+      frameCount?: number;
+      durationSec?: number;
+    }>(ctx);
+    return ctx.json(
+      await container.candidatesService.writePrompt(ctx.req.param("id"), payload.note ?? "", {
+        ...(payload.frameCount !== undefined ? { frameCount: payload.frameCount } : {}),
+        ...(payload.durationSec !== undefined ? { durationSec: payload.durationSec } : {}),
+      }),
+    );
   });
-  app.patch("/api/candidates/:id", async (ctx) => ctx.json(await container.candidatesService.update(ctx.req.param("id"), await body<{ mediaIndex?: number; prompt?: string }>(ctx))));
+  app.patch("/api/candidates/:id", async (ctx) =>
+    ctx.json(
+      await container.candidatesService.update(
+        ctx.req.param("id"),
+        await body<{ mediaIndex?: number; prompt?: string }>(ctx),
+      ),
+    ),
+  );
   app.post("/api/candidates/:id/discard", async (ctx) => {
     await container.candidatesService.discard(ctx.req.param("id"));
     return ctx.json({ ok: true });
@@ -70,28 +104,44 @@ export function studioRoutes(app: Hono, container: Container) {
   // ?w=&h= measured by the browser. No form to parse, so the Worker spends almost no CPU whatever the size
   // (free plan: 10 ms per request). Over 25 MB is refused from the header, before the body is read.
   app.post("/api/candidates/:id/results", async (ctx, next) => {
-    const type = (ctx.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+    const type: string = (ctx.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
     if (type.startsWith("multipart/")) return next(); // the old form upload, for a page still open from before
-    const ext = UPLOAD_TYPES[type];
+    const ext: string | undefined = UPLOAD_TYPES[type];
     if (!ext) throw new DomainError("Send a JPEG, PNG or WEBP image, or an MP4 or MOV video");
-    if (Number(ctx.req.header("content-length")) > MAX_UPLOAD_BYTES) return ctx.json({ error: "The file is over 25 MB" }, 413);
-    const bytes = new Uint8Array(await ctx.req.arrayBuffer());
+    if (Number(ctx.req.header("content-length")) > MAX_UPLOAD_BYTES)
+      return ctx.json({ error: "The file is over 25 MB" }, 413);
+    const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(await ctx.req.arrayBuffer());
     if (!bytes.length) throw new DomainError("No file in the upload");
-    const [width = 0, height = 0] = [Number(ctx.req.query("w")), Number(ctx.req.query("h"))];
-    return ctx.json(await container.candidatesService.addResult(ctx.req.param("id"), bytes, ext, width > 0 && height > 0 ? { width, height } : {}));
+    const [width = 0, height = 0]: [number, number] = [Number(ctx.req.query("w")), Number(ctx.req.query("h"))];
+    return ctx.json(
+      await container.candidatesService.addResult(
+        ctx.req.param("id"),
+        bytes,
+        ext,
+        width > 0 && height > 0 ? { width, height } : {},
+      ),
+    );
   });
   // Old form upload (several files in one multipart request). Kept so a page loaded before the change still works.
   app.post("/api/candidates/:id/results", async (ctx) => {
-    const form = await ctx.req.formData();
-    const saved = [];
+    const form: FormData = await ctx.req.formData();
+    const saved: FlowResult[] = [];
     for (const fileEntry of form.getAll("files")) {
       if (typeof fileEntry === "string") continue;
-      const ext = (fileEntry.name.split(".").pop() ?? "").toLowerCase();
+      const ext: string = (fileEntry.name.split(".").pop() ?? "").toLowerCase();
       // The browser converts to JPEG and measures the size; "w:h" per file, in the same order.
-      const size: number[] = String(form.getAll("sizes")[saved.length] ?? "").split("x").map(Number);
-      const [width = 0, height = 0] = size;
-      saved.push(await container.candidatesService.addResult(ctx.req.param("id"), new Uint8Array(await fileEntry.arrayBuffer()), ext,
-        width > 0 && height > 0 ? { width, height } : {}));
+      const size: number[] = String(form.getAll("sizes")[saved.length] ?? "")
+        .split("x")
+        .map(Number);
+      const [width = 0, height = 0]: number[] = size;
+      saved.push(
+        await container.candidatesService.addResult(
+          ctx.req.param("id"),
+          new Uint8Array(await fileEntry.arrayBuffer()),
+          ext,
+          width > 0 && height > 0 ? { width, height } : {},
+        ),
+      );
     }
     if (!saved.length) throw new DomainError("No image in the upload");
     return ctx.json(saved);
@@ -108,10 +158,12 @@ export function studioRoutes(app: Hono, container: Container) {
 
   // Media files (Mac: folder, Cloudflare: R2). Keys are unique and never change, so browsers keep them for a year.
   app.get("/media/*", async (ctx) => {
-    const key = decodeURIComponent(ctx.req.path.slice("/media/".length));
+    const key: string = decodeURIComponent(ctx.req.path.slice("/media/".length));
     try {
-      const bytes = await container.files.read(key);
-      return new Response(new Uint8Array(bytes), { headers: { "Content-Type": contentTypeOf(key), "Cache-Control": "private, max-age=31536000, immutable" } });
+      const bytes: Uint8Array<ArrayBufferLike> = await container.files.read(key);
+      return new Response(new Uint8Array(bytes), {
+        headers: { "Content-Type": contentTypeOf(key), "Cache-Control": "private, max-age=31536000, immutable" },
+      });
     } catch {
       return ctx.notFound();
     }

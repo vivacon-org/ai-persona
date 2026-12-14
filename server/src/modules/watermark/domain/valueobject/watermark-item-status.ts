@@ -8,5 +8,9 @@ export enum WatermarkItemStatus {
 }
 
 export function canStartWatermarkItem(status: `${WatermarkItemStatus}`): boolean {
-  return status === WatermarkItemStatus.READY || status === WatermarkItemStatus.FAILED || status === WatermarkItemStatus.CANCELLED;
+  return (
+    status === WatermarkItemStatus.READY ||
+    status === WatermarkItemStatus.FAILED ||
+    status === WatermarkItemStatus.CANCELLED
+  );
 }

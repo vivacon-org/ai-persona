@@ -1,7 +1,7 @@
 import type { MediaItem, MediaType } from "../../../shared/domain/valueobject/media-item";
 import type { PostStatus } from "../valueobject/post-status";
 
-export interface Post {
+export type Post = {
   id: string; // Instagram media id
   sourceId: string;
   username: string | null;
@@ -16,6 +16,9 @@ export interface Post {
   firstSeenAt: number;
   lastSeenAt: number;
   status: `${PostStatus}`;
-}
+};
 
-export const engagementOf = (likes: number | null, comments: number): number => (likes ?? 0) + 3 * comments;
+export const engagementOf: (likes: number | null, comments: number) => number = (
+  likes: number | null,
+  comments: number,
+): number => (likes ?? 0) + 3 * comments;

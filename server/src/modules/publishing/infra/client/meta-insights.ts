@@ -10,15 +10,20 @@ export class MetaInsights implements InsightsFeed {
 
   async metrics(mediaId: string): Promise<MediaMetrics> {
     const out: MediaMetrics = { reach: null, likes: null, comments: null, saved: null, shares: null, views: null };
-    const mediaInfo = await this.meta.get(mediaId, { fields: "like_count,comments_count" });
+    const mediaInfo: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.meta.get(
+      mediaId,
+      { fields: "like_count,comments_count" },
+    );
     out.likes = mediaInfo.like_count ?? null;
     out.comments = mediaInfo.comments_count ?? null;
     for (const metric of ["reach,saved,shares,views", "reach,saved"]) {
       try {
-        const response = await this.meta.get<InsightsApiResponse>(`${mediaId}/insights`, { metric });
+        const response: InsightsApiResponse = await this.meta.get<InsightsApiResponse>(`${mediaId}/insights`, {
+          metric,
+        });
         for (const entry of response.data ?? []) {
-          const value = entry.values?.[0]?.value ?? entry.total_value?.value;
-          const key = entry.name as keyof MediaMetrics;
+          const value: number | undefined = entry.values?.[0]?.value ?? entry.total_value?.value;
+          const key: keyof MediaMetrics = entry.name as keyof MediaMetrics;
           if (typeof value === "number" && key in out) out[key] = value;
         }
         break;
@@ -30,8 +35,15 @@ export class MetaInsights implements InsightsFeed {
   }
 
   async findMediaId(permalink: string): Promise<string | null> {
-    const normalizeUrl = (url: string) => (url.split("?")[0] ?? url).replace(/\/$/, "").replace(/^https?:\/\/(www\.)?/, "");
-    const response = await this.meta.get<MediaListResponse>(`${this.meta.igUserId}/media`, { fields: "id,permalink", limit: "50" });
-    return (response.data ?? []).find((item) => item.permalink && normalizeUrl(item.permalink) === normalizeUrl(permalink))?.id ?? null;
+    const normalizeUrl: (url: string) => string = (url: string) =>
+      (url.split("?")[0] ?? url).replace(/\/$/, "").replace(/^https?:\/\/(www\.)?/, "");
+    const response: MediaListResponse = await this.meta.get<MediaListResponse>(`${this.meta.igUserId}/media`, {
+      fields: "id,permalink",
+      limit: "50",
+    });
+    return (
+      (response.data ?? []).find((item) => item.permalink && normalizeUrl(item.permalink) === normalizeUrl(permalink))
+        ?.id ?? null
+    );
   }
 }

@@ -1,0 +1,66 @@
+import { I18N_KEYS, tr } from "@/shared/i18n";
+import type { State, PreviewMedia } from "@/shared/types";
+import { MediaThumbnail, Modal } from "@/shared/components";
+import { resultPreview } from "@/shared/utils";
+import { useState } from "react";
+import type { FlowResult } from "@/features/studio";
+
+/** Picks reviewed media in order for a new post or carousel. */
+export function NewPostPicker({
+  ready,
+  onClose,
+  onCreate,
+}: {
+  ready: FlowResult[];
+  onClose: () => void;
+  onCreate: (ids: string[]) => void;
+}) {
+  const [chosen, setChosen]: State<string[]> = useState<string[]>([]);
+  const media: PreviewMedia[] = ready.map((r, index) =>
+    resultPreview(r.file, tr(I18N_KEYS.APPROVED_FLOW_RESULT_LOWERCASE, { value1: index + 1 })),
+  );
+  return (
+    <Modal title={tr(I18N_KEYS.NEW_POST)} onClose={onClose}>
+      <header className="bar">
+        <h2>{tr(I18N_KEYS.NEW_POST)}</h2>
+        <span className="small muted">{tr(I18N_KEYS.CHOOSE_10_PHOTOS_VIDEOS)}</span>
+        <div className="grow" />
+        <button className="close" onClick={onClose} aria-label={tr(I18N_KEYS.CLOSE)}>
+          ✕
+        </button>
+      </header>
+      <div className="pickgrid modal-scroll">
+        {ready.map((r, index) => {
+          const n: number = chosen.indexOf(r.id);
+          return (
+            <div key={r.id} className={"pick col" + (n >= 0 ? " selected" : "")}>
+              <MediaThumbnail items={media} index={index} />
+              {n >= 0 && <span className="order">{n + 1}</span>}
+              <button
+                type="button"
+                aria-pressed={n >= 0}
+                aria-label={tr(I18N_KEYS.SELECT_FLOW_RESULT_POST, { value1: index + 1 })}
+                disabled={n < 0 && chosen.length >= 10}
+                onClick={() =>
+                  setChosen((current) =>
+                    current.includes(r.id) ? current.filter((id) => id !== r.id) : [...current, r.id].slice(0, 10),
+                  )
+                }
+              >
+                {n >= 0 ? tr(I18N_KEYS.REMOVE) : tr(I18N_KEYS.ADD_TO_POST)}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <footer className="bar">
+        <div className="grow" />
+        <button className="primary" disabled={!chosen.length} onClick={() => onCreate(chosen)}>
+          {chosen.length > 1
+            ? tr(I18N_KEYS.CREATE_CAROUSEL_ITEMS, { value1: chosen.length })
+            : tr(I18N_KEYS.CREATE_POST)}
+        </button>
+      </footer>
+    </Modal>
+  );
+}

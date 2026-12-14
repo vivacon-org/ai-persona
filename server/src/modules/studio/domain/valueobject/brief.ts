@@ -1,6 +1,6 @@
 import type { MediaItem } from "../../../shared/domain/valueobject/media-item";
 
-export interface Brief {
+export type Brief = {
   pose: string;
   outfit: string;
   setting: string;
@@ -13,9 +13,10 @@ export interface Brief {
   action?: string; // what she does from start to end of the clip
   cameraMove?: string; // how the phone moves while filming
   sound?: string; // natural sound of the place
-}
+};
 
 /** What Flow should make for a media item: a photo, or a short video when the reference is a Reel. */
 export type PromptKind = "image" | "video";
 
-export const promptKindOf = (m: MediaItem | undefined): PromptKind => (m?.type === "VIDEO" ? "video" : "image");
+export const promptKindOf: (m: MediaItem | undefined) => PromptKind = (m: MediaItem | undefined): PromptKind =>
+  m?.type === "VIDEO" ? "video" : "image";

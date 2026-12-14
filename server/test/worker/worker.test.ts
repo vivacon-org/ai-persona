@@ -1,3 +1,4 @@
+import type { JsonObject } from "../../src/modules/shared/domain/valueobject/json-value";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Miniflare } from "miniflare";
@@ -17,21 +18,31 @@ import { Auth } from "../../src/modules/settings";
 // This checks what the Node tests cannot: D1's SQL, KV, the cron and queue handlers, and the migration files on D1.
 // Nothing leaves this machine: every outside request (Meta, Gemini) is recorded and answered with 599.
 
-const WEB = join(import.meta.dirname, "../../..");
-const SECRET = "worker-test-secret";
+const WEB: string = join(import.meta.dirname, "../../..");
+const SECRET: "worker-test-secret" = "worker-test-secret";
 const outbound: string[] = [];
 /** The Worker's console lines (Workers Logs in production), parsed when they are JSON. */
-const consoleLines: Record<string, unknown>[] = [];
+const consoleLines: JsonObject[] = [];
 let mf: Miniflare;
 let db: D1Database;
-let cookie = "";
+let cookie: string = "";
 
-const call = (path: string, init: RequestInit = {}) =>
-  mf.dispatchFetch("https://app.test" + path, { ...init, headers: { cookie, "Content-Type": "application/json", ...(init.headers as Record<string, string>) } } as never);
-const logs = async () => ((await db.prepare("SELECT level, msg FROM logs ORDER BY at, msg").all()).results as { level: string; msg: string }[]);
+const call: (path: string, init?: RequestInit) => Promise<import("miniflare").Response> = (
+  path: string,
+  init: RequestInit = {},
+) =>
+  mf.dispatchFetch("https://app.test" + path, {
+    ...init,
+    headers: { cookie, "Content-Type": "application/json", ...(init.headers as Record<string, string>) },
+  } as never);
+const logs: () => Promise<{ level: string; msg: string }[]> = async () =>
+  (await db.prepare("SELECT level, msg FROM logs ORDER BY at, msg").all()).results as { level: string; msg: string }[];
 
 beforeAll(async () => {
-  const text = (value: string) => ({ type: "text" as const, value });
+  const text: (value: string) => { type: "text"; value: string } = (value: string) => ({
+    type: "text" as const,
+    value,
+  });
   mf = new Miniflare({
     handleStructuredLogs: (log) => {
       try {
@@ -40,46 +51,96 @@ beforeAll(async () => {
         // not one of our JSON lines
       }
     },
-    workers: [{
-      config: {
-        name: "ai-persona",
-        compatibilityDate: "2026-12-01",
-        compatibilityFlags: ["nodejs_compat"],
-        manifest: { mainModule: "index.js", modules: { "index.js": { type: "esm", contents: readFileSync(join(WEB, "server/.wrangler/test-build/index.js"), "utf8") } } },
-        assets: { directory: join(WEB, "client/dist"), notFoundHandling: "single-page-application", hasUserWorker: true, runWorkerFirst: ["/api/*", "/media/*", "/pub/*"] },
-        env: {
-          DB: { type: "d1", id: "test-db" },
-          MEDIA_KV: { type: "kv", id: "test-media" }, // as deployed (wrangler.jsonc); R2 (MEDIA) works the same way
-          FETCH_QUEUE: { type: "queue", name: "ai-persona-fetch" }, // no consumer: the test hands messages to the queue handler itself
-          ASSETS: { type: "assets" },
-          APP_SECRET: text(SECRET), META_ACCESS_TOKEN: text("test-token"), GEMINI_API_KEY: text("test-key"),
-          META_IG_USER_ID: text("1"), META_PAGE_ID: text("2"), META_GRAPH_VERSION: text("v21.0"), PUBLIC_BASE_URL: text("https://app.test"),
-          FEATURE_WATERMARK_GENERAL_TAB: text("false"),
+    workers: [
+      {
+        config: {
+          name: "ai-persona",
+          compatibilityDate: "2026-12-01",
+          compatibilityFlags: ["nodejs_compat"],
+          manifest: {
+            mainModule: "index.js",
+            modules: {
+              "index.js": {
+                type: "esm",
+                contents: readFileSync(join(WEB, "server/.wrangler/test-build/index.js"), "utf8"),
+              },
+            },
+          },
+          assets: {
+            directory: join(WEB, "client/dist"),
+            notFoundHandling: "single-page-application",
+            hasUserWorker: true,
+            runWorkerFirst: ["/api/*", "/media/*", "/pub/*"],
+          },
+          env: {
+            DB: { type: "d1", id: "test-db" },
+            MEDIA_KV: { type: "kv", id: "test-media" }, // as deployed (wrangler.jsonc); R2 (MEDIA) works the same way
+            FETCH_QUEUE: { type: "queue", name: "ai-persona-fetch" }, // no consumer: the test hands messages to the queue handler itself
+            ASSETS: { type: "assets" },
+            APP_SECRET: text(SECRET),
+            META_ACCESS_TOKEN: text("test-token"),
+            GEMINI_API_KEY: text("test-key"),
+            META_IG_USER_ID: text("1"),
+            META_PAGE_ID: text("2"),
+            META_GRAPH_VERSION: text("v21.0"),
+            PUBLIC_BASE_URL: text("https://app.test"),
+            FEATURE_WATERMARK_GENERAL_TAB: text("false"),
+          },
         },
-      },
-      dev: {
-        outboundService: {
-          type: "fetcher",
-          handler: (req) => {
-            outbound.push(req.url);
-            if (new URL(req.url).searchParams.get("fields")?.includes("business_discovery.username(queue_batch)")) {
-              return Response.json({ business_discovery: { username: "queue_batch", media: { data: [
-                { id: "batch-photo-1", media_type: "IMAGE", media_url: "https://example.test/photo1.jpg", timestamp: new Date().toISOString(), like_count: 5 },
-                { id: "batch-photo-2", media_type: "IMAGE", media_url: "https://example.test/photo2.jpg", timestamp: new Date().toISOString(), like_count: 10 },
-              ] } } }) as never;
-            }
-            return new Response("tests have no network", { status: 599 }) as never;
+        dev: {
+          outboundService: {
+            type: "fetcher",
+            handler: (req) => {
+              outbound.push(req.url);
+              if (new URL(req.url).searchParams.get("fields")?.includes("business_discovery.username(queue_batch)")) {
+                return Response.json({
+                  business_discovery: {
+                    username: "queue_batch",
+                    media: {
+                      data: [
+                        {
+                          id: "batch-photo-1",
+                          media_type: "IMAGE",
+                          media_url: "https://example.test/photo1.jpg",
+                          timestamp: new Date().toISOString(),
+                          like_count: 5,
+                        },
+                        {
+                          id: "batch-photo-2",
+                          media_type: "IMAGE",
+                          media_url: "https://example.test/photo2.jpg",
+                          timestamp: new Date().toISOString(),
+                          like_count: 10,
+                        },
+                      ],
+                    },
+                  },
+                }) as never;
+              }
+              return new Response("tests have no network", { status: 599 }) as never;
+            },
           },
         },
       },
-    }],
+    ],
   });
-  db = (await mf.getD1Database("DB")) as unknown as D1Database;
+  db = (await mf.getD1Database("DB")) as object as D1Database;
   // What "wrangler d1 migrations apply" does: every file, in order.
-  for (const m of loadMigrations()) for (const stmt of m.split(";").map((s) => s.trim()).filter(Boolean)) await db.prepare(stmt).run();
+  for (const m of loadMigrations())
+    for (const stmt of m
+      .split(";")
+      .map((s) => s.trim())
+      .filter(Boolean))
+      await db.prepare(stmt).run();
   // What "npm run account -- --local" does: the hash is made outside the Worker, with Cloudflare's rounds.
-  await new Auth(new SqliteSettings(new D1Sql(db)), SECRET, Date.now, PASSWORD_ROUNDS.cloudflare).setAccount("owner@example.com", "correct horse");
-  const res = await call("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }) });
+  await new Auth(new SqliteSettings(new D1Sql(db)), SECRET, Date.now, PASSWORD_ROUNDS.cloudflare).setAccount(
+    "owner@example.com",
+    "correct horse",
+  );
+  const res: import("miniflare").Response = await call("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }),
+  });
   if (res.status !== 200) throw new Error(`login: ${res.status} ${await res.text()}`);
   cookie = res.headers.get("set-cookie")!.split(";")[0] ?? "";
 });
@@ -89,23 +150,58 @@ beforeEach(() => void (outbound.length = 0));
 
 describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   it("claims a publication atomically in D1", async () => {
-    const publicationRepo = new SqlitePublicationRepo(new D1Sql(db));
+    const publicationRepo: SqlitePublicationRepo = new SqlitePublicationRepo(new D1Sql(db));
     const draft: Publication = {
-      id: "d1-claim", resultIds: [], caption: "", hashtags: [], altText: "", locationId: null, collaborators: [], platforms: ["instagram"],
-      mode: "manual", scheduledAt: null, status: PublicationStatus.DRAFT, results: [], publishedAt: null, createdAt: 1, updatedAt: 1,
+      id: "d1-claim",
+      resultIds: [],
+      caption: "",
+      hashtags: [],
+      altText: "",
+      locationId: null,
+      collaborators: [],
+      platforms: ["instagram"],
+      mode: "manual",
+      scheduledAt: null,
+      status: PublicationStatus.DRAFT,
+      results: [],
+      publishedAt: null,
+      createdAt: 1,
+      updatedAt: 1,
     };
     await publicationRepo.save(draft);
-    const publishing = { ...draft, status: PublicationStatus.PUBLISHING, updatedAt: 2 };
+    const publishing: {
+      status: PublicationStatus;
+      updatedAt: number;
+      id: string;
+      resultIds: string[];
+      caption: string;
+      hashtags: string[];
+      altText: string;
+      locationId: string | null;
+      collaborators: string[];
+      platforms: import("../../src/modules/publishing/index").Platform[];
+      mode: import("../../src/modules/publishing/index").PublishMode;
+      format?: import("../../src/modules/publishing/index").PublicationFormat;
+      scheduledAt: number | null;
+      results: import("../../src/modules/publishing/index").PlatformResult[];
+      publishedAt: number | null;
+      createdAt: number;
+    } = { ...draft, status: PublicationStatus.PUBLISHING, updatedAt: 2 };
     expect(await publicationRepo.saveIfUnchanged(draft, publishing)).toBe(true);
     expect(await publicationRepo.saveIfUnchanged(draft, publishing)).toBe(false);
     await publicationRepo.remove(draft.id);
   });
 
   it("health needs no login; the API does; the client comes from the assets", async () => {
-    expect(await (await mf.dispatchFetch("https://app.test/api/health")).json()).toEqual({ ok: true, runtime: "cloudflare" });
+    expect(await (await mf.dispatchFetch("https://app.test/api/health")).json()).toEqual({
+      ok: true,
+      runtime: "cloudflare",
+    });
     expect((await mf.dispatchFetch("https://app.test/api/sources")).status).toBe(401);
     expect((await call("/api/watermark/status")).status).toBe(404);
-    const { features } = await (await call("/api/status")).json() as {
+    const { features }: { features: { watermarkGeneralTab: boolean; watermarkCustomAvailable: boolean } } = (await (
+      await call("/api/status")
+    ).json()) as {
       features: { watermarkGeneralTab: boolean; watermarkCustomAvailable: boolean };
     };
     expect(features).toEqual({ watermarkGeneralTab: false, watermarkCustomAvailable: false });
@@ -113,63 +209,99 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   });
 
   it("the migration files make every table and index on D1", async () => {
-    const rows = (await db.prepare("SELECT type, name FROM sqlite_master WHERE type IN ('table', 'index') ORDER BY name").all()).results as { type: string; name: string }[];
-    const tables = rows.filter((r) => r.type === "table").map((r) => r.name);
-    const indexes = rows.filter((r) => r.type === "index").map((r) => r.name);
-    for (const t of ["sources", "posts", "snapshots", "candidates", "results", "publications", "post_metrics", "settings", "logs"]) expect(tables).toContain(t);
-    for (const idx of ["posts_first_seen", "posts_status_source", "posts_posted_at", "source_stats_at", "candidates_created_at", "results_created_at", "publications_created_at"]) expect(indexes).toContain(idx);
+    const rows: { type: string; name: string }[] = (
+      await db.prepare("SELECT type, name FROM sqlite_master WHERE type IN ('table', 'index') ORDER BY name").all()
+    ).results as { type: string; name: string }[];
+    const tables: string[] = rows.filter((r) => r.type === "table").map((r) => r.name);
+    const indexes: string[] = rows.filter((r) => r.type === "index").map((r) => r.name);
+    for (const t of [
+      "sources",
+      "posts",
+      "snapshots",
+      "candidates",
+      "results",
+      "publications",
+      "post_metrics",
+      "settings",
+      "logs",
+    ])
+      expect(tables).toContain(t);
+    for (const idx of [
+      "posts_first_seen",
+      "posts_status_source",
+      "posts_posted_at",
+      "source_stats_at",
+      "candidates_created_at",
+      "results_created_at",
+      "publications_created_at",
+    ])
+      expect(indexes).toContain(idx);
   });
 
   it("sources and settings are saved in D1", async () => {
-    const added = await (await call("/api/sources", { method: "POST", body: JSON.stringify({ kind: "account", name: "someone" }) })).json() as { id: string };
-    const list = await (await call("/api/sources")).json() as { id: string }[];
+    const added: { id: string } = (await (
+      await call("/api/sources", { method: "POST", body: JSON.stringify({ kind: "account", name: "someone" }) })
+    ).json()) as { id: string };
+    const list: { id: string }[] = (await (await call("/api/sources")).json()) as { id: string }[];
     expect(list.map((s) => s.id)).toContain(added.id);
-    expect((await call("/api/settings/accountPage", { method: "PUT", body: JSON.stringify({ value: "12" }) })).status).toBe(200);
-    expect(((await (await call("/api/settings")).json()) as { items: { key: string; value: string }[] }).items.find((i) => i.key === "accountPage")!.value).toBe("12");
+    expect(
+      (await call("/api/settings/accountPage", { method: "PUT", body: JSON.stringify({ value: "12" }) })).status,
+    ).toBe(200);
+    expect(
+      ((await (await call("/api/settings")).json()) as { items: { key: string; value: string }[] }).items.find(
+        (i) => i.key === "accountPage",
+      )!.value,
+    ).toBe("12");
   });
 
   it("/pub/results serves Flow images from KV without login (for Meta), nothing else", async () => {
-    const bucket = await mf.getKVNamespace("MEDIA_KV");
+    const bucket: Awaited<ReturnType<Miniflare["getKVNamespace"]>> = await mf.getKVNamespace("MEDIA_KV");
     await bucket.put("results/a.jpg", new Uint8Array([1, 2, 3]).buffer);
     await bucket.put("refs/private.jpg", new Uint8Array([9]).buffer);
-    const res = await mf.dispatchFetch("https://app.test/pub/results/a.jpg");
+    const res: import("miniflare").Response = await mf.dispatchFetch("https://app.test/pub/results/a.jpg");
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/jpeg");
     expect(res.headers.get("cache-control")).toMatch(/max-age/);
     expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([1, 2, 3]);
     expect((await mf.dispatchFetch("https://app.test/pub/results/missing.jpg")).status).toBe(404);
-    const other = await mf.dispatchFetch("https://app.test/pub/refs/private.jpg"); // not a Flow result: never read from the store
+    const other: import("miniflare").Response = await mf.dispatchFetch("https://app.test/pub/refs/private.jpg"); // not a Flow result: never read from the store
     expect(other.headers.get("content-type")).not.toBe("image/jpeg");
     expect([...new Uint8Array(await other.arrayBuffer())]).not.toEqual([9]);
   });
 
   it("Flow videos (MP4, MOV) stored in KV are served with a video type", async () => {
-    const bucket = await mf.getKVNamespace("MEDIA_KV");
+    const bucket: Awaited<ReturnType<Miniflare["getKVNamespace"]>> = await mf.getKVNamespace("MEDIA_KV");
     await bucket.put("results/v.mp4", new Uint8Array([0, 0, 0, 0x18]).buffer);
     await bucket.put("results/v.mov", new Uint8Array([1]).buffer);
-    const mp4 = await mf.dispatchFetch("https://app.test/pub/results/v.mp4");
+    const mp4: import("miniflare").Response = await mf.dispatchFetch("https://app.test/pub/results/v.mp4");
     expect(mp4.status).toBe(200);
     expect(mp4.headers.get("content-type")).toBe("video/mp4");
     expect([...new Uint8Array(await mp4.arrayBuffer())]).toEqual([0, 0, 0, 0x18]);
-    const range = await mf.dispatchFetch("https://app.test/pub/results/v.mp4", { headers: { Range: "bytes=2-" } });
+    const range: import("miniflare").Response = await mf.dispatchFetch("https://app.test/pub/results/v.mp4", {
+      headers: { Range: "bytes=2-" },
+    });
     expect(range.status).toBe(206);
     expect(range.headers.get("content-range")).toBe("bytes 2-3/4");
     expect([...new Uint8Array(await range.arrayBuffer())]).toEqual([0, 0x18]);
-    const head = await mf.dispatchFetch("https://app.test/pub/results/v.mp4", { method: "HEAD" });
+    const head: import("miniflare").Response = await mf.dispatchFetch("https://app.test/pub/results/v.mp4", {
+      method: "HEAD",
+    });
     expect(head.headers.get("content-length")).toBe("4");
     expect(await head.text()).toBe("");
-    expect((await mf.dispatchFetch("https://app.test/pub/results/v.mov")).headers.get("content-type")).toBe("video/quicktime");
+    expect((await mf.dispatchFetch("https://app.test/pub/results/v.mov")).headers.get("content-type")).toBe(
+      "video/quicktime",
+    );
   });
 
   it("hourly cron runs and logs its summary to D1", async () => {
-    const worker = await mf.getWorker();
-    const r = await worker.scheduled({ cron: "0 * * * *" });
+    const worker: Awaited<ReturnType<Miniflare["getWorker"]>> = await mf.getWorker();
+    const r: { outcome: string; noRetry: boolean } = await worker.scheduled({ cron: "0 * * * *" });
     expect(r.outcome).toBe("ok");
     expect((await logs()).some((l) => l.level === "info" && l.msg.startsWith("Hourly:"))).toBe(true);
   });
 
   it("every-minute cron (publish due posts) runs with nothing to publish", async () => {
-    const r = await (await mf.getWorker()).scheduled({ cron: "* * * * *" });
+    const r: { outcome: string; noRetry: boolean } = await (await mf.getWorker()).scheduled({ cron: "* * * * *" });
     expect(r.outcome).toBe("ok");
     expect(outbound).toEqual([]);
   });
@@ -182,12 +314,14 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     await (await mf.getWorker()).scheduled({ cron: "* * * * *" }); // nothing due: skipped from timing logs
     await (await mf.getWorker()).scheduled({ cron: "0 * * * *" });
     await new Promise((r) => setTimeout(r, 300)); // console lines arrive a moment later
-    const timing = consoleLines.filter((l) => l.msg === "timing");
-    expect(timing).toEqual(expect.arrayContaining([
-      expect.objectContaining({ kind: "request", method: "GET", route: "/api/sources", status: 200, cold: false }),
-      expect.objectContaining({ kind: "request", route: "/pub/results/:file", status: 404 }),
-      expect.objectContaining({ kind: "cron", cron: "0 * * * *" }),
-    ]));
+    const timing: JsonObject[] = consoleLines.filter((l) => l.msg === "timing");
+    expect(timing).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "request", method: "GET", route: "/api/sources", status: 200, cold: false }),
+        expect.objectContaining({ kind: "request", route: "/pub/results/:file", status: 404 }),
+        expect.objectContaining({ kind: "cron", cron: "0 * * * *" }),
+      ]),
+    );
     expect(timing.some((l) => l.route === "/api/health")).toBe(false);
     expect(timing.some((l) => l.cron === "* * * * *")).toBe(false);
     expect(timing.every((l) => typeof l.ms === "number")).toBe(true);
@@ -195,27 +329,60 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
 
   it("raw-byte upload goes to KV, is timed with its size, and Meta can download it", async () => {
     await new SqliteCandidateRepo(new D1Sql(db)).save({
-      id: "idea-w", postId: "p", mediaIndex: 0, media: [], ideas: [], status: "done", error: null, createdAt: Date.now(),
-    } as unknown as Candidate);
+      id: "idea-w",
+      postId: "p",
+      mediaIndex: 0,
+      media: [],
+      ideas: [],
+      status: "done",
+      error: null,
+      createdAt: Date.now(),
+    } as object as Candidate);
     consoleLines.length = 0;
-    const image = new Uint8Array(200_000).fill(7);
-    const res = await call("/api/candidates/idea-w/results?w=1080&h=1350", { method: "POST", body: image, headers: { "Content-Type": "image/jpeg" } });
+    const image: Uint8Array<ArrayBuffer> = new Uint8Array(200_000).fill(7);
+    const res: import("miniflare").Response = await call("/api/candidates/idea-w/results?w=1080&h=1350", {
+      method: "POST",
+      body: image,
+      headers: { "Content-Type": "image/jpeg" },
+    });
     expect(res.status).toBe(200);
-    const r = (await res.json()) as { file: string; width: number; bytes: number };
+    const r: { file: string; width: number; bytes: number } = (await res.json()) as {
+      file: string;
+      width: number;
+      bytes: number;
+    };
     expect(r).toMatchObject({ width: 1080, bytes: image.length });
-    const kv = await mf.getKVNamespace("MEDIA_KV");
+    const kv: Awaited<ReturnType<Miniflare["getKVNamespace"]>> = await mf.getKVNamespace("MEDIA_KV");
     expect((await kv.get(r.file, "arrayBuffer"))?.byteLength).toBe(image.length);
-    const pub = await mf.dispatchFetch("https://app.test/pub/" + r.file);
+    const pub: import("miniflare").Response = await mf.dispatchFetch("https://app.test/pub/" + r.file);
     expect((await pub.arrayBuffer()).byteLength).toBe(image.length);
     await new Promise((ok) => setTimeout(ok, 300));
-    expect(consoleLines).toEqual(expect.arrayContaining([
-      expect.objectContaining({ msg: "timing", route: "/api/candidates/:id/results", method: "POST", status: 200, bytesIn: image.length }),
-    ]));
+    expect(consoleLines).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          msg: "timing",
+          route: "/api/candidates/:id/results",
+          method: "POST",
+          status: 200,
+          bytesIn: image.length,
+        }),
+      ]),
+    );
   });
 
   it("queue: one source per message; a Meta failure is logged and the message acked, never a crash", async () => {
-    const { id } = await (await call("/api/sources", { method: "POST", body: JSON.stringify({ kind: "account", name: "queue_test" }) })).json() as { id: string };
-    const r = await (await mf.getWorker()).queue("ai-persona-fetch", [{ id: "m1", timestamp: new Date(), attempts: 1, body: { sourceId: id } }]);
+    const { id }: { id: string } = (await (
+      await call("/api/sources", { method: "POST", body: JSON.stringify({ kind: "account", name: "queue_test" }) })
+    ).json()) as { id: string };
+    const r: {
+      outcome: string;
+      ackAll: boolean;
+      retryBatch: { retry: boolean; delaySeconds?: number };
+      explicitAcks: string[];
+      retryMessages: { msgId: string; delaySeconds?: number }[];
+    } = await (
+      await mf.getWorker()
+    ).queue("ai-persona-fetch", [{ id: "m1", timestamp: new Date(), attempts: 1, body: { sourceId: id } }]);
     expect(r.outcome).toBe("ok");
     expect(r.explicitAcks).toContain("m1");
     expect(outbound.length).toBeGreaterThan(0);
@@ -224,7 +391,15 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   });
 
   it("queue: handles insightPubId and publishId messages safely and acks them", async () => {
-    const r = await (await mf.getWorker()).queue("ai-persona-fetch", [
+    const r: {
+      outcome: string;
+      ackAll: boolean;
+      retryBatch: { retry: boolean; delaySeconds?: number };
+      explicitAcks: string[];
+      retryMessages: { msgId: string; delaySeconds?: number }[];
+    } = await (
+      await mf.getWorker()
+    ).queue("ai-persona-fetch", [
       { id: "m-ins", timestamp: new Date(), attempts: 1, body: { insightPubId: "missing-pub" } },
       { id: "m-pub", timestamp: new Date(), attempts: 1, body: { publishId: "missing-pub" } },
     ]);
@@ -233,14 +408,30 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   });
 
   it("queue batches page writes in D1 and preserves an existing post's review status", async () => {
-    const { id } = await (await call("/api/sources", { method: "POST", body: JSON.stringify({ kind: "account", name: "queue_batch" }) })).json() as { id: string };
-    const worker = await mf.getWorker();
-    const queuePage = (messageId: string) => worker.queue("ai-persona-fetch", [{ id: messageId, timestamp: new Date(), attempts: 1, body: { sourceId: id } }]);
+    const { id }: { id: string } = (await (
+      await call("/api/sources", { method: "POST", body: JSON.stringify({ kind: "account", name: "queue_batch" }) })
+    ).json()) as { id: string };
+    const worker: Awaited<ReturnType<Miniflare["getWorker"]>> = await mf.getWorker();
+    const queuePage: (messageId: string) => Promise<{
+      outcome: string;
+      ackAll: boolean;
+      retryBatch: { retry: boolean; delaySeconds?: number };
+      explicitAcks: string[];
+      retryMessages: { msgId: string; delaySeconds?: number }[];
+    }> = (messageId: string) =>
+      worker.queue("ai-persona-fetch", [{ id: messageId, timestamp: new Date(), attempts: 1, body: { sourceId: id } }]);
     expect((await queuePage("batch-first")).explicitAcks).toContain("batch-first");
-    expect((await db.prepare("SELECT COUNT(*) AS count FROM posts WHERE source_id = ?").bind(id).first())?.count).toBe(2);
+    expect((await db.prepare("SELECT COUNT(*) AS count FROM posts WHERE source_id = ?").bind(id).first())?.count).toBe(
+      2,
+    );
     await db.prepare("UPDATE posts SET status = 'skipped' WHERE id = ?").bind("batch-photo-1").run();
     expect((await queuePage("batch-repeat")).explicitAcks).toContain("batch-repeat");
-    expect((await db.prepare("SELECT status FROM posts WHERE id = ?").bind("batch-photo-1").first())?.status).toBe("skipped");
-    expect((await db.prepare("SELECT COUNT(*) AS count FROM snapshots WHERE post_id = ?").bind("batch-photo-1").first())?.count).toBeGreaterThan(0);
+    expect((await db.prepare("SELECT status FROM posts WHERE id = ?").bind("batch-photo-1").first())?.status).toBe(
+      "skipped",
+    );
+    expect(
+      (await db.prepare("SELECT COUNT(*) AS count FROM snapshots WHERE post_id = ?").bind("batch-photo-1").first())
+        ?.count,
+    ).toBeGreaterThan(0);
   });
 });

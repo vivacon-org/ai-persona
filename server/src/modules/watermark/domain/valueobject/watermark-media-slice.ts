@@ -1,4 +1,4 @@
-export interface WatermarkMediaSlice {
+export type WatermarkMediaSlice = {
   bytes: Uint8Array;
   total: number;
   start: number;
@@ -6,4 +6,4 @@ export interface WatermarkMediaSlice {
   partial: boolean;
   mime: string;
   name: string;
-}
+};

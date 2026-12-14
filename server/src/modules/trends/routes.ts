@@ -11,14 +11,24 @@ import type { FetchSummary } from "./domain/valueobject/fetch-summary";
 export function trendRoutes(
   app: Hono,
   container: Container,
-  opts: { onFetch?: (ids: string[]) => Promise<FetchSummary | { queued: number } | { started: boolean }>; fetchProgress?: () => FetchProgress | null },
+  opts: {
+    onFetch?: (ids: string[]) => Promise<FetchSummary | { queued: number } | { started: boolean }>;
+    fetchProgress?: () => FetchProgress | null;
+  },
 ) {
   // Sources
   app.get("/api/sources", async (ctx) => ctx.json(await container.sourcesService.list()));
   app.post("/api/sources", async (ctx) => {
-    const payload = await body<{ kind: "account" | "hashtag"; name: string }>(ctx);
-    if (payload.kind !== "account" && payload.kind !== "hashtag") throw new DomainError("kind must be account or hashtag");
-    const source = await container.sourcesService.add(payload.kind, String(payload.name ?? ""));
+    const payload: { kind: "account" | "hashtag"; name: string } = await body<{
+      kind: "account" | "hashtag";
+      name: string;
+    }>(ctx);
+    if (payload.kind !== "account" && payload.kind !== "hashtag")
+      throw new DomainError("kind must be account or hashtag");
+    const source: import("./index").Source = await container.sourcesService.add(
+      payload.kind,
+      String(payload.name ?? ""),
+    );
     if (source.active && source.lastFetchedAt === null && opts.onFetch) await opts.onFetch([source.id]);
     return ctx.json(source);
   });
@@ -33,26 +43,31 @@ export function trendRoutes(
   // Trends
   app.post("/api/trends/clear", async (ctx) => ctx.json(await container.trendFetchService.clear()));
   app.post("/api/trends/more", async (ctx) =>
-    ctx.json(await container.trendFetchService.loadMore((await body<{ source?: string }>(ctx)).source || undefined)));
+    ctx.json(await container.trendFetchService.loadMore((await body<{ source?: string }>(ctx)).source || undefined)),
+  );
   app.get("/api/trends/progress", (ctx) => ctx.json(opts.fetchProgress?.() ?? { running: false }));
   // Refresh reads only sources not read in the last 15 min; {all: true} (Start fresh) reads every active source.
   app.post("/api/trends/fetch", async (ctx) => {
-    const mode = (await body<{ all?: boolean }>(ctx)).all ? "all" : "refresh";
-    const ids = await container.trendFetchService.fetchPlan(mode, container.meta.usage >= 75);
+    const mode: "all" | "refresh" = (await body<{ all?: boolean }>(ctx)).all ? "all" : "refresh";
+    const ids: string[] = await container.trendFetchService.fetchPlan(mode, container.meta.usage >= 75);
     if (!ids.length) return ctx.json({ started: false, skipped: true });
-    return ctx.json(opts.onFetch ? await opts.onFetch(ids) : await container.trendFetchService.fetchAll(undefined, undefined, ids));
+    return ctx.json(
+      opts.onFetch ? await opts.onFetch(ids) : await container.trendFetchService.fetchAll(undefined, undefined, ids),
+    );
   });
   app.get("/api/trends", async (ctx) => {
-    const query = ctx.req.query();
-    return ctx.json(await container.trendsService.list({
-      ...(query.days ? { maxAgeDays: Number(query.days) } : {}),
-      ...(query.source ? { sourceId: query.source } : {}),
-      ...(query.type ? { type: query.type as "image" | "carousel" | "video" } : {}),
-    }));
+    const query: Record<string, string | undefined> = ctx.req.query();
+    return ctx.json(
+      await container.trendsService.list({
+        ...(query.days ? { maxAgeDays: Number(query.days) } : {}),
+        ...(query.source ? { sourceId: query.source } : {}),
+        ...(query.type ? { type: query.type as "image" | "carousel" | "video" } : {}),
+      }),
+    );
   });
   app.get("/api/trends/view", async (ctx) => {
-    const query = ctx.req.query();
-    const [sources, trends] = await Promise.all([
+    const query: Record<string, string | undefined> = ctx.req.query();
+    const [sources, trends]: [import("./index").Source[], import("./index").RankedPost[]] = await Promise.all([
       container.sourcesService.list(),
       container.trendsService.list({
         ...(query.days ? { maxAgeDays: Number(query.days) } : {}),
@@ -63,7 +78,11 @@ export function trendRoutes(
     return ctx.json({ sources, trends });
   });
   app.get("/api/today", async (ctx) => {
-    const [trends, publications, insights] = await Promise.all([
+    const [trends, publications, insights]: [
+      import("./index").RankedPost[],
+      Awaited<ReturnType<Container["postsService"]["list"]>>,
+      Awaited<ReturnType<Container["insightsService"]["listMetrics"]>>,
+    ] = await Promise.all([
       container.trendsService.list({ maxAgeDays: 2 }),
       container.postsService.list(),
       container.insightsService.listMetrics(),
@@ -71,7 +90,7 @@ export function trendRoutes(
     return ctx.json({ trends, publications, insights });
   });
   app.post("/api/trends/:id/pick", async (ctx) => {
-    const payload = await body<{ mediaIndex?: number }>(ctx);
+    const payload: { mediaIndex?: number } = await body<{ mediaIndex?: number }>(ctx);
     return ctx.json(await container.trendsService.pick(ctx.req.param("id"), payload.mediaIndex ?? 0));
   });
   app.post("/api/trends/:id/skip", async (ctx) => {

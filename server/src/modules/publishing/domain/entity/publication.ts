@@ -5,7 +5,7 @@ import type { PublicationStatus } from "../valueobject/publication-status";
 import type { PublishMode } from "../valueobject/publish-mode";
 
 /** A post for her accounts: one image or a carousel. */
-export interface Publication {
+export type Publication = {
   id: string;
   resultIds: string[]; // image order
   caption: string;
@@ -22,4 +22,4 @@ export interface Publication {
   publishedAt: number | null;
   createdAt: number;
   updatedAt: number;
-}
+};

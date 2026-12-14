@@ -19,7 +19,11 @@
     "cf:migrate": "tsx src/cli/cf-migrate.ts",
     "cf:logs": "wrangler tail --config wrangler.jsonc --format pretty",
     "watermark:check": "tsx src/modules/watermark/infra/setup.ts --check",
-    "watermark:setup": "tsx src/modules/watermark/infra/setup.ts"
+    "watermark:setup": "tsx src/modules/watermark/infra/setup.ts",
+    "format": "prettier --write",
+    "format:check": "prettier --check .",
+    "lint": "node scripts/lint.mjs",
+    "precommit": "npm run lint && npm run format:check && npm run typecheck && npm test"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
@@ -28,8 +32,10 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "miniflare": "^5.20261207.1",
+    "prettier": "^3.10.3",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
+    "typescript-ast": "npm:typescript@^5.9.3",
     "vitest": "^5.1.2",
     "wrangler": "^4.172.1"
   }

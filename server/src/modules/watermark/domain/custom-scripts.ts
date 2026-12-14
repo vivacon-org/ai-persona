@@ -4,7 +4,7 @@ import type { WatermarkScriptVersion } from "./valueobject/watermark-script-vers
 
 export type { CustomWatermarkLogStep, CustomWatermarkScript };
 
-export const CUSTOM_WATERMARK_STEP_PREFIX = "WATERMARK_STEP ";
+export const CUSTOM_WATERMARK_STEP_PREFIX: "WATERMARK_STEP " = "WATERMARK_STEP ";
 
 export function defaultLogCollapsesFor(name: string): CustomWatermarkLogStep[] {
   return [
@@ -27,7 +27,8 @@ export const CUSTOM_WATERMARK_SCRIPTS: readonly CustomWatermarkScript[] = [
       { version: 1, scriptFile: "server/src/modules/watermark/scripts/01-gemini/v1.mjs" },
     ],
     source: "builtin",
-    description: "Google Flow / Gemini translucent sparkle watermark in the bottom-right corner (video & image up to 4K).",
+    description:
+      "Google Flow / Gemini translucent sparkle watermark in the bottom-right corner (video & image up to 4K).",
     createdAt: null,
     logCollapses: defaultLogCollapsesFor("Gemini"),
   },
@@ -47,8 +48,9 @@ export function watermarkScriptVersions(script: CustomWatermarkScript): readonly
 export function parseCustomWatermarkStep(line: string): { id: string; message: string } | null {
   if (!line.startsWith(CUSTOM_WATERMARK_STEP_PREFIX)) return null;
   try {
-    const event = JSON.parse(line.slice(CUSTOM_WATERMARK_STEP_PREFIX.length));
-    if (typeof event?.id === "string" && typeof event?.message === "string") return event;
+    const event: { id?: string; message?: string } | null = JSON.parse(line.slice(CUSTOM_WATERMARK_STEP_PREFIX.length));
+    if (typeof event?.id === "string" && typeof event?.message === "string")
+      return { id: event.id, message: event.message };
   } catch {}
   return null;
 }

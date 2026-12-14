@@ -1,0 +1,79 @@
+import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
+import type { State, TabProps } from "@/shared/types";
+import { Panel } from "@/shared/components";
+import { useEffect, useState } from "react";
+import { api } from "@/shared/api";
+
+import type { LogData } from "../types";
+
+type LogRow = {
+  at: number;
+  level: "info" | "warn" | "error";
+  msg: string;
+  data: LogData | null;
+};
+const BADGE: { readonly error: "failed"; readonly warn: "fire"; readonly info: "light" } = {
+  error: "failed",
+  warn: "fire",
+  info: "light",
+} as const;
+
+/** The app log of the last 7 days (same on the Mac and on Cloudflare). Problems only, unless "Everything". */
+export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active">) {
+  const [all, setAll]: State<boolean> = useState(false);
+  const [rows, setRows]: State<LogRow[] | null> = useState<LogRow[] | null>(null);
+  const load: (everything?: boolean) => Promise<void> = (everything = all) =>
+    api<LogRow[]>("/api/logs" + (everything ? "?level=all" : ""))
+      .then(setRows)
+      .catch((error) => notify(error.message, "error"));
+  useEffect(() => {
+    if (active) load();
+  }, [active, all]);
+  return (
+    <Panel
+      id="logs"
+      title={tr(I18N_KEYS.LOGS)}
+      extra={
+        <>
+          <button className={all ? "" : "primary"} onClick={() => setAll(false)}>
+            {tr(I18N_KEYS.PROBLEMS)}
+          </button>
+          <button className={all ? "primary" : ""} onClick={() => setAll(true)}>
+            {tr(I18N_KEYS.EVERYTHING)}
+          </button>
+          <button onClick={() => load()}>{tr(I18N_KEYS.REFRESH)}</button>
+        </>
+      }
+    >
+      <p className="muted small">{tr(I18N_KEYS.LAST_7_DAYS_MAC)}</p>
+      {rows === null ? (
+        <p className="muted status-label">{tr(I18N_KEYS.LOADING_ELLIPSIS)}</p>
+      ) : rows.length === 0 ? (
+        <p className="muted">{all ? tr(I18N_KEYS.NOTHING_LOGGED_YET) : tr(I18N_KEYS.NO_PROBLEMS_LAST_7)}</p>
+      ) : (
+        <div className="log-list">
+          <table className="small">
+            <tbody>
+              {rows.map((row, index) => (
+                <tr key={index}>
+                  <td className="muted nowrap">
+                    {new Date(row.at).toLocaleString(locale(), {
+                      day: "numeric",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </td>
+                  <td>
+                    <span className={"badge status-label " + BADGE[row.level]}>{translateExternalText(row.level)}</span>
+                  </td>
+                  <td className="log-msg">{row.msg}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}

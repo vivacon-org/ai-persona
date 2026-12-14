@@ -1,7 +1,7 @@
 import type { CustomWatermarkLogStep } from "./custom-watermark-log-step";
 import type { WatermarkScriptVersion } from "./watermark-script-version";
 
-export interface CustomWatermarkScript {
+export type CustomWatermarkScript = {
   readonly id: string;
   readonly name: string;
   readonly scriptFile: string;
@@ -12,4 +12,4 @@ export interface CustomWatermarkScript {
   readonly createdAt?: string | null;
   readonly updatedAt?: string | null;
   readonly logCollapses: readonly CustomWatermarkLogStep[];
-}
+};

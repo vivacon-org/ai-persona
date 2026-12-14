@@ -22,7 +22,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - **Frontend boundaries (`client/src/`):**
   - `shared/` never imports `features/` or `app/`. `features/<name>/` never imports `app/` or another feature's internals (only `@/features/<other>` barrel).
   - `features/watermark/` is only imported via the `@watermark-tab` Vite/TS alias (`stub.tsx` in `CF_BUILD=1`).
-- **TypeScript strictness & naming:** both `client/tsconfig.json` and `server/tsconfig.json` enforce `strict` (including all sub-flags), `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `noImplicitReturns`, `noUnusedLocals`, `noUnusedParameters`, `noImplicitOverride`, `forceConsistentCasingInFileNames`, and zero `any` (enforced by `server/test/unit/architecture.test.ts`; `noPropertyAccessFromIndexSignature` stays `false` for readability). Use clear, descriptive variable and parameter names (avoid single-letter names outside numeric loop indices).
+- **TypeScript strictness & naming:** keep the strict compiler flags in both apps. Give variable declarations and class fields explicit annotations. Use type aliases for data shapes and reserve interfaces for behavioral ports and adapters. Avoid explicit `any` and `unknown`; narrow untrusted input before using it. Run `yarn lint` from either app to check these rules.
 - **Tests:** `client/test/` holds client unit tests; `server/test/` is organized by scope into `unit/`, `integration/`, `worker/`, and `support/`. Keep `architecture.test.ts` passing on every change.
 - **Secrets:** never print, cat, or copy `.env` or any token. A command may load it inside one command only.
 - **Real accounts:** never publish to the real Instagram / Facebook account, and never deploy, without the owner's yes.
@@ -36,6 +36,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 
 ## Commands
 - `node scripts/cf-check.mjs` — full check: `client/` typecheck + tests, `server/` typecheck + unit/integration/architecture tests + `build:cf` + `test:worker` (local D1/KV/queue, no network)
+- `node scripts/install-git-hooks.mjs` — install the local hook. It runs both apps' `precommit` scripts. Use `yarn format .` from the app directory to fix Prettier findings.
 - `cd client && npm run dev | build | typecheck | test` — client dev server, build into `client/dist/`, types, unit tests
 - `cd server && npm run dev | start | typecheck | test | test:worker | run cf:dev` — server dev/start on `http://localhost:8787`, tests, Cloudflare simulator
 - `scripts/install-server.sh` (macOS) / `scripts/install-server.bat` (Windows) — install/restart local background server (kills existing process on `WEB_PORT` / `8787` first)

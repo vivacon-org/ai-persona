@@ -1,3 +1,4 @@
-export { PostModal } from "./PostModal";
-export { bestHoursOf } from "./insights";
-export type { MetricsRow, Publication } from "./api";
+export { PostModal } from "./components/post-modal";
+export { bestHoursOf } from "./utils/insights";
+export type { MetricsRow, Publication } from "./types";
+export { PublishTab } from "./components/publish-tab";

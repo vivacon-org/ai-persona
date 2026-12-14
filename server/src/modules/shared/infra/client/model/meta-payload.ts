@@ -1,4 +1,4 @@
-export interface MetaPayload {
+export type MetaPayload = {
   id: string;
   post_id?: string;
   video_id?: string;
@@ -12,4 +12,4 @@ export interface MetaPayload {
   like_count?: number;
   comments_count?: number;
   error?: { message?: string; error_user_msg?: string };
-}
+};

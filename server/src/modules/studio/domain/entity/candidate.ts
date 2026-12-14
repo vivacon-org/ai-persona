@@ -3,7 +3,7 @@ import type { CandidateStatus } from "../valueobject/candidate-status";
 import type { Idea } from "../valueobject/idea";
 
 /** A picked post on its way to a Flow image. Images stay on Instagram: we keep only their links. */
-export interface Candidate {
+export type Candidate = {
   id: string;
   postId: string;
   mediaIndex: number; // the image shown now
@@ -12,4 +12,4 @@ export interface Candidate {
   status: `${CandidateStatus}`;
   error: string | null;
   createdAt: number;
-}
+};

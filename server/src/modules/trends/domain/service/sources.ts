@@ -17,18 +17,27 @@ export class SourcesService {
   }
 
   async add(kind: SourceKind, raw: string): Promise<Source> {
-    const name = normalizeName(kind, raw);
+    const name: string = normalizeName(kind, raw);
     if (!name) throw new DomainError("Empty name");
-    const id = sourceId(kind, name);
-    const existing = await this.sourceRepo.find(id);
+    const id: string = sourceId(kind, name);
+    const existing: Source | null = await this.sourceRepo.find(id);
     if (existing) return existing;
-    const source: Source = { id, kind, name, active: true, addedAt: this.clock.now(), lastFetchedAt: null, lastError: null, nextCursor: null };
+    const source: Source = {
+      id,
+      kind,
+      name,
+      active: true,
+      addedAt: this.clock.now(),
+      lastFetchedAt: null,
+      lastError: null,
+      nextCursor: null,
+    };
     await this.sourceRepo.save(source);
     return source;
   }
 
   async setActive(id: string, active: boolean) {
-    const source = await this.require(id);
+    const source: Source = await this.require(id);
     await this.sourceRepo.save({ ...source, active });
   }
 
@@ -40,11 +49,10 @@ export class SourcesService {
   }
 
   private async require(id: string) {
-    const source = await this.sourceRepo.find(id);
+    const source: Source | null = await this.sourceRepo.find(id);
     if (!source) throw new DomainError("Source not found", "not_found");
     return source;
   }
 }
-
 
 // ---------- Trends ----------

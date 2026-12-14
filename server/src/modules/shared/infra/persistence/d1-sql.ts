@@ -6,7 +6,7 @@ import type { D1Statement } from "./model/d1-statement";
 export class D1Sql implements Sql {
   constructor(private db: D1Database) {}
   private stmt(sql: string, params: SqlValue[]): D1Statement {
-    const statement = this.db.prepare(sql);
+    const statement: { bind(...values: SqlValue[]): D1Statement } & D1Statement = this.db.prepare(sql);
     return params.length ? statement.bind(...params) : statement;
   }
   async all(sql: string, ...params: SqlValue[]): Promise<SqlRow[]> {

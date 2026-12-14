@@ -2,7 +2,7 @@ import { contentTypeOf } from "../../domain/valueobject/media-item";
 import type { MediaStore } from "../../domain/port/media-store";
 
 /** Content-Type of a stored file (images and Flow videos). */
-export const contentType = contentTypeOf;
+export const contentType: (key: string) => string = contentTypeOf;
 
 /**
  * What the Cloudflare stores share: only your Flow images are kept (Instagram images are never stored), and only Flow results
@@ -16,7 +16,7 @@ export abstract class CloudMediaStore implements MediaStore {
   abstract remove(key: string): Promise<void>;
 
   async fetchRemote(url: string): Promise<Uint8Array> {
-    const response = await fetch(url);
+    const response: Response = await fetch(url);
     if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
     return new Uint8Array(await response.arrayBuffer());
   }

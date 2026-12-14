@@ -1,9 +1,9 @@
 import type { Platform } from "./platform";
 
-export interface PlatformResult {
+export type PlatformResult = {
   platform: Platform;
   ok: boolean;
   id?: string;
   permalink?: string;
   error?: string;
-}
+};

@@ -1,6 +1,6 @@
 import type { DraftJson } from "./draft-json";
 
-export interface BriefJson extends DraftJson {
+export type BriefJson = DraftJson & {
   shot?: string;
   moment?: string;
   pose?: string;
@@ -12,4 +12,4 @@ export interface BriefJson extends DraftJson {
   action?: string;
   camera_move?: string;
   sound?: string;
-}
+};

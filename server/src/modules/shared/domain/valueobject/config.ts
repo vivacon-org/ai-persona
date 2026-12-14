@@ -1,11 +1,17 @@
-export interface Config {
+export type Config = {
   root: string;
   dataDir: string;
   port: number;
   /** Local server only: run the background jobs (fetch, publish scheduled posts, insights, cleanup). LOCAL_JOBS=off when Cloudflare runs them. */
   localJobs: boolean;
   meta: { token: string; igUserId: string; pageId: string; version: string };
-  gemini: { apiKey: string; baseUrl?: string; gatewayToken?: string; textModels: string[]; limits: Record<string, { rpm: number; rpd: number }> };
+  gemini: {
+    apiKey: string;
+    baseUrl?: string;
+    gatewayToken?: string;
+    textModels: string[];
+    limits: Record<string, { rpm: number; rpd: number }>;
+  };
   antigravity: { apiKey: string };
   features: { watermarkGeneralTab: boolean };
   trends: {
@@ -20,4 +26,4 @@ export interface Config {
   buildCommit: string | null;
   /** Injected at runtime (.env / wrangler secret). Peppers the password hash and signs login cookies. */
   appSecret: string;
-}
+};

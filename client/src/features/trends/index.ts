@@ -1,1 +1,2 @@
-export type { Post, RankedPost, Source } from "./api";
+export type { Post, RankedPost, Source } from "./types";
+export { TrendsTab } from "./components/trends-tab";

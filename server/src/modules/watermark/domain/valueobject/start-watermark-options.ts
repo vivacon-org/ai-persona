@@ -1,6 +1,6 @@
-export interface StartWatermarkOptions {
+export type StartWatermarkOptions = {
   model?: string;
   scriptId?: string;
   scriptVersion?: number;
   effort?: string | null;
-}
+};

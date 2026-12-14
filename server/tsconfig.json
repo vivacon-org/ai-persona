@@ -3,9 +3,7 @@
     "target": "ES2023",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": [
-      "ES2023"
-    ],
+    "lib": ["ES2023"],
     "strict": true,
     "strictNullChecks": true,
     "strictPropertyInitialization": true,
@@ -29,14 +27,9 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "types": [
-      "node"
-    ],
+    "types": ["node"],
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": [
-    ".",
-    "vitest.config.ts"
-  ]
+  "include": [".", "vitest.config.ts"]
 }

@@ -13,7 +13,7 @@ import { DAY } from "../../../trends";
 /** Deletes Flow images nobody needs any more, so the disk (Mac) or R2 (Cloudflare) does not fill up. */
 export class CleanupService {
   /** Days a discarded image is kept, in case it was a mistake. */
-  static KEEP_DAYS = 7;
+  static KEEP_DAYS: number = 7;
   constructor(
     private resultRepo: ResultRepo,
     private candidateRepo: CandidateRepo,
@@ -24,11 +24,22 @@ export class CleanupService {
 
   /** Discarded images (or images of a discarded idea) older than KEEP_DAYS, unless a post uses them. */
   async discardedImages(log: Log = quietLog): Promise<number> {
-    const before = this.clock.now() - CleanupService.KEEP_DAYS * DAY;
-    const [all, ideas, publications] = await Promise.all([this.resultRepo.list(), this.candidateRepo.list(), this.publicationRepo.list()]);
-    const goneIdeas = new Set(ideas.filter((candidate) => candidate.status === CandidateStatus.DISCARDED).map((candidate) => candidate.id));
-    const used = new Set(publications.flatMap((publication) => publication.resultIds));
-    const goneResults = all.filter((result) => (result.status === ResultStatus.DISCARDED || goneIdeas.has(result.candidateId)) && !used.has(result.id) && (result.statusAt ?? result.createdAt) <= before);
+    const before: number = this.clock.now() - CleanupService.KEEP_DAYS * DAY;
+    const [all, ideas, publications]: [
+      import("../../index").FlowResult[],
+      import("../../index").Candidate[],
+      import("../../../publishing").Publication[],
+    ] = await Promise.all([this.resultRepo.list(), this.candidateRepo.list(), this.publicationRepo.list()]);
+    const goneIdeas: Set<string> = new Set(
+      ideas.filter((candidate) => candidate.status === CandidateStatus.DISCARDED).map((candidate) => candidate.id),
+    );
+    const used: Set<string> = new Set(publications.flatMap((publication) => publication.resultIds));
+    const goneResults: import("../../index").FlowResult[] = all.filter(
+      (result) =>
+        (result.status === ResultStatus.DISCARDED || goneIdeas.has(result.candidateId)) &&
+        !used.has(result.id) &&
+        (result.statusAt ?? result.createdAt) <= before,
+    );
     if (goneResults.length) {
       await Promise.allSettled(goneResults.map((result) => this.mediaStore.remove(result.file)));
       await this.resultRepo.removeMany(goneResults.map((result) => result.id));
@@ -43,10 +54,17 @@ export class CleanupService {
    * Facebook keep their own, and the app already shows a post whose image row is gone.
    */
   async staleImages(maxAgeDays: number, log: Log = quietLog): Promise<number> {
-    const before = this.clock.now() - maxAgeDays * DAY;
-    const [all, publications] = await Promise.all([this.resultRepo.list(), this.publicationRepo.list()]);
-    const waiting = new Set(publications.filter((publication) => publication.status !== PublicationStatus.PUBLISHED).flatMap((publication) => publication.resultIds));
-    const stale = all.filter((result) => result.createdAt <= before && !waiting.has(result.id));
+    const before: number = this.clock.now() - maxAgeDays * DAY;
+    const [all, publications]: [import("../../index").FlowResult[], import("../../../publishing").Publication[]] =
+      await Promise.all([this.resultRepo.list(), this.publicationRepo.list()]);
+    const waiting: Set<string> = new Set(
+      publications
+        .filter((publication) => publication.status !== PublicationStatus.PUBLISHED)
+        .flatMap((publication) => publication.resultIds),
+    );
+    const stale: import("../../index").FlowResult[] = all.filter(
+      (result) => result.createdAt <= before && !waiting.has(result.id),
+    );
     if (stale.length) {
       await Promise.allSettled(stale.map((result) => this.mediaStore.remove(result.file)));
       await this.resultRepo.removeMany(stale.map((result) => result.id));

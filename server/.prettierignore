@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.wrangler/
+logs/
+coverage/
+package-lock.json
+yarn.lock
+src/modules/watermark/scripts/**/*.mjs
