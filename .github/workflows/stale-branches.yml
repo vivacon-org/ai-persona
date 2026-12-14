@@ -1,0 +1,118 @@
+name: Delete Stale Branches
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "List stale branches without deleting them"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Delete branches inactive > 7 days
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check and remove stale branches
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const token = process.env.GH_TOKEN;
+            const repo = process.env.REPO;
+            const dryRun = process.env.DRY_RUN === "true";
+            const maxAgeDays = 7;
+            const cutoffMs = Date.now() - maxAgeDays * 86_400_000;
+            const headers = {
+              Authorization: `Bearer ${token}`,
+              Accept: "application/vnd.github+json",
+              "User-Agent": "ai-persona-stale-branches",
+            };
+
+            async function getAll(path) {
+              const items = [];
+              let page = 1;
+              while (true) {
+                const sep = path.includes("?") ? "&" : "?";
+                const res = await fetch(`https://api.github.com${path}${sep}per_page=100&page=${page}`, { headers });
+                if (!res.ok) throw new Error(`GitHub API ${path} failed: ${res.status} ${await res.text()}`);
+                const batch = await res.json();
+                if (!Array.isArray(batch) || batch.length === 0) break;
+                items.push(...batch);
+                if (batch.length < 100) break;
+                page += 1;
+              }
+              return items;
+            }
+
+            (async () => {
+              const repoRes = await fetch(`https://api.github.com/repos/${repo}`, { headers });
+              const repoInfo = await repoRes.json();
+              const defaultBranch = repoInfo.default_branch || "main";
+
+              const openPrs = await getAll(`/repos/${repo}/pulls?state=open`);
+              const openPrBranches = new Set(openPrs.map((pr) => pr.head?.ref).filter(Boolean));
+              const branches = await getAll(`/repos/${repo}/branches`);
+
+              const deleted = [];
+              const kept = [];
+
+              for (const branch of branches) {
+                if (branch.name === defaultBranch || branch.protected || openPrBranches.has(branch.name)) {
+                  kept.push({ name: branch.name, reason: branch.name === defaultBranch ? "default" : branch.protected ? "protected" : "open PR" });
+                  continue;
+                }
+                const commitRes = await fetch(`https://api.github.com/repos/${repo}/commits/${branch.commit.sha}`, { headers });
+                const commitData = await commitRes.json();
+                const dateStr = commitData.commit?.committer?.date || commitData.commit?.author?.date;
+                const commitMs = Date.parse(dateStr);
+                if (!Number.isFinite(commitMs) || commitMs >= cutoffMs) {
+                  const ageDays = Number.isFinite(commitMs) ? Math.floor((Date.now() - commitMs) / 86_400_000) : 0;
+                  kept.push({ name: branch.name, reason: `${ageDays}d old` });
+                  continue;
+                }
+                const ageDays = Math.floor((Date.now() - commitMs) / 86_400_000);
+                if (!dryRun) {
+                  const delRes = await fetch(`https://api.github.com/repos/${repo}/git/refs/heads/${encodeURIComponent(branch.name)}`, {
+                    method: "DELETE",
+                    headers,
+                  });
+                  if (!delRes.ok) {
+                    console.log(`::warning::Failed to delete ${branch.name}: ${delRes.status}`);
+                    kept.push({ name: branch.name, reason: `delete failed (${delRes.status})` });
+                    continue;
+                  }
+                }
+                deleted.push({ name: branch.name, ageDays });
+              }
+
+              const lines = [
+                `## Stale Branch Cleanup${dryRun ? " (Dry Run)" : ""}`,
+                "",
+                `- **Threshold:** > ${maxAgeDays} days without commits (excluding \`${defaultBranch}\`, protected branches, and branches with open PRs)`,
+                `- **Deleted:** ${deleted.length}`,
+                `- **Kept:** ${kept.length}`,
+                "",
+                ...(deleted.length
+                  ? ["### Deleted Branches", ...deleted.map((b) => `- \`${b.name}\` (${b.ageDays} days inactive)`), ""]
+                  : []),
+                ...(kept.length
+                  ? ["### Kept Branches", ...kept.map((b) => `- \`${b.name}\` (${b.reason})`)]
+                  : []),
+              ];
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            })();
+          '
