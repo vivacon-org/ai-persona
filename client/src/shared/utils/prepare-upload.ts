@@ -29,10 +29,15 @@ function videoSize(file: File): Promise<{ width: number; height: number }> {
     const video: HTMLVideoElement = document.createElement("video");
     const url: string = URL.createObjectURL(file);
     const cleanup: () => void = () => URL.revokeObjectURL(url);
+    if (!url.startsWith("blob:")) {
+      cleanup();
+      reject(new Error(tr(I18N_KEYS.CANNOT_READ_THE_VIDEO)));
+      return;
+    }
     video.preload = "metadata";
     video.onloadedmetadata = () => (cleanup(), resolve({ width: video.videoWidth, height: video.videoHeight }));
     video.onerror = () => (cleanup(), reject(new Error(tr(I18N_KEYS.CANNOT_READ_THE_VIDEO))));
-    video.src = url;
+    video.src = encodeURI(url);
   });
 }
 

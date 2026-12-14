@@ -132,9 +132,7 @@ function Shell() {
     <div className="app">
       <nav aria-label={tr(I18N_KEYS.WORKFLOW)}>
         <div className="brand">
-          <div className="logo" aria-hidden="true">
-            C
-          </div>
+          <img className="logo" src="/favicon.svg" alt="" />
           <div>
             <b>{tr(I18N_KEYS.AI_PERSONA)}</b>
             <span>@melitaceline.mt</span>

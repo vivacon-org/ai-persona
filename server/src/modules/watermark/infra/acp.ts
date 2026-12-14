@@ -91,23 +91,19 @@ function publicEvent(value: JsonValue | undefined): JsonValue | undefined {
   return value;
 }
 
-const WIN_EXEC_EXT: RegExp = /\.(exe|cmd|bat|com)$/i;
-const WIN_SHELL_EXT: RegExp = /\.(cmd|bat)$/i;
+const WIN_EXEC_EXT: RegExp = /\.(exe|com)$/i;
 
-/** Spawns an executable safely across OSes (wraps .cmd/.bat with cmd.exe /c on Windows). */
 export function spawnBin(executable: string, args: string[], options: SpawnOptions): ChildProcess {
-  if (process.platform === "win32" && WIN_SHELL_EXT.test(executable)) {
-    return spawn("cmd.exe", ["/c", executable, ...args], options);
-  }
-  return spawn(executable, args, options);
+  return spawn(executable, args, { ...options, shell: false });
 }
 
 /** Synchronous version of spawnBin for short CLI probes/commands. */
 export function spawnBinSync(executable: string, args: string[], options: SpawnSyncOptionsWithStringEncoding) {
-  if (process.platform === "win32" && WIN_SHELL_EXT.test(executable)) {
-    return spawnSync("cmd.exe", ["/c", executable, ...args], options);
-  }
-  return spawnSync(executable, args, options);
+  return spawnSync(executable, args, { ...options, shell: false });
+}
+
+function isExecutablePath(path: string): boolean {
+  return (process.platform !== "win32" || WIN_EXEC_EXT.test(path)) && existsSync(path);
 }
 
 export function whichBin(name: string): string | null {
@@ -117,19 +113,16 @@ export function whichBin(name: string): string | null {
     windowsHide: true,
   });
   if (result.status !== 0 || !result.stdout) return null;
-  const existing: string[] = result.stdout
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line && existsSync(line));
-  if (process.platform === "win32") {
-    // Prefer real Windows executables/shims (.exe, .cmd, .bat) over extensionless POSIX scripts.
-    return existing.find((candidate) => WIN_EXEC_EXT.test(candidate)) ?? existing[0] ?? null;
-  }
-  return existing[0] ?? null;
+  return (
+    result.stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find((candidate) => candidate && isExecutablePath(candidate)) ?? null
+  );
 }
 
 export function findAgyExecutable(): string | null {
-  if (process.env.ANTIGRAVITY_CLI && existsSync(process.env.ANTIGRAVITY_CLI)) return process.env.ANTIGRAVITY_CLI;
+  if (process.env.ANTIGRAVITY_CLI && isExecutablePath(process.env.ANTIGRAVITY_CLI)) return process.env.ANTIGRAVITY_CLI;
   return whichBin("agy");
 }
 
@@ -148,13 +141,14 @@ function findNonStorePython(name: string): string | null {
     candidates.find(
       (candidatePath) =>
         (process.platform !== "win32" || !candidatePath.toLowerCase().includes("windowsapps")) &&
-        existsSync(candidatePath),
+        isExecutablePath(candidatePath),
     ) ?? null
   );
 }
 
 export function findPythonExecutable(): string | null {
-  if (process.env.WATERMARK_PYTHON && existsSync(process.env.WATERMARK_PYTHON)) return process.env.WATERMARK_PYTHON;
+  if (process.env.WATERMARK_PYTHON && isExecutablePath(process.env.WATERMARK_PYTHON))
+    return process.env.WATERMARK_PYTHON;
   const names: string[] = process.platform === "win32" ? ["python", "python3"] : ["python3", "python"];
   for (const name of names) {
     const found: string | null = findNonStorePython(name);
