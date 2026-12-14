@@ -31,7 +31,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -88,7 +88,7 @@ jobs:
       group: deploy-production
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # Only the newest commit on main may deploy. An older run (one that waited, or a re-run) stops here, so it can never
       # put old code back over newer code; the newer commit's own run deploys it once its checks pass.
       - name: Is this still the newest commit on main?
