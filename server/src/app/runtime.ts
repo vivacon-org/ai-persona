@@ -1,3 +1,4 @@
+import type { Log } from "../modules/shared/domain/port/logger";
 import type { MediaStore } from "../modules/shared/domain/port/media-store";
 import type { LogSink } from "../modules/shared/infra/logging/model/log-sink";
 import type { Sql } from "../modules/shared/infra/persistence/sqlite";
@@ -23,5 +24,5 @@ export interface Runtime {
   /** PBKDF2 rounds for password hashes (lighter on Cloudflare's free plan: 10 ms CPU per request). */
   passwordRounds: number;
   /** Optional watermark processing backend. */
-  watermark?: WatermarkFeature | null;
+  watermark?: ((log: Log) => WatermarkFeature) | null;
 }

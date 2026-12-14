@@ -1,3 +1,4 @@
+import { MediaPopupProvider } from "@/shared/components/media-popup";
 import { useCallback, useEffect, useState } from "react";
 import { api, type AuthStatus, type Status } from "@/shared/api/api";
 import { Login } from "./Login";
@@ -53,7 +54,7 @@ export function App() {
   }, []);
   if (!auth) return null;
   if (!auth.loggedIn) return <Login auth={auth} onDone={check} />;
-  return <Shell />;
+  return <MediaPopupProvider><Shell /></MediaPopupProvider>;
 }
 
 function Shell() {

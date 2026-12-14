@@ -1,9 +1,10 @@
+import { MediaThumbnail, postPreviews, resultPreview } from "@/shared/components/media-popup";
 import { ResultStatus } from "@/shared/lib/result-status";
 import { useEffect, useState } from "react";
 import { api, mediaUrl, prepareUpload, typing as isTyping } from "@/shared/api/api";
 import type { CandidateView, FlowResult } from "./api";
 import { extractVideoFrames } from "@/shared/lib/video-frames";
-import { IgImage, Modal, ResultMedia, Working, copy, useBusy } from "@/shared/components/components";
+import { Modal, Working, copy, useBusy } from "@/shared/components/components";
 import { Compare, DropZone, ResultButtons, shapeOk } from "@/features/studio/flow";
 import { type Stage } from "@/features/studio/stage";
 import type { Notify, Tab } from "@/shared/types/tab";
@@ -33,6 +34,9 @@ export function StudioWindow({ c: candidate, stage, inPost, notify, go, autoPubl
   const mediaCount = candidate.media.length;
   const approvedResults = candidate.results.filter((result) => result.status === ResultStatus.GOOD);
   const unpostedApprovedResults = approvedResults.filter((result) => !inPost.has(result.id));
+  const references = postPreviews(candidate.media, candidate.post?.permalink);
+  const results = candidate.results.map((result, index) => resultPreview(result.file, `Flow result ${index + 1}`));
+  const approved = approvedResults.map((result, index) => resultPreview(result.file, `Approved Flow result ${index + 1}`));
 
   // J / K: previous / next post idea (not while typing or while another window is on top).
   useEffect(() => {
@@ -54,6 +58,10 @@ export function StudioWindow({ c: candidate, stage, inPost, notify, go, autoPubl
       await api(`/api/candidates/${candidate.id}`, { method: "PATCH", json: body });
       await onChanged();
     }, notifyError);
+  const chooseReference = mediaCount > 1 && !busy ? {
+    label: "Use as reference",
+    onChoose: (index: number) => { if (index !== candidate.mediaIndex) void patchCandidate({ mediaIndex: index }); },
+  } : undefined;
   const writePrompt = () => {
     if (idea && !confirm(`Replace the prompt for image ${candidate.mediaIndex + 1}${prompt !== idea.prompt ? " (your edits are lost)" : ""}? Uses 1 Gemini call.`)) return;
     run("prompt", async () => {
@@ -195,21 +203,15 @@ export function StudioWindow({ c: candidate, stage, inPost, notify, go, autoPubl
       </header>
       <div className="studio-body">
         <aside className="thumbs">
-          {candidate.media[candidate.mediaIndex]?.type === "VIDEO" && candidate.media[candidate.mediaIndex]?.url ? (
-            <video className="big" src={candidate.media[candidate.mediaIndex]!.url ?? undefined} poster={candidate.media[candidate.mediaIndex]!.thumbnailUrl ?? undefined} controls muted playsInline preload="metadata" />
-          ) : (
-            <IgImage className="big" item={candidate.media[candidate.mediaIndex]} title={`Reference: image ${candidate.mediaIndex + 1}`} />
-          )}
+          <MediaThumbnail className="big" items={references} index={candidate.mediaIndex} {...(chooseReference ? { action: chooseReference } : {})} />
           {mediaCount > 1 && (
             <>
               <div className="strip">
-                {candidate.media.map((mediaItem, index) => (
-                  <button key={index} type="button" className={"thumb" + (index === candidate.mediaIndex ? " selected" : "")} disabled={!!busy}
-                    aria-label={`Image ${index + 1}${candidate.ideas[index] ? ", has a prompt" : ""}`} aria-pressed={index === candidate.mediaIndex}
-                    onClick={() => index !== candidate.mediaIndex && patchCandidate({ mediaIndex: index })}>
-                    <IgImage item={mediaItem} title={candidate.ideas[index] ? "Has a prompt" : "No prompt yet"} />
-                    {candidate.ideas[index] && <span className="tick">✓</span>}
-                  </button>
+                {references.map((_, index) => (
+                  <div className="reference-thumb" key={index}>
+                    <MediaThumbnail className={"thumb" + (index === candidate.mediaIndex ? " selected" : "")} items={references} index={index} {...(chooseReference ? { action: chooseReference } : {})} />
+                    {candidate.ideas[index] && <span className="tick" title="Has a prompt">✓</span>}
+                  </div>
                 ))}
               </div>
               <div className="small muted">Image {candidate.mediaIndex + 1}/{mediaCount}. Each image keeps its own prompt; new Flow images count as made from this one.</div>
@@ -278,18 +280,17 @@ export function StudioWindow({ c: candidate, stage, inPost, notify, go, autoPubl
               <DropZone busy={busy === "upload"} onFiles={upload} />
               {candidate.results.length > 0 ? (
                 <>
-                  <p className="small muted">Click an image to see it next to the reference (keys G good · D discard · U undo).</p>
+                  <p className="small muted">Choose Compare to review a result alongside its reference.</p>
                   <div className="results">
-                    {candidate.results.map((result) => (
+                    {candidate.results.map((result, index) => (
                       <figure key={result.id} className={"result " + result.status}>
-                        <button type="button" className="img-button" onClick={() => setReview(result.id)} aria-label="Compare with the reference">
-                          <ResultMedia file={result.file} alt="Flow result" />
-                        </button>
+                        <MediaThumbnail items={results} index={index} />
                         {result.mediaIndex !== null && mediaCount > 1 && <span className="from">from image {result.mediaIndex + 1}</span>}
                         {!shapeOk(result) && <span className="shape" title="Instagram needs 4:5 to 1.91:1">{result.width}×{result.height}</span>}
                         {inPost.has(result.id) && <span className="from in-post status-label">in a post</span>}
                         <figcaption className="col" style={{ gap: 6 }}>
                           <div className="row"><ResultButtons r={result} busy={busy === result.id} inPost={inPost.has(result.id)} onStatus={(status) => setStatus(result.id, status)} onRemove={() => removeResult(result.id)} /></div>
+                          <button type="button" onClick={() => setReview(result.id)}>Compare with reference</button>
                           {watermarkEnabled && (
                             <button type="button" disabled={!!busy} onClick={() => sendToWatermark(result)}>
                               {busy === "wm:" + result.id ? "Sending…" : "Clean watermark →"}
@@ -313,9 +314,9 @@ export function StudioWindow({ c: candidate, stage, inPost, notify, go, autoPubl
               ) : (
                 <>
                   <div className="results">
-                    {approvedResults.map((result) => (
+                    {approvedResults.map((result, index) => (
                       <figure key={result.id} className="result good">
-                        <ResultMedia file={result.file} alt="Good Flow result" />
+                        <MediaThumbnail items={approved} index={index} />
                         {inPost.has(result.id) && <span className="from in-post status-label">in a post</span>}
                       </figure>
                     ))}

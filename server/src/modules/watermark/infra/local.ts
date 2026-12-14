@@ -1,4 +1,5 @@
 import type { Hono } from "hono";
+import type { Log } from "../../shared/domain/port/logger";
 import type { WatermarkFeature } from "../../../app/runtime";
 import { LocalWatermarkRunner } from "./runner-node";
 import { watermarkRoutes } from "../routes";
@@ -37,10 +38,10 @@ export function createWatermarkFeature(runner: WatermarkRunner | null, apiKey: s
 }
 
 /** The local runner always provides Custom, with General controlled by configuration. */
-export function createLocalWatermarkFeature(dataDir: string, apiKey: string, generalEnabled: boolean): WatermarkFeature {
+export function createLocalWatermarkFeature(dataDir: string, apiKey: string, generalEnabled: boolean, log: Log): WatermarkFeature {
   return createWatermarkFeature(
-    generalEnabled ? new LocalWatermarkRunner(dataDir, apiKey) : null,
+    generalEnabled ? new LocalWatermarkRunner(dataDir, apiKey, undefined, "general", log) : null,
     apiKey,
-    new LocalWatermarkRunner(dataDir, "", undefined, "custom"),
+    new LocalWatermarkRunner(dataDir, "", undefined, "custom", log),
   );
 }

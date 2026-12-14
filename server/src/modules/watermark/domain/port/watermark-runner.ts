@@ -1,3 +1,5 @@
+import type { CustomWatermarkScript } from "../custom-scripts";
+import type { WatermarkScriptDecision } from "../valueobject/watermark-script-decision";
 import type { AntigravityAccountStatus } from "../valueobject/antigravity-account-status";
 import type { AntigravityAuthMode } from "../valueobject/antigravity-auth-mode";
 import type { WatermarkItemView } from "../valueobject/watermark-item-view";
@@ -19,4 +21,8 @@ export interface WatermarkRunner {
   stop(itemId?: string): Promise<{ stopping: boolean }>;
   readThumb(itemId: string): Promise<{ bytes: Uint8Array; mime: string } | null>;
   readMedia(itemId: string, which: "before" | "after", rangeHeader?: string | null): Promise<WatermarkMediaSlice | null>;
+  listScripts?(): Promise<CustomWatermarkScript[]>;
+  renameScript?(scriptId: string, name: string): Promise<CustomWatermarkScript>;
+  resolveScriptDecision?(itemId: string, decision: WatermarkScriptDecision): Promise<WatermarkItemView>;
+  overrideWatermarkScript?(itemId: string): Promise<WatermarkItemView>;
 }

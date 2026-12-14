@@ -1,3 +1,5 @@
+import type { CustomWatermarkScript } from "./custom-scripts";
+
 export type WatermarkMediaKind = "video" | "image";
 export type WatermarkMode = "general" | "custom";
 
@@ -87,6 +89,9 @@ export interface WatermarkItemView {
   error: string | null;
   logCount: number;
   result: WatermarkJobResult | null;
+  pendingScriptMatch?: WatermarkScriptMatch | null;
+  exportedScript?: WatermarkExportedScriptInfo | null;
+  overrideScript?: WatermarkOverrideScriptInfo | null;
 }
 
 export interface WatermarkStatusView {
@@ -97,9 +102,35 @@ export interface WatermarkStatusView {
   uploading: boolean;
   fetchingUrl: boolean;
   items: WatermarkItemView[];
+  scripts?: CustomWatermarkScript[];
   logsItemId: string | null;
   logs: string[];
   logOffset: number;
   logNext: number;
   logMore: boolean;
+}
+
+export type WatermarkScriptDecision = "use-script" | "continue-ai";
+
+export interface WatermarkScriptMatch {
+  scriptId: string;
+  scriptName: string;
+  scriptFile: string;
+  message: string;
+}
+
+export interface WatermarkExportedScriptInfo {
+  id: string;
+  name: string;
+  scriptFile: string;
+}
+
+export interface WatermarkOverrideScriptInfo {
+  scriptId: string;
+  scriptName: string;
+  scriptFile: string;
+  ready: boolean;
+  overridden: boolean;
+  version?: number;
+  reason?: string;
 }

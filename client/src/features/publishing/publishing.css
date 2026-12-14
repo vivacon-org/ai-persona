@@ -20,3 +20,11 @@ ul.checks li.warn { color: var(--warn); background: var(--warn-soft); }
 @media (max-width: 760px) {
   .phone { width: 100%; }
 }
+
+.mini .media-thumbnail { width: 46px; height: 58px; flex: 0 0 46px; }
+
+.img-row .media-thumbnail { width: 112px; padding: 0; }
+
+.pickgrid .order { pointer-events: none; }
+
+.phone .media-thumbnail { width: 100%; border-radius: 0; }

@@ -1,3 +1,4 @@
+import { MediaThumbnail, publicationPreviews } from "@/shared/components/media-popup";
 import "./publishing.css";
 import { PublicationFormat } from "@/shared/lib/publication-format";
 import { PublicationStatus } from "@/shared/lib/publication-status";
@@ -5,7 +6,7 @@ import { useEffect, useState } from "react";
 import { api, mediaUrl } from "@/shared/api/api";
 import type { FlowResult } from "@/features/studio";
 import { fullCaption, type Check, type Platform, type Publication, type PublishMode } from "./api";
-import { Modal, ResultMedia, Working, copy, useBusy } from "@/shared/components/components";
+import { Modal, Working, copy, useBusy } from "@/shared/components/components";
 import { isVideoFile } from "@/shared/lib/media-item";
 import type { Notify } from "@/shared/types/tab";
 
@@ -84,7 +85,7 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
 
   const isCaptionOverLimit = fullCaptionText.length > 2200;
   const errors = checks?.filter((check) => check.level === "error") ?? [];
-  const firstMediaFile = publication.resultIds[0] && fileOf(publication.resultIds[0]);
+  const media = publicationPreviews(publication.resultIds, fileOf);
   return (
     <Modal title="Post editor" onClose={handleClose}>
         <header className="bar">
@@ -107,7 +108,7 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
             <label>Media ({publication.resultIds.length}/10)</label>
             {publication.resultIds.map((resultId, index) => (
               <div key={resultId} className="img-row">
-                {fileOf(resultId) && <ResultMedia file={fileOf(resultId)!} />}
+                <MediaThumbnail items={media} index={media.findIndex((item) => item.id === resultId)} />
                 {!isLocked && (
                   <div className="col">
                     <button disabled={index === 0} onClick={() => moveMedia(index, -1)}>↑</button>
@@ -218,7 +219,7 @@ export function PostModal({ pub, results, ready, autoPublish, notify, onClose, b
             <label>Preview</label>
             <div className="phone">
               <div className="phone-head"><span className="avatar" /> <b>melitaceline.mt</b></div>
-              {firstMediaFile ? <ResultMedia file={firstMediaFile} alt="First image" /> : <div className="expired">No image</div>}
+              {media.length ? <MediaThumbnail items={media} index={0} /> : <div className="expired">No media</div>}
               {publication.resultIds.length > 1 && <div className="dots">{publication.resultIds.map((resultId, index) => <span key={resultId} className={index === 0 ? "on" : ""} />)}</div>}
               <p className="phone-caption"><b>melitaceline.mt</b> {fullCaptionText ? (fullCaptionText.length > 125 ? fullCaptionText.slice(0, 125) + "… more" : fullCaptionText) : <span className="muted">(empty caption)</span>}</p>
             </div>
