@@ -5,18 +5,21 @@ import { NodeSql } from "./node-sql";
 import { migrate } from "./sqlite";
 
 /** web/migrations: the same files wrangler applies to D1 ("wrangler d1 migrations apply"). */
-const MIGRATIONS_DIR = join(import.meta.dirname, "../../../../../migrations");
+const MIGRATIONS_DIR: string = join(import.meta.dirname, "../../../../../migrations");
 
 /** The migration files' SQL, in order (0001_…, 0002_…). */
 export function loadMigrations(dir = MIGRATIONS_DIR): string[] {
-  return readdirSync(dir).filter((fileName) => /^\d{4}_.*\.sql$/.test(fileName)).sort().map((fileName) => readFileSync(join(dir, fileName), "utf8"));
+  return readdirSync(dir)
+    .filter((fileName) => /^\d{4}_.*\.sql$/.test(fileName))
+    .sort()
+    .map((fileName) => readFileSync(join(dir, fileName), "utf8"));
 }
 
 /** Opens (and migrates) a local SQLite file, or ":memory:" for tests. */
 export async function openNodeSql(path: string): Promise<NodeSql> {
-  const db = new DatabaseSync(path);
+  const db: DatabaseSync = new DatabaseSync(path);
   db.exec("PRAGMA journal_mode = WAL;");
-  const sql = new NodeSql(db);
+  const sql: NodeSql = new NodeSql(db);
   await migrate(sql, loadMigrations());
   return sql;
 }

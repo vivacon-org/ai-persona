@@ -1,16 +1,17 @@
-import type { Status } from "@/shared/api/api";
+import type { TranslationKey } from "@/shared/i18n";
+import type { Status } from "./status";
 
 export type Tab = "today" | "trends" | "candidates" | "watermark" | "publish" | "setup";
 
-export interface ToastAction {
-  label: string;
+export type ToastAction = {
+  label: TranslationKey;
   run: () => void;
-}
+};
 
 export type Notify = (message: string, kind?: "ok" | "error", action?: ToastAction) => void;
 
 /** What waits for the user in each step of the workflow (shown as badges and on Today). */
-export interface Counts {
+export type Counts = {
   needPrompt: number;
   needImages: number;
   toReview: number;
@@ -18,9 +19,9 @@ export interface Counts {
   drafts: number;
   failed: number;
   scheduled: number;
-}
+};
 
-export interface TabProps {
+export type TabProps = {
   notify: Notify;
   go: (tab: Tab) => void;
   status: Status | null;
@@ -29,4 +30,4 @@ export interface TabProps {
   refresh: () => void;
   /** This tab is the one on screen. Tabs reload their data when they become active. */
   active: boolean;
-}
+};

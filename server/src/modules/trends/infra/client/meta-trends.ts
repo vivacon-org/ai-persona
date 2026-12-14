@@ -10,19 +10,22 @@ import type { PagedRawPosts } from "./model/paged-raw-posts";
 import type { RawMediaItem } from "./model/raw-media-item";
 import type { RawPost } from "./model/raw-post";
 
-const WEEK = 7 * 86_400_000;
-const POST_FIELDS = "id,caption,like_count,comments_count,media_type,media_product_type,timestamp,permalink,media_url,thumbnail_url";
-const CHILDREN = "children{media_type,media_url,thumbnail_url}";
-const HASHTAG_FIELDS = "id,caption,like_count,comments_count,media_type,timestamp,permalink,media_url";
+const WEEK: number = 7 * 86_400_000;
+const POST_FIELDS: "id,caption,like_count,comments_count,media_type,media_product_type,timestamp,permalink,media_url,thumbnail_url" =
+  "id,caption,like_count,comments_count,media_type,media_product_type,timestamp,permalink,media_url,thumbnail_url";
+const CHILDREN: "children{media_type,media_url,thumbnail_url}" = "children{media_type,media_url,thumbnail_url}";
+const HASHTAG_FIELDS: "id,caption,like_count,comments_count,media_type,timestamp,permalink,media_url" =
+  "id,caption,like_count,comments_count,media_type,timestamp,permalink,media_url";
 
 export function parsePost(rawPost: RawPost, username: string | null): FetchedPost {
-  const toMediaItem = (item: RawMediaItem): MediaItem => ({
+  const toMediaItem: (item: RawMediaItem) => MediaItem = (item: RawMediaItem): MediaItem => ({
     type: item.media_type === "VIDEO" ? "VIDEO" : "IMAGE",
     url: item.media_url ?? null,
     thumbnailUrl: item.thumbnail_url ?? null,
   });
   const children: RawMediaItem[] = rawPost.children?.data ?? [];
-  const media = rawPost.media_type === "CAROUSEL_ALBUM" && children.length ? children.map(toMediaItem) : [toMediaItem(rawPost)];
+  const media: MediaItem[] =
+    rawPost.media_type === "CAROUSEL_ALBUM" && children.length ? children.map(toMediaItem) : [toMediaItem(rawPost)];
   return {
     id: String(rawPost.id),
     username: rawPost.username ?? username,
@@ -37,7 +40,9 @@ export function parsePost(rawPost: RawPost, username: string | null): FetchedPos
   };
 }
 
-const nextCursor = (list: PagedRawPosts | undefined): string | null => (list?.paging?.next && list.paging.cursors?.after) || null;
+const nextCursor: (list: PagedRawPosts | undefined) => string | null = (
+  list: PagedRawPosts | undefined,
+): string | null => (list?.paging?.next && list.paging.cursors?.after) || null;
 
 export class MetaTrendFeed implements TrendFeed {
   constructor(
@@ -47,12 +52,14 @@ export class MetaTrendFeed implements TrendFeed {
   ) {}
 
   async account(username: string, limit: number, after: string | null = null): Promise<AccountProfile> {
-    const page = after ? `.after(${after})` : "";
-    const fields = `business_discovery.username(${username}){username,followers_count,media.limit(${limit})${page}{${POST_FIELDS},${CHILDREN}}}`;
-    const json = await this.meta.get<{
-      business_discovery?: { username?: string; followers_count?: number; media?: PagedRawPosts };
-    }>(this.meta.igUserId, { fields });
-    const discovery = json.business_discovery ?? {};
+    const page: string = after ? `.after(${after})` : "";
+    const fields: string = `business_discovery.username(${username}){username,followers_count,media.limit(${limit})${page}{${POST_FIELDS},${CHILDREN}}}`;
+    const json: { business_discovery?: { username?: string; followers_count?: number; media?: PagedRawPosts } } =
+      await this.meta.get<{
+        business_discovery?: { username?: string; followers_count?: number; media?: PagedRawPosts };
+      }>(this.meta.igUserId, { fields });
+    const discovery: { username?: string; followers_count?: number; media?: PagedRawPosts } =
+      json.business_discovery ?? {};
     return {
       username: discovery.username ?? username,
       followers: discovery.followers_count ?? null,
@@ -62,23 +69,33 @@ export class MetaTrendFeed implements TrendFeed {
   }
 
   async hashtag(tag: string, limit: number, after: string | null = null): Promise<FeedPage> {
-    const name = tag.toLowerCase();
-    let id = await this.hashtags.id(name);
+    const name: string = tag.toLowerCase();
+    let id: string | null = await this.hashtags.id(name);
     if (!id) {
       if ((await this.hashtags.usedSince(this.now() - WEEK)) >= 30) {
         throw new MetaError("Instagram limit: 30 different hashtags per 7 days. Reuse hashtags you already watch.");
       }
-      const found = await this.meta.get<{ data?: { id?: string }[] }>("ig_hashtag_search", { user_id: this.meta.igUserId, q: name });
-      const foundId = found.data?.[0]?.id;
+      const found: { data?: { id?: string }[] } = await this.meta.get<{ data?: { id?: string }[] }>(
+        "ig_hashtag_search",
+        { user_id: this.meta.igUserId, q: name },
+      );
+      const foundId: string | undefined = found.data?.[0]?.id;
       if (!foundId) throw new MetaError(`#${name} not found`);
       id = foundId;
       await this.hashtags.save(name, id, this.now());
     }
     await this.hashtags.markUsed(name, this.now());
-    const base: Record<string, string> = { user_id: this.meta.igUserId, limit: String(limit), ...(after ? { after } : {}) };
+    const base: Record<string, string> = {
+      user_id: this.meta.igUserId,
+      limit: String(limit),
+      ...(after ? { after } : {}),
+    };
     let json: PagedRawPosts;
     try {
-      json = await this.meta.get<PagedRawPosts>(`${id}/top_media`, { ...base, fields: `${HASHTAG_FIELDS},children{media_type,media_url}` });
+      json = await this.meta.get<PagedRawPosts>(`${id}/top_media`, {
+        ...base,
+        fields: `${HASHTAG_FIELDS},children{media_type,media_url}`,
+      });
     } catch {
       json = await this.meta.get<PagedRawPosts>(`${id}/top_media`, { ...base, fields: HASHTAG_FIELDS });
     }

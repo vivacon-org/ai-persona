@@ -8,13 +8,23 @@ export class SqliteSourceRepo implements SourceRepo {
     return (await this.db.all("SELECT * FROM sources ORDER BY kind, name")).map(toSource);
   }
   async find(id: string): Promise<Source | null> {
-    const row = await this.db.get("SELECT * FROM sources WHERE id = ?", id);
+    const row: SqlRow | undefined = await this.db.get("SELECT * FROM sources WHERE id = ?", id);
     return row ? toSource(row) : null;
   }
   async save(source: Source): Promise<void> {
-    await this.db.run(`INSERT INTO sources (id, kind, name, active, added_at, last_fetched_at, last_error, next_cursor) VALUES (?,?,?,?,?,?,?,?)
+    await this.db.run(
+      `INSERT INTO sources (id, kind, name, active, added_at, last_fetched_at, last_error, next_cursor) VALUES (?,?,?,?,?,?,?,?)
         ON CONFLICT(id) DO UPDATE SET active=excluded.active, last_fetched_at=excluded.last_fetched_at, last_error=excluded.last_error,
-        next_cursor=excluded.next_cursor`, source.id, source.kind, source.name, source.active ? 1 : 0, source.addedAt, source.lastFetchedAt, source.lastError, source.nextCursor ?? null);
+        next_cursor=excluded.next_cursor`,
+      source.id,
+      source.kind,
+      source.name,
+      source.active ? 1 : 0,
+      source.addedAt,
+      source.lastFetchedAt,
+      source.lastError,
+      source.nextCursor ?? null,
+    );
   }
   async remove(id: string): Promise<void> {
     await this.db.run("DELETE FROM sources WHERE id = ?", id);
@@ -24,7 +34,7 @@ export class SqliteSourceRepo implements SourceRepo {
   }
 }
 
-const toSource = (row: SqlRow): Source => ({
+const toSource: (row: SqlRow) => Source = (row: SqlRow): Source => ({
   id: row.id as string,
   kind: row.kind as SourceKind,
   name: row.name as string,

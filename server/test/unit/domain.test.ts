@@ -7,15 +7,32 @@ import { median, perHour, rank } from "../../src/modules/trends";
 import { flowPrompt, hashtagsIn } from "../../src/modules/studio/domain/service/prompt";
 import { brief, HOUR } from "../support/helpers";
 
-const post = (id: string, sourceId: string, over: Partial<Post> = {}): Post => ({
-  id, sourceId, username: null, permalink: "", mediaType: "IMAGE", productType: null, caption: "", postedAt: 0, media: [],
-  likes: 0, comments: 0, firstSeenAt: 0, lastSeenAt: 0, status: "new", ...over,
+const post: (id: string, sourceId: string, over?: Partial<Post>) => Post = (
+  id: string,
+  sourceId: string,
+  over: Partial<Post> = {},
+): Post => ({
+  id,
+  sourceId,
+  username: null,
+  permalink: "",
+  mediaType: "IMAGE",
+  productType: null,
+  caption: "",
+  postedAt: 0,
+  media: [],
+  likes: 0,
+  comments: 0,
+  firstSeenAt: 0,
+  lastSeenAt: 0,
+  status: "new",
+  ...over,
 });
 
 describe("scoring", () => {
   it("uses growth between the last two snapshots", () => {
-    const p = post("a", "s");
-    const snaps = [
+    const p: Post = post("a", "s");
+    const snaps: { postId: string; at: number; likes: number; comments: number }[] = [
       { postId: "a", at: 0, likes: 100, comments: 0 },
       { postId: "a", at: 2 * HOUR, likes: 300, comments: 10 }, // +200 likes +10 comments = +230 in 2h
     ];
@@ -23,9 +40,9 @@ describe("scoring", () => {
   });
 
   it("skips snapshots closer than 30 minutes and falls back to age", () => {
-    const p = post("a", "s", { postedAt: 0, likes: 400, comments: 0 });
+    const p: Post = post("a", "s", { postedAt: 0, likes: 400, comments: 0 });
     expect(perHour(p, [{ postId: "a", at: 4 * HOUR, likes: 400, comments: 0 }], 4 * HOUR)).toBe(100);
-    const close = [
+    const close: { postId: string; at: number; likes: number; comments: number }[] = [
       { postId: "a", at: 4 * HOUR - 10 * 60_000, likes: 0, comments: 0 },
       { postId: "a", at: 4 * HOUR, likes: 400, comments: 0 },
     ];
@@ -33,17 +50,21 @@ describe("scoring", () => {
   });
 
   it("hidden likes count as zero and comments still score", () => {
-    const p = post("a", "s", { postedAt: 0, likes: null, comments: 10 });
+    const p: Post = post("a", "s", { postedAt: 0, likes: null, comments: 10 });
     expect(perHour(p, [], 10 * HOUR)).toBe(3);
   });
 
   it("ranks against each source's usual, with deterministic ties", () => {
-    const now = 10 * HOUR;
-    const posts = [
-      post("big1", "big", { likes: 10_000 }), post("big2", "big", { likes: 10_000 }), post("big3", "big", { likes: 12_000 }),
-      post("small1", "small", { likes: 10 }), post("small2", "small", { likes: 10 }), post("small3", "small", { likes: 100 }),
+    const now: number = 10 * HOUR;
+    const posts: Post[] = [
+      post("big1", "big", { likes: 10_000 }),
+      post("big2", "big", { likes: 10_000 }),
+      post("big3", "big", { likes: 12_000 }),
+      post("small1", "small", { likes: 10 }),
+      post("small2", "small", { likes: 10 }),
+      post("small3", "small", { likes: 100 }),
     ];
-    const ranked = rank(posts, new Map(), now);
+    const ranked: import("../../src/modules/trends/index").RankedPost[] = rank(posts, new Map(), now);
     expect(ranked[0]!.id).toBe("small3"); // 10x its usual beats big3 at 1.2x
     // equal boost: higher perHour first, then id
     expect(ranked.map((r) => r.id)).toEqual(["small3", "big3", "big1", "big2", "small1", "small2"]);
@@ -78,10 +99,29 @@ describe("names and prompts", () => {
 });
 
 describe("flow prompt for a Reel", () => {
-  const video = { ...brief, action: "walks toward the camera, stops and smiles.", cameraMove: "handheld, following her", sound: "waves and wind" };
+  const video: {
+    action: string;
+    cameraMove: string;
+    sound: string;
+    pose: string;
+    outfit: string;
+    setting: string;
+    lighting: string;
+    camera: string;
+    mood: string;
+    shot?: string;
+    moment?: string;
+  } = {
+    ...brief,
+    action: "walks toward the camera, stops and smiles.",
+    cameraMove: "handheld, following her",
+    sound: "waves and wind",
+  };
   it("asks for a short vertical clip with action, camera movement and sound, and never a watermark", () => {
-    const p = flowPrompt(video, "Celine", "video");
-    expect(p).toMatch(/^Celine \(my saved character\) in a real, unedited vertical 9:16 iPhone video posted as an Instagram Reel/);
+    const p: string = flowPrompt(video, "Celine", "video");
+    expect(p).toMatch(
+      /^Celine \(my saved character\) in a real, unedited vertical 9:16 iPhone video posted as an Instagram Reel/,
+    );
     expect(p).toContain("Action: walks toward the camera, stops and smiles. One smooth");
     expect(p).toContain("Camera movement: handheld, following her.");
     expect(p).toContain("Sound: waves and wind.");
@@ -89,12 +129,12 @@ describe("flow prompt for a Reel", () => {
     expect(p.split("\n").at(-1)).toBe("IMPORTANT: never add a watermark in the video.");
   });
   it("an image prompt stays a photo prompt", () => {
-    const p = flowPrompt(video, "Celine");
+    const p: string = flowPrompt(video, "Celine");
     expect(p).toContain("iPhone photo posted on Instagram, vertical 4:5");
     expect(p).not.toMatch(/9:16|Camera movement|Sound:/);
   });
   it("a video brief without the video fields still makes a usable clip prompt", () => {
-    const p = flowPrompt({ ...brief, moment: "laughing at something off-camera" }, null, "video");
+    const p: string = flowPrompt({ ...brief, moment: "laughing at something off-camera" }, null, "video");
     expect(p).toContain("Action: laughing at something off-camera.");
     expect(p).toContain("Camera movement: handheld, following her gently.");
     expect(p).toContain("Sound: music and natural ambient sound that fits the moment.");
@@ -119,9 +159,18 @@ describe("Flow results: images and videos", () => {
   });
 
   it("infers a Reel for one video and skips photo-only checks", () => {
-    const p = { resultIds: ["v"], caption: "Hi #aigenerated", hashtags: [], platforms: ["instagram"] } as unknown as Publication;
-    const issues = checkPost(p, [{ file: "results/v.mp4", width: 1080, height: 1920, bytes: 5_000_000 }], new Set());
-    const errors = issues.filter((i) => i.level === "error").map((i) => i.text);
+    const p: Publication = {
+      resultIds: ["v"],
+      caption: "Hi #aigenerated",
+      hashtags: [],
+      platforms: ["instagram"],
+    } as object as Publication;
+    const issues: import("../../src/modules/publishing/index").Issue[] = checkPost(
+      p,
+      [{ file: "results/v.mp4", width: 1080, height: 1920, bytes: 5_000_000 }],
+      new Set(),
+    );
+    const errors: string[] = issues.filter((i) => i.level === "error").map((i) => i.text);
     expect(errors).toEqual([]);
   });
 });

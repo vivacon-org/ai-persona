@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { frameTimestamps } from "@/shared/lib/video-frames";
+import { frameTimestamps } from "@/shared/utils";
 
 describe("video frame sampling", () => {
   it("samples evenly spaced video frame timestamps and handles short or invalid durations", () => {

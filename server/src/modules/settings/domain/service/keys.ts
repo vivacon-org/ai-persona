@@ -12,8 +12,15 @@ export function keyList(config: Config): KeyInfo[] {
     ANTIGRAVITY_API_KEY: config.antigravity.apiKey,
   };
   return KEY_DEFS.filter((def) => def.group !== "antigravity" || config.features.watermarkGeneralTab).map((def) => {
-    const value = values[def.name] ?? "";
-    return { name: def.name, label: def.label, secret: def.secret, group: def.group, set: !!value, hint: !value ? "" : def.secret ? (value.length > 12 ? "…" + value.slice(-4) : "set") : value };
+    const value: string = values[def.name] ?? "";
+    return {
+      name: def.name,
+      label: def.label,
+      secret: def.secret,
+      group: def.group,
+      set: !!value,
+      hint: !value ? "" : def.secret ? (value.length > 12 ? "…" + value.slice(-4) : "set") : value,
+    };
   });
 }
 
@@ -25,13 +32,13 @@ export async function testKeys(deps: KeyTestDeps, group: KeyGroup): Promise<{ ok
       if (!deps.watermark?.generalAvailable) return { ok: false, message: "General watermark removal is disabled." };
       return await deps.watermark.check();
     }
-    const metaConfig = deps.config.meta;
+    const metaConfig: { token: string; igUserId: string; pageId: string; version: string } = deps.config.meta;
     if (!metaConfig.token) return { ok: false, message: "No token set" };
     if (metaConfig.igUserId) {
-      const me = await deps.meta.get(metaConfig.igUserId, { fields: "username" });
+      const me: { username?: string; name?: string } = await deps.meta.get(metaConfig.igUserId, { fields: "username" });
       return { ok: true, message: `Token works: Instagram @${me.username}` };
     }
-    const me = await deps.meta.get("me", { fields: "name" });
+    const me: { username?: string; name?: string } = await deps.meta.get("me", { fields: "name" });
     return { ok: true, message: `Token works (${me.name}), but the Instagram user ID is empty` };
   } catch (err) {
     return { ok: false, message: (err as Error).message };

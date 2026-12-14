@@ -11,7 +11,7 @@ export type { WatermarkFeature };
  * Each entry point makes one (container.ts: Mac, worker/runtime.ts: Cloudflare) and gives it to buildContainer.
  * No other code asks where it runs.
  */
-export interface Runtime {
+export type Runtime = {
   name: "mac" | "cloudflare";
   /** node:sqlite file on the Mac, D1 on Cloudflare (same SQL). */
   sql: Sql;
@@ -25,4 +25,4 @@ export interface Runtime {
   passwordRounds: number;
   /** Optional watermark processing backend. */
   watermark?: ((log: Log) => WatermarkFeature) | null;
-}
+};

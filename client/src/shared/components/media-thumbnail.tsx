@@ -1,0 +1,37 @@
+import { I18N_KEYS, tr } from "@/shared/i18n";
+import { useContext, type ReactNode } from "react";
+import type { MediaSelection, PreviewMedia } from "@/shared/types";
+import { MediaPopupContext } from "./media-popup-context";
+import { MediaPoster } from "./media-poster";
+
+export function MediaThumbnail({
+  items,
+  index,
+  action,
+  className = "",
+  children,
+}: MediaSelection & {
+  className?: string;
+  children?: ReactNode;
+}) {
+  const open: (selection: MediaSelection) => void = useContext(MediaPopupContext);
+  const item: PreviewMedia | undefined = items[index];
+  if (!item) return null;
+  return (
+    <button
+      type="button"
+      className={`img-button media-thumbnail ${className}`}
+      aria-label={tr(I18N_KEYS.PREVIEW_VALUE1, { value1: item.label })}
+      aria-haspopup="dialog"
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+      }}
+      onClick={(event) => {
+        event.stopPropagation();
+        open({ items, index, ...(action ? { action } : {}) });
+      }}
+    >
+      {children ?? <MediaPoster key={item.url ?? item.thumbnailUrl} item={item} />}
+    </button>
+  );
+}

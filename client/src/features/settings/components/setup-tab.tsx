@@ -1,0 +1,271 @@
+import { I18N_KEYS, locale, tr } from "@/shared/i18n";
+import { useSetup } from "../api/use-setup";
+import type { State, TabProps } from "@/shared/types";
+import "@/features/settings/styles/settings.scss";
+import { useState } from "react";
+import { ago, limitItems } from "@/shared/utils";
+import { api } from "@/shared/api";
+import type { Source } from "@/features/trends";
+import type { Growth, HashtagSlot } from "../types";
+import { Panel, LimitRow, Meter } from "@/shared/components";
+import { useBusy } from "@/shared/hooks";
+import { KeysPanel } from "./keys-panel";
+import { TuningPanel } from "./tuning-panel";
+import { PersonaPanel } from "./persona-panel";
+import { GrowthCell } from "./growth-cell";
+import { AccountPanel } from "./account-panel";
+import { LogsPanel } from "./logs-panel";
+
+export function SetupTab({ notify, status, active, refresh }: TabProps) {
+  const [name, setName]: State<string> = useState("");
+  const [kind, setKind]: State<"account" | "hashtag"> = useState<"account" | "hashtag">("account");
+  const [busy, run]: readonly [
+    string | null,
+    (key: string, action: () => Promise<void>, onError: (message: string) => void) => Promise<void>,
+  ] = useBusy();
+  const { data, refetch }: ReturnType<typeof useSetup> = useSetup(active, notify);
+  const sources: Source[] = data?.sources ?? [];
+  const slots: HashtagSlot[] = data?.hashtags ?? [];
+  const growth: Growth[] = data?.growth ?? [];
+  const onError: (message: string) => void = (message: string) => notify(message, "error");
+  const used: number = status?.hashtagsThisWeek ?? slots.length;
+  const add: (sourceKind: "account" | "hashtag", sourceName: string) => void = (
+    sourceKind: "account" | "hashtag",
+    sourceName: string,
+  ) => {
+    const tag: string = sourceName.replace(/^[@#]/, "").toLowerCase();
+    if (sourceKind === "hashtag" && !slots.some((slot) => slot.name === tag)) {
+      const free: string = slots[0] ? new Date(slots[0].freeAt).toLocaleString(locale()) : "";
+      if (used >= 30) return notify(tr(I18N_KEYS.ALL_30_HASHTAG_SLOTS, { value1: free }), "error");
+      if (
+        used >= 25 &&
+        !confirm(
+          tr(I18N_KEYS.USES_1_LAST_HASHTAG, {
+            value1: 30 - used,
+            value2: tag,
+          }),
+        )
+      )
+        return;
+    }
+    run(
+      "add",
+      async () => {
+        await api("/api/sources", { json: { kind: sourceKind, name: sourceName } });
+        setName(""); // only after it worked, so a typo can be fixed
+        await refetch();
+        refresh();
+        notify(
+          tr(I18N_KEYS.WATCHING_FETCHING_POSTS_BACKGROUND, {
+            value1: sourceKind === "account" ? "@" : "#",
+            value2: tag,
+          }),
+        );
+      },
+      onError,
+    );
+  };
+  const growthOf: (id: string) => Growth | undefined = (id: string) => growth.find((entry) => entry.sourceId === id);
+
+  return (
+    <section>
+      <header className="bar">
+        <h1>{tr(I18N_KEYS.SETTINGS)}</h1>
+        <span className="muted">{tr(I18N_KEYS.WHAT_APP_WATCHES_HASHTAG)}</span>
+      </header>
+      <Panel
+        id="watch"
+        title={tr(I18N_KEYS.WHAT_WE_WATCH)}
+        keepExtra
+        extra={
+          <span className="muted small">
+            {sources.filter((source) => source.active).length} {tr(I18N_KEYS.ACTIVE_LOWERCASE)}
+          </span>
+        }
+      >
+        <p className="muted small">
+          {tr(I18N_KEYS.ACCOUNTS_MUST_BUSINESS_CREATOR)} {status?.accountEveryHours ?? "?"}{" "}
+          {tr(I18N_KEYS.H_AND_HASHTAGS_EVERY)} {status?.hashtagEveryHours ?? "?"} {tr(I18N_KEYS.H_POSTS_ACCOUNTS_RANK)}{" "}
+          {status?.accountPriority ?? "?"}
+          {tr(I18N_KEYS.HIGHER_TRENDS_PAUSE_HIDES)}
+        </p>
+        <div className="row">
+          <select value={kind} onChange={(event) => setKind(event.target.value as "account" | "hashtag")}>
+            <option value="account">{tr(I18N_KEYS.ACCOUNT)}</option>
+            <option value="hashtag">{tr(I18N_KEYS.HASHTAG)}</option>
+          </select>
+          <input
+            className="grow"
+            placeholder={
+              kind === "account" ? tr(I18N_KEYS.USERNAME_INSTAGRAM_COM_LINK) : tr(I18N_KEYS.HASHTAG_WITH_HASH)
+            }
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => event.key === "Enter" && name && !busy && add(kind, name)}
+          />
+          <button className="primary" disabled={!name || !!busy} onClick={() => add(kind, name)}>
+            {busy === "add" ? tr(I18N_KEYS.ADDING) : tr(I18N_KEYS.ADD)}
+          </button>
+        </div>
+        <table>
+          <tbody>
+            {sources.map((source) => (
+              <tr key={source.id} className={source.active ? "" : "off"}>
+                <td>
+                  {source.kind === "account" ? "@" : "#"}
+                  {source.name}
+                </td>
+                <td className="small muted">
+                  {source.lastFetchedAt
+                    ? tr(I18N_KEYS.FETCHED) + " " + ago(source.lastFetchedAt)
+                    : tr(I18N_KEYS.NOT_FETCHED_YET)}
+                </td>
+                <td className="small">
+                  {source.kind === "account"
+                    ? (() => {
+                        const sourceGrowth: Growth | undefined = growthOf(source.id);
+                        return sourceGrowth ? <GrowthCell g={sourceGrowth} /> : <GrowthCell />;
+                      })()
+                    : null}
+                </td>
+                <td className="small error-text">{source.lastError}</td>
+                <td className="right">
+                  <button
+                    disabled={!!busy}
+                    onClick={() =>
+                      run(
+                        "t" + source.id,
+                        async () => {
+                          await api(`/api/sources/${encodeURIComponent(source.id)}`, {
+                            method: "PATCH",
+                            json: { active: !source.active },
+                          });
+                          await refetch();
+                          refresh();
+                        },
+                        onError,
+                      )
+                    }
+                  >
+                    {busy === "t" + source.id ? "…" : source.active ? tr(I18N_KEYS.PAUSE) : tr(I18N_KEYS.RESUME)}
+                  </button>
+                  <button
+                    className="danger"
+                    disabled={!!busy}
+                    onClick={() => {
+                      if (
+                        !confirm(
+                          tr(I18N_KEYS.REMOVE_POSTS_TRENDS_REMOVED, {
+                            value1: source.kind === "account" ? "@" : "#",
+                            value2: source.name,
+                          }),
+                        )
+                      )
+                        return;
+                      run(
+                        "d" + source.id,
+                        async () => {
+                          const result: { removedPosts: number } = await api<{ removedPosts: number }>(
+                            `/api/sources/${encodeURIComponent(source.id)}`,
+                            { method: "DELETE" },
+                          );
+                          await refetch();
+                          refresh();
+                          notify(tr(I18N_KEYS.REMOVED_POSTS_TRENDS, { value1: result.removedPosts }));
+                        },
+                        onError,
+                      );
+                    }}
+                  >
+                    {tr(I18N_KEYS.REMOVE)}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+      <Panel
+        id="hashtags"
+        title={tr(I18N_KEYS.HASHTAG_BUDGET)}
+        keepExtra
+        extra={
+          <span className="muted small">
+            {Math.max(0, 30 - used)} {tr(I18N_KEYS.OF_30_LEFT)}
+          </span>
+        }
+      >
+        <Meter label={tr(I18N_KEYS.WEEKLY_HASHTAG_LIMIT)} used={used} max={30} />
+        <div className="budget-line">
+          <span>
+            <b>{Math.max(0, 30 - used)}</b> {tr(I18N_KEYS.NEW_HASHTAGS_LEFT)}
+          </span>
+          {slots[0] && (
+            <span className="muted">
+              {tr(I18N_KEYS.NEXT_SLOT_FREES)}{" "}
+              {new Date(slots[0].freeAt).toLocaleDateString(locale(), {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+              })}
+            </span>
+          )}
+          <span className="muted">{tr(I18N_KEYS.RE_ADDING_HASHTAG_LIST)}</span>
+        </div>
+        {slots.length > 0 && (
+          <details className="fold">
+            <summary>
+              {tr(I18N_KEYS.SHOW_WHICH_HASHTAGS_HOLD)}
+              {slots.length})
+            </summary>
+            <table className="small">
+              <tbody>
+                {slots.map((slot) => (
+                  <tr key={slot.name}>
+                    <td>
+                      #{slot.name}
+                      {sources.some((source) => source.kind === "hashtag" && source.name === slot.name) ? (
+                        <span className="badge published status-label"> {tr(I18N_KEYS.WATCHED)}</span>
+                      ) : (
+                        <span className="muted status-label"> {tr(I18N_KEYS.NOT_WATCHED)}</span>
+                      )}
+                    </td>
+                    <td className="muted">
+                      {tr(I18N_KEYS.LAST_READ)} {ago(slot.lastUsedAt)}
+                    </td>
+                    <td className="right muted">
+                      {tr(I18N_KEYS.SLOT_FREE)}{" "}
+                      {new Date(slot.freeAt).toLocaleDateString(locale(), {
+                        weekday: "short",
+                        day: "numeric",
+                        month: "short",
+                      })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        )}
+      </Panel>
+      <PersonaPanel notify={notify} active={active} />
+      <TuningPanel notify={notify} refresh={refresh} active={active} />
+      <KeysPanel notify={notify} refresh={refresh} active={active} />
+      <Panel id="limits" title={tr(I18N_KEYS.CONNECTIONS_AND_LIMITS)}>
+        {status ? (
+          <div className="limit-list">
+            {limitItems(status)
+              .filter((item) => item.name !== tr(I18N_KEYS.HASHTAGS))
+              .map((item) => (
+                <LimitRow key={item.name} item={item} detailed />
+              ))}
+          </div>
+        ) : (
+          <p className="muted status-label">{tr(I18N_KEYS.LOADING_ELLIPSIS)}</p>
+        )}
+      </Panel>
+      <LogsPanel notify={notify} active={active} />
+      <AccountPanel />
+    </section>
+  );
+}

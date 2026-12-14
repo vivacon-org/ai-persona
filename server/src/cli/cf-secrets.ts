@@ -6,9 +6,9 @@ import { wrangler } from "./wrangler";
 
 // npm run cf:secrets: gives the secrets in <project>/.env to the Worker (wrangler secret put).
 // Values go through a pipe, never on the screen or into a file. Run it again after changing a key.
-const NAMES = ["APP_SECRET", "GEMINI_API_KEY", "META_ACCESS_TOKEN", "ANTIGRAVITY_API_KEY"];
+const NAMES: string[] = ["APP_SECRET", "GEMINI_API_KEY", "META_ACCESS_TOKEN", "ANTIGRAVITY_API_KEY"];
 
-const env = parseEnv(readFileSync(join(projectRoot(), ".env"), "utf8"));
+const env: Record<string, string> = parseEnv(readFileSync(join(projectRoot(), ".env"), "utf8"));
 for (const name of NAMES) {
   if (!env[name]) {
     console.log(`${name}: empty in .env, skipped`);

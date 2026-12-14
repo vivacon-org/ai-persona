@@ -1,0 +1,140 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { format, resolveConfig } from "prettier";
+
+const catalogDirectory = new URL("../src/shared/i18n/", import.meta.url);
+const outputFile = new URL("keys.ts", catalogDirectory);
+const english = JSON.parse(await readFile(new URL("en-us.json", catalogDirectory), "utf8"));
+const vietnamese = JSON.parse(await readFile(new URL("vi.json", catalogDirectory), "utf8"));
+
+// Give names to symbols and distinguish labels that would generate the same name.
+const names = {
+  "♥": "LIKES_ICON",
+  "💬": "COMMENTS_ICON",
+  "#hashtag": "HASHTAG_WITH_HASH",
+  ") for": "FOR_AFTER_PARENTHESIS",
+  "+ New post": "NEW_POST_WITH_PLUS",
+  active: "ACTIVE_LOWERCASE",
+  "✓ All good.": "ALL_GOOD_WITH_CHECK",
+  "approved Flow result {{value1}}": "APPROVED_FLOW_RESULT_LOWERCASE",
+  "Copy from aistudio.google.com/rate-limit (RPD).": "COPY_GEMINI_RPD",
+  "Copy from aistudio.google.com/rate-limit (RPM).": "COPY_GEMINI_RPM",
+  "Different hashtags looked up in the last 7 days.": "WEEKLY_HASHTAG_USAGE",
+  "Different hashtags looked up in the last 7 days (Instagram allows 30)": "WEEKLY_HASHTAG_LIMIT",
+  "Copied!": "COPIED_EXCLAMATION",
+  DONE: "DONE_UPPERCASE",
+  EXTRA: "EXTRA_UPPERCASE",
+  error: "ERROR_LOWERCASE",
+  FAILED: "FAILED_UPPERCASE",
+  failed: "FAILED_LOWERCASE",
+  "IN PROGRESS": "IN_PROGRESS_UPPERCASE",
+  image: "IMAGE_LOWERCASE",
+  "in a post": "IN_A_POST_LOWERCASE",
+  info: "INFO_LOWERCASE",
+  "Loading…": "LOADING_ELLIPSIS",
+  none: "NONE_LOWERCASE",
+  OFF: "OFF_UPPERCASE",
+  ON: "ON_UPPERCASE",
+  "Open Google Flow ↗": "OPEN_GOOGLE_FLOW_EXTERNAL",
+  "original post": "ORIGINAL_POST_LOWERCASE",
+  PAUSED: "PAUSED_UPPERCASE",
+  "Post →": "POST_WITH_ARROW",
+  post: "POST_LOWERCASE",
+  published: "PUBLISHED_LOWERCASE",
+  "reach ·": "REACH_WITH_SEPARATOR",
+  ready: "READY_LOWERCASE",
+  "Remove #{{value1}}": "REMOVE_HASHTAG_VALUE1",
+  SCHEDULED: "SCHEDULED_UPPERCASE",
+  scheduled: "SCHEDULED_LOWERCASE",
+  SKIPPED: "SKIPPED_UPPERCASE",
+  "Skipped.": "SKIPPED_WITH_PERIOD",
+  "Static script available (": "STATIC_SCRIPT_AVAILABLE_PARENTHESIS",
+  "Stopping…": "STOPPING_ELLIPSIS",
+  STOPPED: "STOPPED_UPPERCASE",
+  video: "VIDEO_LOWERCASE",
+  videos: "VIDEOS_LOWERCASE",
+  warning: "WARNING_LOWERCASE",
+  "· not saved": "NOT_SAVED_WITH_SEPARATOR",
+};
+
+const maxNameWords = 4;
+const fillerWords = new Set(
+  "A AN AND ARE AS AT BE BEEN BY FOR FROM HAD HAS HAVE IN INTO IS IT ITS OF ON OR OUR THAT THE THEIR THERE THESE THEY THIS TO UP WAS WE WILL WITH YOU YOUR".split(
+    " ",
+  ),
+);
+
+function constantName(key) {
+  const words = key
+    .replaceAll(/\{\{(\w+)\}\}/g, " $1 ")
+    .normalize("NFKD")
+    .replaceAll(/\p{Mark}/gu, "")
+    .match(/[a-z\d]+/gi);
+  const tokens = words?.map((word) => word.toUpperCase()) ?? [];
+  if (/^\d/.test(tokens[0] ?? "")) tokens.unshift("NUMBER");
+  if (tokens.length <= maxNameWords) return tokens.join("_");
+
+  const significant = tokens.filter((word) => !fillerWords.has(word) && !/^VALUE\d+$/.test(word));
+  if (/^\d/.test(significant[0] ?? "")) significant.unshift("NUMBER");
+  return (significant.length > 0 ? significant : tokens).slice(0, maxNameWords).join("_");
+}
+
+function placeholders(message) {
+  return [...message.matchAll(/\{\{\s*(\w+)\s*\}\}/g)]
+    .map((match) => match[1])
+    .sort()
+    .join(",");
+}
+
+const constants = new Map();
+for (const key of Object.keys(english).sort()) {
+  if (typeof english[key] !== "string" || !english[key].trim()) {
+    throw new Error(`English translation must be a nonempty string for ${JSON.stringify(key)}.`);
+  }
+  if (!Object.hasOwn(vietnamese, key) || typeof vietnamese[key] !== "string" || !vietnamese[key].trim()) {
+    throw new Error(`Missing Vietnamese translation for ${JSON.stringify(key)}.`);
+  }
+  if (placeholders(english[key]) !== placeholders(vietnamese[key])) {
+    throw new Error(`Translation placeholders differ for ${JSON.stringify(key)}.`);
+  }
+  const name = Object.hasOwn(names, key) ? names[key] : constantName(key);
+  if (!/^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/.test(name) || name.split("_").length > maxNameWords) {
+    throw new Error(`Set a constant name of at most ${maxNameWords} words for ${JSON.stringify(key)}.`);
+  }
+  if (constants.has(name)) {
+    throw new Error(
+      `Constant ${name} matches ${JSON.stringify(constants.get(name))} and ${JSON.stringify(key)}. Add a unique name in generate-i18n-keys.mjs.`,
+    );
+  }
+  constants.set(name, key);
+}
+
+for (const key of Object.keys(vietnamese)) {
+  if (!Object.hasOwn(english, key)) throw new Error(`Missing English translation for ${JSON.stringify(key)}.`);
+}
+
+const declarations = [...constants]
+  .sort(([first], [second]) => (first < second ? -1 : first > second ? 1 : 0))
+  .map(([name, key]) => `export const ${name}: TranslationKey = ${JSON.stringify(key)};`)
+  .join("\n");
+const source = [
+  "// Generated by npm run i18n:keys. Edit the JSON catalogs and regenerate this file.",
+  'import type english from "./en-us.json";',
+  "export type TranslationKey = keyof typeof english;",
+  declarations,
+].join("\n\n");
+const config = await resolveConfig(fileURLToPath(outputFile));
+const expected = await format(source, { ...config, parser: "typescript" });
+
+if (process.argv.includes("--check")) {
+  const actual = await readFile(outputFile, "utf8").catch((error) => {
+    if (error.code === "ENOENT") return "";
+    throw error;
+  });
+  if (actual.replaceAll("\r\n", "\n") !== expected) {
+    console.error("Translation constants are out of date. Run npm run i18n:keys.");
+    process.exitCode = 1;
+  }
+} else {
+  await writeFile(outputFile, expected, "utf8");
+}

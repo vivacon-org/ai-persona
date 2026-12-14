@@ -22,13 +22,17 @@ export function placeholders(count: number): string {
  */
 export async function migrate(sql: Sql, migrations: string[]): Promise<void> {
   await sql.exec("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)");
-  let version = ((await sql.get("SELECT MAX(version) AS v FROM schema_version"))?.v as number | null) ?? 0;
+  let version: number = ((await sql.get("SELECT MAX(version) AS v FROM schema_version"))?.v as number | null) ?? 0;
   if (version === 0 && (await sql.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sources'"))) {
     version = 1; // database made before schema_version existed
     await sql.run("INSERT INTO schema_version VALUES (1)");
   }
-  for (let i = version; i < migrations.length; i++) {
-    for (const statement of (migrations[i] ?? "").split(";").map((part) => part.trim()).filter(Boolean)) await sql.exec(statement);
+  for (let i: number = version; i < migrations.length; i++) {
+    for (const statement of (migrations[i] ?? "")
+      .split(";")
+      .map((part) => part.trim())
+      .filter(Boolean))
+      await sql.exec(statement);
     await sql.run("INSERT INTO schema_version VALUES (?)", i + 1);
   }
 }

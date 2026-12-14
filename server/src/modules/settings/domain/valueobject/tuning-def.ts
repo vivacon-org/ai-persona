@@ -1,5 +1,5 @@
 /** One setting the user can change in the app. Values are always one of the choices, or a number inside min..max. */
-export interface TuningDef {
+export type TuningDef = {
   key: string;
   label: string;
   group: "ai" | "trends";
@@ -10,4 +10,4 @@ export interface TuningDef {
   max?: number;
   /** The second model may be "none". */
   optional?: boolean;
-}
+};

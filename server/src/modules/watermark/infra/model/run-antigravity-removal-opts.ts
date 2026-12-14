@@ -1,6 +1,6 @@
 import type { AntigravityAuthMode, WatermarkMediaKind } from "../../domain/types";
 
-export interface RunAntigravityRemovalOpts {
+export type RunAntigravityRemovalOpts = {
   sourcePath: string;
   kind: WatermarkMediaKind;
   outputPath: string;
@@ -15,4 +15,4 @@ export interface RunAntigravityRemovalOpts {
   onLog: (line: string) => void;
   onOutputReady?: () => void;
   validateOutput: (candidatePath: string) => boolean;
-}
+};

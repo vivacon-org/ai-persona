@@ -1,7 +1,7 @@
 import type { ResultStatus } from "../valueobject/result-status";
 
 /** One image made in Google Flow for a candidate. */
-export interface FlowResult {
+export type FlowResult = {
   id: string;
   candidateId: string;
   mediaIndex: number | null; // which image of the post it was made from
@@ -12,4 +12,4 @@ export interface FlowResult {
   status: `${ResultStatus}`;
   createdAt: number;
   statusAt?: number | null; // when the status last changed (old images: null)
-}
+};

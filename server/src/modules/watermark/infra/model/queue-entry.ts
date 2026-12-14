@@ -1,6 +1,14 @@
-import type { WatermarkItemStatus, WatermarkJobResult, WatermarkMediaInfo, WatermarkScriptMatch, WatermarkScriptDecision, WatermarkExportedScriptInfo, WatermarkVersionUpdateInfo } from "../../domain/types";
+import type {
+  WatermarkItemStatus,
+  WatermarkJobResult,
+  WatermarkMediaInfo,
+  WatermarkScriptMatch,
+  WatermarkScriptDecision,
+  WatermarkExportedScriptInfo,
+  WatermarkVersionUpdateInfo,
+} from "../../domain/types";
 
-export interface QueueEntry {
+export type QueueEntry = {
   id: string;
   folder: string;
   sourcePath: string;
@@ -26,4 +34,4 @@ export interface QueueEntry {
   exportedScript: WatermarkExportedScriptInfo | null;
   versionUpdate: WatermarkVersionUpdateInfo | null;
   versionCandidate: { scriptSource: string; description?: string } | null;
-}
+};

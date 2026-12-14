@@ -45,6 +45,16 @@ jobs:
       - name: Install server dependencies
         working-directory: server
         run: npm ci
+      - name: Client lint and formatting
+        working-directory: client
+        run: |
+          npm run lint
+          npm run format:check
+      - name: Server lint and formatting
+        working-directory: server
+        run: |
+          npm run lint
+          npm run format:check
       - name: Client types (TypeScript)
         working-directory: client
         run: npm run typecheck

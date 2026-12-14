@@ -1,0 +1,275 @@
+import { type TranslationKey, I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
+import { usePosts } from "../api/use-posts";
+import type { State, TabProps } from "@/shared/types";
+import "@/features/publishing/styles/publishing.scss";
+import { PublicationStatus, ResultStatus } from "@/shared/enums";
+import { useEffect, useState } from "react";
+import { api } from "@/shared/api";
+import type { FlowResult } from "@/features/studio";
+import type { MetricsRow, Publication } from "../types";
+import { LinkButton } from "@/shared/components";
+import { useBusy } from "@/shared/hooks";
+import { PostModal } from "./post-modal";
+import { bestHoursOf } from "../utils/insights";
+import { NewPostPicker } from "./new-post-picker";
+import { Published, PublicationThumbnails } from "./published";
+
+type View = Exclude<PublicationStatus, PublicationStatus.PUBLISHING>;
+const VIEWS: [View, TranslationKey][] = [
+  [PublicationStatus.DRAFT, I18N_KEYS.DRAFTS],
+  [PublicationStatus.SCHEDULED, I18N_KEYS.SCHEDULED],
+  [PublicationStatus.FAILED, I18N_KEYS.FAILED],
+  [PublicationStatus.PUBLISHED, I18N_KEYS.PUBLISHED],
+];
+
+/** Posts: every post from draft to published (with insights) in one place. */
+export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
+  const [view, setView]: State<View | null> = useState<View | null>(() =>
+    location.hash.slice(1) === "history" ? PublicationStatus.PUBLISHED : null,
+  );
+  const [editing, setEditing]: State<Publication | null> = useState<Publication | null>(null);
+  const [picking, setPicking]: State<boolean> = useState(false);
+  const [busy, run]: readonly [
+    string | null,
+    (key: string, action: () => Promise<void>, onError: (message: string) => void) => Promise<void>,
+  ] = useBusy();
+
+  const { data, refetch }: ReturnType<typeof usePosts> = usePosts(active, notify);
+  const results: FlowResult[] = data?.results.filter((result) => result.status === ResultStatus.GOOD) ?? [];
+  const publications: Publication[] | null = data?.publications ?? null;
+  const metrics: MetricsRow[] = data?.insights ?? [];
+  useEffect(() => {
+    if (!publications) return;
+    const preferred: View[] = [PublicationStatus.FAILED, PublicationStatus.DRAFT, PublicationStatus.SCHEDULED];
+    setView(
+      (currentView) =>
+        currentView ??
+        preferred.find((status) => publications.some((post) => post.status === status)) ??
+        PublicationStatus.PUBLISHED,
+    );
+  }, [publications]);
+  const reloadAll: () => Promise<void> = async () => {
+    await refetch({ throwOnError: true });
+    refresh();
+  };
+
+  const allPublications: Publication[] = publications ?? [];
+  const usedResultIds: Set<string> = new Set(
+    allPublications
+      .filter((publication) => publication.status === PublicationStatus.PUBLISHED)
+      .flatMap((publication) => publication.resultIds),
+  );
+  const readyResults: FlowResult[] = results.filter((result) => !usedResultIds.has(result.id));
+  const fileOf: (resultId: string) => string | undefined = (resultId: string) =>
+    results.find((result) => result.id === resultId)?.file;
+  const countByView: (targetView: View) => number = (targetView: View) =>
+    allPublications.filter(
+      (publication) =>
+        publication.status === targetView ||
+        (targetView === PublicationStatus.SCHEDULED && publication.status === PublicationStatus.PUBLISHING),
+    ).length;
+  const filteredPublications: Publication[] = allPublications
+    .filter(
+      (publication) =>
+        publication.status === view ||
+        (view === PublicationStatus.SCHEDULED && publication.status === PublicationStatus.PUBLISHING),
+    )
+    .sort((first, second) =>
+      view === PublicationStatus.PUBLISHED
+        ? (second.publishedAt ?? 0) - (first.publishedAt ?? 0) || first.id.localeCompare(second.id)
+        : view === PublicationStatus.SCHEDULED
+          ? (first.scheduledAt ?? 0) - (second.scheduledAt ?? 0) || first.id.localeCompare(second.id)
+          : second.updatedAt - first.updatedAt || first.id.localeCompare(second.id),
+    );
+  const latest: (publicationId: string) => MetricsRow | undefined = (publicationId: string) =>
+    metrics.filter((metric) => metric.publicationId === publicationId).at(-1);
+
+  return (
+    <section>
+      <header className="bar">
+        <h1>{tr(I18N_KEYS.POSTS)}</h1>
+        <span className="muted">
+          {status?.autoPublish ? tr(I18N_KEYS.AUTO_PUBLISHING_IS_ON) : tr(I18N_KEYS.AUTO_PUBLISHING_TURNS_AFTER)}
+        </span>
+        <div className="grow" />
+        <button
+          className="primary"
+          disabled={!readyResults.length}
+          title={readyResults.length ? tr(I18N_KEYS.BUILD_POST_GOOD_IMAGES) : tr(I18N_KEYS.NO_GOOD_IMAGES_YET)}
+          onClick={() => setPicking(true)}
+        >
+          {tr(I18N_KEYS.NEW_POST_WITH_PLUS)}
+        </button>
+      </header>
+      <div className="chips filters" role="tablist">
+        {VIEWS.map(([viewKey, label]) => (
+          <button
+            key={viewKey}
+            type="button"
+            role="tab"
+            aria-selected={view === viewKey}
+            className={
+              "chip action status-label" +
+              (view === viewKey ? " " + "on" : "") +
+              (viewKey === PublicationStatus.FAILED && countByView(viewKey) ? " alert" : "")
+            }
+            onClick={() => setView(viewKey)}
+          >
+            {tr(label)} <b>{countByView(viewKey)}</b>
+          </button>
+        ))}
+      </div>
+      {!publications ? (
+        <p className="muted status-label">{tr(I18N_KEYS.LOADING_ELLIPSIS)}</p>
+      ) : view === PublicationStatus.PUBLISHED ? (
+        <Published
+          list={filteredPublications}
+          fileOf={fileOf}
+          latest={latest}
+          metrics={metrics}
+          busy={busy}
+          onCollect={() =>
+            run(
+              "collect",
+              async () => {
+                const collected: { read: number } = await api<{ read: number }>("/api/insights/collect", {
+                  method: "POST",
+                });
+                await refetch({ throwOnError: true });
+                notify(
+                  collected.read
+                    ? tr(I18N_KEYS.READ_INSIGHTS_POST_S, { value1: collected.read })
+                    : tr(I18N_KEYS.NO_POST_DUE_NEW),
+                );
+              },
+              (message) => notify(message, "error"),
+            )
+          }
+          onDiscard={(publication) => {
+            if (!confirm(tr(I18N_KEYS.DISCARD_PUBLISHED_RECORD_RETURN))) return;
+            run(
+              "del-" + publication.id,
+              async () => {
+                await api(`/api/publications/${publication.id}`, { method: "DELETE" });
+                await reloadAll();
+                notify(tr(I18N_KEYS.RETURNED_IMAGES_TO_STUDIO));
+              },
+              (message) => notify(message, "error"),
+            );
+          }}
+        />
+      ) : filteredPublications.length === 0 ? (
+        <p className="muted">
+          {view === PublicationStatus.DRAFT ? (
+            <>
+              {tr(I18N_KEYS.NO_DRAFTS_START_ONE)}{" "}
+              <LinkButton onClick={() => go("candidates")}>{tr(I18N_KEYS.STUDIO)}</LinkButton>{" "}
+              {tr(I18N_KEYS.STEP_3_NEW_POST)}
+            </>
+          ) : view === PublicationStatus.SCHEDULED ? (
+            tr(I18N_KEYS.NOTHING_SCHEDULED)
+          ) : (
+            tr(I18N_KEYS.NO_FAILED_POSTS)
+          )}
+        </p>
+      ) : (
+        <div className="list">
+          {filteredPublications.map((publication) => (
+            <div key={publication.id} className="list-row" onClick={() => setEditing(publication)}>
+              <PublicationThumbnails ids={publication.resultIds} fileOf={fileOf} />
+              <div className="grow">
+                <div>
+                  {publication.caption.slice(0, 90) || <span className="muted">{tr(I18N_KEYS.NO_CAPTION_YET)}</span>}
+                </div>
+                <div className="small muted">
+                  {publication.platforms.join(" + ")} · {publication.resultIds.length} {tr(I18N_KEYS.IMAGE_S)}
+                </div>
+                {publication.status === PublicationStatus.FAILED && (
+                  <div className="small error-text">
+                    {publication.results
+                      .filter((result) => !result.ok)
+                      .map((result) => `${result.platform}: ${result.error}`)
+                      .join("; ")}
+                  </div>
+                )}
+              </div>
+              <span className={"badge " + publication.status}>
+                <span className="status-label">{translateExternalText(publication.status)}</span>
+                {publication.status === PublicationStatus.SCHEDULED && publication.scheduledAt
+                  ? new Date(publication.scheduledAt).toLocaleString(locale())
+                  : null}
+              </span>
+              {(publication.status === PublicationStatus.DRAFT || publication.status === PublicationStatus.FAILED) && (
+                <button
+                  type="button"
+                  className="danger quiet"
+                  disabled={!!busy}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    if (!confirm(tr(I18N_KEYS.DISCARD_POST_RETURN_IMAGES))) return;
+                    run(
+                      "del-" + publication.id,
+                      async () => {
+                        await api(`/api/publications/${publication.id}`, { method: "DELETE" });
+                        await reloadAll();
+                        notify(tr(I18N_KEYS.RETURNED_IMAGES_TO_STUDIO));
+                      },
+                      (message) => notify(message, "error"),
+                    );
+                  }}
+                >
+                  {tr(I18N_KEYS.DISCARD)}
+                </button>
+              )}
+              <button
+                type="button"
+                className="link"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setEditing(publication);
+                }}
+              >
+                {publication.status === PublicationStatus.SCHEDULED ? tr(I18N_KEYS.OPEN_POST) : tr(I18N_KEYS.EDIT_POST)}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      {picking && (
+        <NewPostPicker
+          ready={readyResults}
+          onClose={() => setPicking(false)}
+          onCreate={(resultIds) =>
+            run(
+              "create",
+              async () => {
+                const createdPublication: Publication = await api<Publication>("/api/publications", {
+                  json: { resultIds },
+                });
+                setPicking(false);
+                await reloadAll();
+                setView(PublicationStatus.DRAFT);
+                setEditing(createdPublication);
+              },
+              (message) => notify(message, "error"),
+            )
+          }
+        />
+      )}
+      {editing && (
+        <PostModal
+          pub={editing}
+          results={results}
+          ready={readyResults}
+          autoPublish={!!status?.autoPublish}
+          notify={notify}
+          bestHours={bestHoursOf(allPublications, metrics)}
+          onClose={async (changed) => {
+            setEditing(null);
+            if (changed) await reloadAll();
+          }}
+        />
+      )}
+    </section>
+  );
+}

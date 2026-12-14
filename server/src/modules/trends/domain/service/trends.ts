@@ -23,23 +23,28 @@ export class TrendsService {
   ) {}
 
   async list(query: TrendQuery = {}): Promise<RankedPost[]> {
-    const now = this.clock.now();
-    const maxAge = (query.maxAgeDays ?? 14) * DAY;
-    const since = now - 45 * DAY;
-    const posts = (await this.postRepo.listSince(since)).filter((post) => now - post.postedAt <= maxAge);
+    const now: number = this.clock.now();
+    const maxAge: number = (query.maxAgeDays ?? 14) * DAY;
+    const since: number = now - 45 * DAY;
+    const posts: Post[] = (await this.postRepo.listSince(since)).filter((post) => now - post.postedAt <= maxAge);
     // Rank inside each source using all its recent posts, then filter what is shown.
-    const snaps = await this.postRepo.snapshotsSince(since);
+    const snaps: Map<string, import("../../index").Snapshot[]> = await this.postRepo.snapshotsSince(since);
     // Only sources you watch now: paused or removed sources disappear from Trends at once (paused ones come back on resume).
-    const allSources = await this.sourceRepo.list();
-    const watched = new Set(allSources.filter((source) => source.active).map((source) => source.id));
-    const kindOf = new Map(allSources.map((source) => [source.id, source.kind]));
+    const allSources: import("../../index").Source[] = await this.sourceRepo.list();
+    const watched: Set<string> = new Set(allSources.filter((source) => source.active).map((source) => source.id));
+    const kindOf: Map<string, import("../../index").SourceKind> = new Map(
+      allSources.map((source) => [source.id, source.kind]),
+    );
     // Accounts you chose come first: their score counts accountPriority times. The badge still shows the real boost.
-    const weight = (post: RankedPost) => post.boost * (kindOf.get(post.sourceId) === "account" ? this.opts.accountPriority : 1);
-    let ranked = rank(posts, snaps, now)
+    const weight: (post: RankedPost) => number = (post: RankedPost) =>
+      post.boost * (kindOf.get(post.sourceId) === "account" ? this.opts.accountPriority : 1);
+    let ranked: RankedPost[] = rank(posts, snaps, now)
       .filter((post) => post.status === PostStatus.NEW && watched.has(post.sourceId))
-      .sort((a, b) => weight(b) - weight(a) || b.perHour - a.perHour || b.postedAt - a.postedAt || a.id.localeCompare(b.id));
+      .sort(
+        (a, b) => weight(b) - weight(a) || b.perHour - a.perHour || b.postedAt - a.postedAt || a.id.localeCompare(b.id),
+      );
     if (query.sourceId === "kind:account" || query.sourceId === "kind:hashtag") {
-      const kind = query.sourceId.slice(5);
+      const kind: string = query.sourceId.slice(5);
       ranked = ranked.filter((post) => kindOf.get(post.sourceId) === kind);
     } else if (query.sourceId) ranked = ranked.filter((post) => post.sourceId === query.sourceId);
     if (query.type === "video") ranked = ranked.filter((post) => post.mediaType === "VIDEO");
@@ -50,13 +55,19 @@ export class TrendsService {
 
   /** Moves the post to Candidates. Only the Instagram links are kept, no image files. */
   async pick(postId: string, mediaIndex = 0): Promise<Candidate> {
-    const post = await this.postRepo.find(postId);
+    const post: Post | null = await this.postRepo.find(postId);
     if (!post) throw new DomainError("Post not found", "not_found");
     if (post.status === PostStatus.PICKED) throw new DomainError("Already picked", "conflict");
     if (!post.media.length) throw new DomainError("This post has no image link. Fetch trends again and retry.");
     const candidate: Candidate = {
-      id: newId(), postId, mediaIndex: Math.min(Math.max(0, mediaIndex), post.media.length - 1), media: post.media,
-      ideas: post.media.map(() => null), status: CandidateStatus.WAITING, error: null, createdAt: this.clock.now(),
+      id: newId(),
+      postId,
+      mediaIndex: Math.min(Math.max(0, mediaIndex), post.media.length - 1),
+      media: post.media,
+      ideas: post.media.map(() => null),
+      status: CandidateStatus.WAITING,
+      error: null,
+      createdAt: this.clock.now(),
     };
     await this.candidateRepo.save(candidate);
     await this.postRepo.save({ ...post, status: PostStatus.PICKED });
@@ -64,7 +75,7 @@ export class TrendsService {
   }
 
   async setStatus(postId: string, status: Exclude<Post["status"], `${PostStatus.PICKED}`>) {
-    const post = await this.postRepo.find(postId);
+    const post: Post | null = await this.postRepo.find(postId);
     if (!post) throw new DomainError("Post not found", "not_found");
     if (post.status === PostStatus.PICKED) throw new DomainError("Picked posts are managed in Candidates", "conflict");
     await this.postRepo.save({ ...post, status });

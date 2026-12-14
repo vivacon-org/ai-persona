@@ -28,16 +28,25 @@ export class PublishingService {
 
   /** now: publish at once; schedule: the scheduler publishes at scheduledAt; manual: you post by hand. */
   async submit(id: string, mode: PublishMode, scheduledAt: number | null): Promise<Publication> {
-    const publication = await this.postLookupService.requireEditable(id);
+    const publication: Publication = await this.postLookupService.requireEditable(id);
     if (mode !== "manual") {
       if (!publication.platforms.length) throw new DomainError("Choose at least one platform");
       await this.publishRequest(publication); // throws when auto-publishing is not possible here
-      const errors = (await this.postLookupService.check(id)).filter((issue) => issue.level === "error");
+      const errors: import("../../index").Issue[] = (await this.postLookupService.check(id)).filter(
+        (issue) => issue.level === "error",
+      );
       if (errors.length) throw new DomainError(errors.map((issue) => issue.text).join(" "));
     }
     if (mode === "schedule") {
-      if (!scheduledAt || scheduledAt < this.clock.now() + 60_000) throw new DomainError("Pick a time at least 1 minute from now");
-      const scheduled: Publication = { ...publication, mode, scheduledAt, status: PublicationStatus.SCHEDULED, updatedAt: this.clock.now() };
+      if (!scheduledAt || scheduledAt < this.clock.now() + 60_000)
+        throw new DomainError("Pick a time at least 1 minute from now");
+      const scheduled: Publication = {
+        ...publication,
+        mode,
+        scheduledAt,
+        status: PublicationStatus.SCHEDULED,
+        updatedAt: this.clock.now(),
+      };
       await this.saveTransition(publication, scheduled);
       return scheduled;
     }
@@ -51,10 +60,14 @@ export class PublishingService {
 
   /** After posting by hand: records it in History. */
   async markPosted(id: string, permalink: string | null): Promise<Publication> {
-    const publication = await this.postLookupService.requireEditable(id);
-    const now = this.clock.now();
+    const publication: Publication = await this.postLookupService.requireEditable(id);
+    const now: number = this.clock.now();
     const done: Publication = {
-      ...publication, mode: "manual", status: PublicationStatus.PUBLISHED, publishedAt: now, updatedAt: now,
+      ...publication,
+      mode: "manual",
+      status: PublicationStatus.PUBLISHED,
+      publishedAt: now,
+      updatedAt: now,
       results: publication.platforms.map((platform) => ({ platform, ok: true, ...(permalink ? { permalink } : {}) })),
     };
     await this.saveTransition(publication, done);
@@ -62,32 +75,56 @@ export class PublishingService {
   }
 
   async unschedule(id: string): Promise<Publication> {
-    const publication = await this.postLookupService.require(id);
+    const publication: Publication = await this.postLookupService.require(id);
     if (publication.status !== PublicationStatus.SCHEDULED) throw new DomainError("Not scheduled", "conflict");
-    const draft: Publication = { ...publication, status: PublicationStatus.DRAFT, scheduledAt: null, updatedAt: this.clock.now() };
+    const draft: Publication = {
+      ...publication,
+      status: PublicationStatus.DRAFT,
+      scheduledAt: null,
+      updatedAt: this.clock.now(),
+    };
     await this.saveTransition(publication, draft);
     return draft;
   }
 
   /** Unsticks stale "publishing" posts and returns IDs of scheduled posts due now. */
   async dueIds(log: Log = quietLog): Promise<string[]> {
-    const now = this.clock.now();
-    const all = await this.publicationRepo.list();
+    const now: number = this.clock.now();
+    const all: Publication[] = await this.publicationRepo.list();
     // A post left in "publishing" (process stopped half way) would be stuck forever: give it back to the user.
-    for (const publication of all.filter((item) => item.status === PublicationStatus.PUBLISHING && now - item.updatedAt > 15 * 60_000)) {
+    for (const publication of all.filter(
+      (item) => item.status === PublicationStatus.PUBLISHING && now - item.updatedAt > 15 * 60_000,
+    )) {
       log.warn(`Post ${publication.id} was stuck in publishing`, { publication: publication.id });
       await this.publicationRepo.saveIfUnchanged(publication, {
-        ...publication, status: PublicationStatus.FAILED, updatedAt: now,
-        results: mergeResults(publication.results, publication.platforms.filter((platform) => !publication.results.some((result) => result.platform === platform && result.ok))
-          .map((platform) => ({ platform, ok: false, error: "Stopped while publishing. Check Instagram/Facebook before you retry." }))),
+        ...publication,
+        status: PublicationStatus.FAILED,
+        updatedAt: now,
+        results: mergeResults(
+          publication.results,
+          publication.platforms
+            .filter((platform) => !publication.results.some((result) => result.platform === platform && result.ok))
+            .map((platform) => ({
+              platform,
+              ok: false,
+              error: "Stopped while publishing. Check Instagram/Facebook before you retry.",
+            })),
+        ),
       });
     }
-    return all.filter((publication) => publication.status === PublicationStatus.SCHEDULED && publication.scheduledAt !== null && publication.scheduledAt <= now).map((publication) => publication.id);
+    return all
+      .filter(
+        (publication) =>
+          publication.status === PublicationStatus.SCHEDULED &&
+          publication.scheduledAt !== null &&
+          publication.scheduledAt <= now,
+      )
+      .map((publication) => publication.id);
   }
 
   /** Publishes one scheduled post by ID (idempotent: skips if no longer scheduled). */
   async publishOne(publicationId: string, log: Log = quietLog): Promise<boolean> {
-    const publication = await this.publicationRepo.find(publicationId);
+    const publication: Publication | null = await this.publicationRepo.find(publicationId);
     if (!publication || publication.status !== PublicationStatus.SCHEDULED) return false;
     log.info(`Publishing scheduled post ${publication.id}`, { publication: publication.id });
     await this.publish(publication).catch(async (err) => {
@@ -95,9 +132,15 @@ export class PublishingService {
       // Not possible at all (no public link, checks failed): mark failed so it shows up instead of retrying every minute.
       log.error(`Publish failed: ${(err as Error).message}`, { publication: publication.id });
       await this.publicationRepo.saveIfUnchanged(publication, {
-        ...publication, status: PublicationStatus.FAILED, updatedAt: this.clock.now(),
-        results: mergeResults(publication.results, publication.platforms.filter((platform) => !publication.results.some((result) => result.platform === platform && result.ok))
-          .map((platform) => ({ platform, ok: false, error: (err as Error).message }))),
+        ...publication,
+        status: PublicationStatus.FAILED,
+        updatedAt: this.clock.now(),
+        results: mergeResults(
+          publication.results,
+          publication.platforms
+            .filter((platform) => !publication.results.some((result) => result.platform === platform && result.ok))
+            .map((platform) => ({ platform, ok: false, error: (err as Error).message })),
+        ),
       });
     });
     return true;
@@ -105,51 +148,73 @@ export class PublishingService {
 
   /** Called every minute by the scheduler. */
   async publishDue(log: Log = quietLog): Promise<number> {
-    const ids = await this.dueIds(log);
+    const ids: string[] = await this.dueIds(log);
     for (const id of ids) await this.publishOne(id, log);
     return ids.length;
   }
 
   /** Publishes to the chosen platforms. On a retry, platforms that already worked are skipped (no double posts). */
   private async publish(publication: Publication, mode = publication.mode): Promise<Publication> {
-    const request = await this.publishRequest(publication);
-    const errors = (await this.postLookupService.check(publication.id)).filter((issue) => issue.level === "error");
+    const request: PublishRequest = await this.publishRequest(publication);
+    const errors: import("../../index").Issue[] = (await this.postLookupService.check(publication.id)).filter(
+      (issue) => issue.level === "error",
+    );
     if (errors.length) throw new DomainError(errors.map((issue) => issue.text).join(" "));
-    let inProgress: Publication = { ...publication, mode, status: PublicationStatus.PUBLISHING, updatedAt: this.clock.now() };
+    let inProgress: Publication = {
+      ...publication,
+      mode,
+      status: PublicationStatus.PUBLISHING,
+      updatedAt: this.clock.now(),
+    };
     await this.saveTransition(publication, inProgress);
-    const done = new Set(publication.results.filter((result) => result.ok).map((result) => result.platform));
-    const results: PlatformResult[] = publication.results.filter((result) => result.ok && publication.platforms.includes(result.platform));
+    const done: Set<import("../../index").Platform> = new Set(
+      publication.results.filter((result) => result.ok).map((result) => result.platform),
+    );
+    const results: PlatformResult[] = publication.results.filter(
+      (result) => result.ok && publication.platforms.includes(result.platform),
+    );
     for (const platform of publication.platforms.filter((platformName) => !done.has(platformName))) {
-      const publisher = this.publishers.find((candidate) => candidate.platform === platform);
+      const publisher: Publisher | undefined = this.publishers.find((candidate) => candidate.platform === platform);
       if (!publisher) {
         results.push({ platform, ok: false, error: "Not configured" });
         continue;
       }
       results.push(
-        await publisher
-          .publish(request)
-          .catch((err: Error) => ({ platform, ok: false, error: err.message })),
+        await publisher.publish(request).catch((err: Error) => ({ platform, ok: false, error: err.message })),
       );
-      const checkpoint = { ...inProgress, results: [...results], updatedAt: this.clock.now() };
+      const checkpoint: Publication = { ...inProgress, results: [...results], updatedAt: this.clock.now() };
       await this.saveTransition(inProgress, checkpoint);
       inProgress = checkpoint;
     }
-    const now = this.clock.now();
-    const allSucceeded = publication.platforms.every((platform) => results.some((result) => result.platform === platform && result.ok));
-    const saved: Publication = { ...inProgress, results, status: allSucceeded ? PublicationStatus.PUBLISHED : PublicationStatus.FAILED, publishedAt: allSucceeded ? now : null, updatedAt: now };
+    const now: number = this.clock.now();
+    const allSucceeded: boolean = publication.platforms.every((platform) =>
+      results.some((result) => result.platform === platform && result.ok),
+    );
+    const saved: Publication = {
+      ...inProgress,
+      results,
+      status: allSucceeded ? PublicationStatus.PUBLISHED : PublicationStatus.FAILED,
+      publishedAt: allSucceeded ? now : null,
+      updatedAt: now,
+    };
     await this.saveTransition(inProgress, saved);
     return saved;
   }
 
   private async saveTransition(previous: Publication, next: Publication): Promise<void> {
-    if (!await this.publicationRepo.saveIfUnchanged(previous, next)) throw new DomainError("This post changed or is already publishing.", "conflict");
+    if (!(await this.publicationRepo.saveIfUnchanged(previous, next)))
+      throw new DomainError("This post changed or is already publishing.", "conflict");
   }
 
   private async publishRequest(publication: Publication): Promise<PublishRequest> {
-    const byId = await this.resultRepo.findMany(publication.resultIds);
-    const results = publication.resultIds.map((id) => byId.get(id));
-    const media = results.map((result): PublishRequest["media"][number] => {
-      const url = result && this.mediaStore.publicUrl(result.file);
+    const byId: Map<string, import("../../../studio").FlowResult> = await this.resultRepo.findMany(
+      publication.resultIds,
+    );
+    const results: (import("../../../studio").FlowResult | undefined)[] = publication.resultIds.map((id) =>
+      byId.get(id),
+    );
+    const media: { url: string; kind: "image" | "video" }[] = results.map((result): PublishRequest["media"][number] => {
+      const url: string | null | undefined = result && this.mediaStore.publicUrl(result.file);
       if (!result || !url) {
         throw new DomainError(
           "Auto-publishing needs a public link to the media. Use the Cloudflare deployment or publish manually.",
@@ -158,6 +223,16 @@ export class PublishingService {
       }
       return { url, kind: isVideoFile(result.file) ? "video" : "image" };
     });
-    return { format: publicationFormatOf(publication, results.map((result) => result?.file)), media, caption: fullCaptionOf(publication), altText: publication.altText, locationId: publication.locationId, collaborators: publication.collaborators };
+    return {
+      format: publicationFormatOf(
+        publication,
+        results.map((result) => result?.file),
+      ),
+      media,
+      caption: fullCaptionOf(publication),
+      altText: publication.altText,
+      locationId: publication.locationId,
+      collaborators: publication.collaborators,
+    };
   }
 }

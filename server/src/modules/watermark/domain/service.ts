@@ -1,12 +1,27 @@
 import { DomainError } from "../../shared/domain/valueobject/domain-error";
-import { CUSTOM_WATERMARK_SCRIPTS, findCustomWatermarkScript, watermarkScriptVersions, type CustomWatermarkScript } from "./custom-scripts";
-import type { AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunner, WatermarkScriptDecision, WatermarkStatusView } from "./types";
+import {
+  CUSTOM_WATERMARK_SCRIPTS,
+  findCustomWatermarkScript,
+  watermarkScriptVersions,
+  type CustomWatermarkScript,
+} from "./custom-scripts";
+import type {
+  AntigravityAccountStatus,
+  AntigravityAuthMode,
+  WatermarkItemView,
+  WatermarkMediaKind,
+  WatermarkMediaSlice,
+  WatermarkMode,
+  WatermarkRunner,
+  WatermarkScriptDecision,
+  WatermarkStatusView,
+} from "./types";
 import type { StartWatermarkOptions } from "./valueobject/start-watermark-options";
 
 export type { StartWatermarkOptions };
 
-export const VIDEO_EXTENSIONS = new Set([".mp4", ".mov", ".mkv", ".avi", ".m4v", ".webm"]);
-export const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
+export const VIDEO_EXTENSIONS: Set<string> = new Set([".mp4", ".mov", ".mkv", ".avi", ".m4v", ".webm"]);
+export const IMAGE_EXTENSIONS: Set<string> = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 
 export const WATERMARK_MIME: Record<string, string> = {
   ".mp4": "video/mp4",
@@ -21,23 +36,25 @@ export const WATERMARK_MIME: Record<string, string> = {
   ".webp": "image/webp",
 };
 
-const MAX_UPLOAD_BYTES = 500 * 1024 * 1024; // 500 MB
+const MAX_UPLOAD_BYTES: number = 500 * 1024 * 1024; // 500 MB
 
 function extensionOf(filename: string): string {
-  const clean = filename.replace(/\\/g, "/").split("/").pop() ?? "";
-  const dot = clean.lastIndexOf(".");
+  const clean: string = filename.replace(/\\/g, "/").split("/").pop() ?? "";
+  const dot: number = clean.lastIndexOf(".");
   return dot > 0 ? clean.slice(dot).toLowerCase() : "";
 }
 
-export function classifyWatermarkMedia(filename: string): { kind: WatermarkMediaKind; ext: string; mime: string } | null {
-  const ext = extensionOf(filename);
+export function classifyWatermarkMedia(
+  filename: string,
+): { kind: WatermarkMediaKind; ext: string; mime: string } | null {
+  const ext: string = extensionOf(filename);
   if (VIDEO_EXTENSIONS.has(ext)) return { kind: "video", ext, mime: WATERMARK_MIME[ext] ?? "video/mp4" };
   if (IMAGE_EXTENSIONS.has(ext)) return { kind: "image", ext, mime: WATERMARK_MIME[ext] ?? "image/jpeg" };
   return null;
 }
 
 export function cleanUploadFilename(raw: string): string {
-  const name = raw.replace(/\\/g, "/").split("/").pop()?.trim() ?? "";
+  const name: string = raw.replace(/\\/g, "/").split("/").pop()?.trim() ?? "";
   if (!name || /[<>:"|?*\x00-\x1f]/.test(name)) {
     throw new DomainError("The filename contains unsupported characters.", "invalid");
   }
@@ -48,12 +65,25 @@ export function cleanUploadFilename(raw: string): string {
 }
 
 function isBlockedHost(hostname: string): boolean {
-  const normalizedHost = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (!normalizedHost || normalizedHost === "localhost" || normalizedHost.endsWith(".localhost") || normalizedHost.endsWith(".local")) return true;
-  if (normalizedHost === "::1" || normalizedHost === "0:0:0:0:0:0:0:1" || normalizedHost.startsWith("fe80:") || normalizedHost.startsWith("fc") || normalizedHost.startsWith("fd")) return true;
-  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(normalizedHost);
+  const normalizedHost: string = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    !normalizedHost ||
+    normalizedHost === "localhost" ||
+    normalizedHost.endsWith(".localhost") ||
+    normalizedHost.endsWith(".local")
+  )
+    return true;
+  if (
+    normalizedHost === "::1" ||
+    normalizedHost === "0:0:0:0:0:0:0:1" ||
+    normalizedHost.startsWith("fe80:") ||
+    normalizedHost.startsWith("fc") ||
+    normalizedHost.startsWith("fd")
+  )
+    return true;
+  const ipv4: RegExpExecArray | null = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(normalizedHost);
   if (ipv4) {
-    const [firstOctet, secondOctet] = [Number(ipv4[1]), Number(ipv4[2])];
+    const [firstOctet, secondOctet]: [number, number] = [Number(ipv4[1]), Number(ipv4[2])];
     if (firstOctet === 0 || firstOctet === 10 || firstOctet === 127) return true;
     if (firstOctet === 169 && secondOctet === 254) return true;
     if (firstOctet === 172 && secondOctet >= 16 && secondOctet <= 31) return true;
@@ -63,7 +93,7 @@ function isBlockedHost(hostname: string): boolean {
 }
 
 export function validateMediaUrl(raw: string): string {
-  const trimmed = raw.trim();
+  const trimmed: string = raw.trim();
   if (!trimmed) throw new DomainError("Enter a video or image URL.", "invalid");
   let parsed: URL;
   try {
@@ -82,7 +112,10 @@ export function validateMediaUrl(raw: string): string {
 
 /** Coordinates watermark removal requests and validates inputs before invoking the runtime runner. */
 export class WatermarkService {
-  constructor(private runner: WatermarkRunner, private mode: WatermarkMode = "general") {}
+  constructor(
+    private runner: WatermarkRunner,
+    private mode: WatermarkMode = "general",
+  ) {}
 
   accountStatus(forceRefresh = false): Promise<AntigravityAccountStatus> {
     return this.runner.accountStatus(forceRefresh);
@@ -100,7 +133,7 @@ export class WatermarkService {
       throw new DomainError("Action must be authenticate, submit-code, cancel, or sign-out.", "invalid");
     }
     if (action === "submit-code") {
-      const trimmed = typeof code === "string" ? code.trim() : "";
+      const trimmed: string = typeof code === "string" ? code.trim() : "";
       if (!trimmed) throw new DomainError("Paste the authorization code or full callback URL from Google.", "invalid");
       return this.runner.changeAuth("submit-code", trimmed);
     }
@@ -108,24 +141,24 @@ export class WatermarkService {
   }
 
   status(itemId?: string, logOffset = 0): Promise<WatermarkStatusView> {
-    const offset = Number.isInteger(logOffset) && logOffset >= 0 ? logOffset : 0;
+    const offset: number = Number.isInteger(logOffset) && logOffset >= 0 ? logOffset : 0;
     return this.runner.status(itemId, offset);
   }
 
   async uploadFile(filename: string, bytes: Uint8Array): Promise<WatermarkItemView> {
-    const safeName = cleanUploadFilename(filename);
+    const safeName: string = cleanUploadFilename(filename);
     if (!bytes.byteLength) throw new DomainError("Choose a non-empty video or image file.", "invalid");
     if (bytes.byteLength > MAX_UPLOAD_BYTES) throw new DomainError("File exceeds the 500 MB upload limit.", "invalid");
     return this.runner.uploadFile(safeName, bytes);
   }
 
   async fetchFromUrl(url: string): Promise<WatermarkItemView> {
-    const clean = validateMediaUrl(url);
+    const clean: string = validateMediaUrl(url);
     return this.runner.fetchFromUrl(clean);
   }
 
   async removeItem(itemId: string): Promise<void> {
-    const id = itemId.trim();
+    const id: string = itemId.trim();
     if (!id) throw new DomainError("Item id is required.", "invalid");
     await this.runner.removeItem(id);
   }
@@ -143,9 +176,9 @@ export class WatermarkService {
   }
 
   async renameScript(scriptId: string, name: string): Promise<CustomWatermarkScript> {
-    const id = scriptId.trim();
+    const id: string = scriptId.trim();
     if (!id) throw new DomainError("Script id is required.", "invalid");
-    const clean = name.replace(/[\x00-\x1f\x7f]+/g, " ").trim();
+    const clean: string = name.replace(/[\x00-\x1f\x7f]+/g, " ").trim();
     if (!clean) throw new DomainError("Enter a watermark type name.", "invalid");
     if (clean.length > 60) throw new DomainError("Watermark type name must be 60 characters or fewer.", "invalid");
     if (!this.runner.renameScript) {
@@ -155,7 +188,7 @@ export class WatermarkService {
   }
 
   async resolveScriptDecision(itemId: string, decision: string): Promise<WatermarkItemView> {
-    const id = itemId.trim();
+    const id: string = itemId.trim();
     if (!id) throw new DomainError("Item id is required.", "invalid");
     if (decision !== "use-script" && decision !== "continue-ai") {
       throw new DomainError("Decision must be use-script or continue-ai.", "invalid");
@@ -167,7 +200,7 @@ export class WatermarkService {
   }
 
   async updateWatermarkScriptVersion(itemId: string): Promise<WatermarkItemView> {
-    const id = itemId.trim();
+    const id: string = itemId.trim();
     if (!id) throw new DomainError("Item id is required.", "invalid");
     if (!this.runner.updateWatermarkScriptVersion) {
       throw new DomainError("Saving static script versions is not supported on this runtime.", "unavailable");
@@ -177,27 +210,37 @@ export class WatermarkService {
 
   async start(options: StartWatermarkOptions, itemId?: string): Promise<{ started: true; count: number }> {
     if (this.mode === "custom") {
-      const scripts = await this.listScripts();
-      const script = typeof options.scriptId === "string" && findCustomWatermarkScript(options.scriptId, scripts);
+      const scripts: CustomWatermarkScript[] = await this.listScripts();
+      const script: false | CustomWatermarkScript | undefined =
+        typeof options.scriptId === "string" && findCustomWatermarkScript(options.scriptId, scripts);
       if (!script) throw new DomainError("Select a supported watermark type before starting.", "invalid");
-      const version = options.scriptVersion;
+      const version: number | undefined = options.scriptVersion;
       if (version !== undefined && !watermarkScriptVersions(script).some((entry) => entry.version === version)) {
         throw new DomainError("Select a supported version for this watermark type.", "invalid");
       }
-      return this.runner.start({ scriptId: script.id, ...(version !== undefined ? { scriptVersion: version } : {}) }, itemId);
+      return this.runner.start(
+        { scriptId: script.id, ...(version !== undefined ? { scriptVersion: version } : {}) },
+        itemId,
+      );
     }
-    const model = typeof options.model === "string" ? options.model.trim() : "";
+    const model: string = typeof options.model === "string" ? options.model.trim() : "";
     if (!model) throw new DomainError("Select an Antigravity model before starting.", "invalid");
-    const effort = typeof options.effort === "string" && options.effort.trim() ? options.effort.trim() : null;
+    const effort: string | null =
+      typeof options.effort === "string" && options.effort.trim() ? options.effort.trim() : null;
 
-    const account = await this.runner.accountStatus(false);
+    const account: AntigravityAccountStatus = await this.runner.accountStatus(false);
     if (!account.supported) {
-      throw new DomainError(account.blocked || account.error || "Watermark removal is unavailable on this runtime.", "unavailable");
+      throw new DomainError(
+        account.blocked || account.error || "Watermark removal is unavailable on this runtime.",
+        "unavailable",
+      );
     }
     if (!account.available) {
       throw new DomainError(account.blocked || account.error || "Antigravity is not ready.", "invalid");
     }
-    const chosen = account.models.find((candidateModel) => candidateModel.id === model);
+    const chosen: import("./types").AntigravityModel | undefined = account.models.find(
+      (candidateModel) => candidateModel.id === model,
+    );
     if (!chosen) {
       throw new DomainError("The selected Antigravity model is not available on this account.", "invalid");
     }
@@ -215,7 +258,11 @@ export class WatermarkService {
     return this.runner.readThumb(itemId);
   }
 
-  readMedia(itemId: string, which: "before" | "after", rangeHeader?: string | null): Promise<WatermarkMediaSlice | null> {
+  readMedia(
+    itemId: string,
+    which: "before" | "after",
+    rangeHeader?: string | null,
+  ): Promise<WatermarkMediaSlice | null> {
     return this.runner.readMedia(itemId, which, rangeHeader);
   }
 }

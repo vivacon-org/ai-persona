@@ -7,15 +7,19 @@ import type { DraftJson } from "./model/draft-json";
 
 const str: SchemaNode = { type: "STRING" };
 const list: SchemaNode = { type: "ARRAY", items: str };
-const object = (props: Record<string, SchemaNode>): SchemaNode => ({ type: "OBJECT", properties: props, required: Object.keys(props) });
+const object: (props: Record<string, SchemaNode>) => SchemaNode = (props: Record<string, SchemaNode>): SchemaNode => ({
+  type: "OBJECT",
+  properties: props,
+  required: Object.keys(props),
+});
 
-const POST_RULES = `- caption: 1-3 short lines, natural and warm, max 300 characters, up to 3 emojis, no hashtags inside.
+const POST_RULES: "- caption: 1-3 short lines, natural and warm, max 300 characters, up to 3 emojis, no hashtags inside.\n- hashtags: 8-15 relevant hashtags without the # sign, mix of popular and niche, no brand or real person names.\n- alt_text: one plain sentence describing the photo for people who cannot see it." = `- caption: 1-3 short lines, natural and warm, max 300 characters, up to 3 emojis, no hashtags inside.
 - hashtags: 8-15 relevant hashtags without the # sign, mix of popular and niche, no brand or real person names.
 - alt_text: one plain sentence describing the photo for people who cannot see it.`;
 
-const VIDEO_KEYS = ["action", "camera_move", "sound"] as const;
+const VIDEO_KEYS: readonly ["action", "camera_move", "sound"] = ["action", "camera_move", "sound"] as const;
 
-const toDraft = (json: DraftJson) => ({
+const toDraft: (json: DraftJson) => { caption: string; hashtags: string[]; altText: string } = (json: DraftJson) => ({
   caption: String(json.caption ?? ""),
   hashtags: (Array.isArray(json.hashtags) ? json.hashtags : []).map((tag) => String(tag).replace(/^#/, "")),
   altText: String(json.alt_text ?? ""),
@@ -53,10 +57,11 @@ ${sharedRules("photo", "who took it (selfie at arm's length, a friend's iphone 1
 }
 
 function videoSystemPrompt(frameCount: number): string {
-  const intro = frameCount > 1
-    ? `You get a reference Reel (a short video) shown as ${frameCount} evenly spaced frames from start to finish. Extract only the reusable idea, so a new and original short video (about 10 seconds, vertical 9:16, one continuous shot) of the persona can be made.`
-    : "You get a reference Reel (a short video); the attached picture is only its cover frame. Extract only the reusable idea, so a new and original short video (about 10 seconds, vertical 9:16, one continuous shot) of the persona can be made.";
-  const videoRules = `
+  const intro: string =
+    frameCount > 1
+      ? `You get a reference Reel (a short video) shown as ${frameCount} evenly spaced frames from start to finish. Extract only the reusable idea, so a new and original short video (about 10 seconds, vertical 9:16, one continuous shot) of the persona can be made.`
+      : "You get a reference Reel (a short video); the attached picture is only its cover frame. Extract only the reusable idea, so a new and original short video (about 10 seconds, vertical 9:16, one continuous shot) of the persona can be made.";
+  const videoRules: string = `
   - action: a second-by-second timeline covering the full ~10-second clip from start to end in timestamped beats
     (for example "00:00-00:03: walks toward the camera along the terrace; 00:03-00:06: pauses, tucks her hair behind her ear and glances over her shoulder; 00:06-00:10: turns back and smiles softly at the camera"). Keep it one smooth, continuous shot with no cuts or scene changes.
   - camera_move: how the phone moves (handheld following her, slow turn, steady on a ledge). Never "drone", "dolly",
@@ -68,21 +73,55 @@ ${sharedRules("video", "who is filming (selfie at arm's length, a friend's phone
 }
 
 export class GeminiWriter implements AiWriter {
-  constructor(private client: GeminiClient, private models: string[]) {}
+  constructor(
+    private client: GeminiClient,
+    private models: string[],
+  ) {}
 
   async brief(image: Uint8Array | Uint8Array[] | null, note: string, persona: string, kind: PromptKind = "image") {
-    const images = !image ? [] : Array.isArray(image) ? image : [image];
-    const video = kind === "video";
-    const system = video ? videoSystemPrompt(images.length) : imageSystemPrompt();
-    const attachmentNote = images.length === 0
-      ? "No image."
-      : video && images.length > 1
-        ? `${images.length} sequential frames from the reference Reel are attached (from start to finish).`
-        : "The reference image is attached.";
-    const text = `Persona profile:\n${persona || "(not filled in)"}\n\nNotes:\n${note || "(none)"}\n${attachmentNote}`;
-    const keys = ["shot", "moment", "pose", "outfit", "setting", "lighting", "camera", "mood", ...(video ? VIDEO_KEYS : [])] as const;
-    const json = await this.client.json<BriefJson>(this.models, system, text, images,
-      object({ ...Object.fromEntries(keys.map((key) => [key, str])), caption: str, hashtags: list, alt_text: str }), 0.8);
+    const images: Uint8Array<ArrayBufferLike>[] = !image ? [] : Array.isArray(image) ? image : [image];
+    const video: boolean = kind === "video";
+    const system: string = video ? videoSystemPrompt(images.length) : imageSystemPrompt();
+    const attachmentNote: string =
+      images.length === 0
+        ? "No image."
+        : video && images.length > 1
+          ? `${images.length} sequential frames from the reference Reel are attached (from start to finish).`
+          : "The reference image is attached.";
+    const text: string = `Persona profile:\n${persona || "(not filled in)"}\n\nNotes:\n${note || "(none)"}\n${attachmentNote}`;
+    const keys:
+      | readonly ["shot", "moment", "pose", "outfit", "setting", "lighting", "camera", "mood", ...never[]]
+      | readonly [
+          "shot",
+          "moment",
+          "pose",
+          "outfit",
+          "setting",
+          "lighting",
+          "camera",
+          "mood",
+          "action",
+          "camera_move",
+          "sound",
+        ] = [
+      "shot",
+      "moment",
+      "pose",
+      "outfit",
+      "setting",
+      "lighting",
+      "camera",
+      "mood",
+      ...(video ? VIDEO_KEYS : []),
+    ] as const;
+    const json: BriefJson = await this.client.json<BriefJson>(
+      this.models,
+      system,
+      text,
+      images,
+      object({ ...Object.fromEntries(keys.map((key) => [key, str])), caption: str, hashtags: list, alt_text: str }),
+      0.8,
+    );
     for (const key of keys) if (typeof json[key] !== "string" || !json[key]) throw new Error(`AI brief misses ${key}`);
     const brief: Brief = {
       pose: String(json.pose ?? ""),
@@ -93,22 +132,33 @@ export class GeminiWriter implements AiWriter {
       mood: String(json.mood ?? ""),
       ...(json.shot !== undefined ? { shot: json.shot } : {}),
       ...(json.moment !== undefined ? { moment: json.moment } : {}),
-      ...(video ? {
-        ...(json.action !== undefined ? { action: json.action } : {}),
-        ...(json.camera_move !== undefined ? { cameraMove: json.camera_move } : {}),
-        ...(json.sound !== undefined ? { sound: json.sound } : {}),
-      } : {}),
+      ...(video
+        ? {
+            ...(json.action !== undefined ? { action: json.action } : {}),
+            ...(json.camera_move !== undefined ? { cameraMove: json.camera_move } : {}),
+            ...(json.sound !== undefined ? { sound: json.sound } : {}),
+          }
+        : {}),
     };
     return { brief, draft: toDraft(json) };
   }
 
   async caption(brief: Brief | null, note: string, persona: string) {
-    const system = `You write Instagram posts for a fictional, adult, AI-generated influencer (the persona), in her voice.
+    const system: string = `You write Instagram posts for a fictional, adult, AI-generated influencer (the persona), in her voice.
 ${POST_RULES}`;
-    const scene = brief ? Object.entries(brief).map(([key, value]) => `${key}: ${value}`).join("\n") : "(no brief)";
-    const json = await this.client.json<DraftJson>(this.models, system,
-      `Persona profile:\n${persona}\n\nPhoto:\n${scene}\n\nOwner note: ${note || "(none)"}`, [],
-      object({ caption: str, hashtags: list, alt_text: str }), 0.9);
+    const scene: string = brief
+      ? Object.entries(brief)
+          .map(([key, value]) => `${key}: ${value}`)
+          .join("\n")
+      : "(no brief)";
+    const json: DraftJson = await this.client.json<DraftJson>(
+      this.models,
+      system,
+      `Persona profile:\n${persona}\n\nPhoto:\n${scene}\n\nOwner note: ${note || "(none)"}`,
+      [],
+      object({ caption: str, hashtags: list, alt_text: str }),
+      0.9,
+    );
     return toDraft(json);
   }
 }

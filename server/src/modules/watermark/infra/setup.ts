@@ -6,19 +6,19 @@ import { findAgyExecutable, findPythonExecutable, whichBin } from "./acp";
 // npm run watermark:setup   installs Python packages from requirements-watermark.txt and verifies host tools
 // npm run watermark:check   checks all CLI tools and Python packages without modifying anything
 
-const ROOT = join(import.meta.dirname, "..");
-const REQ_FILE = join(ROOT, "requirements.txt");
+const ROOT: string = join(import.meta.dirname, "..");
+const REQ_FILE: string = join(ROOT, "requirements.txt");
 
-interface CheckRow {
+type CheckRow = {
   name: string;
   required: boolean;
   ok: boolean;
   detail: string;
   hint?: string;
-}
+};
 
 function checkPythonModule(pythonExe: string, moduleName: string): boolean {
-  const result = spawnSync(
+  const result: import("node:child_process").SpawnSyncReturns<string> = spawnSync(
     pythonExe,
     ["-c", `import importlib.util, sys; sys.exit(0 if importlib.util.find_spec(${JSON.stringify(moduleName)}) else 1)`],
     { encoding: "utf8", timeout: 10_000, windowsHide: true },
@@ -27,7 +27,7 @@ function checkPythonModule(pythonExe: string, moduleName: string): boolean {
 }
 
 function inVirtualEnv(pythonExe: string): boolean {
-  const result = spawnSync(
+  const result: import("node:child_process").SpawnSyncReturns<string> = spawnSync(
     pythonExe,
     ["-c", "import sys; sys.exit(0 if sys.prefix != sys.base_prefix else 1)"],
     { encoding: "utf8", timeout: 10_000, windowsHide: true },
@@ -37,7 +37,7 @@ function inVirtualEnv(pythonExe: string): boolean {
 
 function runChecks(): CheckRow[] {
   const rows: CheckRow[] = [];
-  const agy = findAgyExecutable();
+  const agy: string | null = findAgyExecutable();
   rows.push({
     name: "Antigravity CLI (agy)",
     required: true,
@@ -46,7 +46,7 @@ function runChecks(): CheckRow[] {
     hint: "Install Antigravity CLI (https://antigravity.google) or set ANTIGRAVITY_CLI.",
   });
 
-  const ffmpeg = whichBin("ffmpeg");
+  const ffmpeg: string | null = whichBin("ffmpeg");
   rows.push({
     name: "FFmpeg",
     required: true,
@@ -55,7 +55,7 @@ function runChecks(): CheckRow[] {
     hint: process.platform === "win32" ? "winget install --id Gyan.FFmpeg -e" : "brew install ffmpeg",
   });
 
-  const ffprobe = whichBin("ffprobe");
+  const ffprobe: string | null = whichBin("ffprobe");
   rows.push({
     name: "FFprobe",
     required: true,
@@ -64,7 +64,7 @@ function runChecks(): CheckRow[] {
     hint: "Included with FFmpeg.",
   });
 
-  const pythonExe = findPythonExecutable();
+  const pythonExe: string | null = findPythonExecutable();
   rows.push({
     name: "Python 3",
     required: true,
@@ -81,7 +81,7 @@ function runChecks(): CheckRow[] {
   ];
 
   for (const pkg of pyPackages) {
-    const installed = Boolean(pythonExe && checkPythonModule(pythonExe, pkg.mod));
+    const installed: boolean = Boolean(pythonExe && checkPythonModule(pythonExe, pkg.mod));
     rows.push({
       name: `Python: ${pkg.pkg}`,
       required: pkg.required,
@@ -96,13 +96,13 @@ function runChecks(): CheckRow[] {
 function printReport(rows: CheckRow[]): boolean {
   console.log("\nWatermark tool status:");
   for (const row of rows) {
-    const icon = row.ok ? "✓" : row.required ? "✕" : "!";
-    const tag = row.required ? "required" : "optional";
+    const icon: "✓" | "✕" | "!" = row.ok ? "✓" : row.required ? "✕" : "!";
+    const tag: "required" | "optional" = row.required ? "required" : "optional";
     console.log(`  [${icon}] ${row.name.padEnd(28)} (${tag})  ${row.detail}`);
     if (!row.ok && row.hint) console.log(`      -> ${row.hint}`);
   }
-  const missingReq = rows.filter((row) => row.required && !row.ok);
-  const missingOpt = rows.filter((row) => !row.required && !row.ok);
+  const missingReq: CheckRow[] = rows.filter((row) => row.required && !row.ok);
+  const missingOpt: CheckRow[] = rows.filter((row) => !row.required && !row.ok);
   console.log("");
   if (missingReq.length) {
     console.log(`Missing ${missingReq.length} required tool(s). Fix the items marked [✕] above.`);
@@ -117,7 +117,7 @@ function printReport(rows: CheckRow[]): boolean {
 }
 
 function installPythonDeps(): void {
-  const pythonExe = findPythonExecutable();
+  const pythonExe: string | null = findPythonExecutable();
   if (!pythonExe) {
     console.error("Python 3 was not found on PATH. Install Python 3.12+ first, then re-run npm run watermark:setup.");
     process.exit(1);
@@ -126,19 +126,21 @@ function installPythonDeps(): void {
     console.error(`Missing requirements file: ${REQ_FILE}`);
     process.exit(1);
   }
-  const userFlag = inVirtualEnv(pythonExe) ? [] : ["--user"];
-  const args = ["-m", "pip", "install", ...userFlag, "-r", REQ_FILE];
+  const userFlag: string[] = inVirtualEnv(pythonExe) ? [] : ["--user"];
+  const args: string[] = ["-m", "pip", "install", ...userFlag, "-r", REQ_FILE];
   console.log(`Installing Python packages from requirements-watermark.txt using ${pythonExe}...`);
-  const result = spawnSync(pythonExe, args, { stdio: "inherit" });
+  const result: import("node:child_process").SpawnSyncReturns<NonSharedBuffer> = spawnSync(pythonExe, args, {
+    stdio: "inherit",
+  });
   if (result.status !== 0) {
     console.error("pip install failed. Check the output above and try again.");
     process.exit(result.status ?? 1);
   }
 }
 
-const checkOnly = process.argv.includes("--check");
+const checkOnly: boolean = process.argv.includes("--check");
 if (!checkOnly) {
   installPythonDeps();
 }
-const allReady = printReport(runChecks());
+const allReady: boolean = printReport(runChecks());
 process.exit(allReady ? 0 : 1);

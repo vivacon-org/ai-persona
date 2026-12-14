@@ -3,7 +3,7 @@ import type { AntigravityRemovalResult } from "./antigravity-removal-result";
 import type { classifyWatermarkWithScripts, runCustomWatermarkScript } from "../custom-runner-node";
 import type { autoExportWatermarkScript, prepareWatermarkScript } from "../export-script-node";
 
-export interface LocalWatermarkRunnerOptions {
+export type LocalWatermarkRunnerOptions = {
   repoRoot?: string;
   classifyFn?: typeof classifyWatermarkWithScripts;
   runScriptFn?: typeof runCustomWatermarkScript;
@@ -21,4 +21,4 @@ export interface LocalWatermarkRunnerOptions {
   }) => Promise<AntigravityRemovalResult | void>;
   exportScriptFn?: typeof autoExportWatermarkScript;
   prepareScriptFn?: typeof prepareWatermarkScript;
-}
+};

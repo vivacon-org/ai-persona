@@ -2,7 +2,7 @@ import type { AntigravityAuthMode } from "./antigravity-auth-mode";
 import type { AntigravityModel } from "./antigravity-model";
 import type { AntigravityQuotaGroup } from "./antigravity-quota-group";
 
-export interface AntigravityAccountStatus {
+export type AntigravityAccountStatus = {
   supported: boolean;
   authMode: AntigravityAuthMode;
   apiKeySet: boolean;
@@ -16,4 +16,4 @@ export interface AntigravityAccountStatus {
   authNeedsCode?: boolean;
   authError?: string;
   quota?: { groups?: AntigravityQuotaGroup[]; error?: string; updatedAt?: number };
-}
+};

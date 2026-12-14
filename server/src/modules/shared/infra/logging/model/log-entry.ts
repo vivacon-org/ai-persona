@@ -1,8 +1,8 @@
 import type { LogData, LogLevel } from "../../../domain/valueobject/log-level";
 
-export interface LogEntry {
+export type LogEntry = {
   at: number;
   level: LogLevel;
   msg: string;
   data?: LogData;
-}
+};

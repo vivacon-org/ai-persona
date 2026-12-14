@@ -1,5 +1,5 @@
-export interface ProbeMeta {
+export type ProbeMeta = {
   width: number | null;
   height: number | null;
   durationSec: number | null;
-}
+};

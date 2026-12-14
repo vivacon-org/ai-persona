@@ -1,3 +1,3 @@
-export interface Ctx {
+export type Ctx = {
   waitUntil(promise: Promise<void>): void;
-}
+};

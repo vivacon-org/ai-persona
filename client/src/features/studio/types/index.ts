@@ -1,0 +1,59 @@
+import type { CandidateStatus, ResultStatus } from "@/shared/enums";
+import type { MediaItem } from "@/shared/types";
+import type { Post } from "@/features/trends";
+
+export type Brief = {
+  pose: string;
+  outfit: string;
+  setting: string;
+  lighting: string;
+  camera: string;
+  mood: string;
+  shot?: string;
+  moment?: string;
+  action?: string;
+  cameraMove?: string;
+  sound?: string;
+};
+
+export type PromptKind = "image" | "video";
+
+export type PostDraft = {
+  caption: string;
+  hashtags: string[];
+  altText: string;
+};
+
+export type Idea = {
+  brief: Brief;
+  kind?: PromptKind;
+  prompt: string;
+  draft: PostDraft | null;
+  at: number;
+};
+
+export type Candidate = {
+  id: string;
+  postId: string;
+  mediaIndex: number;
+  media: MediaItem[];
+  ideas: (Idea | null)[];
+  status: `${CandidateStatus}`;
+  error: string | null;
+  createdAt: number;
+};
+
+export type FlowResult = {
+  id: string;
+  candidateId: string;
+  mediaIndex: number | null;
+  file: string;
+  width?: number | null;
+  height?: number | null;
+  bytes?: number | null;
+  status: `${ResultStatus}`;
+  createdAt: number;
+  statusAt?: number | null;
+};
+
+export type CandidateView = Candidate & { post: Post | null; results: FlowResult[] };

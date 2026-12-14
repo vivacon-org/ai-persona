@@ -6,15 +6,17 @@ import type { PersonaProvider } from "../../src/modules/shared/domain/port/perso
 import type { Publisher, PublishRequest } from "../../src/modules/publishing";
 import type { Brief } from "../../src/modules/studio";
 import type { PlatformResult } from "../../src/modules/publishing";
+import type { JsonObject } from "../../src/modules/shared/domain/valueobject/json-value";
 
-export const HOUR = 3_600_000;
+export const HOUR: 3600000 = 3_600_000;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const readJson = <T = Record<string, any>>(res: Response): Promise<T> => res.json() as Promise<T>;
+export function readJson<T = JsonObject>(res: Response): Promise<T> {
+  return res.json() as Promise<T>;
+}
 
 export class FakeClock {
-  constructor(public t = Date.UTC(2026, 11, 10, 12)) {}
-  now = () => this.t;
+  constructor(public t: number = Date.UTC(2026, 11, 10, 12)) {}
+  now: () => number = () => this.t;
   advance(ms: number) {
     this.t += ms;
   }
@@ -22,34 +24,45 @@ export class FakeClock {
 
 export function fetched(id: string, over: Partial<FetchedPost> = {}): FetchedPost {
   return {
-    id, username: "tina", permalink: `https://instagram.com/p/${id}`, mediaType: "IMAGE", productType: "FEED", caption: "hi #ootd",
-    postedAt: Date.UTC(2026, 11, 10, 10), media: [{ type: "IMAGE", url: `https://cdn/${id}.jpg`, thumbnailUrl: null }],
-    likes: 100, comments: 10, ...over,
+    id,
+    username: "tina",
+    permalink: `https://instagram.com/p/${id}`,
+    mediaType: "IMAGE",
+    productType: "FEED",
+    caption: "hi #ootd",
+    postedAt: Date.UTC(2026, 11, 10, 10),
+    media: [{ type: "IMAGE", url: `https://cdn/${id}.jpg`, thumbnailUrl: null }],
+    likes: 100,
+    comments: 10,
+    ...over,
   };
 }
 
 /** Pages like Meta: the bookmark is just the next start index. */
 function page(all: FetchedPost[], limit: number, after: string | null) {
-  const from = after ? Number(after) : 0;
+  const from: number = after ? Number(after) : 0;
   return { posts: all.slice(from, from + limit), next: from + limit < all.length ? String(from + limit) : null };
 }
 
 export class FakeFeed implements TrendFeed {
-  accounts = new Map<string, FetchedPost[]>();
-  tags = new Map<string, FetchedPost[] | Error>();
+  accounts: Map<string, FetchedPost[]> = new Map<string, FetchedPost[]>();
+  tags: Map<string, FetchedPost[] | Error> = new Map<string, FetchedPost[] | Error>();
   async account(username: string, limit = 25, after: string | null = null): Promise<AccountProfile> {
     return { username, followers: 1000, ...page(this.accounts.get(username) ?? [], limit, after) };
   }
   async hashtag(tag: string, limit = 10, after: string | null = null) {
-    const v = this.tags.get(tag) ?? [];
+    const v: FetchedPost[] | Error = this.tags.get(tag) ?? [];
     if (v instanceof Error) throw v;
     return page(v, limit, after);
   }
 }
 
 export class MemoryStore implements MediaStore {
-  files = new Map<string, Uint8Array>();
-  constructor(public base: string | null = null, public broken = new Set<string>()) {}
+  files: Map<string, Uint8Array<ArrayBufferLike>> = new Map<string, Uint8Array>();
+  constructor(
+    public base: string | null = null,
+    public broken: Set<string> = new Set<string>(),
+  ) {}
   async fetchRemote(url: string) {
     if (this.broken.has(url)) throw new Error("expired");
     return new TextEncoder().encode(url);
@@ -59,7 +72,7 @@ export class MemoryStore implements MediaStore {
     return key;
   }
   async read(key: string) {
-    const b = this.files.get(key);
+    const b: Uint8Array<ArrayBufferLike> | undefined = this.files.get(key);
     if (!b) throw new Error("missing");
     return b;
   }
@@ -81,8 +94,15 @@ export class FakeAi implements AiWriter {
     this.calls.push("brief:" + note);
     this.kinds.push(kind);
     this.frameCounts.push(!image ? 0 : Array.isArray(image) ? image.length : 1);
-    const n = this.calls.filter((c) => c.startsWith("brief:")).length;
-    return { brief, draft: { caption: n === 1 ? "Golden hour" : `Golden hour ${n}`, hashtags: ["#Sunset", "sunset", "ootd"], altText: "A woman at sunset" } };
+    const n: number = this.calls.filter((c) => c.startsWith("brief:")).length;
+    return {
+      brief,
+      draft: {
+        caption: n === 1 ? "Golden hour" : `Golden hour ${n}`,
+        hashtags: ["#Sunset", "sunset", "ootd"],
+        altText: "A woman at sunset",
+      },
+    };
   }
   async caption() {
     this.calls.push("caption");
@@ -90,19 +110,29 @@ export class FakeAi implements AiWriter {
   }
 }
 
-export const persona: PersonaProvider = { profile: async () => "Name: Celine Melita", characterName: async () => "Celine Melita" };
+export const persona: PersonaProvider = {
+  profile: async () => "Name: Celine Melita",
+  characterName: async () => "Celine Melita",
+};
 
 export class FakePublisher implements Publisher {
   requests: PublishRequest[] = [];
-  constructor(readonly platform: "instagram" | "facebook", public result: Partial<PlatformResult> = {}) {}
+  constructor(
+    readonly platform: "instagram" | "facebook",
+    public result: Partial<PlatformResult> = {},
+  ) {}
   async publish(req: PublishRequest): Promise<PlatformResult> {
     this.requests.push(req);
     return { platform: this.platform, ok: true, id: "m1", permalink: "https://instagram.com/p/x", ...this.result };
   }
 }
 
-export const testConfig = (root: string): Config => ({
-  root, dataDir: root + "/web-data", port: 0, localJobs: true, buildCommit: null,
+export const testConfig: (root: string) => Config = (root: string): Config => ({
+  root,
+  dataDir: root + "/web-data",
+  port: 0,
+  localJobs: true,
+  buildCommit: null,
   meta: { token: "", igUserId: "", pageId: "", version: "v21.0" },
   gemini: { apiKey: "", textModels: ["m"], limits: {} },
   antigravity: { apiKey: "" },

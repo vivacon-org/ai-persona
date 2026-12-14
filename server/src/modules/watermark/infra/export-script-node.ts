@@ -14,29 +14,37 @@ import type { WatermarkMediaKind } from "../domain/types";
 export type AnchorKind = "bottom-right" | "bottom-left" | "top-right" | "top-left" | "relative";
 export type RemovalEngineMode = "unblend" | "delogo" | "ai-repair";
 
-
-
-
 function probeSimple(filePath: string): MediaProbe | null {
-  const ffprobe = whichBin("ffprobe");
+  const ffprobe: string | null = whichBin("ffprobe");
   if (!ffprobe) return null;
-  const res = spawnSync(ffprobe, [
-    "-v", "error",
-    "-select_streams", "v:0",
-    "-show_entries", "stream=width,height,duration:format=duration",
-    "-of", "json",
-    filePath,
-  ], { encoding: "utf8", timeout: 15_000, windowsHide: true });
+  const res: import("node:child_process").SpawnSyncReturns<string> = spawnSync(
+    ffprobe,
+    [
+      "-v",
+      "error",
+      "-select_streams",
+      "v:0",
+      "-show_entries",
+      "stream=width,height,duration:format=duration",
+      "-of",
+      "json",
+      filePath,
+    ],
+    { encoding: "utf8", timeout: 15_000, windowsHide: true },
+  );
   if (res.status !== 0 || !res.stdout) return null;
   try {
-    const data = JSON.parse(res.stdout) as {
+    const data: {
+      streams?: Array<{ width?: number; height?: number; duration?: string }>;
+      format?: { duration?: string };
+    } = JSON.parse(res.stdout) as {
       streams?: Array<{ width?: number; height?: number; duration?: string }>;
       format?: { duration?: string };
     };
-    const s = data.streams?.[0];
+    const s: { width?: number; height?: number; duration?: string } | undefined = data.streams?.[0];
     if (!s?.width || !s?.height) return null;
-    const rawDur = s.duration ?? data.format?.duration;
-    const dur = rawDur && Number.isFinite(Number(rawDur)) && Number(rawDur) > 0 ? Number(rawDur) : null;
+    const rawDur: string | undefined = s.duration ?? data.format?.duration;
+    const dur: number | null = rawDur && Number.isFinite(Number(rawDur)) && Number(rawDur) > 0 ? Number(rawDur) : null;
     return { width: Number(s.width), height: Number(s.height), durationSec: dur };
   } catch {
     return null;
@@ -50,14 +58,14 @@ function extractRgbFrame(
   vf: string,
   expectedBytes: number,
 ): Uint8Array | null {
-  const args = ["-nostdin", "-v", "error"];
+  const args: string[] = ["-nostdin", "-v", "error"];
   if (timestampSec !== null && timestampSec > 0) {
     args.push("-ss", timestampSec.toFixed(3));
   }
   args.push("-i", filePath, "-frames:v", "1");
   if (vf) args.push("-vf", vf);
   args.push("-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1");
-  const res = spawnSync(ffmpeg, args, {
+  const res: import("node:child_process").SpawnSyncReturns<NonSharedBuffer> = spawnSync(ffmpeg, args, {
     maxBuffer: Math.max(expectedBytes + 4096, 32 * 1024 * 1024),
     timeout: 25_000,
     windowsHide: true,
@@ -68,10 +76,10 @@ function extractRgbFrame(
 
 function sampleTimestamps(kind: WatermarkMediaKind, durationSec: number | null, maxSamples = 5): Array<number | null> {
   if (kind === "image" || !durationSec || durationSec < 0.35) return [null];
-  const count = Math.min(maxSamples, Math.max(2, Math.floor(durationSec * 1.5)));
+  const count: number = Math.min(maxSamples, Math.max(2, Math.floor(durationSec * 1.5)));
   const out: number[] = [];
-  for (let i = 0; i < count; i++) {
-    const frac = count === 1 ? 0.5 : 0.1 + (0.8 * i) / (count - 1);
+  for (let i: number = 0; i < count; i++) {
+    const frac: number = count === 1 ? 0.5 : 0.1 + (0.8 * i) / (count - 1);
     out.push(Math.max(0, Math.min(durationSec - 0.05, durationSec * frac)));
   }
   return out;
@@ -80,14 +88,14 @@ function sampleTimestamps(kind: WatermarkMediaKind, durationSec: number | null, 
 function medianOf(values: number[]): number {
   if (!values.length) return 0;
   values.sort((a, b) => a - b);
-  const mid = values.length >> 1;
+  const mid: number = values.length >> 1;
   return values.length % 2 === 1 ? values[mid]! : 0.5 * (values[mid - 1]! + values[mid]!);
 }
 
 function percentileOf(values: Float32Array | number[], p: number): number {
-  const arr = Array.from(values).sort((a, b) => a - b);
+  const arr: number[] = Array.from(values).sort((a, b) => a - b);
   if (!arr.length) return 0;
-  const idx = Math.min(arr.length - 1, Math.max(0, Math.floor(p * (arr.length - 1))));
+  const idx: number = Math.min(arr.length - 1, Math.max(0, Math.floor(p * (arr.length - 1))));
   return arr[idx]!;
 }
 
@@ -100,25 +108,25 @@ function detectCoarseBoundingBox(
   w: number,
   h: number,
 ): { x: number; y: number; w: number; h: number } | null {
-  const bgP90 = percentileOf(diffMap, 0.9);
-  const thr = Math.max(10, bgP90 * 3.0 + 4);
-  const raw = new Uint8Array(w * h);
-  for (let i = 0; i < w * h; i++) {
+  const bgP90: number = percentileOf(diffMap, 0.9);
+  const thr: number = Math.max(10, bgP90 * 3.0 + 4);
+  const raw: Uint8Array<ArrayBuffer> = new Uint8Array(w * h);
+  for (let i: number = 0; i < w * h; i++) {
     if (diffMap[i]! >= thr) raw[i] = 1;
   }
 
   // Remove isolated 1px compression speckles.
-  const clean = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const idx = y * w + x;
+  const clean: Uint8Array<ArrayBuffer> = new Uint8Array(w * h);
+  for (let y: number = 0; y < h; y++) {
+    for (let x: number = 0; x < w; x++) {
+      const idx: number = y * w + x;
       if (!raw[idx]) continue;
-      let neighbors = 0;
-      for (let dy = -1; dy <= 1; dy++) {
-        const ny = y + dy;
+      let neighbors: number = 0;
+      for (let dy: number = -1; dy <= 1; dy++) {
+        const ny: number = y + dy;
         if (ny < 0 || ny >= h) continue;
-        for (let dx = -1; dx <= 1; dx++) {
-          const nx = x + dx;
+        for (let dx: number = -1; dx <= 1; dx++) {
+          const nx: number = x + dx;
           if (nx < 0 || nx >= w || (dx === 0 && dy === 0)) continue;
           if (raw[ny * w + nx]) neighbors++;
         }
@@ -128,45 +136,45 @@ function detectCoarseBoundingBox(
   }
 
   // Dilate slightly so separate glyphs of a wordmark ("Veo", "Sora", icon + text) merge into one component.
-  const rad = Math.max(2, Math.min(6, Math.round(Math.min(w, h) * 0.02)));
-  const dilated = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
+  const rad: number = Math.max(2, Math.min(6, Math.round(Math.min(w, h) * 0.02)));
+  const dilated: Uint8Array<ArrayBuffer> = new Uint8Array(w * h);
+  for (let y: number = 0; y < h; y++) {
+    for (let x: number = 0; x < w; x++) {
       if (!clean[y * w + x]) continue;
-      const y0 = Math.max(0, y - rad);
-      const y1 = Math.min(h - 1, y + rad);
-      const x0 = Math.max(0, x - rad);
-      const x1 = Math.min(w - 1, x + rad);
-      for (let yy = y0; yy <= y1; yy++) {
-        for (let xx = x0; xx <= x1; xx++) {
+      const y0: number = Math.max(0, y - rad);
+      const y1: number = Math.min(h - 1, y + rad);
+      const x0: number = Math.max(0, x - rad);
+      const x1: number = Math.min(w - 1, x + rad);
+      for (let yy: number = y0; yy <= y1; yy++) {
+        for (let xx: number = x0; xx <= x1; xx++) {
           dilated[yy * w + xx] = 1;
         }
       }
     }
   }
 
-  const visited = new Uint8Array(w * h);
-  const queue = new Int32Array(w * h);
-  let bestScore = 0;
+  const visited: Uint8Array<ArrayBuffer> = new Uint8Array(w * h);
+  const queue: Int32Array<ArrayBuffer> = new Int32Array(w * h);
+  let bestScore: number = 0;
   let bestBox: { x0: number; y0: number; x1: number; y1: number; count: number } | null = null;
 
-  for (let start = 0; start < w * h; start++) {
+  for (let start: number = 0; start < w * h; start++) {
     if (!dilated[start] || visited[start]) continue;
-    let head = 0;
-    let tail = 0;
+    let head: number = 0;
+    let tail: number = 0;
     queue[tail++] = start;
     visited[start] = 1;
-    let x0 = w;
-    let y0 = h;
-    let x1 = -1;
-    let y1 = -1;
-    let score = 0;
-    let count = 0;
+    let x0: number = w;
+    let y0: number = h;
+    let x1: number = -1;
+    let y1: number = -1;
+    let score: number = 0;
+    let count: number = 0;
 
     while (head < tail) {
-      const idx = queue[head++]!;
-      const x = idx % w;
-      const y = (idx / w) | 0;
+      const idx: number = queue[head++]!;
+      const x: number = idx % w;
+      const y: number = (idx / w) | 0;
       if (clean[idx]) {
         if (x < x0) x0 = x;
         if (x > x1) x1 = x;
@@ -175,7 +183,7 @@ function detectCoarseBoundingBox(
         score += diffMap[idx]!;
         count++;
       }
-      const neighbors = [
+      const neighbors: number[] = [
         x > 0 ? idx - 1 : -1,
         x + 1 < w ? idx + 1 : -1,
         y > 0 ? idx - w : -1,
@@ -196,21 +204,21 @@ function detectCoarseBoundingBox(
   }
 
   if (!bestBox) return null;
-  const bw = bestBox.x1 - bestBox.x0 + 1;
-  const bh = bestBox.y1 - bestBox.y0 + 1;
+  const bw: number = bestBox.x1 - bestBox.x0 + 1;
+  const bh: number = bestBox.y1 - bestBox.y0 + 1;
   if ((bw * bh) / (w * h) > 0.24) return null;
   return { x: bestBox.x0, y: bestBox.y0, w: bw, h: bh };
 }
 
 function chooseAnchor(box: { x: number; y: number; w: number; h: number }, W: number, H: number): AnchorKind {
-  const mLeft = box.x;
-  const mRight = W - (box.x + box.w);
-  const mTop = box.y;
-  const mBottom = H - (box.y + box.h);
-  const nearRight = mRight <= W * 0.28 && mRight <= mLeft;
-  const nearLeft = mLeft <= W * 0.28 && mLeft < mRight;
-  const nearBottom = mBottom <= H * 0.28 && mBottom <= mTop;
-  const nearTop = mTop <= H * 0.28 && mTop < mBottom;
+  const mLeft: number = box.x;
+  const mRight: number = W - (box.x + box.w);
+  const mTop: number = box.y;
+  const mBottom: number = H - (box.y + box.h);
+  const nearRight: boolean = mRight <= W * 0.28 && mRight <= mLeft;
+  const nearLeft: boolean = mLeft <= W * 0.28 && mLeft < mRight;
+  const nearBottom: boolean = mBottom <= H * 0.28 && mBottom <= mTop;
+  const nearTop: boolean = mTop <= H * 0.28 && mTop < mBottom;
   if (nearRight && nearBottom) return "bottom-right";
   if (nearLeft && nearBottom) return "bottom-left";
   if (nearRight && nearTop) return "top-right";
@@ -219,17 +227,17 @@ function chooseAnchor(box: { x: number; y: number; w: number; h: number }, W: nu
 }
 
 function resampleGrid(src: Float32Array, sw: number, sh: number, dw: number, dh: number): Float32Array {
-  const out = new Float32Array(dw * dh);
-  for (let y = 0; y < dh; y++) {
-    const sy0 = Math.floor((y * sh) / dh);
-    const sy1 = Math.max(sy0 + 1, Math.floor(((y + 1) * sh) / dh));
-    for (let x = 0; x < dw; x++) {
-      const sx0 = Math.floor((x * sw) / dw);
-      const sx1 = Math.max(sx0 + 1, Math.floor(((x + 1) * sw) / dw));
-      let sum = 0;
-      let cnt = 0;
-      for (let yy = sy0; yy < sy1 && yy < sh; yy++) {
-        for (let xx = sx0; xx < sx1 && xx < sw; xx++) {
+  const out: Float32Array<ArrayBuffer> = new Float32Array(dw * dh);
+  for (let y: number = 0; y < dh; y++) {
+    const sy0: number = Math.floor((y * sh) / dh);
+    const sy1: number = Math.max(sy0 + 1, Math.floor(((y + 1) * sh) / dh));
+    for (let x: number = 0; x < dw; x++) {
+      const sx0: number = Math.floor((x * sw) / dw);
+      const sx1: number = Math.max(sx0 + 1, Math.floor(((x + 1) * sw) / dw));
+      let sum: number = 0;
+      let cnt: number = 0;
+      for (let yy: number = sy0; yy < sy1 && yy < sh; yy++) {
+        for (let xx: number = sx0; xx < sx1 && xx < sw; xx++) {
           sum += src[yy * sw + xx]!;
           cnt++;
         }
@@ -265,21 +273,24 @@ const KNOWN_WATERMARK_NAMES: Array<{ re: RegExp; label: string }> = [
 ];
 
 export function inferWatermarkName(hintText: string, anchor: AnchorKind): { name: string; slug: string } {
-  const cleaned = hintText.trim();
+  const cleaned: string = hintText.trim();
   for (const known of KNOWN_WATERMARK_NAMES) {
     if (known.re.test(cleaned)) {
       return { name: known.label, slug: known.label.toLowerCase().replace(/[^a-z0-9]+/g, "-") };
     }
   }
-  const quoted = /(?:watermark|logo|text|wordmark)\s*(?:reads?|labeled|saying|:)?\s*["'`]([A-Za-z0-9][A-Za-z0-9 _.-]{1,22})["'`]/i.exec(cleaned);
+  const quoted: RegExpExecArray | null =
+    /(?:watermark|logo|text|wordmark)\s*(?:reads?|labeled|saying|:)?\s*["'`]([A-Za-z0-9][A-Za-z0-9 _.-]{1,22})["'`]/i.exec(
+      cleaned,
+    );
   if (quoted?.[1]) {
-    const label = quoted[1].trim();
+    const label: string = quoted[1].trim();
     if (label.length >= 2 && !/^(the|this|that|image|video|watermark|logo)$/i.test(label)) {
       return { name: label, slug: label.toLowerCase().replace(/[^a-z0-9]+/g, "-") };
     }
   }
-  const cornerLabel = anchor === "relative" ? "Custom" : anchor.replace("-", " ");
-  const nice = cornerLabel.charAt(0).toUpperCase() + cornerLabel.slice(1);
+  const cornerLabel: string = anchor === "relative" ? "Custom" : anchor.replace("-", " ");
+  const nice: string = cornerLabel.charAt(0).toUpperCase() + cornerLabel.slice(1);
   return { name: `Auto (${nice})`, slug: `auto-${anchor}` };
 }
 
@@ -295,70 +306,74 @@ export function calibrateWatermarkProfile(options: {
   nameOverride?: string;
   version?: number;
 }): CalibratedWatermarkProfile | null {
-  const ffmpeg = whichBin("ffmpeg");
+  const ffmpeg: string | null = whichBin("ffmpeg");
   if (!ffmpeg) return null;
-  const srcMeta = probeSimple(options.sourcePath);
-  const clnMeta = probeSimple(options.cleanPath);
+  const srcMeta: MediaProbe | null = probeSimple(options.sourcePath);
+  const clnMeta: MediaProbe | null = probeSimple(options.cleanPath);
   if (!srcMeta || !clnMeta) return null;
   if (srcMeta.width !== clnMeta.width || srcMeta.height !== clnMeta.height) return null;
-  const W = srcMeta.width;
-  const H = srcMeta.height;
+  const W: number = srcMeta.width;
+  const H: number = srcMeta.height;
   if (W < 64 || H < 64) return null;
 
-  const times = sampleTimestamps(options.kind, srcMeta.durationSec, 5);
+  const times: (number | null)[] = sampleTimestamps(options.kind, srcMeta.durationSec, 5);
 
   // Stage 1: Coarse full-frame diff scan
-  const maxScan = 420;
-  const scale = Math.min(1, maxScan / Math.max(W, H));
-  const scanW = Math.max(32, Math.round(W * scale));
-  const scanH = Math.max(32, Math.round(H * scale));
-  const scanBytes = scanW * scanH * 3;
-  const scanVf = scanW === W && scanH === H ? "" : `scale=${scanW}:${scanH}:flags=area`;
+  const maxScan: 420 = 420;
+  const scale: number = Math.min(1, maxScan / Math.max(W, H));
+  const scanW: number = Math.max(32, Math.round(W * scale));
+  const scanH: number = Math.max(32, Math.round(H * scale));
+  const scanBytes: number = scanW * scanH * 3;
+  const scanVf: string = scanW === W && scanH === H ? "" : `scale=${scanW}:${scanH}:flags=area`;
 
   const coarseDiffFrames: Float32Array[] = [];
   for (const t of times) {
-    const sBuf = extractRgbFrame(ffmpeg, options.sourcePath, t, scanVf, scanBytes);
-    const cBuf = extractRgbFrame(ffmpeg, options.cleanPath, t, scanVf, scanBytes);
+    const sBuf: Uint8Array<ArrayBufferLike> | null = extractRgbFrame(ffmpeg, options.sourcePath, t, scanVf, scanBytes);
+    const cBuf: Uint8Array<ArrayBufferLike> | null = extractRgbFrame(ffmpeg, options.cleanPath, t, scanVf, scanBytes);
     if (!sBuf || !cBuf) continue;
-    const d = new Float32Array(scanW * scanH);
-    for (let i = 0, p = 0; i < d.length; i++, p += 3) {
-      const dr = Math.abs(sBuf[p]! - cBuf[p]!);
-      const dg = Math.abs(sBuf[p + 1]! - cBuf[p + 1]!);
-      const db = Math.abs(sBuf[p + 2]! - cBuf[p + 2]!);
+    const d: Float32Array<ArrayBuffer> = new Float32Array(scanW * scanH);
+    for (let i: number = 0, p: number = 0; i < d.length; i++, p += 3) {
+      const dr: number = Math.abs(sBuf[p]! - cBuf[p]!);
+      const dg: number = Math.abs(sBuf[p + 1]! - cBuf[p + 1]!);
+      const db: number = Math.abs(sBuf[p + 2]! - cBuf[p + 2]!);
       d[i] = Math.max(dr, dg, db);
     }
     coarseDiffFrames.push(d);
   }
   if (!coarseDiffFrames.length) return null;
 
-  const coarseMed = new Float32Array(scanW * scanH);
+  const coarseMed: Float32Array<ArrayBuffer> = new Float32Array(scanW * scanH);
   const tmpVals: number[] = new Array(coarseDiffFrames.length);
-  for (let i = 0; i < coarseMed.length; i++) {
-    for (let f = 0; f < coarseDiffFrames.length; f++) tmpVals[f] = coarseDiffFrames[f]![i]!;
+  for (let i: number = 0; i < coarseMed.length; i++) {
+    for (let f: number = 0; f < coarseDiffFrames.length; f++) tmpVals[f] = coarseDiffFrames[f]![i]!;
     coarseMed[i] = medianOf(tmpVals.slice());
   }
 
-  const coarseBox = detectCoarseBoundingBox(coarseMed, scanW, scanH);
+  const coarseBox: { x: number; y: number; w: number; h: number } | null = detectCoarseBoundingBox(
+    coarseMed,
+    scanW,
+    scanH,
+  );
   if (!coarseBox) return null;
 
   // Map coarse box back to native resolution with safety margin for exact calibration.
-  const pad = Math.max(12, Math.round(Math.min(W, H) * 0.02));
-  const roiX = Math.max(0, Math.floor((coarseBox.x * W) / scanW) - pad);
-  const roiY = Math.max(0, Math.floor((coarseBox.y * H) / scanH) - pad);
-  const roiX2 = Math.min(W, Math.ceil(((coarseBox.x + coarseBox.w) * W) / scanW) + pad);
-  const roiY2 = Math.min(H, Math.ceil(((coarseBox.y + coarseBox.h) * H) / scanH) + pad);
-  const roiW = roiX2 - roiX;
-  const roiH = roiY2 - roiY;
+  const pad: number = Math.max(12, Math.round(Math.min(W, H) * 0.02));
+  const roiX: number = Math.max(0, Math.floor((coarseBox.x * W) / scanW) - pad);
+  const roiY: number = Math.max(0, Math.floor((coarseBox.y * H) / scanH) - pad);
+  const roiX2: number = Math.min(W, Math.ceil(((coarseBox.x + coarseBox.w) * W) / scanW) + pad);
+  const roiY2: number = Math.min(H, Math.ceil(((coarseBox.y + coarseBox.h) * H) / scanH) + pad);
+  const roiW: number = roiX2 - roiX;
+  const roiH: number = roiY2 - roiY;
   if (roiW < 12 || roiH < 10) return null;
 
   // Stage 2: Native-resolution ROI diff & alpha calibration
-  const roiBytes = roiW * roiH * 3;
-  const cropVf = `crop=${roiW}:${roiH}:${roiX}:${roiY}:exact=1`;
+  const roiBytes: number = roiW * roiH * 3;
+  const cropVf: string = `crop=${roiW}:${roiH}:${roiX}:${roiY}:exact=1`;
   const srcRois: Uint8Array[] = [];
   const clnRois: Uint8Array[] = [];
   for (const t of times) {
-    const sBuf = extractRgbFrame(ffmpeg, options.sourcePath, t, cropVf, roiBytes);
-    const cBuf = extractRgbFrame(ffmpeg, options.cleanPath, t, cropVf, roiBytes);
+    const sBuf: Uint8Array<ArrayBufferLike> | null = extractRgbFrame(ffmpeg, options.sourcePath, t, cropVf, roiBytes);
+    const cBuf: Uint8Array<ArrayBufferLike> | null = extractRgbFrame(ffmpeg, options.cleanPath, t, cropVf, roiBytes);
     if (sBuf && cBuf) {
       srcRois.push(sBuf);
       clnRois.push(cBuf);
@@ -366,48 +381,48 @@ export function calibrateWatermarkProfile(options: {
   }
   if (!srcRois.length) return null;
 
-  const roiN = roiW * roiH;
-  const medAbs = new Float32Array(roiN);
-  const medSigned = new Float32Array(roiN);
+  const roiN: number = roiW * roiH;
+  const medAbs: Float32Array<ArrayBuffer> = new Float32Array(roiN);
+  const medSigned: Float32Array<ArrayBuffer> = new Float32Array(roiN);
   const borderSamples: number[] = [];
 
-  for (let i = 0; i < roiN; i++) {
+  for (let i: number = 0; i < roiN; i++) {
     const absArr: number[] = [];
     const sigArr: number[] = [];
-    const p = i * 3;
-    for (let f = 0; f < srcRois.length; f++) {
-      const sr = srcRois[f]![p]!;
-      const sg = srcRois[f]![p + 1]!;
-      const sb = srcRois[f]![p + 2]!;
-      const cr = clnRois[f]![p]!;
-      const cg = clnRois[f]![p + 1]!;
-      const cb = clnRois[f]![p + 2]!;
+    const p: number = i * 3;
+    for (let f: number = 0; f < srcRois.length; f++) {
+      const sr: number = srcRois[f]![p]!;
+      const sg: number = srcRois[f]![p + 1]!;
+      const sb: number = srcRois[f]![p + 2]!;
+      const cr: number = clnRois[f]![p]!;
+      const cg: number = clnRois[f]![p + 1]!;
+      const cb: number = clnRois[f]![p + 2]!;
       absArr.push(Math.max(Math.abs(sr - cr), Math.abs(sg - cg), Math.abs(sb - cb)));
       sigArr.push(lumaOf(sr, sg, sb) - lumaOf(cr, cg, cb));
     }
-    const ma = medianOf(absArr);
-    const ms = medianOf(sigArr);
+    const ma: number = medianOf(absArr);
+    const ms: number = medianOf(sigArr);
     medAbs[i] = ma;
     medSigned[i] = ms;
-    const x = i % roiW;
-    const y = (i / roiW) | 0;
+    const x: number = i % roiW;
+    const y: number = (i / roiW) | 0;
     if (x < 3 || x >= roiW - 3 || y < 3 || y >= roiH - 3) borderSamples.push(ma);
   }
 
-  const borderNoise = percentileOf(borderSamples, 0.9);
-  const tightThr = Math.max(8, borderNoise * 2.5 + 4);
+  const borderNoise: number = percentileOf(borderSamples, 0.9);
+  const tightThr: number = Math.max(8, borderNoise * 2.5 + 4);
 
-  let tx0 = roiW;
-  let ty0 = roiH;
-  let tx1 = -1;
-  let ty1 = -1;
-  let activeCount = 0;
-  let posEnergy = 0;
-  let negEnergy = 0;
+  let tx0: number = roiW;
+  let ty0: number = roiH;
+  let tx1: number = -1;
+  let ty1: number = -1;
+  let activeCount: number = 0;
+  let posEnergy: number = 0;
+  let negEnergy: number = 0;
 
-  for (let y = 0; y < roiH; y++) {
-    for (let x = 0; x < roiW; x++) {
-      const idx = y * roiW + x;
+  for (let y: number = 0; y < roiH; y++) {
+    for (let x: number = 0; x < roiW; x++) {
+      const idx: number = y * roiW + x;
       if (medAbs[idx]! < tightThr) continue;
       if (x < tx0) tx0 = x;
       if (x > tx1) tx1 = x;
@@ -425,22 +440,21 @@ export function calibrateWatermarkProfile(options: {
   ty0 = Math.max(0, ty0 - 2);
   tx1 = Math.min(roiW - 1, tx1 + 2);
   ty1 = Math.min(roiH - 1, ty1 + 2);
-  const bw = tx1 - tx0 + 1;
-  const bh = ty1 - ty0 + 1;
-  const bx = roiX + tx0;
-  const by = roiY + ty0;
+  const bw: number = tx1 - tx0 + 1;
+  const bh: number = ty1 - ty0 + 1;
+  const bx: number = roiX + tx0;
+  const by: number = roiY + ty0;
   if (bw < 10 || bh < 8 || (bw * bh) / (W * H) > 0.18) return null;
 
-  const polarity: -1 | 0 | 1 =
-    posEnergy > negEnergy * 2.2 ? 1 : negEnergy > posEnergy * 2.2 ? -1 : 0;
-  const oppositeRatio = Math.min(posEnergy, negEnergy) / Math.max(1, Math.max(posEnergy, negEnergy));
+  const polarity: -1 | 0 | 1 = posEnergy > negEnergy * 2.2 ? 1 : negEnergy > posEnergy * 2.2 ? -1 : 0;
+  const oppositeRatio: number = Math.min(posEnergy, negEnergy) / Math.max(1, Math.max(posEnergy, negEnergy));
 
-  const tightSigned = new Float32Array(bw * bh);
-  const tightAbs = new Float32Array(bw * bh);
-  for (let y = 0; y < bh; y++) {
-    for (let x = 0; x < bw; x++) {
-      const srcIdx = (ty0 + y) * roiW + (tx0 + x);
-      const dstIdx = y * bw + x;
+  const tightSigned: Float32Array<ArrayBuffer> = new Float32Array(bw * bh);
+  const tightAbs: Float32Array<ArrayBuffer> = new Float32Array(bw * bh);
+  for (let y: number = 0; y < bh; y++) {
+    for (let x: number = 0; x < bw; x++) {
+      const srcIdx: number = (ty0 + y) * roiW + (tx0 + x);
+      const dstIdx: number = y * bw + x;
       tightSigned[dstIdx] = medSigned[srcIdx]!;
       tightAbs[dstIdx] = medAbs[srcIdx]!;
     }
@@ -450,50 +464,50 @@ export function calibrateWatermarkProfile(options: {
   // Near-opaque text (e.g. Veo with rawPeakAlpha > 0.68 or a dark drop shadow) must use delogo instead of 1/(1-a) blow-up.
   let mode: RemovalEngineMode = "delogo";
   const overlayColor: [number, number, number] = polarity === -1 ? [0, 0, 0] : [255, 255, 255];
-  let rawPeakAlpha = 0;
+  let rawPeakAlpha: number = 0;
   let alphaMapB64: string | null = null;
 
   if (polarity !== 0 && oppositeRatio < 0.12) {
-    const C = polarity === 1 ? 255 : 0;
-    const alphaF = new Float32Array(bw * bh);
-    for (let y = 0; y < bh; y++) {
-      for (let x = 0; x < bw; x++) {
-        const roiIdx = (ty0 + y) * roiW + (tx0 + x);
+    const C: 0 | 255 = polarity === 1 ? 255 : 0;
+    const alphaF: Float32Array<ArrayBuffer> = new Float32Array(bw * bh);
+    for (let y: number = 0; y < bh; y++) {
+      for (let x: number = 0; x < bw; x++) {
+        const roiIdx: number = (ty0 + y) * roiW + (tx0 + x);
         if (medAbs[roiIdx]! < tightThr * 0.65) continue;
-        const p = roiIdx * 3;
+        const p: number = roiIdx * 3;
         const ests: number[] = [];
-        for (let f = 0; f < srcRois.length; f++) {
-          for (let ch = 0; ch < 3; ch++) {
-            const cVal = clnRois[f]![p + ch]!;
-            const sVal = srcRois[f]![p + ch]!;
-            const denom = C - cVal;
+        for (let f: number = 0; f < srcRois.length; f++) {
+          for (let ch: number = 0; ch < 3; ch++) {
+            const cVal: number = clnRois[f]![p + ch]!;
+            const sVal: number = srcRois[f]![p + ch]!;
+            const denom: number = C - cVal;
             if (Math.abs(denom) < 28) continue;
-            const a = (sVal - cVal) / denom;
+            const a: number = (sVal - cVal) / denom;
             if (a > 0 && a <= 1.05) ests.push(Math.min(1, a));
           }
         }
         if (ests.length) {
-          const rawA = Math.max(0, Math.min(1, medianOf(ests)));
+          const rawA: number = Math.max(0, Math.min(1, medianOf(ests)));
           if (rawA > rawPeakAlpha) rawPeakAlpha = rawA;
           alphaF[y * bw + x] = rawA >= 0.025 ? Math.min(0.68, rawA) : 0;
         }
       }
     }
 
-    let origErr = 0;
-    let unblendErr = 0;
-    let evalCount = 0;
-    for (let y = 0; y < bh; y++) {
-      for (let x = 0; x < bw; x++) {
-        const a = alphaF[y * bw + x]!;
+    let origErr: number = 0;
+    let unblendErr: number = 0;
+    let evalCount: number = 0;
+    for (let y: number = 0; y < bh; y++) {
+      for (let x: number = 0; x < bw; x++) {
+        const a: number = alphaF[y * bw + x]!;
         if (a < 0.03) continue;
-        const roiIdx = (ty0 + y) * roiW + (tx0 + x);
-        const p = roiIdx * 3;
-        for (let f = 0; f < srcRois.length; f++) {
-          for (let ch = 0; ch < 3; ch++) {
-            const sVal = srcRois[f]![p + ch]!;
-            const cVal = clnRois[f]![p + ch]!;
-            const inv = Math.max(0, Math.min(255, (sVal - a * C) / Math.max(0.25, 1 - a)));
+        const roiIdx: number = (ty0 + y) * roiW + (tx0 + x);
+        const p: number = roiIdx * 3;
+        for (let f: number = 0; f < srcRois.length; f++) {
+          for (let ch: number = 0; ch < 3; ch++) {
+            const sVal: number = srcRois[f]![p + ch]!;
+            const cVal: number = clnRois[f]![p + ch]!;
+            const inv: number = Math.max(0, Math.min(255, (sVal - a * C) / Math.max(0.25, 1 - a)));
             origErr += Math.abs(sVal - cVal);
             unblendErr += Math.abs(inv - cVal);
             evalCount++;
@@ -504,8 +518,8 @@ export function calibrateWatermarkProfile(options: {
 
     if (evalCount >= 30 && rawPeakAlpha >= 0.06 && rawPeakAlpha <= 0.68 && unblendErr < origErr * 0.45) {
       mode = "unblend";
-      const alphaBytes = new Uint8Array(bw * bh);
-      for (let i = 0; i < alphaBytes.length; i++) {
+      const alphaBytes: Uint8Array<ArrayBuffer> = new Uint8Array(bw * bh);
+      for (let i: number = 0; i < alphaBytes.length; i++) {
         alphaBytes[i] = Math.max(0, Math.min(255, Math.round(alphaF[i]! * 255)));
       }
       alphaMapB64 = deflateSync(alphaBytes).toString("base64");
@@ -513,27 +527,27 @@ export function calibrateWatermarkProfile(options: {
   }
 
   // Build compact detection template (max 48px on longest side).
-  const maxSig = 48;
-  const sigScale = Math.min(1, maxSig / Math.max(bw, bh));
-  const sigW = Math.max(8, Math.round(bw * sigScale));
-  const sigH = Math.max(6, Math.round(bh * sigScale));
-  const sigSigned = resampleGrid(tightSigned, bw, bh, sigW, sigH);
-  const sigAbs = resampleGrid(tightAbs, bw, bh, sigW, sigH);
+  const maxSig: 48 = 48;
+  const sigScale: number = Math.min(1, maxSig / Math.max(bw, bh));
+  const sigW: number = Math.max(8, Math.round(bw * sigScale));
+  const sigH: number = Math.max(6, Math.round(bh * sigScale));
+  const sigSigned: Float32Array<ArrayBufferLike> = resampleGrid(tightSigned, bw, bh, sigW, sigH);
+  const sigAbs: Float32Array<ArrayBufferLike> = resampleGrid(tightAbs, bw, bh, sigW, sigH);
 
-  let maxSigVal = 0;
-  for (let i = 0; i < sigSigned.length; i++) {
-    const v = Math.abs(sigSigned[i]!);
+  let maxSigVal: number = 0;
+  for (let i: number = 0; i < sigSigned.length; i++) {
+    const v: number = Math.abs(sigSigned[i]!);
     if (v > maxSigVal) maxSigVal = v;
   }
   if (maxSigVal < 4) return null;
 
-  const signedQ = new Int8Array(sigW * sigH);
-  const activeMask = new Uint8Array(sigW * sigH);
-  let contrastSum = 0;
-  let contrastCount = 0;
-  const maskThr = Math.max(5, maxSigVal * 0.25);
+  const signedQ: Int8Array<ArrayBuffer> = new Int8Array(sigW * sigH);
+  const activeMask: Uint8Array<ArrayBuffer> = new Uint8Array(sigW * sigH);
+  let contrastSum: number = 0;
+  let contrastCount: number = 0;
+  const maskThr: number = Math.max(5, maxSigVal * 0.25);
 
-  for (let i = 0; i < sigSigned.length; i++) {
+  for (let i: number = 0; i < sigSigned.length; i++) {
     signedQ[i] = Math.max(-127, Math.min(127, Math.round((sigSigned[i]! / maxSigVal) * 127)));
     if (sigAbs[i]! >= maskThr) {
       activeMask[i] = 1;
@@ -542,15 +556,15 @@ export function calibrateWatermarkProfile(options: {
     }
   }
   if (contrastCount < 4) return null;
-  const expectedContrast = contrastSum / contrastCount;
-  const minContrast = Math.max(4.5, expectedContrast * 0.28);
+  const expectedContrast: number = contrastSum / contrastCount;
+  const minContrast: number = Math.max(4.5, expectedContrast * 0.28);
 
-  const anchor = chooseAnchor({ x: bx, y: by, w: bw, h: bh }, W, H);
-  const shortSide = Math.min(W, H);
-  const marginX = anchor === "bottom-right" || anchor === "top-right" ? W - (bx + bw) : bx;
-  const marginY = anchor === "bottom-right" || anchor === "bottom-left" ? H - (by + bh) : by;
-  const inferred = inferWatermarkName(options.nameHint ?? "", anchor);
-  const finalName = options.nameOverride?.trim() || inferred.name;
+  const anchor: AnchorKind = chooseAnchor({ x: bx, y: by, w: bw, h: bh }, W, H);
+  const shortSide: number = Math.min(W, H);
+  const marginX: number = anchor === "bottom-right" || anchor === "top-right" ? W - (bx + bw) : bx;
+  const marginY: number = anchor === "bottom-right" || anchor === "bottom-left" ? H - (by + bh) : by;
+  const inferred: { name: string; slug: string } = inferWatermarkName(options.nameHint ?? "", anchor);
+  const finalName: string = options.nameOverride?.trim() || inferred.name;
 
   return {
     version: options.version ?? 1,
@@ -756,7 +770,40 @@ async function renderCleanMedia(inputPath, outputPath, meta, box) {
 
 /** Generates a complete, tailored standalone Node.js + FFmpeg static watermark removal script (.mjs). */
 export function generateStaticWatermarkScriptSource(profile: CalibratedWatermarkProfile): string {
-  const exportedProfile: Record<string, unknown> = {
+  const exportedProfile: {
+    polarity: 0 | 1 | -1;
+    sigW: number;
+    sigH: number;
+    signedTemplateB64: string;
+    activeMaskB64: string;
+    expectedContrast: number;
+    minContrast: number;
+    overlayColor?: [number, number, number];
+    peakAlpha?: number;
+    alphaMapW?: number;
+    alphaMapH?: number;
+    alphaMapB64?: string | null;
+    version: number;
+    name: string;
+    generatedAt: string;
+    refWidth: number;
+    refHeight: number;
+    anchor: AnchorKind;
+    box: { x: number; y: number; w: number; h: number };
+    removalPadPx: number;
+    anchorMetrics: {
+      shortSide: number;
+      marginXFrac: number;
+      marginYFrac: number;
+      wFrac: number;
+      hFrac: number;
+      rx: number;
+      ry: number;
+      rw: number;
+      rh: number;
+    };
+    mode: RemovalEngineMode;
+  } = {
     version: profile.version,
     name: profile.name,
     generatedAt: profile.generatedAt,
@@ -784,8 +831,8 @@ export function generateStaticWatermarkScriptSource(profile: CalibratedWatermark
     expectedContrast: profile.expectedContrast,
     minContrast: profile.minContrast,
   };
-  const profileJson = JSON.stringify(exportedProfile, null, 2);
-  const engine = renderEngineBlock(profile);
+  const profileJson: string = JSON.stringify(exportedProfile, null, 2);
+  const engine: { extraImports: string; code: string } = renderEngineBlock(profile);
 
   return `#!/usr/bin/env node
 /**
@@ -1290,26 +1337,40 @@ async function runGeneratedScriptSelfTest(options: {
   signal?: AbortSignal;
 }): Promise<{ ok: boolean; afterDetected: boolean; afterContrast: number; message: string }> {
   options.signal?.throwIfAborted();
-  const child = spawn(process.execPath, [
-    options.scriptPath, options.inputFramePath, options.outputFramePath, "--overwrite", "--json",
-  ], {
-    windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, TMPDIR: options.workDir, TMP: options.workDir, TEMP: options.workDir },
+  const child: import("node:child_process").ChildProcessByStdio<
+    null,
+    import("node:stream").Readable,
+    import("node:stream").Readable
+  > = spawn(
+    process.execPath,
+    [options.scriptPath, options.inputFramePath, options.outputFramePath, "--overwrite", "--json"],
+    {
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, TMPDIR: options.workDir, TMP: options.workDir, TEMP: options.workDir },
+    },
+  );
+  let stdout: string = "";
+  let stderr: string = "";
+  child.stdout.setEncoding("utf8").on("data", (c: string) => {
+    stdout += c;
   });
-  let stdout = "";
-  let stderr = "";
-  child.stdout.setEncoding("utf8").on("data", (c: string) => { stdout += c; });
-  child.stderr.setEncoding("utf8").on("data", (c: string) => { stderr += c; });
-  const code = await new Promise<number | null>((done, fail) => {
+  child.stderr.setEncoding("utf8").on("data", (c: string) => {
+    stderr += c;
+  });
+  const code: number | null = await new Promise<number | null>((done, fail) => {
     child.once("error", fail);
     child.once("close", done);
   });
-  let parsed: { status?: string; message?: string; details?: { after?: { detected?: boolean; contrast?: number } } } = {};
-  try { parsed = JSON.parse(stdout) ?? {}; } catch {}
-  const afterDetected = Boolean(parsed.details?.after?.detected);
-  const afterContrast = typeof parsed.details?.after?.contrast === "number" ? parsed.details.after.contrast : 999;
-  const ok = code === 0 && parsed.status === "cleaned" && !afterDetected;
+  let parsed: { status?: string; message?: string; details?: { after?: { detected?: boolean; contrast?: number } } } =
+    {};
+  try {
+    parsed = JSON.parse(stdout) ?? {};
+  } catch {}
+  const afterDetected: boolean = Boolean(parsed.details?.after?.detected);
+  const afterContrast: number =
+    typeof parsed.details?.after?.contrast === "number" ? parsed.details.after.contrast : 999;
+  const ok: boolean = code === 0 && parsed.status === "cleaned" && !afterDetected;
   return {
     ok,
     afterDetected,
@@ -1317,8 +1378,6 @@ async function runGeneratedScriptSelfTest(options: {
     message: parsed.message || stderr.trim() || `exit ${code}`,
   };
 }
-
-
 
 /**
  * Calibrates, generates, and self-verifies (--check-only matches source, skips clean output,
@@ -1342,13 +1401,14 @@ export async function prepareWatermarkScript(options: {
   onLog?: (msg: string) => void;
 }): Promise<PreparedWatermarkScript> {
   if (
-    options.mediaSize?.width && options.mediaSize?.height
-    && (options.mediaSize.width < 64 || options.mediaSize.height < 64)
+    options.mediaSize?.width &&
+    options.mediaSize?.height &&
+    (options.mediaSize.width < 64 || options.mediaSize.height < 64)
   ) {
     return { ok: false, reason: "Media dimensions are below minimum size for static script calibration." };
   }
 
-  const baseProfile = calibrateWatermarkProfile({
+  const baseProfile: CalibratedWatermarkProfile | null = calibrateWatermarkProfile({
     sourcePath: options.sourcePath,
     cleanPath: options.cleanPath,
     kind: options.kind,
@@ -1357,39 +1417,72 @@ export async function prepareWatermarkScript(options: {
     version: options.targetVersion ?? 1,
   });
   if (!baseProfile) {
-    const reason = "Could not isolate a localized static watermark region from before/after diff.";
+    const reason: "Could not isolate a localized static watermark region from before/after diff." =
+      "Could not isolate a localized static watermark region from before/after diff.";
     options.onLog?.(`Static script calibration skipped: ${reason}`);
     return { ok: false, reason };
   }
-  options.onPhase?.(options.nameOverride ? `Preparing updated ${baseProfile.name} static script` : "Exporting new static watermark script");
-  options.onLog?.(`Calibrated watermark profile (${baseProfile.name}, initial mode=${baseProfile.mode}, peakAlpha=${baseProfile.peakAlpha}).`);
+  options.onPhase?.(
+    options.nameOverride
+      ? `Preparing updated ${baseProfile.name} static script`
+      : "Exporting new static watermark script",
+  );
+  options.onLog?.(
+    `Calibrated watermark profile (${baseProfile.name}, initial mode=${baseProfile.mode}, peakAlpha=${baseProfile.peakAlpha}).`,
+  );
 
-  const verifyDir = join(options.workDir, "export-verify");
+  const verifyDir: string = join(options.workDir, "export-verify");
   mkdirSync(verifyDir, { recursive: true });
-  const tempScriptPath = join(verifyDir, "candidate-static-script.mjs");
-  const testInFrame = join(verifyDir, "self-test-in.png");
-  const testOutFrame = join(verifyDir, "self-test-out.png");
+  const tempScriptPath: string = join(verifyDir, "candidate-static-script.mjs");
+  const testInFrame: string = join(verifyDir, "self-test-in.png");
+  const testOutFrame: string = join(verifyDir, "self-test-out.png");
 
   try {
     // Prepare a 1-frame PNG sample for fast post-removal self-verification.
-    const ffmpeg = whichBin("ffmpeg");
-    let hasSampleFrame = false;
+    const ffmpeg: string | null = whichBin("ffmpeg");
+    let hasSampleFrame: boolean = false;
     if (options.kind === "image") {
-      const ext = extname(options.sourcePath).toLowerCase() || ".png";
-      const imgIn = join(verifyDir, `self-test-in${ext}`);
+      const ext: string = extname(options.sourcePath).toLowerCase() || ".png";
+      const imgIn: string = join(verifyDir, `self-test-in${ext}`);
       copyFileSync(options.sourcePath, imgIn);
       if (ext === ".png") {
         hasSampleFrame = true;
       } else if (ffmpeg) {
-        const r = spawnSync(ffmpeg, ["-nostdin", "-v", "error", "-y", "-i", options.sourcePath, "-frames:v", "1", "-update", "1", testInFrame], { windowsHide: true, timeout: 20_000 });
+        const r: import("node:child_process").SpawnSyncReturns<NonSharedBuffer> = spawnSync(
+          ffmpeg,
+          ["-nostdin", "-v", "error", "-y", "-i", options.sourcePath, "-frames:v", "1", "-update", "1", testInFrame],
+          { windowsHide: true, timeout: 20_000 },
+        );
         hasSampleFrame = r.status === 0 && existsSync(testInFrame);
       }
     } else if (ffmpeg) {
-      const r = spawnSync(ffmpeg, ["-nostdin", "-v", "error", "-y", "-ss", "1.0", "-i", options.sourcePath, "-frames:v", "1", "-update", "1", testInFrame], { windowsHide: true, timeout: 20_000 });
+      const r: import("node:child_process").SpawnSyncReturns<NonSharedBuffer> = spawnSync(
+        ffmpeg,
+        [
+          "-nostdin",
+          "-v",
+          "error",
+          "-y",
+          "-ss",
+          "1.0",
+          "-i",
+          options.sourcePath,
+          "-frames:v",
+          "1",
+          "-update",
+          "1",
+          testInFrame,
+        ],
+        { windowsHide: true, timeout: 20_000 },
+      );
       if (r.status === 0 && existsSync(testInFrame)) {
         hasSampleFrame = true;
       } else {
-        const fb = spawnSync(ffmpeg, ["-nostdin", "-v", "error", "-y", "-i", options.sourcePath, "-frames:v", "1", "-update", "1", testInFrame], { windowsHide: true, timeout: 20_000 });
+        const fb: import("node:child_process").SpawnSyncReturns<NonSharedBuffer> = spawnSync(
+          ffmpeg,
+          ["-nostdin", "-v", "error", "-y", "-i", options.sourcePath, "-frames:v", "1", "-update", "1", testInFrame],
+          { windowsHide: true, timeout: 20_000 },
+        );
         hasSampleFrame = fb.status === 0 && existsSync(testInFrame);
       }
     }
@@ -1423,13 +1516,15 @@ export async function prepareWatermarkScript(options: {
     }
     if (!options.preferAiRepair && aiRepairCandidate) candidates.push(aiRepairCandidate);
 
-    let lastReason = "Verification failed.";
+    let lastReason: string = "Verification failed.";
     for (const candidateProfile of candidates) {
-      const scriptSource = generateStaticWatermarkScriptSource(candidateProfile);
+      const scriptSource: string = generateStaticWatermarkScriptSource(candidateProfile);
       writeFileSync(tempScriptPath, scriptSource, "utf8");
 
-      options.onLog?.(`Verifying static script (${candidateProfile.name}, engine=${candidateProfile.mode}) against source…`);
-      const srcCheck = await checkCustomWatermarkScript({
+      options.onLog?.(
+        `Verifying static script (${candidateProfile.name}, engine=${candidateProfile.mode}) against source…`,
+      );
+      const srcCheck: import("./model/script-check-result").ScriptCheckResult = await checkCustomWatermarkScript({
         scriptPath: tempScriptPath,
         inputPath: options.sourcePath,
         workDir: verifyDir,
@@ -1442,7 +1537,7 @@ export async function prepareWatermarkScript(options: {
       }
 
       options.onLog?.("Verifying static script skips cleaned output…");
-      const clnCheck = await checkCustomWatermarkScript({
+      const clnCheck: import("./model/script-check-result").ScriptCheckResult = await checkCustomWatermarkScript({
         scriptPath: tempScriptPath,
         inputPath: options.cleanPath,
         workDir: verifyDir,
@@ -1456,13 +1551,14 @@ export async function prepareWatermarkScript(options: {
 
       if (hasSampleFrame && candidateProfile.mode !== "ai-repair") {
         options.onLog?.(`Self-testing removal quality (${candidateProfile.mode})…`);
-        const selfTest = await runGeneratedScriptSelfTest({
-          scriptPath: tempScriptPath,
-          inputFramePath: testInFrame,
-          outputFramePath: testOutFrame,
-          workDir: verifyDir,
-          ...(options.signal !== undefined ? { signal: options.signal } : {}),
-        });
+        const selfTest: { ok: boolean; afterDetected: boolean; afterContrast: number; message: string } =
+          await runGeneratedScriptSelfTest({
+            scriptPath: tempScriptPath,
+            inputFramePath: testInFrame,
+            outputFramePath: testOutFrame,
+            workDir: verifyDir,
+            ...(options.signal !== undefined ? { signal: options.signal } : {}),
+          });
         if (!selfTest.ok) {
           lastReason = `Self-test (${candidateProfile.mode}) left residual watermark (detected=${selfTest.afterDetected}, contrast=${selfTest.afterContrast}).`;
           options.onLog?.(`Self-test rejected ${candidateProfile.mode}: ${lastReason}`);
@@ -1471,7 +1567,7 @@ export async function prepareWatermarkScript(options: {
         options.onLog?.(`Self-test passed (${candidateProfile.mode}, residual contrast=${selfTest.afterContrast}).`);
       }
 
-      const description = `Static ${candidateProfile.mode} script v${candidateProfile.version} (${candidateProfile.refWidth}x${candidateProfile.refHeight}, ${candidateProfile.anchor}).`;
+      const description: string = `Static ${candidateProfile.mode} script v${candidateProfile.version} (${candidateProfile.refWidth}x${candidateProfile.refHeight}, ${candidateProfile.anchor}).`;
       return {
         ok: true,
         name: candidateProfile.name,
@@ -1507,13 +1603,13 @@ export async function autoExportWatermarkScript(options: {
   onPhase?: (phase: string) => void;
   onLog?: (msg: string) => void;
 }): Promise<AutoExportScriptResult> {
-  const repoRoot = options.repoRoot ?? DEFAULT_REPO_ROOT;
-  const prepared = await prepareWatermarkScript({ ...options, targetVersion: 1 });
+  const repoRoot: string = options.repoRoot ?? DEFAULT_REPO_ROOT;
+  const prepared: PreparedWatermarkScript = await prepareWatermarkScript({ ...options, targetVersion: 1 });
   if (!prepared.ok || !prepared.scriptSource || !prepared.name) {
     return { exported: false, reason: prepared.reason ?? "Static script verification failed." };
   }
 
-  const registered = registerExportedWatermarkScript(
+  const registered: import("../domain/custom-scripts").CustomWatermarkScript = registerExportedWatermarkScript(
     {
       name: prepared.name,
       description: prepared.description ?? `Auto-exported static script (${prepared.name}).`,

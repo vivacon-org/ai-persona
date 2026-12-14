@@ -1,16 +1,23 @@
 import { QuotaExhausted } from "../../domain/valueobject/quota-exhausted";
 import type { SqliteCallLog } from "../persistence/sqlite-call-log";
 
-const MINUTE = 60_000;
+const MINUTE: 60000 = 60_000;
 
 /** Start of the current day in Pacific time, when Google resets daily quotas. */
 export function pacificDayStart(now: number): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
-    second: "2-digit", hourCycle: "h23",
+  const parts: Intl.DateTimeFormatPart[] = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
   }).formatToParts(new Date(now));
-  const get = (partType: string) => Number(parts.find((part) => part.type === partType)!.value);
-  const elapsed = ((get("hour") * 60 + get("minute")) * 60 + get("second")) * 1000 + (now % 1000);
+  const get: (partType: string) => number = (partType: string) =>
+    Number(parts.find((part) => part.type === partType)!.value);
+  const elapsed: number = ((get("hour") * 60 + get("minute")) * 60 + get("second")) * 1000 + (now % 1000);
   return now - elapsed;
 }
 
@@ -24,13 +31,13 @@ export class RateLimiter {
   ) {}
 
   async acquire(model: string): Promise<void> {
-    const limit = this.limits[model];
+    const limit: { rpm: number; rpd: number } | undefined = this.limits[model];
     if (limit) {
       if ((await this.log.count(model, pacificDayStart(this.now()))) >= limit.rpd) {
         throw new QuotaExhausted(`${model}: ${limit.rpd} requests used today (resets at midnight Pacific)`);
       }
       while ((await this.log.count(model, this.now() - MINUTE)) >= limit.rpm) {
-        const oldest = (await this.log.oldestSince(model, this.now() - MINUTE)) ?? this.now();
+        const oldest: number = (await this.log.oldestSince(model, this.now() - MINUTE)) ?? this.now();
         await this.sleep(Math.max(1000, oldest + MINUTE - this.now() + 250));
       }
     }

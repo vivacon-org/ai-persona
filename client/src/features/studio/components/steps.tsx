@@ -1,0 +1,68 @@
+import { type TranslationKey, I18N_KEYS, tr } from "@/shared/i18n";
+import { Stage } from "../utils/stage";
+
+export const NEXT_ACTION: Record<Stage, TranslationKey> = {
+  [Stage.PROMPT]: I18N_KEYS.WRITE_PROMPT,
+  [Stage.IMAGES]: I18N_KEYS.DROP_FLOW_IMAGES,
+  [Stage.REVIEW]: I18N_KEYS.REVIEW,
+  [Stage.READY]: I18N_KEYS.POST,
+  [Stage.POSTED]: I18N_KEYS.OPEN,
+};
+
+export function Steps({
+  stage,
+  current,
+  onStep,
+  short,
+}: {
+  stage: Stage;
+  current?: Step;
+  onStep?: (step: Step) => void;
+  short?: boolean;
+}) {
+  const isStepDone: (stepNumber: Step) => boolean = (stepNumber: Step) =>
+    stepNumber === 1
+      ? stage !== Stage.PROMPT
+      : stepNumber === 2
+        ? stage === Stage.READY || stage === Stage.POSTED
+        : stage === Stage.POSTED;
+  const labels: [Step, string][] = [
+    [1, tr(I18N_KEYS.PROMPT)],
+    [2, short ? tr(I18N_KEYS.IMAGES) : tr(I18N_KEYS.FLOW_IMAGES)],
+    [3, tr(I18N_KEYS.POST)],
+  ];
+  return (
+    <ol className="steps" role={onStep ? "tablist" : undefined}>
+      {labels.map(([stepNumber, label]) => {
+        const className: string =
+          (isStepDone(stepNumber) ? "done" : stepOf(stage) === stepNumber ? "now" : "") +
+          (current === stepNumber ? " current" : "");
+        const content: import("react").JSX.Element = (
+          <>
+            {isStepDone(stepNumber) ? "✓" : stepNumber} {label}
+          </>
+        );
+        return (
+          <li key={stepNumber} className={className}>
+            {onStep ? (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={current === stepNumber}
+                onClick={() => onStep(stepNumber)}
+              >
+                {content}
+              </button>
+            ) : (
+              content
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export type Step = 1 | 2 | 3;
+export const stepOf: (stage: Stage) => Step = (stage: Stage): Step =>
+  stage === Stage.PROMPT ? 1 : stage === Stage.IMAGES || stage === Stage.REVIEW ? 2 : 3;

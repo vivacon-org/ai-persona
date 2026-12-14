@@ -1,5 +1,5 @@
-export interface GeminiResponse {
+export type GeminiResponse = {
   error?: { message?: string; details?: { retryDelay?: string }[] };
   candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
   promptFeedback?: { blockReason?: string };
-}
+};

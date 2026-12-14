@@ -1,6 +1,6 @@
 import type { RawMediaItem } from "./raw-media-item";
 
-export interface RawPost {
+export type RawPost = {
   id: string | number;
   username?: string | null;
   permalink?: string | null;
@@ -13,4 +13,4 @@ export interface RawPost {
   like_count?: number;
   comments_count?: number;
   children?: { data?: RawMediaItem[] };
-}
+};

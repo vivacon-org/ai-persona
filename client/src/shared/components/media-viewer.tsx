@@ -1,0 +1,45 @@
+import { I18N_KEYS, tr } from "@/shared/i18n";
+import { MediaThumbnail } from "./media-thumbnail";
+import { postPreviews } from "@/shared/utils";
+import type { MediaItem } from "@/shared/types";
+
+export function MediaViewer({
+  media,
+  permalink,
+  index,
+  onIndex,
+}: {
+  media: MediaItem[];
+  permalink: string;
+  index: number;
+  onIndex: (index: number) => void;
+}) {
+  const item: MediaItem | undefined = media[index];
+  if (!item) return <div className="media empty">{tr(I18N_KEYS.NO_PREVIEW)}</div>;
+  return (
+    <div className="media">
+      <MediaThumbnail items={postPreviews(media, permalink)} index={index} />
+      {media.length > 1 && (
+        <>
+          <button
+            className="nav prev"
+            aria-label={tr(I18N_KEYS.PREVIOUS_MEDIA_ON_CARD)}
+            onClick={() => onIndex((index - 1 + media.length) % media.length)}
+          >
+            ‹
+          </button>
+          <button
+            className="nav next"
+            aria-label={tr(I18N_KEYS.NEXT_MEDIA_ON_CARD)}
+            onClick={() => onIndex((index + 1) % media.length)}
+          >
+            ›
+          </button>
+          <div className="counter">
+            {index + 1}/{media.length}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

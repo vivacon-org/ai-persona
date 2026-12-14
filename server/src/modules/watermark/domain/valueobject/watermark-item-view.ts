@@ -5,7 +5,7 @@ import type { WatermarkItemStatus } from "./watermark-item-status";
 import type { WatermarkJobResult } from "./watermark-job-result";
 import type { WatermarkMediaInfo } from "./watermark-media-info";
 
-export interface WatermarkItemView {
+export type WatermarkItemView = {
   id: string;
   media: WatermarkMediaInfo;
   hasThumb: boolean;
@@ -25,4 +25,4 @@ export interface WatermarkItemView {
   pendingScriptMatch?: WatermarkScriptMatch | null;
   exportedScript?: WatermarkExportedScriptInfo | null;
   versionUpdate?: WatermarkVersionUpdateInfo | null;
-}
+};

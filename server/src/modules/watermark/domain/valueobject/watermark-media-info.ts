@@ -1,6 +1,6 @@
 import type { WatermarkMediaKind } from "./watermark-media-kind";
 
-export interface WatermarkMediaInfo {
+export type WatermarkMediaInfo = {
   name: string;
   kind: WatermarkMediaKind;
   mime: string;
@@ -9,4 +9,4 @@ export interface WatermarkMediaInfo {
   height: number | null;
   durationSec: number | null;
   sourceUrl: string | null;
-}
+};

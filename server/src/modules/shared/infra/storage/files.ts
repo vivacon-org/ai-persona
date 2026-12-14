@@ -4,24 +4,28 @@ import type { MediaStore } from "../../domain/port/media-store";
 
 /** Files under ~/ai-persona/web-data/media. Not public, so auto-publishing is off until R2. */
 export class LocalMediaStore implements MediaStore {
-  constructor(private dir: string, private publicBase: string | null = null, private http: typeof fetch = ((input, init) => fetch(input, init)) as typeof fetch) {}
+  constructor(
+    private dir: string,
+    private publicBase: string | null = null,
+    private http: typeof fetch = ((input, init) => fetch(input, init)) as typeof fetch,
+  ) {}
 
   /** The file for a key, refused when it would leave the media folder (e.g. "../.env"). Works with / and \ separators. */
   path(key: string) {
-    const filePath = normalize(join(this.dir, key));
-    const relativePath = relative(this.dir, filePath);
+    const filePath: string = normalize(join(this.dir, key));
+    const relativePath: string = relative(this.dir, filePath);
     if (!relativePath || relativePath.startsWith("..") || isAbsolute(relativePath)) throw new Error("Bad file key");
     return filePath;
   }
 
   async fetchRemote(url: string) {
-    const response = await this.http(url);
+    const response: Response = await this.http(url);
     if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
     return new Uint8Array(await response.arrayBuffer());
   }
 
   async put(key: string, bytes: Uint8Array) {
-    const filePath = this.path(key);
+    const filePath: string = this.path(key);
     await mkdir(dirname(filePath), { recursive: true });
     await writeFile(filePath, bytes);
     return key;
@@ -39,4 +43,3 @@ export class LocalMediaStore implements MediaStore {
     await rm(this.path(key), { force: true });
   }
 }
-

@@ -11,13 +11,16 @@ import { PASSWORD_ROUNDS } from "../modules/shared/infra/config/secrets";
 import type { Runtime } from "../app/runtime";
 
 /** The image store bindings: wrangler.jsonc has one of them, R2 (MEDIA) or KV (MEDIA_KV). */
-export interface MediaBindings {
+export type MediaBindings = {
   MEDIA?: R2Bucket;
   MEDIA_KV?: KVNamespace;
-}
+};
 
 /** The image store the Worker was deployed with, and how many days images live in it (null: kept). */
-export function cloudflareMedia(env: MediaBindings, publicBase: string | null): { media: MediaStore; maxAgeDays: number | null } {
+export function cloudflareMedia(
+  env: MediaBindings,
+  publicBase: string | null,
+): { media: MediaStore; maxAgeDays: number | null } {
   if (env.MEDIA) return { media: new R2MediaStore(env.MEDIA, publicBase), maxAgeDays: null };
   if (env.MEDIA_KV) return { media: new KvMediaStore(env.MEDIA_KV, publicBase), maxAgeDays: KV_MAX_AGE_DAYS };
   throw new Error("No image store: add an R2 bucket (MEDIA) or a KV namespace (MEDIA_KV) to wrangler.jsonc");
@@ -29,7 +32,10 @@ export function cloudflareMedia(env: MediaBindings, publicBase: string | null): 
  * The Worker has no video watermark processing backend.
  */
 export async function cloudflareRuntime(env: { DB: D1Database } & MediaBindings, config: Config): Promise<Runtime> {
-  const { media, maxAgeDays } = cloudflareMedia(env, config.publicMediaBaseUrl);
+  const { media, maxAgeDays }: { media: MediaStore; maxAgeDays: number | null } = cloudflareMedia(
+    env,
+    config.publicMediaBaseUrl,
+  );
   return {
     name: "cloudflare",
     sql: new D1Sql(env.DB),

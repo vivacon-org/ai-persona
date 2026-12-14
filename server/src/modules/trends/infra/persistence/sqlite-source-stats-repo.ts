@@ -7,25 +7,36 @@ export class SqliteSourceStatsRepo implements SourceStatsRepo {
     await this.db.run("INSERT OR REPLACE INTO source_stats VALUES (?,?,?)", sourceId, at, followers);
   }
   async prune(before: number): Promise<void> {
-    await this.db.run(`DELETE FROM source_stats WHERE at < ? AND at < (SELECT MAX(s2.at) FROM source_stats s2
-        WHERE s2.source_id = source_stats.source_id AND s2.at < ?)`, before, before);
+    await this.db.run(
+      `DELETE FROM source_stats WHERE at < ? AND at < (SELECT MAX(s2.at) FROM source_stats s2
+        WHERE s2.source_id = source_stats.source_id AND s2.at < ?)`,
+      before,
+      before,
+    );
   }
-  async growth(since: number): Promise<{ sourceId: string; followers: number; before: number | null; beforeAt: number | null }[]> {
-    const rows = await this.db.all("SELECT source_id, at, followers FROM source_stats ORDER BY source_id, at");
-    const bySource = new Map<string, SqlRow[]>();
+  async growth(
+    since: number,
+  ): Promise<{ sourceId: string; followers: number; before: number | null; beforeAt: number | null }[]> {
+    const rows: SqlRow[] = await this.db.all(
+      "SELECT source_id, at, followers FROM source_stats ORDER BY source_id, at",
+    );
+    const bySource: Map<string, SqlRow[]> = new Map<string, SqlRow[]>();
     for (const row of rows) {
-      const id = row.source_id as string;
+      const id: string = row.source_id as string;
       bySource.set(id, [...(bySource.get(id) ?? []), row]);
     }
-    return [...bySource.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([sourceId, list]) => {
-      const last = list[list.length - 1]!;
-      const base = list.find((row) => (row.at as number) >= since && row !== last) ?? (list[0] !== last ? list[0] : null);
-      return {
-        sourceId,
-        followers: last.followers as number,
-        before: (base?.followers as number | null) ?? null,
-        beforeAt: (base?.at as number | null) ?? null,
-      };
-    });
+    return [...bySource.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([sourceId, list]) => {
+        const last: SqlRow = list[list.length - 1]!;
+        const base: SqlRow | null | undefined =
+          list.find((row) => (row.at as number) >= since && row !== last) ?? (list[0] !== last ? list[0] : null);
+        return {
+          sourceId,
+          followers: last.followers as number,
+          before: (base?.followers as number | null) ?? null,
+          beforeAt: (base?.at as number | null) ?? null,
+        };
+      });
   }
 }

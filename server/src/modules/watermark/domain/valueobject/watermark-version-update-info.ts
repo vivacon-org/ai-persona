@@ -1,4 +1,4 @@
-export interface WatermarkVersionUpdateInfo {
+export type WatermarkVersionUpdateInfo = {
   scriptId: string;
   scriptName: string;
   scriptFile: string;
@@ -6,4 +6,4 @@ export interface WatermarkVersionUpdateInfo {
   saved: boolean;
   version?: number;
   reason?: string;
-}
+};

@@ -5,8 +5,20 @@ import type { MetricsRow } from "../../domain/valueobject/metrics-row";
 export class SqliteMetricsRepo implements MetricsRepo {
   constructor(private db: Sql) {}
   async add(metrics: MetricsRow): Promise<void> {
-    await this.db.run(`INSERT OR REPLACE INTO post_metrics (publication_id, at, media_id, reach, likes, comments, saved, shares, views, error)
-      VALUES (?,?,?,?,?,?,?,?,?,?)`, metrics.publicationId, metrics.at, metrics.mediaId, metrics.reach, metrics.likes, metrics.comments, metrics.saved, metrics.shares, metrics.views, metrics.error);
+    await this.db.run(
+      `INSERT OR REPLACE INTO post_metrics (publication_id, at, media_id, reach, likes, comments, saved, shares, views, error)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      metrics.publicationId,
+      metrics.at,
+      metrics.mediaId,
+      metrics.reach,
+      metrics.likes,
+      metrics.comments,
+      metrics.saved,
+      metrics.shares,
+      metrics.views,
+      metrics.error,
+    );
   }
   async list(): Promise<MetricsRow[]> {
     return (await this.db.all("SELECT * FROM post_metrics ORDER BY publication_id, at")).map((row) => ({

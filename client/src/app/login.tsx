@@ -1,0 +1,88 @@
+import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
+import type { State, AuthStatus } from "@/shared/types";
+import { useState } from "react";
+import { api } from "@/shared/api";
+
+function translateLoginError(message: string): string {
+  const retry: RegExpMatchArray | null = /^Too many tries\. Wait (\d+) s\.$/.exec(message);
+  return retry?.[1] ? tr(I18N_KEYS.TOO_MANY_TRIES_WAIT, { value1: retry[1] }) : translateExternalText(message);
+}
+
+/** Log in to the one account. There is no sign-up: the account is made on the server (npm run account). */
+export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }) {
+  const [email, setEmail]: State<string> = useState("");
+  const [password, setPassword]: State<string> = useState("");
+  const [error, setError]: State<string> = useState("");
+  const [busy, setBusy]: State<boolean> = useState(false);
+  const submit: (event: React.FormEvent) => Promise<void> = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      await api("/api/auth/login", { json: { email, password } });
+      onDone();
+    } catch (caught) {
+      setError((caught as Error).message);
+      setPassword("");
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (auth.needsSetup)
+    return (
+      <div className="login-page">
+        <div className="login-card">
+          <div className="logo big" aria-hidden="true">
+            C
+          </div>
+          <h1>{tr(I18N_KEYS.NO_ACCOUNT_YET)}</h1>
+          <p className="muted">
+            {tr(I18N_KEYS.ACCOUNT_CREATED_SERVER_NOT)} <code>server/</code> {tr(I18N_KEYS.RUN)}{" "}
+            <code>npm run account</code>
+            {tr(I18N_KEYS.THEN_RELOAD_THIS_PAGE)}
+          </p>
+        </div>
+      </div>
+    );
+  return (
+    <div className="login-page">
+      <form className="login-card" onSubmit={submit}>
+        <div className="logo big" aria-hidden="true">
+          C
+        </div>
+        <h1>{tr(I18N_KEYS.WELCOME_BACK)}</h1>
+        <p className="muted">{tr(I18N_KEYS.LOG_AI_PERSONA)}</p>
+        <label>
+          {tr(I18N_KEYS.EMAIL)}
+          <input
+            type="email"
+            autoFocus
+            autoComplete="username"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        <label>
+          {tr(I18N_KEYS.PASSWORD)}
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </label>
+        {error && (
+          <p className="error-text" role="alert">
+            {translateLoginError(error)}
+          </p>
+        )}
+        <button className="primary" disabled={busy || !password || !email}>
+          {busy ? "…" : tr(I18N_KEYS.LOG_IN)}
+        </button>
+        <p className="small muted">
+          {tr(I18N_KEYS.FORGOT_THE_PASSWORD_RUN)} <code>npm run account</code> {tr(I18N_KEYS.ON_THE_SERVER)}
+        </p>
+      </form>
+    </div>
+  );
+}

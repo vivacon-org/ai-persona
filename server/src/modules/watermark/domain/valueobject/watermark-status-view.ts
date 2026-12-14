@@ -1,7 +1,7 @@
 import type { CustomWatermarkScript } from "../custom-scripts";
 import type { WatermarkItemView } from "./watermark-item-view";
 
-export interface WatermarkStatusView {
+export type WatermarkStatusView = {
   supported: boolean;
   reason?: string;
   running: boolean;
@@ -15,4 +15,4 @@ export interface WatermarkStatusView {
   logNext: number;
   logMore: boolean;
   scripts?: CustomWatermarkScript[];
-}
+};

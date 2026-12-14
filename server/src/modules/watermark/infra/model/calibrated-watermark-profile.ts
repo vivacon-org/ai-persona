@@ -1,7 +1,7 @@
 import type { AnchorKind, RemovalEngineMode } from "../export-script-node";
 import type { EmbeddedRepairScript } from "./embedded-repair-script";
 
-export interface CalibratedWatermarkProfile {
+export type CalibratedWatermarkProfile = {
   version: number;
   name: string;
   generatedAt: string;
@@ -35,4 +35,4 @@ export interface CalibratedWatermarkProfile {
   expectedContrast: number;
   minContrast: number;
   repairScript?: EmbeddedRepairScript | null;
-}
+};

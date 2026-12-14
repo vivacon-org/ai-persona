@@ -1,4 +1,4 @@
-export interface FetchProgress {
+export type FetchProgress = {
   done: number;
   total: number;
-}
+};

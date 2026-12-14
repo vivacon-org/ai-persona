@@ -9,14 +9,22 @@ import { body } from "../shared/infra/config/http";
 export function authRoutes(app: Hono, container: Container) {
   // Login. Everything under /api and /media needs it, except these /api/auth routes.
   // There is no route to create an account: the one account is made with npm run account on the server.
-  const login = (ctx: Context, cookie: string) =>
+  const login: (ctx: Context, cookie: string) => void = (ctx: Context, cookie: string) =>
     setCookie(ctx, SESSION_COOKIE, cookie, {
-      httpOnly: true, sameSite: "Lax", path: "/", maxAge: SESSION_DAYS * 86_400, secure: new URL(ctx.req.url).protocol === "https:",
+      httpOnly: true,
+      sameSite: "Lax",
+      path: "/",
+      maxAge: SESSION_DAYS * 86_400,
+      secure: new URL(ctx.req.url).protocol === "https:",
     });
   app.get("/api/auth/status", async (ctx) =>
-    ctx.json({ needsSetup: await container.auth.needsSetup(), loggedIn: await container.auth.check(getCookie(ctx, SESSION_COOKIE)) }));
+    ctx.json({
+      needsSetup: await container.auth.needsSetup(),
+      loggedIn: await container.auth.check(getCookie(ctx, SESSION_COOKIE)),
+    }),
+  );
   app.post("/api/auth/login", async (ctx) => {
-    const payload = await body<{ email?: string; password?: string }>(ctx);
+    const payload: { email?: string; password?: string } = await body<{ email?: string; password?: string }>(ctx);
     login(ctx, await container.auth.login(String(payload.email ?? ""), String(payload.password ?? "")));
     return ctx.json({ ok: true });
   });
@@ -24,7 +32,13 @@ export function authRoutes(app: Hono, container: Container) {
     deleteCookie(ctx, SESSION_COOKIE, { path: "/" });
     return ctx.json({ ok: true });
   });
-  const guard = async (ctx: Context, next: () => Promise<void>) => {
+  const guard: (
+    ctx: Context,
+    next: () => Promise<void>,
+  ) => Promise<void | (Response & import("hono").TypedResponse<{ error: string }, 401, "json">)> = async (
+    ctx: Context,
+    next: () => Promise<void>,
+  ) => {
     if (ctx.req.path.startsWith("/api/auth/")) return next();
     if (!(await container.auth.check(getCookie(ctx, SESSION_COOKIE)))) return ctx.json({ error: "Please log in" }, 401);
     return next();

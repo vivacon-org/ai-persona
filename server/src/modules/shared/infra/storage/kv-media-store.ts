@@ -2,7 +2,7 @@ import { CloudMediaStore } from "./cloud-media-store";
 import type { KVNamespace } from "./model/kv-namespace";
 
 /** Days a Flow image is kept when it lives in KV (1 GB): 15 images a day of 10 MB at most stay under 1 GB. */
-export const KV_MAX_AGE_DAYS = 5;
+export const KV_MAX_AGE_DAYS: 5 = 5;
 
 /**
  * Cloudflare Workers KV (free plan: 1 GB, 1,000 writes and 1,000 deletes a day, 25 MB per value; no card needed).
@@ -10,8 +10,11 @@ export const KV_MAX_AGE_DAYS = 5;
  * Cloudflare locations: publishing in the same minute as the upload may fail once and work on retry.
  */
 export class KvMediaStore extends CloudMediaStore {
-  static MAX_BYTES = 25 * 1024 * 1024;
-  constructor(private kv: KVNamespace, publicBase: string | null) {
+  static MAX_BYTES: number = 25 * 1024 * 1024;
+  constructor(
+    private kv: KVNamespace,
+    publicBase: string | null,
+  ) {
     super(publicBase);
   }
   async put(key: string, bytes: Uint8Array): Promise<string> {
@@ -20,7 +23,7 @@ export class KvMediaStore extends CloudMediaStore {
     return key;
   }
   async read(key: string): Promise<Uint8Array> {
-    const buffer = await this.kv.get(key, "arrayBuffer");
+    const buffer: ArrayBuffer | null = await this.kv.get(key, "arrayBuffer");
     if (!buffer) throw new Error("File not found");
     return new Uint8Array(buffer);
   }

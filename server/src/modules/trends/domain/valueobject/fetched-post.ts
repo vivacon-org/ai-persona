@@ -2,7 +2,7 @@ import type { MediaItem } from "../../../shared/domain/valueobject/media-item";
 import type { Post } from "../entity/post";
 
 /** A post as Meta returns it, before we track it. */
-export interface FetchedPost {
+export type FetchedPost = {
   id: string;
   username: string | null;
   permalink: string;
@@ -13,4 +13,4 @@ export interface FetchedPost {
   media: MediaItem[];
   likes: number | null;
   comments: number;
-}
+};

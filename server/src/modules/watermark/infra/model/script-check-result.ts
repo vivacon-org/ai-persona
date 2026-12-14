@@ -1,6 +1,7 @@
-export interface ScriptCheckResult {
+import type { JsonObject } from "../../../shared/domain/valueobject/json-value";
+export type ScriptCheckResult = {
   code: number | null;
   status: string;
   message: string;
-  details?: Record<string, unknown>;
-}
+  details?: JsonObject;
+};

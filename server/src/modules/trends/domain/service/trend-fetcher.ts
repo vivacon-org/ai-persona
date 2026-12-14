@@ -14,8 +14,8 @@ import type { FetchSummary } from "../valueobject/fetch-summary";
 import { DEFAULT_TREND_OPTIONS, type TrendOptions } from "../valueobject/trend-options";
 
 /** The Refresh button skips sources read less than this long ago. */
-const REFRESH_GAP = 15 * 60_000;
-const FETCH_PARALLEL = 4;
+const REFRESH_GAP: number = 15 * 60_000;
+const FETCH_PARALLEL: 4 = 4;
 
 /** Reads posts from Meta: which sources are due, paging, saving posts and their counts over time. */
 export class TrendFetcher {
@@ -30,45 +30,64 @@ export class TrendFetcher {
 
   /** Active sources whose last fetch is older than the interval of their kind (accounts more often than hashtags). */
   async dueSourceIds(now = this.clock.now()) {
-    return (await this.sourceRepo.list())
-      // 10 minutes early: the fetch itself takes a little time, so an hourly cron would otherwise skip every second hour.
-      // everyHours 0 = automatic fetching off for that kind (Refresh still works).
-      .filter((source) => source.active && this.opts.everyHours[source.kind] > 0 && (source.lastFetchedAt === null || now - source.lastFetchedAt >= this.opts.everyHours[source.kind] * HOUR - 10 * 60_000))
-      .map((source) => source.id);
+    return (
+      (await this.sourceRepo.list())
+        // 10 minutes early: the fetch itself takes a little time, so an hourly cron would otherwise skip every second hour.
+        // everyHours 0 = automatic fetching off for that kind (Refresh still works).
+        .filter(
+          (source) =>
+            source.active &&
+            this.opts.everyHours[source.kind] > 0 &&
+            (source.lastFetchedAt === null ||
+              now - source.lastFetchedAt >= this.opts.everyHours[source.kind] * HOUR - 10 * 60_000),
+        )
+        .map((source) => source.id)
+    );
   }
 
   private page(source: Source, after: string | null, size = this.opts.pageSize[source.kind]) {
-    return source.kind === "account" ? this.feed.account(source.name, size, after) : this.feed.hashtag(source.name, size, after);
+    return source.kind === "account"
+      ? this.feed.account(source.name, size, after)
+      : this.feed.hashtag(source.name, size, after);
   }
 
-  private moreTurn = 0;
+  private moreTurn: number = 0;
 
   /**
    * The next page from Meta. With a source: that source. Without: a few sources that have more, taking turns,
    * so each "load more" stays quick (a few seconds).
    */
   async loadMore(sourceId?: string): Promise<{ newPosts: number; hasMore: boolean }> {
-    const kind = sourceId?.startsWith("kind:") ? sourceId.slice(5) : null; // "All accounts" / "All hashtags"
-    const fits = (source: Source) => !sourceId || (kind ? source.kind === kind : source.id === sourceId);
-    const all = (await this.sourceRepo.list()).filter((source) => source.active && source.nextCursor && (!kind || source.kind === kind));
+    const kind: string | null = sourceId?.startsWith("kind:") ? sourceId.slice(5) : null; // "All accounts" / "All hashtags"
+    const fits: (source: Source) => boolean = (source: Source) =>
+      !sourceId || (kind ? source.kind === kind : source.id === sourceId);
+    const all: Source[] = (await this.sourceRepo.list()).filter(
+      (source) => source.active && source.nextCursor && (!kind || source.kind === kind),
+    );
     let pick: Source[];
     if (sourceId && !kind) pick = all.filter((source) => source.id === sourceId);
     else {
-      const start = this.moreTurn % Math.max(1, all.length);
+      const start: number = this.moreTurn % Math.max(1, all.length);
       pick = [...all.slice(start), ...all.slice(0, start)].slice(0, FETCH_PARALLEL);
       this.moreTurn += pick.length;
     }
-    const results = await Promise.all(pick.map((source) => this.fetchSource(source.id, true)));
-    const left = (await this.sourceRepo.list()).filter((source) => source.active && source.nextCursor && fits(source));
+    const results: { posts: number; newPosts: number; error: string | null }[] = await Promise.all(
+      pick.map((source) => this.fetchSource(source.id, true)),
+    );
+    const left: Source[] = (await this.sourceRepo.list()).filter(
+      (source) => source.active && source.nextCursor && fits(source),
+    );
     return { newPosts: results.reduce((total, result) => total + result.newPosts, 0), hasMore: left.length > 0 };
   }
 
   /** Asks Meta again for one post, to get fresh image links (Instagram links expire after some days). */
   async refreshPost(postId: string): Promise<Post | null> {
-    const post = await this.postRepo.find(postId);
-    const source = post ? await this.sourceRepo.find(post.sourceId) : null;
+    const post: Post | null = await this.postRepo.find(postId);
+    const source: Source | null = post ? await this.sourceRepo.find(post.sourceId) : null;
     if (!post || !source) return null;
-    const fetched = (await this.page(source, null, 50)).posts.find((item) => item.id === postId);
+    const fetched: FetchedPost | undefined = (await this.page(source, null, 50)).posts.find(
+      (item) => item.id === postId,
+    );
     if (!fetched) return null;
     await this.recordFetchedPage([fetched], source.id, this.clock.now());
     return this.postRepo.find(postId);
@@ -76,19 +95,25 @@ export class TrendFetcher {
 
   /** Fetches every active source once. A failing source does not stop the others. */
   /** Fetches every active source, or only the given ones (the timer passes the sources that are due). */
-  async fetchAll(log: Log = quietLog, progress?: (progress: FetchProgress) => void, only?: string[]): Promise<FetchSummary> {
+  async fetchAll(
+    log: Log = quietLog,
+    progress?: (progress: FetchProgress) => void,
+    only?: string[],
+  ): Promise<FetchSummary> {
     const summary: FetchSummary = { sources: 0, posts: 0, newPosts: 0, errors: [], pruned: 0 };
-    const active = (await this.sourceRepo.list()).filter((source) => source.active && (!only || only.includes(source.id)));
+    const active: Source[] = (await this.sourceRepo.list()).filter(
+      (source) => source.active && (!only || only.includes(source.id)),
+    );
     // A few sources at a time: one hashtag takes 7-15 s at Meta, so one by one is slow.
-    let next = 0;
-    let done = 0;
+    let next: number = 0;
+    let done: number = 0;
     progress?.({ done, total: active.length });
-    const worker = async () => {
+    const worker: () => Promise<void> = async () => {
       while (next < active.length) {
-        const source = active[next++];
+        const source: Source | undefined = active[next++];
         if (!source) break;
         log.info(`Fetching ${source.kind === "account" ? "@" : "#"}${source.name}`);
-        const result = await this.fetchSource(source.id);
+        const result: { posts: number; newPosts: number; error: string | null } = await this.fetchSource(source.id);
         summary.sources++;
         summary.posts += result.posts;
         summary.newPosts += result.newPosts;
@@ -106,23 +131,33 @@ export class TrendFetcher {
    * On Cloudflare each source is one queue message, to stay inside per-request limits.
    */
   async fetchSource(id: string, more = false): Promise<{ posts: number; newPosts: number; error: string | null }> {
-    const source = await this.sourceRepo.find(id);
+    const source: Source | null = await this.sourceRepo.find(id);
     if (!source || !source.active || (more && !source.nextCursor)) return { posts: 0, newPosts: 0, error: null };
-    let posts = 0;
-    let newPosts = 0;
+    let posts: number = 0;
+    let newPosts: number = 0;
     try {
-      const page = await this.page(source, more ? source.nextCursor : null);
-      const followers = (page as { followers?: number | null }).followers;
-      if (!more && this.sourceStatsRepo && typeof followers === "number") await this.sourceStatsRepo.add(source.id, this.clock.now(), followers);
-      const fetchedAt = this.clock.now();
-      const recentPosts = page.posts.filter((post) => post.postedAt >= fetchedAt - 30 * DAY);
+      const page: import("../../index").FeedPage = await this.page(source, more ? source.nextCursor : null);
+      const followers: number | null | undefined = (page as { followers?: number | null }).followers;
+      if (!more && this.sourceStatsRepo && typeof followers === "number")
+        await this.sourceStatsRepo.add(source.id, this.clock.now(), followers);
+      const fetchedAt: number = this.clock.now();
+      const recentPosts: FetchedPost[] = page.posts.filter((post) => post.postedAt >= fetchedAt - 30 * DAY);
       posts = recentPosts.length;
       newPosts = await this.recordFetchedPage(recentPosts, source.id, fetchedAt);
-      await this.sourceRepo.save({ ...source, lastFetchedAt: more ? source.lastFetchedAt : this.clock.now(), lastError: null, nextCursor: page.next });
+      await this.sourceRepo.save({
+        ...source,
+        lastFetchedAt: more ? source.lastFetchedAt : this.clock.now(),
+        lastError: null,
+        nextCursor: page.next,
+      });
       return { posts, newPosts, error: null };
     } catch (err) {
-      const error = (err as Error).message;
-      await this.sourceRepo.save({ ...source, lastFetchedAt: more ? source.lastFetchedAt : this.clock.now(), lastError: error });
+      const error: string = (err as Error).message;
+      await this.sourceRepo.save({
+        ...source,
+        lastFetchedAt: more ? source.lastFetchedAt : this.clock.now(),
+        lastError: error,
+      });
       return { posts, newPosts, error };
     }
   }
@@ -132,7 +167,7 @@ export class TrendFetcher {
    * so they do not come back. Growth history of the removed posts is lost, so ranking starts again from likes / age.
    */
   async clear() {
-    const removed = await this.postRepo.clearNew();
+    const removed: number = await this.postRepo.clearNew();
     await this.sourceRepo.clearCursors();
     return { removed };
   }
@@ -143,14 +178,18 @@ export class TrendFetcher {
    * because hashtag reads are the heavy calls.
    */
   async fetchPlan(mode: "due" | "refresh" | "all", metaBusy = false): Promise<string[]> {
-    const now = this.clock.now();
-    const list = (await this.sourceRepo.list()).filter((source) => source.active && (!metaBusy || source.kind === "account"));
+    const now: number = this.clock.now();
+    const list: Source[] = (await this.sourceRepo.list()).filter(
+      (source) => source.active && (!metaBusy || source.kind === "account"),
+    );
     if (mode === "all") return list.map((source) => source.id);
     if (mode === "due") {
-      const due = new Set(await this.dueSourceIds(now));
+      const due: Set<string> = new Set(await this.dueSourceIds(now));
       return list.filter((source) => due.has(source.id)).map((source) => source.id);
     }
-    return list.filter((source) => source.lastFetchedAt === null || now - source.lastFetchedAt >= REFRESH_GAP).map((source) => source.id);
+    return list
+      .filter((source) => source.lastFetchedAt === null || now - source.lastFetchedAt >= REFRESH_GAP)
+      .map((source) => source.id);
   }
 
   async activeSourceIds() {
@@ -162,8 +201,15 @@ export class TrendFetcher {
   }
 
   private recordFetchedPage(fetchedPosts: FetchedPost[], sourceId: string, fetchedAt: number): Promise<number> {
-    return this.postRepo.recordFetchedPosts(fetchedPosts.map((post) => ({
-      ...post, comments: post.comments ?? 0, sourceId, firstSeenAt: fetchedAt, lastSeenAt: fetchedAt, status: PostStatus.NEW,
-    })));
+    return this.postRepo.recordFetchedPosts(
+      fetchedPosts.map((post) => ({
+        ...post,
+        comments: post.comments ?? 0,
+        sourceId,
+        firstSeenAt: fetchedAt,
+        lastSeenAt: fetchedAt,
+        status: PostStatus.NEW,
+      })),
+    );
   }
 }
