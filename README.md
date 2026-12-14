@@ -13,21 +13,47 @@ cd ../server && npm install && npm run account && npm start
 
 Open [http://localhost:8787](http://localhost:8787).
 
+## Language
+
+Choose **Language** at the bottom of the sidebar to switch between **English (US)** and **Tiếng Việt**. English (US) is the default. The interface updates immediately and remembers your selection in the browser.
+
 ## Project structure & standards
 
-`client/` and `server/` are **100% standalone** apps with separate `package.json`, `tsconfig.json`, `vitest.config.ts`, `src/`, and `test/` folders (zero cross-imports).
+`client/` and `server/` are standalone apps. Each has its own dependencies, TypeScript configuration, source, and tests.
 
-- **Client (`client/src/`):** Feature-based React + Vite. Features use `api/`, `components/`, `enums/`, `hooks/`, `styles/`, `types/`, and `utils/` as needed. Shared components, hooks, enums, types, and utilities live in `shared/`. Tab views use TanStack Query and styles compile from SCSS.
-- **Server (`server/src/`):** Clean Architecture modular monolith (`app/`, `cli/`, `node/`, `worker/`, `modules/<name>/{domain,infra}`, `server/migrations/`).
-- **Standards & rules:** Both apps enforce architecture boundaries with their own tests. Use explicit TypeScript annotations for variables and class fields, and type aliases for data shapes. Reserve interfaces for behavioral contracts.
+- **Client.** React and Vite organize the UI into `app/`, `features/`, and `shared/` under `client/src/`. Use lowercase kebab-case filenames and public `index.ts` entry points for shared and cross-feature imports. Tab views use TanStack Query for request caching and deduplication, and styles use nested SCSS. [Client architecture test](client/test/architecture.test.ts)
+- **Server.** The Hono API runs through separate Node.js and Cloudflare Worker entry points. Feature modules separate domain logic from infrastructure. On Windows, local watermark processing launches native executables. If you override the paths with `ANTIGRAVITY_CLI` or `WATERMARK_PYTHON`, point them to `agy.exe` or `python.exe`. [Server architecture test](server/test/unit/architecture.test.ts) · [Watermark setup](docs/WATERMARK.md)
+- **TypeScript.** Both apps require explicit variable and class-field annotations and use type aliases for data shapes. Server interfaces represent behavioral contracts.
 
-## Docs & checks
+### Editing UI translations
+
+Update the matching entries in both catalogs. After adding, renaming, or removing a key, regenerate the typed constants from the repository root. Use the generated constants in UI code, for example `tr(I18N_KEYS.LANGUAGE)`. Lint checks that both catalogs have matching keys and interpolation placeholders. [English (US)](client/src/shared/i18n/en-us.json) · [Vietnamese](client/src/shared/i18n/vi.json)
+
+```sh
+npm --prefix client run i18n:keys
+```
+
+## Development checks
+
+Install the Git hook once per checkout. The hook runs lint, Prettier checks, strict typechecking, and tests for both apps before Git creates a commit.
+
+```sh
+node scripts/install-git-hooks.mjs
+```
+
+Run these commands from the repository root to check lint or reproduce the full CI/CD check locally.
+
+```sh
+npm --prefix client run lint
+npm --prefix server run lint
+node scripts/cf-check.mjs
+```
+
+The full check includes the Cloudflare client build and tests against a local Worker. Inside either app directory, run `yarn format .` to apply Prettier or `yarn precommit` to run that app's pre-commit checks.
+
+## Documentation
 
 - [Architecture and rules](docs/ARCHITECTURE.md)
 - [Agent & contributor rules](AGENTS.md)
 - [Cloudflare deployment](docs/CLOUDFLARE.md)
 - [Local video watermark setup](docs/WATERMARK.md)
-
-Run `node scripts/cf-check.mjs` to run all typechecks, client tests, server unit/integration/architecture tests, Cloudflare client build, and local Worker tests.
-
-Run `node scripts/install-git-hooks.mjs` from the repository root once per checkout. The pre-commit hook runs lint, Prettier checks, strict typechecking, and tests for both apps. Run `yarn format .` inside either app to apply Prettier, or `yarn precommit` to run its checks directly. CI runs the same lint, format, type, and test checks plus the local Worker suite.

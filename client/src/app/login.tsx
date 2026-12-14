@@ -32,9 +32,7 @@ export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }
     return (
       <div className="login-page">
         <div className="login-card">
-          <div className="logo big" aria-hidden="true">
-            C
-          </div>
+          <img className="logo big" src="/favicon.svg" alt="" />
           <h1>{tr(I18N_KEYS.NO_ACCOUNT_YET)}</h1>
           <p className="muted">
             {tr(I18N_KEYS.ACCOUNT_CREATED_SERVER_NOT)} <code>server/</code> {tr(I18N_KEYS.RUN)}{" "}
@@ -47,9 +45,7 @@ export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }
   return (
     <div className="login-page">
       <form className="login-card" onSubmit={submit}>
-        <div className="logo big" aria-hidden="true">
-          C
-        </div>
+        <img className="logo big" src="/favicon.svg" alt="" />
         <h1>{tr(I18N_KEYS.WELCOME_BACK)}</h1>
         <p className="muted">{tr(I18N_KEYS.LOG_AI_PERSONA)}</p>
         <label>

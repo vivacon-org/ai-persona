@@ -389,14 +389,15 @@ nav {
 .logo {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
-  background: var(--accent-grad);
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-weight: 800;
-  font-size: 15px;
+  flex: none;
+  display: block;
+  border-radius: 29.7%;
   box-shadow: 0 6px 16px rgba(193, 53, 132, 0.35);
+
+  &.big {
+    width: 48px;
+    height: 48px;
+  }
 }
 nav {
   .brand {
@@ -1463,13 +1464,6 @@ tr.off {
     margin-top: 4px;
   }
 }
-.logo.big {
-  width: 48px;
-  height: 48px;
-  font-size: 22px;
-  border-radius: 14px;
-}
-
 .media-thumbnail {
   cursor: zoom-in;
   &:focus-visible {

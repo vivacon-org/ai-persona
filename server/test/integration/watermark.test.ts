@@ -1084,14 +1084,14 @@ describe("watermark API routes", () => {
     expect(fake.authActions).toEqual(["authenticate", "submit-code:abc123", "cancel"]);
   });
 
-  it("spawnBinSync executes node cleanly across OSes", () => {
+  it("spawnBinSync passes arguments directly to the executable across OSes", () => {
     const res: import("node:child_process").SpawnSyncReturns<string> = spawnBinSync(
       process.execPath,
-      ["-e", "process.stdout.write('ok')"],
-      { encoding: "utf8", windowsHide: true },
+      ["-p", "process.argv[1]", "two words"],
+      { encoding: "utf8", shell: true, windowsHide: true },
     );
     expect(res.status).toBe(0);
-    expect(res.stdout).toBe("ok");
+    expect(res.stdout.trim()).toBe("two words");
   });
 
   it("exposes GET/PATCH /api/watermark/custom/scripts, validates script-decision route", async () => {
