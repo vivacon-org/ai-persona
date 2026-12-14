@@ -5,12 +5,12 @@ import { useEffect, useState } from "react";
 import { api } from "@/shared/api/api";
 import type { FlowResult } from "@/features/studio";
 import type { MetricsRow, Publication } from "./api";
-import { LinkButton, ResultMedia, useBusy } from "@/shared/components/components";
+import { LinkButton, useBusy } from "@/shared/components/components";
 import type { TabProps } from "@/shared/types/tab";
 import { PostModal } from "./PostModal";
 import { bestHoursOf } from "@/features/publishing/insights";
 import { NewPostPicker } from "./NewPostPicker";
-import { Published } from "./Published";
+import { Published, PublicationThumbnails } from "./Published";
 
 type View = Exclude<PublicationStatus, PublicationStatus.PUBLISHING>;
 const VIEWS: [View, string][] = [[PublicationStatus.DRAFT, "Drafts"], [PublicationStatus.SCHEDULED, "Scheduled"], [PublicationStatus.FAILED, "Failed"], [PublicationStatus.PUBLISHED, "Published"]];
@@ -91,9 +91,8 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
       ) : (
         <div className="list">
           {filteredPublications.map((publication) => (
-            <div key={publication.id} role="button" tabIndex={0} className="list-row" onClick={() => setEditing(publication)}
-              onKeyDown={(event) => (event.key === "Enter" || event.key === " ") && (event.preventDefault(), setEditing(publication))}>
-              <div className="mini">{publication.resultIds.slice(0, 4).map((resultId) => fileOf(resultId) && <ResultMedia key={resultId} file={fileOf(resultId)!} />)}</div>
+            <div key={publication.id} className="list-row" onClick={() => setEditing(publication)}>
+              <PublicationThumbnails ids={publication.resultIds} fileOf={fileOf} />
               <div className="grow">
                 <div>{publication.caption.slice(0, 90) || <span className="muted">No caption yet</span>}</div>
                 <div className="small muted">{publication.platforms.join(" + ")} · {publication.resultIds.length} image(s)</div>
@@ -114,7 +113,9 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
                   }, (message) => notify(message, "error"));
                 }}>Discard</button>
               )}
-              <span className="small muted">{publication.status === PublicationStatus.SCHEDULED ? "Open" : "Edit"} →</span>
+              <button type="button" className="link" onClick={(event) => { event.stopPropagation(); setEditing(publication); }}>
+                {publication.status === PublicationStatus.SCHEDULED ? "Open post" : "Edit post"}
+              </button>
             </div>
           ))}
         </div>
@@ -138,5 +139,3 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
     </section>
   );
 }
-
-

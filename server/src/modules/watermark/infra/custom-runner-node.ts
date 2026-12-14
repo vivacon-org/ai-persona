@@ -1,9 +1,16 @@
+import type { WatermarkClassificationMatch } from "./model/watermark-classification-match";
+import type { ScriptCheckResult } from "./model/script-check-result";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { sanitizeLogLine } from "./acp";
-import { findCustomWatermarkScript, parseCustomWatermarkStep } from "../domain/custom-scripts";
+import { parseCustomWatermarkStep } from "../domain/custom-scripts";
+import {
+  DEFAULT_REPO_ROOT,
+  getCustomWatermarkScript,
+  listCustomWatermarkScripts,
+  resolveScriptAbsolutePath,
+} from "./custom-scripts-node";
 
 function stopScript(child: ChildProcess) {
   if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
@@ -16,19 +23,144 @@ function stopScript(child: ChildProcess) {
   }
 }
 
+
+/** Runs a single static watermark script in --check-only --json mode. */
+export async function checkCustomWatermarkScript(options: {
+  scriptPath: string;
+  inputPath: string;
+  workDir: string;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}): Promise<ScriptCheckResult> {
+  options.signal?.throwIfAborted();
+  if (!existsSync(options.scriptPath)) {
+    return { code: 1, status: "error", message: `Script file not found: ${options.scriptPath}` };
+  }
+
+  const child = spawn(process.execPath, [
+    options.scriptPath, options.inputPath, "--check-only", "--json",
+  ], {
+    detached: process.platform !== "win32",
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, TMPDIR: options.workDir, TMP: options.workDir, TEMP: options.workDir },
+  });
+
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    stopScript(child);
+  }, options.timeoutMs ?? 30_000);
+
+  const abort = () => stopScript(child);
+  options.signal?.addEventListener("abort", abort, { once: true });
+
+  let stdout = "";
+  let stderr = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk: string) => { stdout += chunk; });
+  child.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr += chunk; });
+
+  try {
+    const code = await new Promise<number | null>((done, fail) => {
+      const onAbort = () => {
+        stopScript(child);
+        fail(options.signal?.reason instanceof Error ? options.signal.reason : new Error("Operation cancelled."));
+      };
+      if (options.signal) {
+        if (options.signal.aborted) { onAbort(); return; }
+        options.signal.addEventListener("abort", onAbort, { once: true });
+      }
+      const cleanup = () => { options.signal?.removeEventListener("abort", onAbort); };
+      child.once("error", (err) => { cleanup(); fail(err); });
+      child.once("close", (c) => { cleanup(); done(c); });
+    });
+    options.signal?.throwIfAborted();
+    if (timedOut) {
+      return { code, status: "error", message: "Script check timed out." };
+    }
+    let parsed: { status?: string; message?: string; details?: Record<string, unknown> } = {};
+    try { parsed = JSON.parse(stdout) ?? {}; } catch {}
+    const status = typeof parsed.status === "string" ? parsed.status : (code === 0 ? "matched" : code === 2 ? "skipped" : "error");
+    const message = typeof parsed.message === "string"
+      ? sanitizeLogLine(parsed.message)
+      : sanitizeLogLine(stderr.trim()).slice(0, 240);
+    return { code, status, message, ...(parsed.details ? { details: parsed.details } : {}) };
+  } finally {
+    clearTimeout(timeout);
+    options.signal?.removeEventListener("abort", abort);
+  }
+}
+
+
+/**
+ * Classifies a media file against all registered static watermark scripts (--check-only --json).
+ * Returns the first matching static script, or null if none match.
+ */
+export async function classifyWatermarkWithScripts(options: {
+  inputPath: string;
+  workDir: string;
+  signal: AbortSignal;
+  repoRoot?: string;
+  mediaSize?: { width: number | null; height: number | null };
+  onLog?: (message: string) => void;
+}): Promise<WatermarkClassificationMatch | null> {
+  if (
+    options.mediaSize?.width && options.mediaSize?.height
+    && (options.mediaSize.width < 32 || options.mediaSize.height < 32)
+  ) {
+    options.onLog?.(`Static watermark check skipped (${options.mediaSize.width}x${options.mediaSize.height} is below minimum size).`);
+    return null;
+  }
+  const repoRoot = options.repoRoot ?? DEFAULT_REPO_ROOT;
+  const scripts = listCustomWatermarkScripts(repoRoot);
+  for (const script of scripts) {
+    options.signal.throwIfAborted();
+    const scriptPath = resolveScriptAbsolutePath(script.scriptFile, repoRoot);
+    if (!scriptPath || !existsSync(scriptPath)) {
+      options.onLog?.(`Static check skipped (${script.name}): script file not found (${script.scriptFile}).`);
+      continue;
+    }
+    options.onLog?.(`Checking static watermark script ${script.id} (${script.name})…`);
+    try {
+      const res = await checkCustomWatermarkScript({
+        scriptPath,
+        inputPath: options.inputPath,
+        workDir: options.workDir,
+        signal: options.signal,
+      });
+      if (res.code === 0 && res.status === "matched") {
+        options.onLog?.(`Matched static script ${script.id} (${script.name}): ${res.message || "watermark detected"}`);
+        return {
+          script,
+          message: res.message || `Matched static watermark script: ${script.name}.`,
+          ...(res.details ? { details: res.details } : {}),
+        };
+      }
+      options.onLog?.(`No match for ${script.name}${res.message ? ` (${res.message})` : ""}.`);
+    } catch (err) {
+      if (options.signal.aborted) throw err;
+      const msg = err instanceof Error ? err.message : String(err);
+      options.onLog?.(`Static check warning (${script.name}): ${sanitizeLogLine(msg)}`);
+    }
+  }
+  return null;
+}
+
 export async function runCustomWatermarkScript(options: {
   scriptId: string;
   inputPath: string;
   outputPath: string;
   workDir: string;
   signal: AbortSignal;
+  repoRoot?: string;
   onStep: (id: string, message: string) => void;
   onLog: (message: string) => void;
 }): Promise<void> {
-  const script = findCustomWatermarkScript(options.scriptId);
+  const repoRoot = options.repoRoot ?? DEFAULT_REPO_ROOT;
+  const script = getCustomWatermarkScript(options.scriptId, repoRoot);
   if (!script) throw new Error("Unsupported watermark type.");
-  const scriptPath = resolve(import.meta.dirname, "../../../../..", script.scriptFile);
-  if (!existsSync(scriptPath)) throw new Error(`${script.name} watermark script is missing.`);
+  const scriptPath = resolveScriptAbsolutePath(script.scriptFile, repoRoot);
+  if (!scriptPath || !existsSync(scriptPath)) throw new Error(`${script.name} watermark script is missing.`);
   options.signal.throwIfAborted();
 
   const child = spawn(process.execPath, [

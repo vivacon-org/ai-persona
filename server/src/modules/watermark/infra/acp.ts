@@ -1,3 +1,4 @@
+import type { AntigravityRemovalResult } from "./model/antigravity-removal-result";
 import { spawn, spawnSync, type ChildProcess, type SpawnOptions, type SpawnSyncOptionsWithStringEncoding } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -721,11 +722,35 @@ function editorPermission(
   return null;
 }
 
+
+
+function normalizeCapturedRepairScript(raw: string, stagingDir: string, localSourcePath: string, sourceFileName: string): string {
+  let out = raw;
+  const replacements: Array<[string, string]> = [
+    [localSourcePath, sourceFileName],
+    [localSourcePath.replace(/\\/g, "/"), sourceFileName],
+    [localSourcePath.replace(/\\/g, "\\\\"), sourceFileName],
+    [stagingDir + "\\", ""],
+    [stagingDir + "/", ""],
+    [stagingDir.replace(/\\/g, "/") + "/", ""],
+    [stagingDir.replace(/\\/g, "\\\\") + "\\\\", ""],
+    [stagingDir, "."],
+    [stagingDir.replace(/\\/g, "/"), "."],
+    [stagingDir.replace(/\\/g, "\\\\"), "."],
+  ];
+  for (const [needle, repl] of replacements) {
+    if (needle && out.includes(needle)) {
+      out = out.split(needle).join(repl);
+    }
+  }
+  return out;
+}
+
 /**
  * Runs a single Antigravity ACP edit session in its native sandbox scratch directory.
  * Mirrors local-watermark-removal/antigravity_video.py for both videos and images, with no separate review step.
  */
-export async function runAntigravityRemoval(options: RunAntigravityRemovalOpts): Promise<void> {
+export async function runAntigravityRemoval(options: RunAntigravityRemovalOpts): Promise<AntigravityRemovalResult | void> {
   const pythonExe = findPythonExecutable();
   if (!pythonExe) throw new Error("Python was not found on PATH.");
 
@@ -956,6 +981,22 @@ export async function runAntigravityRemoval(options: RunAntigravityRemovalOpts):
     copyFileSync(candidate, options.outputPath);
     outcome = "output-saved";
     options.onOutputReady?.();
+    let repairScript: string | undefined;
+    try {
+      const repairFile = regularJobFile(staging, "repair.py");
+      if (repairFile) {
+        const rawRepair = readFileSync(repairFile, "utf8");
+        if (rawRepair.trim()) {
+          repairScript = normalizeCapturedRepairScript(rawRepair, staging, localSource, "source" + ext);
+        }
+      }
+    } catch {}
+    return {
+      agentSummary: agentText.join("").replace(/\s+/g, " ").trim().slice(0, 1200),
+      ...(repairScript ? { repairScript } : {}),
+      sourceExt: ext,
+      candidateName,
+    };
   } finally {
     handle?.setPermission(null);
     if (handle) await handle.close(outcome);
@@ -978,3 +1019,5 @@ export function extractLoginUrl(line: string): string | null {
 export function randomId(bytes = 12): string {
   return randomBytes(bytes).toString("hex");
 }
+
+export type { AntigravityRemovalResult };

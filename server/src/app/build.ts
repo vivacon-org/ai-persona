@@ -91,7 +91,7 @@ export function buildContainer(config: Config, runtime: Runtime) {
     runtime: runtime.name, log, logRepo, cleanupService,
     config, db, files, meta, gemini, limiter, hashtags, sourceStatsRepo, auth, tuning, persona, models: new ModelCatalog(gemini, clock.now),
     sourcesService, trendFetchService, trendsService, candidatesService, postsService, publishingService, insightsService,
-    watermark: runtime.watermark ?? null,
+    watermark: runtime.watermark?.(log) ?? null,
     /** Hourly on both runtimes: old trend posts, discarded Flow images (all images past mediaMaxAgeDays on KV), rows past RETENTION_DAYS. */
     housekeeping: async () => {
       const ago = (days: number) => clock.now() - days * DAY;
@@ -104,4 +104,3 @@ export function buildContainer(config: Config, runtime: Runtime) {
     },
   };
 }
-

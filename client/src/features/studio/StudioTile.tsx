@@ -1,6 +1,6 @@
+import { MediaThumbnail, postPreviews } from "@/shared/components/media-popup";
 import { ResultStatus } from "@/shared/lib/result-status";
 import type { CandidateView } from "./api";
-import { IgImage } from "@/shared/components/components";
 import { Stage } from "@/features/studio/stage";
 import { NEXT_ACTION } from "./Steps";
 import { Steps } from "./Steps";
@@ -12,9 +12,7 @@ export function StudioTile({ c: candidate, stage, onOpen, onDiscard }: {
   const approvedCount = candidate.results.filter((result) => result.status === ResultStatus.GOOD).length;
   return (
     <article className="card studio-tile">
-      <button type="button" className="img-button" onClick={onOpen} aria-label="Open this post idea">
-        <IgImage className="tile-img" item={candidate.media[candidate.mediaIndex]} title="Reference" />
-      </button>
+      <MediaThumbnail className="tile-img" items={postPreviews(candidate.media, candidate.post?.permalink)} index={candidate.mediaIndex} />
       <div className="card-body">
         <Steps stage={stage} short />
         <div className="small muted">

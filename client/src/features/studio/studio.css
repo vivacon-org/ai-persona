@@ -55,3 +55,11 @@ ol.steps li button { background: none; border: none; padding: 0; min-height: 0; 
   .modal.wide:has(.studio-body) { width: 100vw; height: 100vh; max-height: 100vh; border-radius: 0; padding: 12px 14px; }
   .result, .result img, .result video { width: 44vw; }
 }
+
+.strip .reference-thumb { position: relative; }
+.strip .thumb img, .strip .thumb video, .strip .thumb .expired { width: 48px; height: 60px; object-fit: cover; border-radius: 8px; opacity: .55; border: 2px solid transparent; transition: opacity .15s; min-height: 0; font-size: 9px; }
+.strip .thumb:hover .media-poster > :first-child { opacity: .9; }
+.strip .thumb.selected .media-poster > :first-child { opacity: 1; border-color: var(--accent); }
+.strip .tick { pointer-events: none; }
+
+.result .shape, .result .from { pointer-events: none; }

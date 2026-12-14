@@ -1,24 +1,37 @@
+import type { CustomWatermarkLogStep } from "./valueobject/custom-watermark-log-step";
+import type { CustomWatermarkScript } from "./valueobject/custom-watermark-script";
+
+export type { CustomWatermarkLogStep, CustomWatermarkScript };
+
 export const CUSTOM_WATERMARK_STEP_PREFIX = "WATERMARK_STEP ";
 
-export const CUSTOM_WATERMARK_SCRIPTS = [
+export function defaultLogCollapsesFor(name: string): CustomWatermarkLogStep[] {
+  return [
+    { id: "inspect", title: "Inspect media" },
+    { id: "detect", title: `Detect ${name} watermark` },
+    { id: "render", title: "Remove watermark" },
+    { id: "verify", title: "Verify clean output" },
+    { id: "publish", title: "Save output" },
+  ];
+}
+
+export const CUSTOM_WATERMARK_SCRIPTS: readonly CustomWatermarkScript[] = [
   {
     id: "01",
     name: "Gemini",
     scriptFile: "server/src/modules/watermark/scripts/remove-google-flow-watermark.mjs",
-    logCollapses: [
-      { id: "inspect", title: "Inspect media" },
-      { id: "detect", title: "Detect Gemini watermark" },
-      { id: "render", title: "Remove watermark" },
-      { id: "verify", title: "Verify clean output" },
-      { id: "publish", title: "Save output" },
-    ],
+    source: "builtin",
+    description: "Google Flow / Gemini translucent sparkle watermark in the bottom-right corner (video & image up to 4K).",
+    createdAt: null,
+    logCollapses: defaultLogCollapsesFor("Gemini"),
   },
-] as const;
+];
 
-export type CustomWatermarkScript = (typeof CUSTOM_WATERMARK_SCRIPTS)[number];
-
-export function findCustomWatermarkScript(id: string) {
-  return CUSTOM_WATERMARK_SCRIPTS.find((script) => script.id === id);
+export function findCustomWatermarkScript(
+  id: string,
+  scripts: readonly CustomWatermarkScript[] = CUSTOM_WATERMARK_SCRIPTS,
+): CustomWatermarkScript | undefined {
+  return scripts.find((script) => script.id === id);
 }
 
 export function parseCustomWatermarkStep(line: string): { id: string; message: string } | null {

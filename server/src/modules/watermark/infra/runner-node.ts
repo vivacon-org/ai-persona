@@ -1,3 +1,4 @@
+import type { LocalWatermarkRunnerOptions } from "./model/local-watermark-runner-options";
 import { canStartWatermarkItem, WatermarkItemStatus } from "../domain/types";
 import { spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, openSync, closeSync, readFileSync, readSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
@@ -5,17 +6,32 @@ import { homedir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { DomainError } from "../../shared/domain/valueobject/domain-error";
-import type { AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaInfo, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunOptions, WatermarkRunner, WatermarkStatusView } from "../domain/types";
-import { CUSTOM_WATERMARK_STEP_PREFIX, findCustomWatermarkScript } from "../domain/custom-scripts";
-import { runCustomWatermarkScript } from "./custom-runner-node";
+import { quietLog, type Log } from "../../shared/domain/port/logger";
+import type {
+  AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView,
+  WatermarkMediaInfo, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode,
+  WatermarkRunOptions, WatermarkRunner, WatermarkScriptDecision, WatermarkStatusView,
+} from "../domain/types";
+import { CUSTOM_WATERMARK_STEP_PREFIX, type CustomWatermarkScript } from "../domain/custom-scripts";
+import {
+  DEFAULT_REPO_ROOT, getCustomWatermarkScript, listCustomWatermarkScripts,
+  overrideRegisteredWatermarkScript, renameRegisteredWatermarkScript,
+} from "./custom-scripts-node";
+import * as customRunner from "./custom-runner-node";
+import * as exportScript from "./export-script-node";
 import { classifyWatermarkMedia, VIDEO_EXTENSIONS, IMAGE_EXTENSIONS, WATERMARK_MIME } from "../domain/service";
-import { buildAcpEnv, extractLoginUrl, findAgyExecutable, findPythonExecutable, randomId, readAntigravityModels, readAntigravityQuota, runAntigravityRemoval, safeRm, sanitizeLogLine, spawnBin, spawnBinSync, whichBin } from "./acp";
+import {
+  buildAcpEnv, extractLoginUrl, findAgyExecutable, findPythonExecutable, randomId, readAntigravityModels,
+  readAntigravityQuota, runAntigravityRemoval, safeRm, sanitizeLogLine, spawnBin, spawnBinSync, whichBin,
+  type AntigravityRemovalResult,
+} from "./acp";
 import type { ProbeMeta } from "./model/probe-meta";
 import type { QueueEntry } from "./model/queue-entry";
 
 const MAX_URL_BYTES = 500 * 1024 * 1024;
 const ACCOUNT_CACHE_MS = 30_000;
 const LOG_PAGE_SIZE = 1000;
+
 
 function probeMedia(filePath: string): ProbeMeta {
   const ffprobe = whichBin("ffprobe");
@@ -234,6 +250,8 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     private apiKey: string,
     private http: typeof fetch = ((input, init) => fetch(input, init)) as typeof fetch,
     private mode: WatermarkMode = "general",
+    private log: Log = quietLog,
+    private options: LocalWatermarkRunnerOptions = {},
   ) {
     this.rootDir = mode === "custom" ? join(dataDir, "watermark", "custom") : join(dataDir, "watermark");
     this.uploadsDir = join(this.rootDir, "uploads");
@@ -244,6 +262,72 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     mkdirSync(this.outputsDir, { recursive: true });
     mkdirSync(this.workDir, { recursive: true });
     this.authMode = this.loadAuthMode();
+  }
+
+  private get repoRoot(): string {
+    return this.options.repoRoot ?? DEFAULT_REPO_ROOT;
+  }
+
+  async listScripts(): Promise<CustomWatermarkScript[]> {
+    return listCustomWatermarkScripts(this.repoRoot);
+  }
+
+  async renameScript(scriptId: string, name: string): Promise<CustomWatermarkScript> {
+    try {
+      return renameRegisteredWatermarkScript(scriptId, name, this.repoRoot);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/not found/i.test(msg)) throw new DomainError(msg, "not_found");
+      if (/already exists/i.test(msg)) throw new DomainError(msg, "conflict");
+      throw new DomainError(msg, "invalid");
+    }
+  }
+
+  async resolveScriptDecision(itemId: string, decision: WatermarkScriptDecision): Promise<WatermarkItemView> {
+    const entry = this.items.find((x) => x.id === itemId);
+    if (!entry) throw new DomainError("Media item not found.", "not_found");
+    if (!entry.pendingScriptMatch || !entry.pendingDecisionResolver) {
+      throw new DomainError("This media item is not waiting for a static script decision.", "conflict");
+    }
+    const resolveDecision = entry.pendingDecisionResolver;
+    entry.pendingScriptMatch = null;
+    entry.pendingDecisionResolver = null;
+    resolveDecision(decision);
+    return this.toView(entry);
+  }
+
+  async overrideWatermarkScript(itemId: string): Promise<WatermarkItemView> {
+    const entry = this.items.find((x) => x.id === itemId);
+    if (!entry) throw new DomainError("Media item not found.", "not_found");
+    if (!entry.overrideScript) {
+      throw new DomainError("This media item does not have a static script to override.", "conflict");
+    }
+    if (entry.overrideScript.overridden) {
+      throw new DomainError("This static script has already been updated from this result.", "conflict");
+    }
+    if (!entry.overrideScript.ready || !entry.overrideCandidate) {
+      throw new DomainError(entry.overrideScript.reason || "No verified replacement script is available for this item.", "conflict");
+    }
+    const updated = overrideRegisteredWatermarkScript(
+      {
+        scriptId: entry.overrideScript.scriptId,
+        scriptSource: entry.overrideCandidate.scriptSource,
+        ...(entry.overrideCandidate.description !== undefined ? { description: entry.overrideCandidate.description } : {}),
+      },
+      this.repoRoot,
+    );
+    entry.overrideCandidate = null;
+    entry.overrideScript = {
+      ...entry.overrideScript,
+      scriptFile: updated.scriptFile,
+      scriptName: updated.name,
+      overridden: true,
+      ...(updated.version !== undefined ? { version: updated.version } : {}),
+    };
+    entry.logs.push(
+      `Overridden static script ${updated.id} (${updated.name}) → ${updated.scriptFile} (v${updated.version ?? 2})`,
+    );
+    return this.toView(entry);
   }
 
   private loadAuthMode(): AntigravityAuthMode {
@@ -528,6 +612,9 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       error: entry.error,
       logCount: entry.logs.length,
       result: entry.result,
+      ...(entry.pendingScriptMatch ? { pendingScriptMatch: entry.pendingScriptMatch } : {}),
+      ...(entry.exportedScript ? { exportedScript: entry.exportedScript } : {}),
+      ...(entry.overrideScript ? { overrideScript: entry.overrideScript } : {}),
     };
   }
 
@@ -556,12 +643,30 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       uploading: this.uploadingCount > 0,
       fetchingUrl: this.fetchingUrl,
       items: this.items.map((entry) => this.toView(entry)),
+      scripts: listCustomWatermarkScripts(this.repoRoot),
       logsItemId: target?.id ?? null,
       logs,
       logOffset: start,
       logNext,
       logMore,
     };
+  }
+
+  private logPhase(entry: QueueEntry) {
+    const mode = this.mode === "general" ? "General" : "Custom";
+    const name = sanitizeLogLine(entry.media.name);
+    const phase = sanitizeLogLine(entry.phase).replace(/[\x00-\x1f]+/g, " ").slice(0, 240);
+    const message = `Watermark ${mode} · ${name} · ${phase}`;
+    const data = { itemId: entry.id, mode: this.mode, name, kind: entry.media.kind, status: entry.status, phase };
+    if (entry.status === WatermarkItemStatus.FAILED) this.log.error(message, data);
+    else this.log.info(message, data);
+  }
+
+  private setPhase(entry: QueueEntry, phase: string, status = entry.status) {
+    if (entry.phase === phase && entry.status === status) return;
+    entry.phase = phase;
+    entry.status = status;
+    this.logPhase(entry);
   }
 
   private createEntry(id: string, folder: string, filePath: string, media: WatermarkMediaInfo): QueueEntry {
@@ -588,8 +693,14 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       logs: [],
       result: null,
       abort: null,
+      pendingScriptMatch: null,
+      pendingDecisionResolver: null,
+      exportedScript: null,
+      overrideScript: null,
+      overrideCandidate: null,
     };
     this.items.push(entry);
+    this.logPhase(entry);
     return entry;
   }
 
@@ -788,7 +899,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
 
   async start(options: WatermarkRunOptions, itemId?: string): Promise<{ started: true; count: number }> {
     const scriptId = "scriptId" in options ? options.scriptId : null;
-    if (this.mode === "custom" ? !scriptId || !findCustomWatermarkScript(scriptId) : scriptId !== null) {
+    if (this.mode === "custom" ? !scriptId || !getCustomWatermarkScript(scriptId, this.repoRoot) : scriptId !== null) {
       throw new DomainError("Unsupported watermark processor for this queue.", "invalid");
     }
     if (this.batchCancel) {
@@ -822,7 +933,6 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       entry.started = null;
       entry.finished = null;
       entry.deadline = 0;
-      entry.phase = "Queued";
       entry.progress = null;
       entry.cancel = false;
       entry.error = null;
@@ -830,6 +940,12 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       entry.outputPath = null;
       entry.logs = [];
       entry.abort = null;
+      entry.pendingScriptMatch = null;
+      entry.pendingDecisionResolver = null;
+      entry.exportedScript = null;
+      entry.overrideScript = null;
+      entry.overrideCandidate = null;
+      this.setPhase(entry, "Queued", WatermarkItemStatus.QUEUED);
     }
 
     if (!this.batchRunning) {
@@ -851,8 +967,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     } finally {
       for (const entry of this.items) {
         if (entry.status === WatermarkItemStatus.QUEUED) {
-          entry.status = WatermarkItemStatus.READY;
-          entry.phase = "Ready";
+          this.setPhase(entry, "Ready", WatermarkItemStatus.READY);
         }
       }
       this.activeItemId = null;
@@ -861,9 +976,28 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     }
   }
 
+  private waitForScriptDecision(entry: QueueEntry, signal: AbortSignal): Promise<WatermarkScriptDecision> {
+    return new Promise<WatermarkScriptDecision>((resolveDecision, rejectDecision) => {
+      if (signal.aborted) {
+        rejectDecision(signal.reason instanceof Error ? signal.reason : new Error("Stopped by user."));
+        return;
+      }
+      const onAbort = () => {
+        entry.pendingScriptMatch = null;
+        entry.pendingDecisionResolver = null;
+        rejectDecision(signal.reason instanceof Error ? signal.reason : new Error("Stopped by user."));
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
+      entry.pendingDecisionResolver = (decision: WatermarkScriptDecision) => {
+        signal.removeEventListener("abort", onAbort);
+        resolveDecision(decision);
+      };
+    });
+  }
+
   private async runSingleItem(entry: QueueEntry): Promise<void> {
     const { model, effort, minutes, scriptId } = entry;
-    const script = scriptId ? findCustomWatermarkScript(scriptId) : undefined;
+    const initialScript = scriptId ? getCustomWatermarkScript(scriptId, this.repoRoot) : undefined;
     const runFolder = join(this.workDir, entry.id);
     const outExt = entry.media.kind === "video" ? ".mp4" : (extname(entry.media.name).toLowerCase() || ".png");
     const stem = entry.media.name.replace(/\.[^.]+$/, "");
@@ -871,59 +1005,247 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     const outPath = join(this.outputsDir, entry.id, outName);
 
     const now = Date.now();
-    entry.status = WatermarkItemStatus.RUNNING;
     entry.started = now;
     entry.finished = null;
     entry.deadline = minutes !== null ? now + minutes * 60_000 : 0;
-    entry.phase = script ? `Starting ${script.name} watermark script` : "Starting Antigravity session";
+    this.setPhase(entry, initialScript ? `Starting ${initialScript.name} watermark script` : "Classifying watermark type", WatermarkItemStatus.RUNNING);
     entry.progress = null;
     entry.cancel = false;
     entry.error = null;
+    entry.pendingScriptMatch = null;
+    entry.pendingDecisionResolver = null;
+    entry.exportedScript = null;
+    entry.overrideScript = null;
+    entry.overrideCandidate = null;
     const controller = new AbortController();
     entry.abort = controller;
     entry.logs = [
-      script ? entry.phase : `Starting watermark removal with Antigravity (${model}${effort ? ` · ${effort}` : ""})…`,
+      initialScript ? entry.phase : `Starting watermark removal with Antigravity (${model}${effort ? ` · ${effort}` : ""})…`,
     ];
 
     let deadlineTimer: ReturnType<typeof setTimeout> | null = null;
-    if (entry.deadline > 0) {
+    let remainingDeadlineMs = minutes !== null ? minutes * 60_000 : 0;
+
+    const armDeadline = (ms: number) => {
+      if (deadlineTimer) clearTimeout(deadlineTimer);
+      deadlineTimer = null;
+      if (ms <= 0) return;
+      entry.deadline = Date.now() + ms;
       deadlineTimer = setTimeout(() => {
         if (entry.status === WatermarkItemStatus.RUNNING) {
           const message = "Time limit reached before watermark removal finished.";
           entry.logs.push(`ERROR: ${message}`);
           entry.abort?.abort(new Error(message));
         }
-      }, Math.max(1000, entry.deadline - Date.now()));
-    }
+      }, Math.max(1000, ms));
+    };
+
+    const pauseDeadline = () => {
+      if (deadlineTimer) {
+        clearTimeout(deadlineTimer);
+        deadlineTimer = null;
+      }
+      if (entry.deadline > 0) {
+        remainingDeadlineMs = Math.max(1000, entry.deadline - Date.now());
+      }
+    };
+
+    if (minutes !== null) armDeadline(remainingDeadlineMs);
+
+    const classifyFn = this.options.classifyFn ?? customRunner.classifyWatermarkWithScripts;
+    const runScriptFn = this.options.runScriptFn ?? customRunner.runCustomWatermarkScript;
+    const exportScriptFn = this.options.exportScriptFn ?? exportScript.autoExportWatermarkScript;
+    const prepareScriptFn = this.options.prepareScriptFn ?? exportScript.prepareWatermarkScript;
+
+    const runStaticScript = async (targetScript: CustomWatermarkScript) => {
+      const candidatePath = join(runFolder, `candidate${outExt}`);
+      await runScriptFn({
+        scriptId: targetScript.id,
+        inputPath: entry.sourcePath,
+        outputPath: candidatePath,
+        workDir: runFolder,
+        signal: controller.signal,
+        repoRoot: this.repoRoot,
+        onStep: (id, message) => {
+          this.setPhase(entry, message);
+          entry.logs.push(CUSTOM_WATERMARK_STEP_PREFIX + JSON.stringify({ id, message }));
+        },
+        onLog: (message) => entry.logs.push(message),
+      });
+      controller.signal.throwIfAborted();
+      if (!statSync(candidatePath).size) throw new Error("The script produced an empty output.");
+      mkdirSync(resolve(outPath, ".."), { recursive: true });
+      renameSync(candidatePath, outPath);
+    };
 
     try {
       mkdirSync(runFolder, { recursive: true });
-      if (script) {
-        const candidatePath = join(runFolder, `candidate${outExt}`);
-        await runCustomWatermarkScript({
-          scriptId: script.id,
+      if (initialScript) {
+        await runStaticScript(initialScript);
+      } else {
+        // Feature #1: Classify media against existing static scripts before launching an AI session.
+        entry.logs.push("PHASE Reading media and classifying watermark type");
+        const match = await classifyFn({
           inputPath: entry.sourcePath,
-          outputPath: candidatePath,
           workDir: runFolder,
           signal: controller.signal,
-          onStep: (id, message) => {
-            entry.phase = message;
-            entry.logs.push(CUSTOM_WATERMARK_STEP_PREFIX + JSON.stringify({ id, message }));
-          },
-          onLog: (message) => entry.logs.push(message),
+          repoRoot: this.repoRoot,
+          mediaSize: { width: entry.media.width, height: entry.media.height },
+          onLog: (msg) => entry.logs.push(msg),
         });
         controller.signal.throwIfAborted();
-        if (!statSync(candidatePath).size) throw new Error("The script produced an empty output.");
-        mkdirSync(resolve(outPath, ".."), { recursive: true });
-        renameSync(candidatePath, outPath);
-      } else {
-        await this.runGeneralRepair(entry, runFolder, outPath, controller.signal, () => {
-          if (deadlineTimer) clearTimeout(deadlineTimer);
-          entry.abort = null;
-          entry.progress = 99;
-          entry.phase = "Finalizing output and clearing Antigravity context";
-          entry.logs.push(`PHASE ${entry.phase}`);
-        });
+
+        let useStaticScript: CustomWatermarkScript | null = null;
+        if (match) {
+          pauseDeadline();
+          entry.pendingScriptMatch = {
+            scriptId: match.script.id,
+            scriptName: match.script.name,
+            scriptFile: match.script.scriptFile,
+            message: match.message,
+          };
+          this.setPhase(entry, `Paused · static script available (${match.script.name})`);
+          entry.logs.push(`PHASE Static script available (${match.script.name}) — paused awaiting user confirmation`);
+
+          const decision = await this.waitForScriptDecision(entry, controller.signal);
+          controller.signal.throwIfAborted();
+          if (minutes !== null) armDeadline(remainingDeadlineMs);
+
+          if (decision === "use-script") {
+            useStaticScript = match.script;
+            entry.scriptId = match.script.id;
+            this.setPhase(entry, `Using ${match.script.name} static script`);
+            entry.logs.push(`PHASE User accepted static script (${match.script.name}) — stopping AI session`);
+          } else {
+            this.setPhase(entry, "Starting Antigravity session");
+            entry.logs.push(`PHASE User declined static script (${match.script.name}) — continuing AI session`);
+          }
+        } else {
+          this.setPhase(entry, "Starting Antigravity session");
+          entry.logs.push("PHASE No existing static script matched — continuing AI session");
+        }
+
+        if (useStaticScript) {
+          await runStaticScript(useStaticScript);
+        } else {
+          const onOutputReady = () => {
+            if (deadlineTimer) clearTimeout(deadlineTimer);
+            entry.abort = null;
+            entry.progress = 99;
+            this.setPhase(entry, "Finalizing output and clearing Antigravity context");
+            entry.logs.push(`PHASE ${entry.phase}`);
+          };
+          const repairResult = this.options.generalRepairFn
+            ? await this.options.generalRepairFn({
+                sourcePath: entry.sourcePath,
+                kind: entry.media.kind,
+                outputPath: outPath,
+                workDir: runFolder,
+                model: entry.model!,
+                effort: entry.effort,
+                signal: controller.signal,
+                onPhase: (phase) => this.setPhase(entry, phase),
+                onLog: (line) => entry.logs.push(line),
+                onOutputReady,
+              })
+            : await this.runGeneralRepair(entry, runFolder, outPath, controller.signal, onOutputReady);
+
+          // Feature #2: For a novel watermark type, auto-export a reusable static script in the local script registry.
+          if (!match) {
+            try {
+              const exported = await exportScriptFn({
+                sourcePath: entry.sourcePath,
+                cleanPath: outPath,
+                kind: entry.media.kind,
+                workDir: runFolder,
+                mediaSize: { width: entry.media.width, height: entry.media.height },
+                nameHint: repairResult?.agentSummary || entry.media.name,
+                ...(repairResult?.repairScript !== undefined ? { repairScript: repairResult?.repairScript } : {}),
+                ...(repairResult?.sourceExt !== undefined ? { sourceExt: repairResult.sourceExt } : {}),
+                ...(repairResult?.candidateName !== undefined ? { candidateName: repairResult.candidateName } : {}),
+                repoRoot: this.repoRoot,
+                signal: controller.signal,
+                onPhase: (phase) => {
+                  this.setPhase(entry, phase);
+                  entry.logs.push(`PHASE ${phase}`);
+                },
+                onLog: (msg) => entry.logs.push(msg),
+              });
+              if (exported.exported && exported.script) {
+                entry.exportedScript = {
+                  id: exported.script.id,
+                  name: exported.script.name,
+                  scriptFile: exported.script.scriptFile,
+                };
+              }
+            } catch (exportErr) {
+              if (controller.signal.aborted) throw exportErr;
+              const em = exportErr instanceof Error ? exportErr.message : String(exportErr);
+              entry.logs.push(`Auto-export warning: ${sanitizeLogLine(em)}`);
+            }
+          } else {
+            // User declined the matched static script and ran AI: prepare a full replacement script so they can choose to Override.
+            try {
+              const prepared = await prepareScriptFn({
+                sourcePath: entry.sourcePath,
+                cleanPath: outPath,
+                kind: entry.media.kind,
+                workDir: runFolder,
+                mediaSize: { width: entry.media.width, height: entry.media.height },
+                nameHint: repairResult?.agentSummary || entry.media.name,
+                nameOverride: match.script.name,
+                targetVersion: (match.script.version ?? 1) + 1,
+                ...(repairResult?.repairScript !== undefined ? { repairScript: repairResult?.repairScript } : {}),
+                ...(repairResult?.sourceExt !== undefined ? { sourceExt: repairResult.sourceExt } : {}),
+                ...(repairResult?.candidateName !== undefined ? { candidateName: repairResult.candidateName } : {}),
+                preferAiRepair: true,
+                signal: controller.signal,
+                onPhase: (phase) => {
+                  this.setPhase(entry, phase);
+                  entry.logs.push(`PHASE ${phase}`);
+                },
+                onLog: (msg) => entry.logs.push(msg),
+              });
+              if (prepared.ok && prepared.scriptSource) {
+                entry.overrideCandidate = {
+                  scriptSource: prepared.scriptSource,
+                  ...(prepared.description !== undefined ? { description: prepared.description } : {}),
+                };
+                entry.overrideScript = {
+                  scriptId: match.script.id,
+                  scriptName: match.script.name,
+                  scriptFile: match.script.scriptFile,
+                  ready: true,
+                  overridden: false,
+                };
+                entry.logs.push(
+                  `New static script ready to override ${match.script.id} (${match.script.name}) — click Override in the result section to update ${match.script.scriptFile}.`,
+                );
+              } else {
+                entry.overrideScript = {
+                  scriptId: match.script.id,
+                  scriptName: match.script.name,
+                  scriptFile: match.script.scriptFile,
+                  ready: false,
+                  overridden: false,
+                  ...(prepared.reason !== undefined ? { reason: prepared.reason } : {}),
+                };
+              }
+            } catch (prepErr) {
+              if (controller.signal.aborted) throw prepErr;
+              const em = prepErr instanceof Error ? prepErr.message : String(prepErr);
+              entry.logs.push(`Override script preparation warning: ${sanitizeLogLine(em)}`);
+              entry.overrideScript = {
+                scriptId: match.script.id,
+                scriptName: match.script.name,
+                scriptFile: match.script.scriptFile,
+                ready: false,
+                overridden: false,
+                reason: sanitizeLogLine(em),
+              };
+            }
+          }
+        }
       }
 
       controller.signal.throwIfAborted();
@@ -936,23 +1258,22 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         bytes: outStats.size,
       };
       entry.progress = 100;
-      entry.phase = "Complete";
-      entry.status = WatermarkItemStatus.COMPLETED;
+      this.setPhase(entry, "Complete", WatermarkItemStatus.COMPLETED);
       entry.logs.push(`Remove watermark successfully · ${outName}`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (entry.cancel || this.batchCancel) {
-        entry.status = WatermarkItemStatus.CANCELLED;
-        entry.phase = "Stopped";
+        this.setPhase(entry, "Stopped", WatermarkItemStatus.CANCELLED);
         entry.logs.push("Job stopped by user.");
       } else {
-        entry.status = WatermarkItemStatus.FAILED;
-        entry.phase = "Needs attention";
         entry.error = msg;
+        this.setPhase(entry, "Needs attention", WatermarkItemStatus.FAILED);
         entry.logs.push(`ERROR: ${msg}`);
       }
     } finally {
       if (deadlineTimer) clearTimeout(deadlineTimer);
+      entry.pendingScriptMatch = null;
+      entry.pendingDecisionResolver = null;
       entry.finished = Date.now();
       entry.abort = null;
       safeRm(runFolder);
@@ -961,22 +1282,22 @@ export class LocalWatermarkRunner implements WatermarkRunner {
 
   private async runGeneralRepair(
     entry: QueueEntry, runFolder: string, outPath: string, signal: AbortSignal, onOutputReady: () => void,
-  ): Promise<void> {
+  ): Promise<AntigravityRemovalResult | void> {
     let refs: { path: string; mime: string }[] = [];
     if (entry.media.kind === "video") {
-      entry.phase = "Extracting video preview frames";
+      this.setPhase(entry, "Extracting video preview frames");
       entry.logs.push("PHASE Extracting video preview frames for Antigravity");
       const sheet = join(runFolder, "source-overview.jpg");
       buildVideoContactSheet(entry.sourcePath, sheet, entry.media.durationSec);
       refs = [{ path: sheet, mime: "image/jpeg" }];
     } else {
-      entry.phase = "Preparing image for Antigravity";
+      this.setPhase(entry, "Preparing image for Antigravity");
       entry.logs.push("PHASE Preparing image for Antigravity");
       refs = [prepareImageReference(entry.sourcePath, join(runFolder, "source-preview.jpg"))];
     }
 
     const frameSize = entry.media.width && entry.media.height ? { width: entry.media.width, height: entry.media.height } : null;
-    await runAntigravityRemoval({
+    return runAntigravityRemoval({
       sourcePath: entry.sourcePath,
       kind: entry.media.kind,
       outputPath: outPath,
@@ -988,7 +1309,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       frameSize,
       deadlineMs: entry.deadline,
       signal,
-      onPhase: (phase) => { entry.phase = phase; },
+      onPhase: (phase) => this.setPhase(entry, phase),
       onOutputReady,
       onLog: (line) => {
         entry.logs.push(line);
@@ -996,7 +1317,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         const nextProgress = progressMatch ? Math.min(98, Number(progressMatch[1])) : 0;
         if (progressMatch?.[2] && nextProgress >= (entry.progress ?? 0)) {
           entry.progress = nextProgress;
-          entry.phase = progressMatch[2];
+          this.setPhase(entry, progressMatch[2]);
         }
       },
       validateOutput: (candidatePath) => {
@@ -1015,6 +1336,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     if (entry.cancel) return true;
     if (!entry.abort) return false;
     entry.cancel = true;
+    this.setPhase(entry, "Stopping");
     entry.logs.push("STOP REQUESTED: stopping watermark removal…");
     entry.abort.abort(new Error("Stopped by user."));
     return true;
@@ -1025,9 +1347,8 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       const entry = this.items.find((item) => item.id === itemId);
       if (!entry) throw new DomainError("Media item not found.", "not_found");
       if (entry.status === WatermarkItemStatus.QUEUED) {
-        entry.status = WatermarkItemStatus.CANCELLED;
         entry.cancel = true;
-        entry.phase = "Stopped";
+        this.setPhase(entry, "Stopped", WatermarkItemStatus.CANCELLED);
         entry.finished = Date.now();
         entry.logs.push("Job stopped by user.");
         return { stopping: true };
@@ -1104,3 +1425,5 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     };
   }
 }
+
+export type { LocalWatermarkRunnerOptions };

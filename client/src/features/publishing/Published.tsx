@@ -1,6 +1,6 @@
+import { MediaThumbnail, publicationPreviews } from "@/shared/components/media-popup";
 import { compact } from "@/shared/api/api";
 import { fullCaption, type MetricsRow, type Publication } from "./api";
-import { ResultMedia } from "@/shared/components/components";
 
 /** Published posts with their latest insights, plus the best ones. */
 export function Published({ list, fileOf, latest, metrics, busy, onCollect, onDiscard }: {
@@ -37,7 +37,7 @@ export function Published({ list, fileOf, latest, metrics, busy, onCollect, onDi
             const instagramResult = publication.results.find((result) => result.platform === "instagram");
             return (
               <div key={publication.id} className="list-row static">
-                <div className="mini">{publication.resultIds.slice(0, 4).map((resultId) => fileOf(resultId) && <ResultMedia key={resultId} file={fileOf(resultId)!} />)}</div>
+                <PublicationThumbnails ids={publication.resultIds} fileOf={fileOf} />
                 <div className="grow">
                   <div className="small muted">{publication.publishedAt && new Date(publication.publishedAt).toLocaleString()} · {publication.mode === "manual" ? "posted by hand" : "auto"}</div>
                   <pre className="preview small">{fullCaption(publication).slice(0, 300)}</pre>
@@ -71,4 +71,9 @@ export function Published({ list, fileOf, latest, metrics, busy, onCollect, onDi
   );
 }
 
-const NUMS = [["reach", "Reach"], ["likes", "♥"], ["comments", "💬"], ["saved", "Saved"], ["shares", "Shares"], ["views", "Views"]] as const;
+export function PublicationThumbnails({ ids, fileOf }: { ids: string[]; fileOf: (id: string) => string | undefined }) {
+  const media = publicationPreviews(ids, fileOf);
+  return <div className="mini">{media.slice(0, 4).map(({ id }, index) => <MediaThumbnail key={id} items={media} index={index} />)}</div>;
+}
+
+export const NUMS = [["reach", "Reach"], ["likes", "♥"], ["comments", "💬"], ["saved", "Saved"], ["shares", "Shares"], ["views", "Views"]] as const;

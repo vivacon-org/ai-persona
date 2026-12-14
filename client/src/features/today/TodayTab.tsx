@@ -1,10 +1,10 @@
+import { MediaThumbnail, postPreviews } from "@/shared/components/media-popup";
 import "./today.css";
 import { PublicationStatus } from "@/shared/lib/publication-status";
 import { useEffect, useState } from "react";
 import { ago, api, compact } from "@/shared/api/api";
 import type { MetricsRow, Publication } from "@/features/publishing";
 import type { RankedPost } from "@/features/trends";
-import { IgImage } from "@/shared/components/components";
 import type { Tab, TabProps } from "@/shared/types/tab";
 import { LimitRow, limitItems } from "@/shared/components/limits";
 import { HOT } from "@/shared/lib/constants";
@@ -100,15 +100,16 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
       ) : (
         <div className="hot-row">
           {hot.map((post) => (
-            <button key={post.id} className="hot-card" onClick={() => go("trends")} title="Open Trends to pick it">
-              <IgImage item={post.media[0]} title={post.caption.slice(0, 80)} />
+            <article key={post.id} className="hot-card">
+              <MediaThumbnail items={postPreviews(post.media, post.permalink)} index={0} />
               <span className="badge hot">{post.boost.toFixed(1)}×</span>
-              <span className="small">{post.username ? "@" + post.username : post.sourceId.replace(/^hashtag:/, "#").replace(/^account:/, "@")} · {ago(post.postedAt)}</span>
-            </button>
+              <button type="button" className="small link" onClick={() => go("trends")} title="Open Trends to pick it">
+                {post.username ? "@" + post.username : post.sourceId.replace(/^hashtag:/, "#").replace(/^account:/, "@")} · {ago(post.postedAt)}
+              </button>
+            </article>
           ))}
         </div>
       )}
     </section>
   );
 }
-

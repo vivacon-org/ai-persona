@@ -1,10 +1,12 @@
+import { MediaThumbnail, resultPreview } from "@/shared/components/media-popup";
 import { useState } from "react";
 import type { FlowResult } from "@/features/studio";
-import { Modal, ResultMedia } from "@/shared/components/components";
+import { Modal } from "@/shared/components/components";
 
 /** Picks reviewed media in order for a new post or carousel. */
 export function NewPostPicker({ ready, onClose, onCreate }: { ready: FlowResult[]; onClose: () => void; onCreate: (ids: string[]) => void }) {
   const [chosen, setChosen] = useState<string[]>([]);
+  const media = ready.map((r, index) => resultPreview(r.file, `approved Flow result ${index + 1}`));
   return (
     <Modal title="New post" onClose={onClose}>
       <header className="bar">
@@ -14,14 +16,18 @@ export function NewPostPicker({ ready, onClose, onCreate }: { ready: FlowResult[
         <button className="close" onClick={onClose} aria-label="Close">✕</button>
       </header>
       <div className="pickgrid modal-scroll">
-        {ready.map((result) => {
-          const selectedIndex = chosen.indexOf(result.id);
+        {ready.map((r, index) => {
+          const n = chosen.indexOf(r.id);
           return (
-            <button type="button" key={result.id} className={"pick " + (selectedIndex >= 0 ? "selected" : "")} aria-pressed={selectedIndex >= 0}
-              onClick={() => setChosen(selectedIndex >= 0 ? chosen.filter((selectedId) => selectedId !== result.id) : [...chosen, result.id].slice(0, 10))}>
-              <ResultMedia file={result.file} alt={`Good Flow result${selectedIndex >= 0 ? `, number ${selectedIndex + 1} in the post` : ""}`} />
-              {selectedIndex >= 0 && <span className="order">{selectedIndex + 1}</span>}
-            </button>
+            <div key={r.id} className={"pick col" + (n >= 0 ? " selected" : "")}>
+              <MediaThumbnail items={media} index={index} />
+              {n >= 0 && <span className="order">{n + 1}</span>}
+              <button type="button" aria-pressed={n >= 0} aria-label={`Select Flow result ${index + 1} for the post`}
+                disabled={n < 0 && chosen.length >= 10}
+                onClick={() => setChosen((current) => current.includes(r.id) ? current.filter((id) => id !== r.id) : [...current, r.id].slice(0, 10))}>
+                {n >= 0 ? "Remove" : "Add to post"}
+              </button>
+            </div>
           );
         })}
       </div>

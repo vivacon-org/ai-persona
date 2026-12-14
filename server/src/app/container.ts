@@ -1,3 +1,4 @@
+import type { Log } from "../modules/shared/domain/port/logger";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Config } from "../modules/shared/domain/valueobject/config";
@@ -13,12 +14,12 @@ import type { Runtime, WatermarkFeature } from "./runtime";
 export type { Container };
 
 /** Loads the local watermark plugin without pulling its Node runner into the Worker. */
-async function loadLocalWatermark(config: Config): Promise<WatermarkFeature> {
+async function loadLocalWatermark(config: Config): Promise<NonNullable<Runtime["watermark"]>> {
   const modulePath = "../modules/watermark/infra/local";
   const watermarkModule = (await import(/* @vite-ignore */ modulePath)) as {
-    createLocalWatermarkFeature: (dataDir: string, apiKey: string, generalEnabled: boolean) => WatermarkFeature;
+    createLocalWatermarkFeature: (dataDir: string, apiKey: string, generalEnabled: boolean, log: Log) => WatermarkFeature;
   };
-  return watermarkModule.createLocalWatermarkFeature(config.dataDir, config.antigravity.apiKey, config.features.watermarkGeneralTab);
+  return (log) => watermarkModule.createLocalWatermarkFeature(config.dataDir, config.antigravity.apiKey, config.features.watermarkGeneralTab, log);
 }
 
 /** The Mac runtime: SQLite file, media folder, logs to the console and ~/ai-persona/logs/app-<day>.log. */

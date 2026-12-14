@@ -1,3 +1,4 @@
+import { MediaThumbnail, type PreviewMedia } from "@/shared/components/media-popup";
 import { WatermarkItemStatus } from "./types";
 import { useId, useState } from "react";
 import type { WatermarkItemView } from "./types";
@@ -43,6 +44,15 @@ export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, o
   const [overId, setOverId] = useState<string | null>(null);
   const [confirmItem, setConfirmItem] = useState<WatermarkItemView | null>(null);
   const [removing, setRemoving] = useState(false);
+  const media: PreviewMedia[] = items.map((item) => {
+    const id = encodeURIComponent(item.id);
+    return {
+      type: item.media.kind === "video" ? "VIDEO" : "IMAGE",
+      url: `${endpoint}/media/${id}/before`,
+      thumbnailUrl: item.hasThumb ? `${endpoint}/items/${id}/thumb` : null,
+      label: item.media.name,
+    };
+  });
 
   const handleDrop = (targetId: string) => {
     if (!dragId || dragId === targetId) {
@@ -135,14 +145,14 @@ export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, o
                   ⋮⋮
                 </span>
 
-                <div className="wm-q-thumb">
+                <MediaThumbnail className="wm-q-thumb" items={media} index={idx}>
                   {item.hasThumb ? (
                     <img src={`${endpoint}/items/${encodeURIComponent(item.id)}/thumb`} alt="" loading="lazy" />
                   ) : (
                     <span className="small muted">{item.media.kind === "video" ? "VID" : "IMG"}</span>
                   )}
                   <span className="wm-q-kind">{item.media.kind === "video" ? "VID" : "IMG"}</span>
-                </div>
+                </MediaThumbnail>
 
                 <div className="wm-q-info grow">
                   <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
@@ -166,9 +176,13 @@ export function MediaQueue({ endpoint, videoOnly, items, selectedId, onSelect, o
                   </div>
                 </div>
 
-                <span className={"badge status-label " + badge.cls}>
-                  {isRunning && <span className="spinner" />}
-                  {isRunning && item.cancel ? "Stopping…" : badge.label}
+                <span className={"badge status-label " + (isRunning && item.pendingScriptMatch ? "published" : badge.cls)}>
+                  {isRunning && !item.pendingScriptMatch && <span className="spinner" />}
+                  {isRunning && item.cancel
+                    ? "Stopping…"
+                    : isRunning && item.pendingScriptMatch
+                      ? "Script match"
+                      : badge.label}
                 </span>
 
                 {(isRunning || item.status === WatermarkItemStatus.QUEUED) && (

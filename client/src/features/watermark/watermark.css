@@ -118,3 +118,27 @@
 @media (max-width: 960px) {
   .wm-workspace, .wm-video-compare { grid-template-columns: 1fr; }
 }
+
+.wm-script-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.wm-script-row select { flex: 1; min-width: 0; margin-top: 0; }
+.wm-script-prompt {
+  padding: 12px 14px; border-radius: var(--r); margin-bottom: 12px;
+  background: var(--ok-soft); border: 1px solid color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+.wm-script-prompt code, .wm-exported-note code { font-family: var(--mono); font-size: 12px; }
+button.wm-btn-ok { background: var(--ok); color: #fff; border: none; }
+button.wm-btn-ok:hover { filter: brightness(1.06); background: var(--ok); }
+.wm-exported-note {
+  margin-top: 6px; padding: 6px 10px; border-radius: var(--r-sm);
+  background: var(--ok-soft); color: var(--ok);
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line));
+}
+.wm-scripts-modal { width: min(680px, 94vw); }
+.wm-scripts-list { display: flex; flex-direction: column; gap: 10px; }
+.wm-script-card {
+  display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;
+  border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line);
+}
+.wm-script-path { font-family: var(--mono); font-size: 12px; color: var(--muted); word-break: break-all; }
+
+.wm-q-thumb.media-thumbnail { padding: 0; }
