@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Static watermark removal script: Veo (v4)
+ * Static watermark removal script: Veo (v1)
  * Engine: delogo | Reference: 1920x1080 (bottom-right)
  * Generated: 2026-12-13T09:28:28.466Z
  *
@@ -27,7 +27,7 @@ const WATERMARK_STEP_PREFIX = "WATERMARK_STEP ";
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"]);
 
 const PROFILE = {
-  "version": 4,
+  "version": 1,
   "name": "Veo",
   "generatedAt": "2026-12-13T09:28:28.466Z",
   "refWidth": 1920,

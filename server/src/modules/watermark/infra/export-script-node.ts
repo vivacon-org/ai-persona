@@ -1395,7 +1395,7 @@ export async function prepareWatermarkScript(options: {
     }
 
     // Build ordered candidate engines to test.
-    // On Override (preferAiRepair=true), prioritize the AI's actual repair.py so clicking Override replaces the entire removal implementation.
+    // For a new version of a matched script, prefer the verified AI repair implementation.
     const aiRepairCandidate: CalibratedWatermarkProfile | null = options.repairScript?.trim()
       ? {
           ...baseProfile,

@@ -105,7 +105,7 @@ function classifyStep(
     return { idx: activeIdx, probeNowPassed: probePassed };
   }
   if (/^Remove watermark successfully|^PHASE\s+(?:Finalizing output|Exporting new static|Preparing updated)/i.test(raw)
-    || /^(?:Auto-exported static script|Calibrating new watermark profile|Calibrated watermark profile|New static script ready to override|Overridden static script)/i.test(raw)) {
+    || /^(?:Auto-exported static script|Calibrating new watermark profile|Calibrated watermark profile|New static script version|Saved static script version)/i.test(raw)) {
     return { idx: 5, probeNowPassed: true };
   }
   if (/^Starting watermark removal|^PHASE\s+(?:Reading media|Static script|User (?:accepted|declined)|No existing static|Extracting video|Preparing image)|^(?:Checking static|Matched static|No match for)/i.test(raw)) {
@@ -250,15 +250,15 @@ interface Props {
   onPreview: (item: WatermarkItemView) => void;
   onScriptDecision?: (itemId: string, decision: WatermarkScriptDecision) => Promise<void>;
   decidingItemId?: string | null;
-  onOverrideScript?: (itemId: string) => Promise<void>;
-  overridingItemId?: string | null;
+  onUpdateVersion?: (itemId: string) => Promise<void>;
+  updatingVersionItemId?: string | null;
   notify: (msg: string, kind?: "ok" | "error") => void;
 }
 
 /** Right column: per-item tabs, step-by-step collapsible Live activity log, and Clean output card for the selected item. */
 export function ActivityPanel({
   endpoint, customScript, items, activeItem, allLogs, onSelectItem, onPreview,
-  onScriptDecision, decidingItemId, onOverrideScript, overridingItemId, notify,
+  onScriptDecision, decidingItemId, onUpdateVersion, updatingVersionItemId, notify,
 }: Props) {
   const titleId = useId();
   const [now, setNow] = useState(Date.now());
@@ -345,7 +345,7 @@ export function ActivityPanel({
         {activeItem?.pendingScriptMatch && onScriptDecision && (
           <div className="wm-script-prompt" role="status" aria-live="polite">
             <div className="row" style={{ gap: 8 }}>
-              <b className="ok-text">Static script available: {activeItem.pendingScriptMatch.scriptName}</b>
+              <b className="ok-text">Static script available: {activeItem.pendingScriptMatch.scriptName} v{activeItem.pendingScriptMatch.version}</b>
               <span className="badge published status-label">Paused</span>
             </div>
             <p className="small" style={{ margin: "6px 0 8px" }}>
@@ -440,7 +440,7 @@ export function ActivityPanel({
           </div>
           <span className="small muted">
             {activeItem && isRunning
-              ? `${customScript ? `Watermark type: ${customScript.name}` : `Model: ${activeItem.model}${activeItem.effort ? ` (${activeItem.effort})` : ""}`} · Time limit: ${activeItem.deadline && activeItem.started ? Math.round((activeItem.deadline - activeItem.started) / 60_000) + " min" : "No limit"}`
+              ? customScript ? `Watermark type: ${customScript.name}` : `Model: ${activeItem.model}${activeItem.effort ? ` (${activeItem.effort})` : ""}`
               : "Open a step to see its activity log."}
           </span>
         </div>
@@ -463,31 +463,31 @@ export function ActivityPanel({
                   Auto-exported new static script: <b>{activeItem.exportedScript.name}</b> (<code>{activeItem.exportedScript.scriptFile}</code>)
                 </div>
               )}
-              {activeItem.overrideScript?.overridden && (
+              {activeItem.versionUpdate?.saved && (
                 <div className="wm-exported-note small">
-                  Updated static script: <b>{activeItem.overrideScript.scriptName}</b>
-                  {activeItem.overrideScript.version ? ` (v${activeItem.overrideScript.version})` : ""}
-                  {" "}(<code>{activeItem.overrideScript.scriptFile}</code>)
+                  Saved new script version <b>{activeItem.versionUpdate.scriptName}</b>
+                  {activeItem.versionUpdate.version ? ` (v${activeItem.versionUpdate.version})` : ""}
+                  {" "}(<code>{activeItem.versionUpdate.scriptFile}</code>)
                 </div>
               )}
-              {activeItem.overrideScript && !activeItem.overrideScript.ready && !activeItem.overrideScript.overridden && (
+              {activeItem.versionUpdate && !activeItem.versionUpdate.ready && !activeItem.versionUpdate.saved && (
                 <span className="small muted">
-                  Override {activeItem.overrideScript.scriptName} script unavailable{activeItem.overrideScript.reason ? `: ${activeItem.overrideScript.reason}` : "."}
+                  New script version unavailable{activeItem.versionUpdate.reason ? `: ${activeItem.versionUpdate.reason}` : "."}
                 </span>
               )}
             </div>
             <span className="grow" />
-            {activeItem.overrideScript?.ready && !activeItem.overrideScript.overridden && onOverrideScript && (
+            {activeItem.versionUpdate?.ready && !activeItem.versionUpdate.saved && onUpdateVersion && (
               <button
                 type="button"
                 className="wm-btn-ok"
-                disabled={isRunning || overridingItemId === activeItem.id}
-                onClick={() => void onOverrideScript(activeItem.id)}
-                title={`Replace ${activeItem.overrideScript.scriptFile} with the newly calibrated script from this AI run`}
+                disabled={isRunning || updatingVersionItemId === activeItem.id}
+                onClick={() => void onUpdateVersion(activeItem.id)}
+                title={`Save a new ${activeItem.versionUpdate.scriptName} script version`}
               >
-                {overridingItemId === activeItem.id
+                {updatingVersionItemId === activeItem.id
                   ? "Overriding…"
-                  : `Override ${activeItem.overrideScript.scriptName} script`}
+                  : "Update version"}
               </button>
             )}
             <button type="button" onClick={() => onPreview(activeItem)} disabled={isRunning}>

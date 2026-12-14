@@ -10,7 +10,6 @@ export interface RunAntigravityRemovalOpts {
   effort: string | null;
   referenceImages: { path: string; mime: string }[];
   frameSize: { width: number; height: number } | null;
-  deadlineMs: number;
   signal: AbortSignal;
   onPhase: (phase: string) => void;
   onLog: (line: string) => void;

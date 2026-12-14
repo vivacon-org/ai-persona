@@ -1,4 +1,4 @@
-import type { WatermarkItemStatus, WatermarkJobResult, WatermarkMediaInfo, WatermarkScriptMatch, WatermarkScriptDecision, WatermarkExportedScriptInfo, WatermarkOverrideScriptInfo } from "../../domain/types";
+import type { WatermarkItemStatus, WatermarkJobResult, WatermarkMediaInfo, WatermarkScriptMatch, WatermarkScriptDecision, WatermarkExportedScriptInfo, WatermarkVersionUpdateInfo } from "../../domain/types";
 
 export interface QueueEntry {
   id: string;
@@ -10,11 +10,10 @@ export interface QueueEntry {
   status: WatermarkItemStatus;
   model: string | null;
   scriptId: string | null;
+  scriptVersion: number | null;
   effort: string | null;
-  minutes: number | null;
   started: number | null;
   finished: number | null;
-  deadline: number;
   phase: string;
   progress: number | null;
   cancel: boolean;
@@ -25,6 +24,6 @@ export interface QueueEntry {
   pendingScriptMatch: WatermarkScriptMatch | null;
   pendingDecisionResolver: ((decision: WatermarkScriptDecision) => void) | null;
   exportedScript: WatermarkExportedScriptInfo | null;
-  overrideScript: WatermarkOverrideScriptInfo | null;
-  overrideCandidate: { scriptSource: string; description?: string } | null;
+  versionUpdate: WatermarkVersionUpdateInfo | null;
+  versionCandidate: { scriptSource: string; description?: string } | null;
 }

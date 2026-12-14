@@ -79,10 +79,10 @@ export interface WatermarkItemView {
   status: `${WatermarkItemStatus}`;
   model: string | null;
   scriptId?: string;
+  scriptVersion?: number;
   effort: string | null;
   started: number | null;
   finished: number | null;
-  deadline: number;
   phase: string;
   progress: number | null;
   cancel: boolean;
@@ -91,7 +91,7 @@ export interface WatermarkItemView {
   result: WatermarkJobResult | null;
   pendingScriptMatch?: WatermarkScriptMatch | null;
   exportedScript?: WatermarkExportedScriptInfo | null;
-  overrideScript?: WatermarkOverrideScriptInfo | null;
+  versionUpdate?: WatermarkVersionUpdateInfo | null;
 }
 
 export interface WatermarkStatusView {
@@ -116,6 +116,7 @@ export interface WatermarkScriptMatch {
   scriptId: string;
   scriptName: string;
   scriptFile: string;
+  version: number;
   message: string;
 }
 
@@ -125,12 +126,12 @@ export interface WatermarkExportedScriptInfo {
   scriptFile: string;
 }
 
-export interface WatermarkOverrideScriptInfo {
+export interface WatermarkVersionUpdateInfo {
   scriptId: string;
   scriptName: string;
   scriptFile: string;
   ready: boolean;
-  overridden: boolean;
+  saved: boolean;
   version?: number;
   reason?: string;
 }

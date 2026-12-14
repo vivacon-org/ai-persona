@@ -4,7 +4,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { sanitizeLogLine } from "./acp";
-import { parseCustomWatermarkStep } from "../domain/custom-scripts";
+import { parseCustomWatermarkStep, watermarkScriptVersions } from "../domain/custom-scripts";
 import {
   DEFAULT_REPO_ROOT,
   getCustomWatermarkScript,
@@ -112,7 +112,9 @@ export async function classifyWatermarkWithScripts(options: {
     return null;
   }
   const repoRoot = options.repoRoot ?? DEFAULT_REPO_ROOT;
-  const scripts = listCustomWatermarkScripts(repoRoot);
+  const scripts = listCustomWatermarkScripts(repoRoot).flatMap((script) =>
+    watermarkScriptVersions(script).map((version) => ({ ...script, ...version })),
+  );
   for (const script of scripts) {
     options.signal.throwIfAborted();
     const scriptPath = resolveScriptAbsolutePath(script.scriptFile, repoRoot);
@@ -120,7 +122,7 @@ export async function classifyWatermarkWithScripts(options: {
       options.onLog?.(`Static check skipped (${script.name}): script file not found (${script.scriptFile}).`);
       continue;
     }
-    options.onLog?.(`Checking static watermark script ${script.id} (${script.name})…`);
+    options.onLog?.(`Checking static watermark script ${script.id} (${script.name} v${script.version})…`);
     try {
       const res = await checkCustomWatermarkScript({
         scriptPath,
@@ -148,6 +150,7 @@ export async function classifyWatermarkWithScripts(options: {
 
 export async function runCustomWatermarkScript(options: {
   scriptId: string;
+  scriptVersion?: number;
   inputPath: string;
   outputPath: string;
   workDir: string;
@@ -157,8 +160,8 @@ export async function runCustomWatermarkScript(options: {
   onLog: (message: string) => void;
 }): Promise<void> {
   const repoRoot = options.repoRoot ?? DEFAULT_REPO_ROOT;
-  const script = getCustomWatermarkScript(options.scriptId, repoRoot);
-  if (!script) throw new Error("Unsupported watermark type.");
+  const script = getCustomWatermarkScript(options.scriptId, repoRoot, options.scriptVersion);
+  if (!script) throw new Error("Unsupported watermark type or version.");
   const scriptPath = resolveScriptAbsolutePath(script.scriptFile, repoRoot);
   if (!scriptPath || !existsSync(scriptPath)) throw new Error(`${script.name} watermark script is missing.`);
   options.signal.throwIfAborted();

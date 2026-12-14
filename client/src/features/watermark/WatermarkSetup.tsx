@@ -3,12 +3,10 @@ import type { AntigravityModel } from "./types";
 import { MediaInput } from "./MediaInput";
 
 export function WatermarkSetup({
-  media, processorFields, minutes, onMinutesChange, running, canStart, pendingCount, onStart, onStop,
+  media, processorFields, running, canStart, pendingCount, onStart, onStop,
 }: {
   media: ComponentProps<typeof MediaInput>;
   processorFields: ReactNode;
-  minutes: string;
-  onMinutesChange: (minutes: string) => void;
   running: boolean;
   canStart: boolean;
   pendingCount: number;
@@ -16,24 +14,12 @@ export function WatermarkSetup({
   onStop: () => void;
 }) {
   const titleId = useId();
-  const minutesId = useId();
   return (
     <section className="panel wm-setup" aria-labelledby={titleId}>
       <h2 id={titleId} style={{ marginTop: 0 }}>1. Add media and configure removal</h2>
       <MediaInput {...media} />
       <div className="wm-fields">
         {processorFields}
-        <div>
-          <label htmlFor={minutesId}>Time limit / item</label>
-          <select id={minutesId} value={minutes} disabled={running} onChange={(event) => onMinutesChange(event.target.value)}>
-            <option value="5">5 minutes</option>
-            <option value="10">10 minutes</option>
-            <option value="15">15 minutes</option>
-            <option value="30">30 minutes</option>
-            <option value="60">60 minutes</option>
-            <option value="unlimited">No limit</option>
-          </select>
-        </div>
       </div>
       <p className="small muted" style={{ margin: "10px 0 14px" }}>Processes one item at a time in list order.</p>
       <div className="row">

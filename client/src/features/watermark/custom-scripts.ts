@@ -11,6 +11,7 @@ export interface CustomWatermarkScript {
   readonly scriptFile: string;
   readonly source?: "builtin" | "exported";
   readonly version?: number;
+  readonly versions?: readonly { version: number; scriptFile: string }[];
   readonly description?: string;
   readonly createdAt?: string | null;
   readonly updatedAt?: string | null;
@@ -31,7 +32,12 @@ export const CUSTOM_WATERMARK_SCRIPTS: readonly CustomWatermarkScript[] = [
   {
     id: "01",
     name: "Gemini",
-    scriptFile: "server/src/modules/watermark/scripts/remove-google-flow-watermark.mjs",
+    scriptFile: "server/src/modules/watermark/scripts/01-gemini/v2.mjs",
+    version: 2,
+    versions: [
+      { version: 2, scriptFile: "server/src/modules/watermark/scripts/01-gemini/v2.mjs" },
+      { version: 1, scriptFile: "server/src/modules/watermark/scripts/01-gemini/v1.mjs" },
+    ],
     source: "builtin",
     description: "Google Flow / Gemini translucent sparkle watermark in the bottom-right corner (video & image up to 4K).",
     createdAt: null,
@@ -44,6 +50,10 @@ export function findCustomWatermarkScript(
   scripts: readonly CustomWatermarkScript[] = CUSTOM_WATERMARK_SCRIPTS,
 ): CustomWatermarkScript | undefined {
   return scripts.find((script) => script.id === id);
+}
+
+export function watermarkScriptVersions(script: CustomWatermarkScript) {
+  return script.versions?.length ? script.versions : [{ version: script.version ?? 1, scriptFile: script.scriptFile }];
 }
 
 export function parseCustomWatermarkStep(line: string): { id: string; message: string } | null {
