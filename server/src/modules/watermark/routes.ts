@@ -27,8 +27,8 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
       return ctx.json(await watermarkService.resolveScriptDecision(ctx.req.param("itemId"), String(b.decision ?? "")));
     });
 
-    app.post("/api/watermark/items/:itemId/override-script", async (ctx) => {
-      return ctx.json(await watermarkService.overrideWatermarkScript(ctx.req.param("itemId")));
+    app.post("/api/watermark/items/:itemId/script-version", async (ctx) => {
+      return ctx.json(await watermarkService.updateWatermarkScriptVersion(ctx.req.param("itemId")));
     });
   }
 
@@ -97,12 +97,12 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
   });
 
   const start = async (ctx: Context, itemId?: string) => {
-    const payload = await body<{ model?: string; scriptId?: string; effort?: string | null; minutes?: number | null }>(ctx);
+    const payload = await body<{ model?: string; scriptId?: string; scriptVersion?: number; effort?: string | null }>(ctx);
     return ctx.json(await watermarkService.start({
       ...(payload.model !== undefined ? { model: payload.model } : {}),
       ...(payload.scriptId !== undefined ? { scriptId: payload.scriptId } : {}),
+      ...(payload.scriptVersion !== undefined ? { scriptVersion: payload.scriptVersion } : {}),
       effort: payload.effort ?? null,
-      minutes: payload.minutes === undefined ? 15 : payload.minutes,
     }, itemId));
   };
   app.post(`${base}/start`, (ctx) => start(ctx));

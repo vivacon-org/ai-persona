@@ -29,6 +29,10 @@ describe("WatermarkTab", () => {
     }));
     expect(markup).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Custom</);
     expect(markup).toContain("Watermark type");
+    expect(markup).not.toContain("Time limit");
+    expect(markup).toContain(">Version</label>");
+    expect(markup).toContain('<option value="2" selected="">v2 (latest)</option>');
+    expect(markup).toContain('<option value="1">v1</option>');
     expect(markup).not.toContain(">General</button>");
   });
 });
@@ -42,28 +46,28 @@ describe("Watermark script controls", () => {
     }));
     expect(markup).toContain("Watermark scripts");
     expect(markup).toContain("Rename");
-    expect(markup).toContain("server/src/modules/watermark/scripts/remove-google-flow-watermark.mjs");
+    expect(markup).toContain("server/src/modules/watermark/scripts/01-gemini/v2.mjs");
   });
 
-  it("replaces the override control with the updated script version after saving", () => {
+  it("shows the saved script version after updating", () => {
     const item: WatermarkItemView = {
       id: "item-1",
       media: { name: "sample.png", kind: "image", mime: "image/png", bytes: 0, width: 1, height: 1, durationSec: null, sourceUrl: null },
       hasThumb: false, status: WatermarkItemStatus.COMPLETED, model: null, effort: null,
-      started: null, finished: null, deadline: 0, phase: "Complete", progress: null,
+      started: null, finished: null, phase: "Complete", progress: null,
       cancel: false, error: null, logCount: 0,
       result: { name: "sample-clean.png", kind: "image", mime: "image/png", bytes: 40 },
     };
-    const override = { scriptId: "02", scriptName: "Veo", scriptFile: "remove-watermark-02-veo.mjs", ready: true };
+    const version = { scriptId: "02", scriptName: "Veo", scriptFile: "02-veo/v2.mjs", ready: true };
     const render = (activeItem: WatermarkItemView) => renderToStaticMarkup(createElement(ActivityPanel, {
       endpoint: "/api/watermark", items: [activeItem], activeItem, allLogs: [],
-      onSelectItem: () => {}, onPreview: () => {}, onOverrideScript: async () => {}, notify: () => {},
+      onSelectItem: () => {}, onPreview: () => {}, onUpdateVersion: async () => {}, notify: () => {},
     }));
 
-    expect(render({ ...item, overrideScript: { ...override, overridden: false } })).toContain("Override Veo script");
-    const updated = render({ ...item, overrideScript: { ...override, overridden: true, version: 2 } });
-    expect(updated).not.toContain("Override Veo script");
-    expect(updated).toContain("Updated static script:");
+    expect(render({ ...item, versionUpdate: { ...version, saved: false } })).toContain(">Update version</button>");
+    const updated = render({ ...item, versionUpdate: { ...version, saved: true, version: 2 } });
+    expect(updated).not.toContain(">Update version</button>");
+    expect(updated).toContain("Saved new script version");
     expect(updated).toContain("(v2)");
   });
 });

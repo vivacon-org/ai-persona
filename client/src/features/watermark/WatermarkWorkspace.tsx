@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api } from "@/shared/api/api";
 import type { TabProps } from "@/shared/types/tab";
 import type { WatermarkItemView, WatermarkMode, WatermarkScriptDecision, WatermarkStatusView } from "./types";
-import { CUSTOM_WATERMARK_SCRIPTS, findCustomWatermarkScript } from "./custom-scripts";
+import { CUSTOM_WATERMARK_SCRIPTS, findCustomWatermarkScript, watermarkScriptVersions } from "./custom-scripts";
 import { AntigravityBar } from "./AntigravityBar";
 import { AntigravityFields, WatermarkSetup } from "./WatermarkSetup";
 import { MediaQueue } from "./MediaQueue";
@@ -36,12 +36,13 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
   const isCustom = mode === "custom";
   const endpoint = isCustom ? "/api/watermark/custom" : "/api/watermark";
   const scriptField = useId();
+  const versionField = useId();
   const [scriptId, setScriptId] = useState<string>(CUSTOM_WATERMARK_SCRIPTS[0]?.id ?? "");
+  const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
   const [status, setStatus] = useState<WatermarkStatusView | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [selectedTabId, setSelectedTabId] = useState<string | null>(null);
   const [allLogs, setAllLogs] = useState<string[]>([]);
-  const [minutes, setMinutes] = useState<string>("15");
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [uploadLabel, setUploadLabel] = useState<string | null>(null);
   const [fetchingUrl, setFetchingUrl] = useState(false);
@@ -49,7 +50,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
   const [previewItem, setPreviewItem] = useState<WatermarkItemView | null>(null);
   const [showManageScripts, setShowManageScripts] = useState(false);
   const [decidingItemId, setDecidingItemId] = useState<string | null>(null);
-  const [overridingItemId, setOverridingItemId] = useState<string | null>(null);
+  const [updatingVersionItemId, setUpdatingVersionItemId] = useState<string | null>(null);
 
   const selectedRef = useRef<string | null>(null);
   const logCursor = useRef({ itemId: "", offset: 0 });
@@ -129,12 +130,15 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
 
   const items = status?.items ?? [];
   const scripts = status?.scripts?.length ? status.scripts : CUSTOM_WATERMARK_SCRIPTS;
+  const selectedScript = findCustomWatermarkScript(scriptId, scripts) ?? scripts[0];
+  const versions = selectedScript ? watermarkScriptVersions(selectedScript) : [];
+  const scriptVersion = versions.find((entry) => entry.version === selectedVersion)?.version ?? versions[0]?.version;
   const activeItem = items.find((item) => item.id === selectedTabId) ?? items[0] ?? null;
   const pausedOtherItem = !isCustom
     ? items.find((item) => item.id !== activeItem?.id && Boolean(item.pendingScriptMatch)) ?? null
     : null;
   const activityScript = isCustom
-    ? findCustomWatermarkScript(activeItem?.scriptId ?? scriptId, scripts)
+    ? findCustomWatermarkScript(activeItem?.scriptId ?? selectedScript?.id ?? "", scripts)
     : activeItem?.scriptId
       ? findCustomWatermarkScript(activeItem.scriptId, scripts)
       : undefined;
@@ -219,9 +223,8 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
     try {
       const targetId = itemId ?? pendingItems[0]?.id;
       const path = itemId === undefined ? `${endpoint}/start` : `${endpoint}/items/${encodeURIComponent(itemId)}/retry`;
-      const limitMinutes = minutes === "unlimited" ? null : Number(minutes);
       await api(path, {
-        json: isCustom ? { scriptId, minutes: limitMinutes } : { model: modelId, effort: effort || null, minutes: limitMinutes },
+        json: isCustom ? { scriptId: selectedScript?.id, scriptVersion } : { model: modelId, effort: effort || null },
       });
       if (targetId) {
         selectItem(targetId);
@@ -246,13 +249,6 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
     }
   };
 
-  useEffect(() => {
-    if (!isCustom) return;
-    if (!findCustomWatermarkScript(scriptId, scripts) && scripts[0]) {
-      setScriptId(scripts[0].id);
-    }
-  }, [isCustom, scriptId, scripts]);
-
   const handleScriptDecision = async (itemId: string, decision: WatermarkScriptDecision) => {
     if (decidingItemId) return;
     setDecidingItemId(itemId);
@@ -269,24 +265,24 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
     }
   };
 
-  const handleOverrideScript = async (itemId: string) => {
-    if (overridingItemId) return;
-    setOverridingItemId(itemId);
+  const handleUpdateVersion = async (itemId: string) => {
+    if (updatingVersionItemId) return;
+    setUpdatingVersionItemId(itemId);
     try {
-      const updated = await api<WatermarkItemView>(`${endpoint}/items/${encodeURIComponent(itemId)}/override-script`, {
+      const updated = await api<WatermarkItemView>(`${endpoint}/items/${encodeURIComponent(itemId)}/script-version`, {
         method: "POST",
       });
-      const ov = updated.overrideScript;
+      const versionUpdate = updated.versionUpdate;
       notify(
-        ov
-          ? `Updated static script ${ov.scriptName}${ov.version ? ` (v${ov.version})` : ""}`
-          : "Static watermark script updated",
+        versionUpdate?.version
+          ? `Saved ${versionUpdate.scriptName} v${versionUpdate.version}`
+          : "Saved new static script version",
       );
       await loadStatus(itemId);
     } catch (e) {
       notify((e as Error).message, "error");
     } finally {
-      setOverridingItemId(null);
+      setUpdatingVersionItemId(null);
     }
   };
 
@@ -294,7 +290,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
     status?.supported &&
     !starting &&
     !busyAdd &&
-    (isCustom ? findCustomWatermarkScript(scriptId, scripts) : account?.available && modelId && !authBusy && !modeBusy && !account.authPending),
+    (isCustom ? selectedScript && scriptVersion !== undefined : account?.available && modelId && !authBusy && !modeBusy && !account.authPending),
   );
   const canStart = canRetry && pendingCount > 0 && !running;
 
@@ -361,14 +357,24 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
               onFetchUrl: handleFetchUrl,
             }}
             processorFields={isCustom ? (
-              <div>
-                <label htmlFor={scriptField}>Watermark type</label>
-                <div className="wm-script-row">
-                  <select id={scriptField} value={scriptId} disabled={running} onChange={(e) => setScriptId(e.target.value)}>
+              <div className="wm-script-row">
+                <div className="wm-script-type">
+                  <label htmlFor={scriptField}>Watermark type</label>
+                  <select id={scriptField} value={selectedScript?.id ?? ""} disabled={running} onChange={(event) => {
+                    setScriptId(event.target.value);
+                    setSelectedVersion(null);
+                  }}>
                     {scripts.map((script) => <option key={script.id} value={script.id}>{script.name}</option>)}
                   </select>
-                  <button type="button" onClick={() => setShowManageScripts(true)}>Manage</button>
                 </div>
+                <div>
+                  <label htmlFor={versionField}>Version</label>
+                  <select id={versionField} value={scriptVersion ?? ""} disabled={running || !versions.length}
+                    onChange={(event) => setSelectedVersion(Number(event.target.value))}>
+                    {versions.map(({ version }, index) => <option key={version} value={version}>v{version}{index === 0 ? " (latest)" : ""}</option>)}
+                  </select>
+                </div>
+                <button type="button" onClick={() => setShowManageScripts(true)}>Manage</button>
               </div>
             ) : (
               <AntigravityFields
@@ -376,8 +382,6 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
                 efforts={efforts} effort={effort} onEffortChange={setEffort} running={running} loaded={Boolean(account)}
               />
             )}
-            minutes={minutes}
-            onMinutesChange={setMinutes}
             running={running}
             canStart={canStart}
             pendingCount={pendingCount}
@@ -408,8 +412,8 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
           onPreview={(item) => setPreviewItem(item)}
           {...(!isCustom ? { onScriptDecision: handleScriptDecision } : {})}
           decidingItemId={decidingItemId}
-          {...(!isCustom ? { onOverrideScript: handleOverrideScript } : {})}
-          overridingItemId={overridingItemId}
+          {...(!isCustom ? { onUpdateVersion: handleUpdateVersion } : {})}
+          updatingVersionItemId={updatingVersionItemId}
           notify={notify}
         />
       </div>

@@ -142,7 +142,7 @@ it.for([
   const validateOutput = vi.fn((candidate: string) => readFileSync(candidate, "utf8") === "rendered");
   const run = acp.runAntigravityRemoval({
     sourcePath: source, outputPath: output, kind: "video", authMode, apiKey: authMode === "api-key" ? "test-key" : "", model: "test",
-    effort: null, referenceImages: [], frameSize: null, deadlineMs: Date.now() + 3_000,
+    effort: null, referenceImages: [], frameSize: null,
     signal: new AbortController().signal, onPhase: () => {}, onLog: () => {}, onOutputReady, validateOutput,
   });
   if (outcome === "saved") {
@@ -226,7 +226,6 @@ class FakeWatermarkRunner implements WatermarkRunner {
       effort: null,
       started: null,
       finished: null,
-      deadline: 0,
       phase: "Ready",
       progress: null,
       cancel: false,
@@ -249,7 +248,6 @@ class FakeWatermarkRunner implements WatermarkRunner {
       effort: null,
       started: null,
       finished: null,
-      deadline: 0,
       phase: "Ready",
       progress: null,
       cancel: false,
@@ -313,15 +311,14 @@ describe("watermark domain rules", () => {
     expect(() => validateMediaUrl("not-a-url")).toThrow();
   });
 
-  it("validates Antigravity model, effort, and time limit options", async () => {
+  it("validates Antigravity model and effort options", async () => {
     const fake = new FakeWatermarkRunner();
     const svc = new WatermarkService(fake);
-    await expect(svc.start({ model: "", minutes: 15 })).rejects.toThrow(/Select an Antigravity model/);
-    await expect(svc.start({ model: "unknown-model", minutes: 15 })).rejects.toThrow(/not available/);
-    await expect(svc.start({ model: "gemini-4-neon", effort: "bogus", minutes: 15 })).rejects.toThrow(/effort/);
-    await expect(svc.start({ model: "gemini-4-neon", minutes: 0 })).rejects.toThrow(/Time limit/);
-    await expect(svc.start({ model: "gemini-4-neon", effort: "high", minutes: null })).resolves.toEqual({ started: true, count: 1 });
-    expect(fake.startedOpts).toEqual({ model: "gemini-4-neon", effort: "high", minutes: null });
+    await expect(svc.start({ model: "" })).rejects.toThrow(/Select an Antigravity model/);
+    await expect(svc.start({ model: "unknown-model" })).rejects.toThrow(/not available/);
+    await expect(svc.start({ model: "gemini-4-neon", effort: "bogus" })).rejects.toThrow(/effort/);
+    await expect(svc.start({ model: "gemini-4-neon", effort: "high" })).resolves.toEqual({ started: true, count: 1 });
+    expect(fake.startedOpts).toEqual({ model: "gemini-4-neon", effort: "high" });
   });
 
   it("keeps Custom available when the legacy flag disables the General watermark tab", async ({ onTestFinished }) => {
@@ -394,7 +391,7 @@ it("stops and retries items individually while the rest of the batch continues",
   }));
   run.mockImplementationOnce(complete);
 
-  await runner.start({ model: "test-model", minutes: null });
+  await runner.start({ model: "test-model" });
   await vi.waitFor(() => expect(run).toHaveBeenCalledOnce());
   expect(await runner.stop(second.id)).toEqual({ stopping: true });
   expect((await runner.status()).items.map((item) => item.status)).toEqual(["running", "cancelled", "queued"]);
@@ -415,7 +412,7 @@ it("stops and retries items individually while the rest of the batch continues",
   });
   run.mockImplementationOnce(complete);
 
-  const retry = { model: "retry-model", effort: "high", minutes: 1 };
+  const retry = { model: "retry-model", effort: "high" };
   try {
     expect(await runner.start(retry, first.id)).toEqual({ started: true, count: 1 });
     expect((await runner.status()).items.map((item) => item.status)).toEqual(["running", "cancelled", "completed"]);
@@ -454,7 +451,7 @@ it("starts only ready, failed, and stopped items in list order and preserves don
     signal?.addEventListener("abort", () => resolve(), { once: true });
   }));
 
-  const options = { model: "test-model", minutes: null };
+  const options = { model: "test-model" };
   await runner.start(options);
   await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(3));
   expect((await runner.status()).activeItemId).toBe(stopped.id);
@@ -487,7 +484,7 @@ it("accepts and processes image uploads in custom watermark mode with matching i
   expect(uploaded.media.kind).toBe("image");
   expect(uploaded.media.mime).toBe("image/png");
 
-  await runner.start({ scriptId: "01", minutes: 5 });
+  await runner.start({ scriptId: "01" });
   await vi.waitFor(async () => expect((await runner.status()).running).toBe(false));
   const [done] = (await runner.status()).items;
   expect(done!.status).toBe("completed");
@@ -535,8 +532,8 @@ it("records General and Custom image phases in the global logs", async ({ onTest
   const token = await c.auth.login("owner@example.com", "correct horse");
   const headers = { cookie: `aip_session=${token}` };
   for (const { base, name, options } of [
-    { base: "/api/watermark", name: "general.png", options: { model: "gemini-4-neon", minutes: null } },
-    { base: "/api/watermark/custom", name: "custom.png", options: { scriptId: "01", minutes: null } },
+    { base: "/api/watermark", name: "general.png", options: { model: "gemini-4-neon" } },
+    { base: "/api/watermark/custom", name: "custom.png", options: { scriptId: "01" } },
   ]) {
     const upload = await app.request(`${base}/upload`, {
       method: "POST", headers: { ...headers, "x-file-name": name }, body: png,
@@ -609,15 +606,18 @@ describe("watermark API routes", () => {
     const generalStatus = await readJson(await app.request("/api/watermark/status"));
     expect(generalStatus.items.some((entry: WatermarkItemView) => entry.media.name === "flow.mp4")).toBe(false);
 
-    const start = (scriptId: string) => app.request(`${base}/start`, {
+    const start = (scriptId: string, scriptVersion?: number) => app.request(`${base}/start`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ scriptId, minutes: 5 }),
+      body: JSON.stringify({ scriptId, scriptVersion }),
     });
     expect((await start("../../other-script.mjs")).status).toBe(400);
+    expect((await start("01", 99)).status).toBe(400);
     expect(custom.startedOpts).toBeNull();
     expect((await start("01")).status).toBe(200);
-    expect(custom.startedOpts).toEqual({ scriptId: "01", minutes: 5 });
+    expect(custom.startedOpts).toEqual({ scriptId: "01" });
+    expect((await start("01", 1)).status).toBe(200);
+    expect(custom.startedOpts).toEqual({ scriptId: "01", scriptVersion: 1 });
     expect(accountStatus).not.toHaveBeenCalled();
     expect((await app.request(`${base}/media/${item.id}/before`)).status).toBe(200);
   });
@@ -668,7 +668,7 @@ describe("watermark API routes", () => {
     const start = await app.request("/api/watermark/start", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ model: "gemini-4-neon", effort: "high", minutes: 15 }),
+      body: JSON.stringify({ model: "gemini-4-neon", effort: "high" }),
     });
     expect(start.status).toBe(200);
     expect((await readJson(start)).count).toBe(2);
@@ -681,7 +681,7 @@ describe("watermark API routes", () => {
     const retry = await app.request(`/api/watermark/items/${item2.id}/retry`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ model: "gemini-4-neon", minutes: null }),
+      body: JSON.stringify({ model: "gemini-4-neon" }),
     });
     expect(retry.status).toBe(200);
     expect(await retry.json()).toEqual({ started: true, count: 1 });
@@ -739,7 +739,7 @@ describe("watermark API routes", () => {
     expect(res.status).toBe(200);
     const body = await res.json() as { scripts: Array<{ id: string; name: string; scriptFile: string }> };
     expect(body.scripts.length).toBeGreaterThanOrEqual(1);
-    expect(body.scripts[0]).toMatchObject({ id: "01", name: "Gemini", scriptFile: "server/src/modules/watermark/scripts/remove-google-flow-watermark.mjs" });
+    expect(body.scripts[0]).toMatchObject({ id: "01", name: "Gemini", scriptFile: "server/src/modules/watermark/scripts/01-gemini/v2.mjs" });
 
     const badRename = await app.request("/api/watermark/custom/scripts/01", {
       method: "PATCH",
@@ -790,7 +790,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
     const itemNo = await runner.uploadFile("no.png", png1x1);
     const itemStop = await runner.uploadFile("stop.png", png1x1);
 
-    await runner.start({ model: "gemini-4-neon", minutes: 5 });
+    await runner.start({ model: "gemini-4-neon" });
 
     // Item 1: pauses with pendingScriptMatch -> accept "use-script" -> skips AI!
     await vi.waitFor(async () => {
@@ -877,7 +877,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
     const first = await runner.uploadFile("clip1.png", wmBytes);
     const second = await runner.uploadFile("clip2.png", wmBytes);
 
-    await runner.start({ model: "gemini-4-neon", minutes: 5 });
+    await runner.start({ model: "gemini-4-neon" });
 
     // Item 1 runs AI -> auto-exports Veo static script -> Item 2 immediately matches it and pauses!
     await vi.waitFor(async () => {
@@ -912,14 +912,19 @@ describe("General static-script classification, pause prompt, and auto-export", 
     expect(customScripts.map((s) => s.name)).toContain("Veo");
   }, 45_000);
 
-  it("prepares a new script when user declines static script and uses AI, and updates the existing script on Override", async ({ onTestFinished }) => {
-    const root = mkdtempSync(join(tmpdir(), "aip-wm-override-"));
+  it("adds a version after AI repair, preserves the legacy script, and can run it in Custom", async ({ onTestFinished }) => {
+    const root = mkdtempSync(join(tmpdir(), "aip-wm-version-"));
     const fakeRepo = join(root, "repo");
     const scriptsDir = getScriptsDir(fakeRepo);
     mkdirSync(scriptsDir, { recursive: true });
     const oldScriptFile = "server/src/modules/watermark/scripts/remove-watermark-02-veo.mjs";
     const oldScriptAbs = join(fakeRepo, oldScriptFile);
-    writeFileSync(oldScriptAbs, "// old version 1\n", "utf8");
+    const oldScriptSource = [
+      'import { copyFileSync } from "node:fs";',
+      'copyFileSync(process.argv[2], process.argv[3]);',
+      'console.log(JSON.stringify({ status: "cleaned" }));',
+    ].join("\n");
+    writeFileSync(oldScriptAbs, oldScriptSource, "utf8");
     writeFileSync(
       join(scriptsDir, "watermark-scripts.json"),
       JSON.stringify([
@@ -958,7 +963,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
     });
 
     const item = await runner.uploadFile("veo-clip.png", png1x1);
-    await runner.start({ model: "gemini-4-neon", minutes: 5 });
+    await runner.start({ model: "gemini-4-neon" });
 
     // Wait for pause prompt and decline static script -> continue with AI
     await vi.waitFor(async () => {
@@ -967,60 +972,69 @@ describe("General static-script classification, pause prompt, and auto-export", 
     });
     await runner.resolveScriptDecision(item.id, "continue-ai");
 
-    // Wait for AI completion: override candidate should be ready, while old script file is NOT overwritten yet!
+    // The verified version is ready for the user to save.
     await vi.waitFor(async () => {
       const st = await runner.status();
       expect(st.running).toBe(false);
       expect(st.items[0]?.status).toBe("completed");
-      expect(st.items[0]?.overrideScript).toMatchObject({
+      expect(st.items[0]?.versionUpdate).toMatchObject({
         scriptId: "02",
         scriptName: "Veo",
         scriptFile: oldScriptFile,
         ready: true,
-        overridden: false,
+        saved: false,
       });
     });
-    expect(readFileSync(oldScriptAbs, "utf8")).toBe("// old version 1\n");
+    expect(readFileSync(oldScriptAbs, "utf8")).toBe(oldScriptSource);
 
-    // Verify result section renders the Override button before clicking
-
-
-    // Click Override -> existing script file + manifest version updated!
-    const overriddenView = await runner.overrideWatermarkScript(item.id);
-    expect(overriddenView.overrideScript).toMatchObject({
+    const newScriptFile = "server/src/modules/watermark/scripts/02-veo/v2.mjs";
+    const savedView = await runner.updateWatermarkScriptVersion(item.id);
+    expect(savedView.versionUpdate).toMatchObject({
       scriptId: "02",
       scriptName: "Veo",
-      scriptFile: oldScriptFile,
+      scriptFile: newScriptFile,
       ready: true,
-      overridden: true,
+      saved: true,
       version: 2,
     });
-    expect(readFileSync(oldScriptAbs, "utf8")).toBe(newScriptSource);
+    expect(readFileSync(oldScriptAbs, "utf8")).toBe(oldScriptSource);
+    expect(readFileSync(join(fakeRepo, newScriptFile), "utf8")).toBe(newScriptSource);
 
     const updatedManifest = listCustomWatermarkScripts(fakeRepo);
     expect(updatedManifest).toHaveLength(1);
     expect(updatedManifest[0]).toMatchObject({
       id: "02",
       name: "Veo",
-      scriptFile: oldScriptFile,
+      scriptFile: newScriptFile,
       version: 2,
+      versions: [{ version: 2, scriptFile: newScriptFile }, { version: 1, scriptFile: oldScriptFile }],
       description: "Updated v2 Veo script from AI removal",
     });
     expect(typeof updatedManifest[0]?.updatedAt).toBe("string");
 
-    // Double override is rejected cleanly
-    await expect(runner.overrideWatermarkScript(item.id)).rejects.toThrow("already been updated");
+    expect((await runner.updateWatermarkScriptVersion(item.id)).versionUpdate).toEqual(savedView.versionUpdate);
 
-    // Renaming a watermark type updates its name, script filename, detect step label, and blocks duplicates
     const renamed = await runner.renameScript("02", "Veo Lite");
     expect(renamed.name).toBe("Veo Lite");
-    expect(renamed.scriptFile).toBe("server/src/modules/watermark/scripts/remove-watermark-02-veo-lite.mjs");
-    expect(existsSync(join(fakeRepo, renamed.scriptFile))).toBe(true);
-    expect(existsSync(oldScriptAbs)).toBe(false);
+    expect(renamed.scriptFile).toBe(newScriptFile);
+    expect(readFileSync(oldScriptAbs, "utf8")).toBe(oldScriptSource);
     expect(renamed.logCollapses.find((s) => s.id === "detect")?.title).toBe("Detect Veo Lite watermark");
     expect(listCustomWatermarkScripts(fakeRepo)[0]?.name).toBe("Veo Lite");
     await expect(runner.renameScript("02", "   ")).rejects.toThrow("Enter a watermark type name");
     await expect(runner.renameScript("99", "Other")).rejects.toThrow("not found");
+
+    const custom = new LocalWatermarkRunner(join(root, "data"), "", fetch, "custom", undefined, { repoRoot: fakeRepo });
+    const previous = await custom.uploadFile("old-version.png", png1x1);
+    await custom.start({ scriptId: "02" });
+    await vi.waitFor(async () => {
+      const status = await custom.status(previous.id);
+      expect(status.items[0]).toMatchObject({ scriptVersion: 2, status: "failed" });
+    });
+    await custom.start({ scriptId: "02", scriptVersion: 1 });
+    await vi.waitFor(async () => {
+      const status = await custom.status(previous.id);
+      expect(status.items[0]).toMatchObject({ scriptId: "02", scriptVersion: 1, status: "completed" });
+    });
 
     // Verify HTTP PATCH /api/watermark/custom/scripts/:scriptId end-to-end with LocalWatermarkRunner
     const cfg = { ...testConfig(join(root, "http")), features: { watermarkGeneralTab: true } };
@@ -1038,6 +1052,12 @@ describe("General static-script classification, pause prompt, and auto-export", 
       body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }),
     });
     const sessionCookie = loginRes.headers.get("set-cookie")!.split(";")[0];
+    const versionRes = await httpApp.request(`/api/watermark/items/${item.id}/script-version`, {
+      method: "POST",
+      headers: { cookie: sessionCookie! },
+    });
+    expect(versionRes.status).toBe(200);
+    expect((await readJson(versionRes)).versionUpdate).toEqual(savedView.versionUpdate);
     const patchRes = await httpApp.request("/api/watermark/custom/scripts/02", {
       method: "PATCH",
       headers: { "content-type": "application/json", cookie: sessionCookie },

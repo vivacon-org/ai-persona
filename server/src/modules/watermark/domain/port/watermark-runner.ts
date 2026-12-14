@@ -24,5 +24,5 @@ export interface WatermarkRunner {
   listScripts?(): Promise<CustomWatermarkScript[]>;
   renameScript?(scriptId: string, name: string): Promise<CustomWatermarkScript>;
   resolveScriptDecision?(itemId: string, decision: WatermarkScriptDecision): Promise<WatermarkItemView>;
-  overrideWatermarkScript?(itemId: string): Promise<WatermarkItemView>;
+  updateWatermarkScriptVersion?(itemId: string): Promise<WatermarkItemView>;
 }

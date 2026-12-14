@@ -1,5 +1,5 @@
 import { DomainError } from "../../shared/domain/valueobject/domain-error";
-import { CUSTOM_WATERMARK_SCRIPTS, findCustomWatermarkScript, type CustomWatermarkScript } from "./custom-scripts";
+import { CUSTOM_WATERMARK_SCRIPTS, findCustomWatermarkScript, watermarkScriptVersions, type CustomWatermarkScript } from "./custom-scripts";
 import type { AntigravityAccountStatus, AntigravityAuthMode, WatermarkItemView, WatermarkMediaKind, WatermarkMediaSlice, WatermarkMode, WatermarkRunner, WatermarkScriptDecision, WatermarkStatusView } from "./types";
 import type { StartWatermarkOptions } from "./valueobject/start-watermark-options";
 
@@ -166,25 +166,25 @@ export class WatermarkService {
     return this.runner.resolveScriptDecision(id, decision as WatermarkScriptDecision);
   }
 
-  async overrideWatermarkScript(itemId: string): Promise<WatermarkItemView> {
+  async updateWatermarkScriptVersion(itemId: string): Promise<WatermarkItemView> {
     const id = itemId.trim();
     if (!id) throw new DomainError("Item id is required.", "invalid");
-    if (!this.runner.overrideWatermarkScript) {
-      throw new DomainError("Overriding static scripts is not supported on this runtime.", "unavailable");
+    if (!this.runner.updateWatermarkScriptVersion) {
+      throw new DomainError("Saving static script versions is not supported on this runtime.", "unavailable");
     }
-    return this.runner.overrideWatermarkScript(id);
+    return this.runner.updateWatermarkScriptVersion(id);
   }
 
   async start(options: StartWatermarkOptions, itemId?: string): Promise<{ started: true; count: number }> {
-    const minutes = options.minutes === undefined ? 15 : options.minutes;
-    if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 60)) {
-      throw new DomainError("Time limit must be 1-60 minutes or No limit.", "invalid");
-    }
     if (this.mode === "custom") {
       const scripts = await this.listScripts();
       const script = typeof options.scriptId === "string" && findCustomWatermarkScript(options.scriptId, scripts);
       if (!script) throw new DomainError("Select a supported watermark type before starting.", "invalid");
-      return this.runner.start({ scriptId: script.id, minutes }, itemId);
+      const version = options.scriptVersion;
+      if (version !== undefined && !watermarkScriptVersions(script).some((entry) => entry.version === version)) {
+        throw new DomainError("Select a supported version for this watermark type.", "invalid");
+      }
+      return this.runner.start({ scriptId: script.id, ...(version !== undefined ? { scriptVersion: version } : {}) }, itemId);
     }
     const model = typeof options.model === "string" ? options.model.trim() : "";
     if (!model) throw new DomainError("Select an Antigravity model before starting.", "invalid");
@@ -204,7 +204,7 @@ export class WatermarkService {
     if (effort && chosen.efforts.length && !chosen.efforts.includes(effort)) {
       throw new DomainError("The selected effort level is not available for this model.", "invalid");
     }
-    return this.runner.start({ model, effort, minutes }, itemId);
+    return this.runner.start({ model, effort }, itemId);
   }
 
   stop(itemId?: string): Promise<{ stopping: boolean }> {

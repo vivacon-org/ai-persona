@@ -16,4 +16,4 @@ export type { WatermarkRunner } from "./port/watermark-runner";
 export type { WatermarkScriptMatch } from "./valueobject/watermark-script-match";
 export type { WatermarkScriptDecision } from "./valueobject/watermark-script-decision";
 export type { WatermarkExportedScriptInfo } from "./valueobject/watermark-exported-script-info";
-export type { WatermarkOverrideScriptInfo } from "./valueobject/watermark-override-script-info";
+export type { WatermarkVersionUpdateInfo } from "./valueobject/watermark-version-update-info";

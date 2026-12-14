@@ -221,7 +221,7 @@ export async function openAcpSession(options: {
   const pending = new Map<number, {
     resolve: (value: Record<string, unknown>) => void;
     reject: (error: Error) => void;
-    timer: ReturnType<typeof setTimeout>;
+    timer: ReturnType<typeof setTimeout> | undefined;
   }>();
   let activeUpdate: ((update: Record<string, unknown>) => void) | null = null;
 
@@ -359,14 +359,14 @@ export async function openAcpSession(options: {
     options.signal.addEventListener("abort", onAbort, { once: true });
   }
 
-  const call = (method: string, params: Record<string, unknown>, onUpdate?: (update: Record<string, unknown>) => void, timeoutMs = options.timeoutMs ?? 30_000) => {
+  const call = (method: string, params: Record<string, unknown>, onUpdate?: (update: Record<string, unknown>) => void, timeoutMs: number | null = options.timeoutMs ?? 30_000) => {
     if (closed) return Promise.reject(new Error("Antigravity session closed."));
     seq += 1;
     const id = seq;
     emit("request · " + method);
     if (onUpdate) activeUpdate = onUpdate;
     return new Promise<Record<string, unknown>>((resolveRequest, rejectRequest) => {
-      const timer = setTimeout(() => {
+      const timer = timeoutMs === null ? undefined : setTimeout(() => {
         pending.delete(id);
         rejectRequest(new Error(`Antigravity timed out during ${method}.`));
       }, timeoutMs);
@@ -788,8 +788,6 @@ export async function runAntigravityRemoval(options: RunAntigravityRemovalOpts):
     const probeCommand = pythonScriptCommand(pythonExe, probeScript);
     const repairCommand = pythonScriptCommand(pythonExe, join(staging, "repair.py"));
 
-    const remainingSec = options.deadlineMs ? Math.max(0, Math.floor((options.deadlineMs - Date.now()) / 1000)) : 0;
-    const timeGuidance = remainingSec ? `The job has about ${remainingSec} seconds left. ` : "";
     const dimNote = options.frameSize ? `The source dimensions are ${options.frameSize.width}x${options.frameSize.height}. ` : "";
 
     const prompt = options.kind === "video"
@@ -797,7 +795,7 @@ export async function runAntigravityRemoval(options: RunAntigravityRemovalOpts):
         `Use your native session scratch workspace at ${staging}. Create a real MP4 there. ` +
         `Before analyzing the video, run exactly ${probeCommand}. ` +
         `Wait for it to finish. It is a read/write test for Python and FFmpeg. Stop if it fails; do not edit the probe or its marker. ` +
-        timeGuidance + dimNote +
+        dimNote +
         `The required deliverable is a complete, playable video with all visible watermarks/logos cleanly removed. ` +
         `Work directly in this session. Do not delegate to other agents or run orchestration workflows. ` +
         `Inspect the attached sampled frames to locate every visible watermark or logo overlay and choose an initial repair in one short analysis pass. ` +
@@ -816,7 +814,7 @@ export async function runAntigravityRemoval(options: RunAntigravityRemovalOpts):
         `Use your native session scratch workspace at ${staging}. Create a clean repaired image there. ` +
         `Before analyzing the image, run exactly ${probeCommand}. ` +
         `Wait for it to finish. It is a read/write test for Python and FFmpeg. Stop if it fails; do not edit the probe or its marker. ` +
-        timeGuidance + dimNote +
+        dimNote +
         `The required deliverable is the repaired image with all visible watermarks/logos/text overlays cleanly removed. ` +
         `Work directly in this session. Do not delegate to other agents or run orchestration workflows. ` +
         `Inspect the attached image carefully to locate every visible watermark and choose the cleanest repair in one short analysis pass. ` +
@@ -886,7 +884,6 @@ export async function runAntigravityRemoval(options: RunAntigravityRemovalOpts):
     options.onPhase(`Antigravity is removing watermark from your ${options.kind}`);
     options.onLog(`PHASE Antigravity is editing and rendering the ${options.kind}`);
 
-    const promptTimeoutMs = options.deadlineMs ? Math.max(1, options.deadlineMs - Date.now()) : 30 * 60_000;
     let rejectedCandidateVersion: string | undefined;
     const findValidatedCandidate = () => {
       const candidate = regularJobFile(staging!, candidateName);
@@ -940,7 +937,7 @@ export async function runAntigravityRemoval(options: RunAntigravityRemovalOpts):
             }
           }
         }
-      }, promptTimeoutMs);
+      }, null);
       const result = await Promise.race([turn, outputReady]);
       if (typeof result === "string") {
         validatedCandidate = result;
