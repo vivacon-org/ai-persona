@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { contentType } from "../modules/shared/infra/storage/cloud-media-store";
 import { loadConfig } from "../modules/shared/infra/config/config-node";
-import { loadMigrations } from "../modules/shared/infra/persistence/sql-lite-provider";
+import { loadMigrations } from "../modules/shared/infra/persistence/sqlite-provider";
 import type { SqlRow } from "../modules/shared/infra/persistence/model/database";
 import { d1, D1_NAME, lit, mediaStoreKind, putImage, schemaReady, targetFromArgs, wrangler } from "./wrangler";
 

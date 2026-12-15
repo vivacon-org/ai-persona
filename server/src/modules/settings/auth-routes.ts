@@ -1,5 +1,4 @@
-import type { Hono } from "hono";
-import type { Context } from "hono";
+import type { Context, Hono, TypedResponse } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { AuthService } from "./domain/port/auth-service";
 import { SESSION_COOKIE, SESSION_DAYS } from "./domain/valueobject/auth-error";
@@ -39,7 +38,7 @@ export function authRoutes(app: Hono, container: AuthRoutesDeps) {
   const guard: (
     ctx: Context,
     next: () => Promise<void>,
-  ) => Promise<void | (Response & import("hono").TypedResponse<{ error: string }, 401, "json">)> = async (
+  ) => Promise<void | (Response & TypedResponse<{ error: string }, 401, "json">)> = async (
     ctx: Context,
     next: () => Promise<void>,
   ) => {

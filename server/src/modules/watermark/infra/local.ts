@@ -4,7 +4,7 @@ import type { WatermarkFeature } from "../../../app/runtime";
 import { LocalWatermarkRunner } from "./runner-node";
 import { watermarkRoutes } from "../routes";
 import { WatermarkService } from "../domain/service";
-import type { WatermarkRunner } from "../domain/types";
+import type { AntigravityAccountStatus, WatermarkRunner } from "../domain/types";
 
 /** Wraps a WatermarkRunner as a self-contained feature plugin for the server. */
 export function createWatermarkFeature(
@@ -24,7 +24,7 @@ export function createWatermarkFeature(
     },
     check: async () => {
       if (!watermarkService) return { ok: false, message: "General watermark removal is disabled." };
-      const status: import("../domain/types").AntigravityAccountStatus = await watermarkService.accountStatus(true);
+      const status: AntigravityAccountStatus = await watermarkService.accountStatus(true);
       if (status.authMode === "api-key") {
         if (!apiKey) return { ok: false, message: "ANTIGRAVITY_API_KEY is not set in .env" };
         const response: Response = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", {

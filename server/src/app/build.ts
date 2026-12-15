@@ -5,7 +5,7 @@ import {
   type PublishingModule,
 } from "../modules/publishing";
 import { buildSettingsModule, SystemStatusService, type SettingsModule } from "../modules/settings";
-import type { Clock } from "../modules/shared/domain/port/clock";
+import { DAY, type Clock } from "../modules/shared/domain/port/clock";
 import type { Config } from "../modules/shared/domain/valueobject/config";
 import { DbSink } from "../modules/shared/infra/logging/db-sink";
 import { buildSharedModule, type SharedModule } from "../modules/shared/module";
@@ -21,8 +21,6 @@ import { buildTrendsModule, type TrendsModule } from "../modules/trends";
 import type { Runtime } from "./runtime";
 
 export type Container = ReturnType<typeof buildContainer>;
-
-const DAY: 86400000 = 86_400_000;
 
 /**
  * How long rows are kept (housekeeping, hourly on both runtimes). Every table that grows is listed here or trimmed on write:

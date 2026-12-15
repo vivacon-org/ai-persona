@@ -2,7 +2,7 @@ import type { Database, SqlRow, SqlValue } from "./model/database";
 import type { D1Database } from "./model/d1-database";
 import type { D1Statement } from "./model/d1-statement";
 
-/** Cloudflare D1: same SQL as the Mac. */
+/** Cloudflare D1: same SQL as local. */
 export class CloudflareD1Provider implements Database {
   constructor(private db: D1Database) {}
   private stmt(sql: string, params: SqlValue[]): D1Statement {

@@ -25,7 +25,7 @@ import {
   type PostRepo,
   type SourceStatsRepo,
 } from "../../src/modules/trends";
-import { loadMigrations, openNodeSql } from "../../src/modules/shared/infra/persistence/sql-lite-provider";
+import { loadMigrations, openNodeSql } from "../../src/modules/shared/infra/persistence/sqlite-provider";
 import { perHour } from "../../src/modules/trends";
 import type { Post, Snapshot } from "../../src/modules/trends";
 import { QuotaExhausted } from "../../src/modules/shared/domain/valueobject/quota-exhausted";

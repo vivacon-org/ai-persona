@@ -14,7 +14,7 @@ export function parseName(text: string): string | null {
   return null;
 }
 
-/** Her profile (name, style, voice, rules), saved in the database and edited in Settings → Persona. Same on the Mac and Cloudflare. */
+/** Her profile (name, style, voice, rules), saved in the database and edited in Settings → Persona. Same locally and on Cloudflare. */
 export class PersonaRepoImpl implements PersonaRepo {
   constructor(private settingsRepo: SettingsRepo) {}
   async profile() {
