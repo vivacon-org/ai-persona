@@ -13,10 +13,10 @@ import { TrendStatsService } from "./domain/service/trend-stats";
 import { TrendsService } from "./domain/service/trends";
 import type { TrendOptions } from "./domain/valueobject/trend-options";
 import { MetaTrendFeed } from "./infra/client/meta-trends";
-import { SqliteHashtagCache } from "./infra/persistence/sqlite-hashtag-cache";
-import { SqlitePostRepo } from "./infra/persistence/sqlite-post-repo";
-import { SqliteSourceRepo } from "./infra/persistence/sqlite-source-repo";
-import { SqliteSourceStatsRepo } from "./infra/persistence/sqlite-source-stats-repo";
+import { HashtagCacheImpl } from "./infra/persistence/hashtag-cache-impl";
+import { PostRepoImpl } from "./infra/persistence/post-repo-impl";
+import { SourceRepoImpl } from "./infra/persistence/source-repo-impl";
+import { SourceStatsRepoImpl } from "./infra/persistence/source-stats-repo-impl";
 
 export type TrendsModule = {
   postRepo: PostRepo;
@@ -34,10 +34,10 @@ export function buildTrendsModule(
   trendOptions: TrendOptions,
   candidateRepo: CandidateRepo,
 ): TrendsModule {
-  const sourceRepo: SourceRepo = new SqliteSourceRepo(database);
-  const postRepo: PostRepo = new SqlitePostRepo(database);
-  const hashtagCache: HashtagCache = new SqliteHashtagCache(database);
-  const sourceStatsRepo: SourceStatsRepo = new SqliteSourceStatsRepo(database);
+  const sourceRepo: SourceRepo = new SourceRepoImpl(database);
+  const postRepo: PostRepo = new PostRepoImpl(database);
+  const hashtagCache: HashtagCache = new HashtagCacheImpl(database);
+  const sourceStatsRepo: SourceStatsRepo = new SourceStatsRepoImpl(database);
   const trendFeed: TrendFeed = new MetaTrendFeed(metaClient, hashtagCache);
   const trendFetchService: TrendFetcher = new TrendFetcher(
     sourceRepo,

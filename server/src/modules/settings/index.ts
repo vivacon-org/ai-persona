@@ -1,7 +1,7 @@
 export { Auth } from "./infra/security/auth";
 export { PersonaRepoImpl, parseName } from "./infra/persistence/persona-repo-impl";
-export { SqliteSettingsRepo } from "./infra/persistence/sqlite-settings-repo";
-export { SqliteLogRepo } from "./infra/persistence/sqlite-log-repo";
+export { SettingsRepoImpl } from "./infra/persistence/settings-repo-impl";
+export { LogRepoImpl } from "./infra/persistence/log-repo-impl";
 export type { LogRepo } from "./domain/port/log-repo";
 export type { PersonaRepo } from "./domain/port/persona-repo";
 export type { LogRow } from "./domain/valueobject/log-row";

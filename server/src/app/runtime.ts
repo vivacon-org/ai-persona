@@ -13,7 +13,7 @@ export type { WatermarkFeature };
  */
 export type Runtime = {
   name: "local" | "cloudflare";
-  /** node:sqlite file on the Mac, D1 on Cloudflare (same SQL). */
+  /** node:sqlite locally, D1 on Cloudflare (same SQL). */
   database: Database;
   /** Folder on the Mac; R2 bucket or KV namespace on Cloudflare. */
   media: MediaStore;

@@ -61,7 +61,7 @@ function postParams(post: Post): SqlValue[] {
   ];
 }
 
-export class SqlitePostRepo implements PostRepo {
+export class PostRepoImpl implements PostRepo {
   constructor(private db: Database) {}
   async find(id: string): Promise<Post | null> {
     const row: SqlRow | undefined = await this.db.get("SELECT * FROM posts WHERE id = ?", id);

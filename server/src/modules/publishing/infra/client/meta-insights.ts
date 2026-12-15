@@ -6,11 +6,11 @@ import type { MediaListResponse } from "./model/media-list-response";
 
 /** Insights of her own Instagram posts. */
 export class MetaInsights implements InsightsFeed {
-  constructor(private meta: MetaClient) {}
+  constructor(private metaClient: MetaClient) {}
 
   async metrics(mediaId: string): Promise<MediaMetrics> {
     const out: MediaMetrics = { reach: null, likes: null, comments: null, saved: null, shares: null, views: null };
-    const mediaInfo: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.meta.get(
+    const mediaInfo: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.get(
       mediaId,
       { fields: "like_count,comments_count" },
     );
@@ -18,7 +18,7 @@ export class MetaInsights implements InsightsFeed {
     out.comments = mediaInfo.comments_count ?? null;
     for (const metric of ["reach,saved,shares,views", "reach,saved"]) {
       try {
-        const response: InsightsApiResponse = await this.meta.get<InsightsApiResponse>(`${mediaId}/insights`, {
+        const response: InsightsApiResponse = await this.metaClient.get<InsightsApiResponse>(`${mediaId}/insights`, {
           metric,
         });
         for (const entry of response.data ?? []) {
@@ -37,7 +37,7 @@ export class MetaInsights implements InsightsFeed {
   async findMediaId(permalink: string): Promise<string | null> {
     const normalizeUrl: (url: string) => string = (url: string) =>
       (url.split("?")[0] ?? url).replace(/\/$/, "").replace(/^https?:\/\/(www\.)?/, "");
-    const response: MediaListResponse = await this.meta.get<MediaListResponse>(`${this.meta.igUserId}/media`, {
+    const response: MediaListResponse = await this.metaClient.get<MediaListResponse>(`${this.metaClient.igUserId}/media`, {
       fields: "id,permalink",
       limit: "50",
     });

@@ -17,9 +17,9 @@ import { DbSink } from "../../src/modules/shared/infra/logging/db-sink";
 import { FileSink } from "../../src/modules/shared/infra/logging/file-sink";
 import { openNodeSql } from "../../src/modules/shared/infra/persistence/sqlite-provider";
 import { PASSWORD_ROUNDS } from "../../src/modules/shared/infra/config/secrets";
-import { SqliteCandidateRepo, SqliteResultRepo } from "../../src/modules/studio";
-import { SqliteLogRepo, SqliteSettingsRepo, type LogRepo } from "../../src/modules/settings";
-import { SqlitePublicationRepo } from "../../src/modules/publishing";
+import { CandidateRepoImpl, ResultRepoImpl } from "../../src/modules/studio";
+import { LogRepoImpl, SettingsRepoImpl, type LogRepo } from "../../src/modules/settings";
+import { PublicationRepoImpl } from "../../src/modules/publishing";
 import type { Database } from "../../src/modules/shared/infra/persistence/model/database";
 import { makeApp } from "../../src/app/app";
 import { buildContainer, type Container } from "../../src/app/build";
@@ -68,7 +68,7 @@ describe("runtime: several copies of the app (Cloudflare)", () => {
 
   it("share the Meta pause at 90%", async () => {
     const { database, b }: { database: Database; a: Container; b: Container } = await twoCopies();
-    await new SqliteSettingsRepo(database).set("state.metaUsage", JSON.stringify({ usage: 95, at: Date.now() }));
+    await new SettingsRepoImpl(database).set("state.metaUsage", JSON.stringify({ usage: 95, at: Date.now() }));
     expect(b.metaClient.pausedUntil).toBeNull();
     await b.metaClient.sync(true);
     expect(b.metaClient.pausedUntil).toBeGreaterThan(Date.now());
@@ -77,7 +77,7 @@ describe("runtime: several copies of the app (Cloudflare)", () => {
   it("hash passwords lighter on Cloudflare; the Mac upgrades such a hash at the next login", async () => {
     const { database, a }: { database: Database; a: Container; b: Container } = await twoCopies();
     await a.authService.setAccount("me@example.com", "right password");
-    const settingsRepo: SettingsRepo = new SqliteSettingsRepo(database);
+    const settingsRepo: SettingsRepo = new SettingsRepoImpl(database);
     expect((await settingsRepo.get("auth.password"))!.split("$")[1]).toBe(String(PASSWORD_ROUNDS.cloudflare));
     const local: ReturnType<typeof buildContainer> = buildContainer(testConfig(root()), {
       name: "local",
@@ -95,7 +95,7 @@ describe("runtime: several copies of the app (Cloudflare)", () => {
 describe("logs", () => {
   it("go to every sink; a broken sink does not break the app; the database keeps them for Settings", async () => {
     const database: Database = await openNodeSql(":memory:");
-    const repo: LogRepo = new SqliteLogRepo(database);
+    const repo: LogRepo = new LogRepoImpl(database);
     const seen: LogEntry[] = [];
     const log: Log = new AppLogger([
       { write: (e) => void seen.push(e) },
@@ -160,9 +160,9 @@ describe("cleanup of discarded Flow images", () => {
   it("deletes discarded images after 7 days, unless a post uses them", async () => {
     const database: Database = await openNodeSql(":memory:");
     const clock: FakeClock = new FakeClock();
-    const results: ResultRepo = new SqliteResultRepo(database),
-      ideas: CandidateRepo = new SqliteCandidateRepo(database),
-      pubs: PublicationRepo = new SqlitePublicationRepo(database);
+    const results: ResultRepo = new ResultRepoImpl(database),
+      ideas: CandidateRepo = new CandidateRepoImpl(database),
+      pubs: PublicationRepo = new PublicationRepoImpl(database);
     const store: MemoryStore = new MemoryStore();
     const old: number = clock.now() - 8 * DAY,
       recent: number = clock.now() - DAY;
@@ -211,9 +211,9 @@ describe("stale images (KV: images live a few days)", () => {
   it("deletes every image older than the limit, file and row, unless an unpublished post needs it", async () => {
     const database: Database = await openNodeSql(":memory:");
     const clock: FakeClock = new FakeClock();
-    const results: ResultRepo = new SqliteResultRepo(database),
-      ideas: CandidateRepo = new SqliteCandidateRepo(database),
-      pubs: PublicationRepo = new SqlitePublicationRepo(database);
+    const results: ResultRepo = new ResultRepoImpl(database),
+      ideas: CandidateRepo = new CandidateRepoImpl(database),
+      pubs: PublicationRepo = new PublicationRepoImpl(database);
     const store: MemoryStore = new MemoryStore();
     const old: number = clock.now() - 6 * DAY,
       recent: number = clock.now() - 4 * DAY;
@@ -258,7 +258,7 @@ describe("stale images (KV: images live a few days)", () => {
 
   it("runs hourly only when the runtime says images expire", async () => {
     const database: Database = await openNodeSql(":memory:");
-    const results: ResultRepo = new SqliteResultRepo(database);
+    const results: ResultRepo = new ResultRepoImpl(database);
     await results.save({
       id: "old",
       candidateId: "idea",

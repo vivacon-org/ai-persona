@@ -2,7 +2,7 @@ import type { SettingsRepo } from "../../../shared/domain/port/settings-repo";
 import type { Database, SqlRow } from "../../../shared/infra/persistence/model/database";
 
 /** Key/value settings. Secret values are stored already encrypted by the caller. */
-export class SqliteSettingsRepo implements SettingsRepo {
+export class SettingsRepoImpl implements SettingsRepo {
   constructor(private database: Database) {}
   async get(key: string): Promise<string | null> {
     return (

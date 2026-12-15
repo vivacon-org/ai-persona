@@ -1,6 +1,6 @@
 import {
   buildPublishingModule,
-  SqlitePublicationRepo,
+  PublicationRepoImpl,
   type PublicationRepo,
   type PublishingModule,
 } from "../modules/publishing";
@@ -11,8 +11,8 @@ import { DbSink } from "../modules/shared/infra/logging/db-sink";
 import { buildSharedModule, type SharedModule } from "../modules/shared/module";
 import {
   buildStudioModule,
-  SqliteCandidateRepo,
-  SqliteResultRepo,
+  CandidateRepoImpl,
+  ResultRepoImpl,
   type CandidateRepo,
   type ResultRepo,
   type StudioModule,
@@ -24,7 +24,7 @@ export type Container = ReturnType<typeof buildContainer>;
 
 /**
  * How long rows are kept (housekeeping, hourly on both runtimes). Every table that grows is listed here or trimmed on write:
- * snapshots (SqlitePostRepo.addSnapshot), trend posts (TrendFetcher.prune). Kept for good: sources, candidates, results in use,
+ * snapshots (PostRepoImpl.addSnapshot), trend posts (TrendFetcher.prune). Kept for good: sources, candidates, results in use,
  * publications and their insights (post_metrics), settings, hashtags (30 per week at most).
  */
 const RETENTION_DAYS: { logs: number; apiCalls: number; sourceStats: number } = {
@@ -71,9 +71,9 @@ export function buildContainer(config: Config, runtime: Runtime) {
     settings.settingsRepo,
     settings.logService,
   );
-  const candidateRepo: CandidateRepo = new SqliteCandidateRepo(shared.database);
-  const resultRepo: ResultRepo = new SqliteResultRepo(shared.database);
-  const publicationRepo: PublicationRepo = new SqlitePublicationRepo(shared.database);
+  const candidateRepo: CandidateRepo = new CandidateRepoImpl(shared.database);
+  const resultRepo: ResultRepo = new ResultRepoImpl(shared.database);
+  const publicationRepo: PublicationRepo = new PublicationRepoImpl(shared.database);
   const trends: TrendsModule = buildTrendsModule(
     shared.database,
     shared.metaClient,

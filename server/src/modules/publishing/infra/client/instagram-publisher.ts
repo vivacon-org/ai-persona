@@ -9,12 +9,12 @@ export class InstagramPublisher implements Publisher {
   readonly platform: "instagram" = "instagram";
 
   constructor(
-    private metaApi: MetaClient,
+    private metaClient: MetaClient,
     private wait: (ms: number) => Promise<void> = (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
   ) {}
 
   async publish(request: PublishRequest): Promise<PlatformResult> {
-    const instagramUserId: string = this.metaApi.igUserId;
+    const instagramUserId: string = this.metaClient.igUserId;
     const mediaPath: string = `${instagramUserId}/media`;
     const story: boolean = request.format === PublicationFormat.STORY;
     const common: Record<string, string> = story ? {} : { caption: request.caption };
@@ -33,7 +33,7 @@ export class InstagramPublisher implements Publisher {
     if (request.format === PublicationFormat.CAROUSEL) {
       const children: string[] = [];
       for (const media of request.media) {
-        const child: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaApi.post(
+        const child: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.post(
           mediaPath,
           {
             ...mediaParameters(media),
@@ -45,7 +45,7 @@ export class InstagramPublisher implements Publisher {
       }
       await this.waitForContainers(children, checks, pollInterval, 1);
       creationId = (
-        await this.metaApi.post(mediaPath, { ...common, media_type: "CAROUSEL", children: children.join(",") })
+        await this.metaClient.post(mediaPath, { ...common, media_type: "CAROUSEL", children: children.join(",") })
       ).id;
     } else {
       const mediaType: "STORIES" | "REELS" | null = story
@@ -56,7 +56,7 @@ export class InstagramPublisher implements Publisher {
       const firstMedia: { url: string; kind: "image" | "video" } | undefined = request.media[0];
       if (!firstMedia) throw new MetaError("No media to publish.");
       creationId = (
-        await this.metaApi.post(mediaPath, {
+        await this.metaClient.post(mediaPath, {
           ...common,
           ...mediaParameters(firstMedia),
           ...(mediaType ? { media_type: mediaType } : {}),
@@ -65,13 +65,13 @@ export class InstagramPublisher implements Publisher {
     }
 
     await this.waitForContainers([creationId], checks, pollInterval);
-    const published: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaApi.post(
+    const published: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.post(
       `${instagramUserId}/media_publish`,
       { creation_id: creationId },
     );
     const info: import("../../../shared/infra/client/model/meta-payload").MetaPayload | null = story
       ? null
-      : await this.metaApi.get(published.id, { fields: "permalink" }).catch(() => null);
+      : await this.metaClient.get(published.id, { fields: "permalink" }).catch(() => null);
     return {
       platform: this.platform,
       ok: true,
@@ -91,7 +91,7 @@ export class InstagramPublisher implements Publisher {
       if (attempt) await this.wait(pollInterval);
       checks.remaining -= pending.length;
       const states: (string | undefined)[] = await Promise.all(
-        pending.map(async (id) => (await this.metaApi.get(id, { fields: "status_code" })).status_code),
+        pending.map(async (id) => (await this.metaClient.get(id, { fields: "status_code" })).status_code),
       );
       const failure: "ERROR" | "EXPIRED" | undefined = states.find((state) => state === "ERROR" || state === "EXPIRED");
       if (failure)

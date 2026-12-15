@@ -7,9 +7,9 @@ import { CloudflareD1Provider } from "../../src/modules/shared/infra/persistence
 import type { D1Database } from "../../src/modules/shared/infra/persistence/model/d1-database";
 import { loadMigrations } from "../../src/modules/shared/infra/persistence/sqlite-provider";
 import { PASSWORD_ROUNDS } from "../../src/modules/shared/infra/config/secrets";
-import { SqliteCandidateRepo } from "../../src/modules/studio";
-import { SqlitePublicationRepo } from "../../src/modules/publishing";
-import { SqliteSettingsRepo } from "../../src/modules/settings";
+import { CandidateRepoImpl } from "../../src/modules/studio";
+import { PublicationRepoImpl } from "../../src/modules/publishing";
+import { SettingsRepoImpl } from "../../src/modules/settings";
 import { PublicationStatus, type Publication } from "../../src/modules/publishing";
 import type { Candidate } from "../../src/modules/studio";
 import { Auth } from "../../src/modules/settings";
@@ -133,7 +133,7 @@ beforeAll(async () => {
       .filter(Boolean))
       await db.prepare(stmt).run();
   // What "npm run account -- --local" does: the hash is made outside the Worker, with Cloudflare's rounds.
-  await new Auth(new SqliteSettingsRepo(new CloudflareD1Provider(db)), SECRET, Date.now, PASSWORD_ROUNDS.cloudflare).setAccount(
+  await new Auth(new SettingsRepoImpl(new CloudflareD1Provider(db)), SECRET, Date.now, PASSWORD_ROUNDS.cloudflare).setAccount(
     "owner@example.com",
     "correct horse",
   );
@@ -150,7 +150,7 @@ beforeEach(() => void (outbound.length = 0));
 
 describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   it("claims a publication atomically in D1", async () => {
-    const publicationRepo: import("../../src/modules/publishing").PublicationRepo = new SqlitePublicationRepo(
+    const publicationRepo: import("../../src/modules/publishing").PublicationRepo = new PublicationRepoImpl(
       new CloudflareD1Provider(db),
     );
     const draft: Publication = {
@@ -330,7 +330,7 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   });
 
   it("raw-byte upload goes to KV, is timed with its size, and Meta can download it", async () => {
-    await new SqliteCandidateRepo(new CloudflareD1Provider(db)).save({
+    await new CandidateRepoImpl(new CloudflareD1Provider(db)).save({
       id: "idea-w",
       postId: "p",
       mediaIndex: 0,

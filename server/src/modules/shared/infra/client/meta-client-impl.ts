@@ -10,7 +10,7 @@ type Fetch = typeof fetch;
  * Minimal Meta Graph API client: adds the bearer token, watches the rate-limit header, and turns Meta's error JSON
  * into a short message. Everything about trends or publishing lives in MetaTrendFeed and the publishers.
  */
-export class MetaGraph implements MetaClient {
+export class MetaClientImpl implements MetaClient {
   usage: number = 0;
   private usageAt: number = 0;
   private savedAt: number = 0;

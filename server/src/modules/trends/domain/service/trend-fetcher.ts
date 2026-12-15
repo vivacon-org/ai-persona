@@ -22,7 +22,7 @@ export class TrendFetcher {
   constructor(
     private sourceRepo: SourceRepo,
     private postRepo: PostRepo,
-    private feed: TrendFeed,
+    private trendFeed: TrendFeed,
     private clock: Clock,
     private opts: TrendOptions = DEFAULT_TREND_OPTIONS,
     private sourceStatsRepo: SourceStatsRepo | null = null,
@@ -47,8 +47,8 @@ export class TrendFetcher {
 
   private page(source: Source, after: string | null, size = this.opts.pageSize[source.kind]) {
     return source.kind === "account"
-      ? this.feed.account(source.name, size, after)
-      : this.feed.hashtag(source.name, size, after);
+      ? this.trendFeed.account(source.name, size, after)
+      : this.trendFeed.hashtag(source.name, size, after);
   }
 
   private moreTurn: number = 0;

@@ -2,7 +2,7 @@ import type { Database } from "../../../shared/infra/persistence/model/database"
 import type { HashtagCache } from "../../domain/port/hashtag-cache";
 
 /** Instagram allows 30 different hashtags per 7 days; known ids are reused for free. */
-export class SqliteHashtagCache implements HashtagCache {
+export class HashtagCacheImpl implements HashtagCache {
   static readonly weeklyLimit: 30 = 30;
   constructor(private db: Database) {}
   async id(name: string): Promise<string | null> {

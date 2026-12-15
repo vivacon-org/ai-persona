@@ -8,8 +8,8 @@ import type { PersonaRepo } from "./domain/port/persona-repo";
 import { LogService } from "./domain/service/logs";
 import { TuningService } from "./domain/service/tuning";
 import { PersonaRepoImpl } from "./infra/persistence/persona-repo-impl";
-import { SqliteLogRepo } from "./infra/persistence/sqlite-log-repo";
-import { SqliteSettingsRepo } from "./infra/persistence/sqlite-settings-repo";
+import { LogRepoImpl } from "./infra/persistence/log-repo-impl";
+import { SettingsRepoImpl } from "./infra/persistence/settings-repo-impl";
 import { Auth } from "./infra/security/auth";
 
 export type SettingsModule = {
@@ -28,8 +28,8 @@ export function buildSettingsModule(
   passwordRounds: number,
   onTuningChange: () => void,
 ): SettingsModule {
-  const settingsRepo: SettingsRepo = new SqliteSettingsRepo(database);
-  const logRepo: LogRepo = new SqliteLogRepo(database);
+  const settingsRepo: SettingsRepo = new SettingsRepoImpl(database);
+  const logRepo: LogRepo = new LogRepoImpl(database);
   const logService: LogService = new LogService(logRepo);
   const personaRepo: PersonaRepo = new PersonaRepoImpl(settingsRepo);
   const authService: AuthService = new Auth(settingsRepo, config.appSecret, clock.now, passwordRounds);

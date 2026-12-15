@@ -46,8 +46,8 @@ const nextCursor: (list: PagedRawPosts | undefined) => string | null = (
 
 export class MetaTrendFeed implements TrendFeed {
   constructor(
-    private meta: MetaClient,
-    private hashtags: HashtagCache,
+    private metaClient: MetaClient,
+    private hashtagCache: HashtagCache,
     private now: () => number = Date.now,
   ) {}
 
@@ -55,9 +55,9 @@ export class MetaTrendFeed implements TrendFeed {
     const page: string = after ? `.after(${after})` : "";
     const fields: string = `business_discovery.username(${username}){username,followers_count,media.limit(${limit})${page}{${POST_FIELDS},${CHILDREN}}}`;
     const json: { business_discovery?: { username?: string; followers_count?: number; media?: PagedRawPosts } } =
-      await this.meta.get<{
+      await this.metaClient.get<{
         business_discovery?: { username?: string; followers_count?: number; media?: PagedRawPosts };
-      }>(this.meta.igUserId, { fields });
+      }>(this.metaClient.igUserId, { fields });
     const discovery: { username?: string; followers_count?: number; media?: PagedRawPosts } =
       json.business_discovery ?? {};
     return {
@@ -70,34 +70,34 @@ export class MetaTrendFeed implements TrendFeed {
 
   async hashtag(tag: string, limit: number, after: string | null = null): Promise<FeedPage> {
     const name: string = tag.toLowerCase();
-    let id: string | null = await this.hashtags.id(name);
+    let id: string | null = await this.hashtagCache.id(name);
     if (!id) {
-      if ((await this.hashtags.usedSince(this.now() - WEEK)) >= 30) {
+      if ((await this.hashtagCache.usedSince(this.now() - WEEK)) >= 30) {
         throw new MetaError("Instagram limit: 30 different hashtags per 7 days. Reuse hashtags you already watch.");
       }
-      const found: { data?: { id?: string }[] } = await this.meta.get<{ data?: { id?: string }[] }>(
+      const found: { data?: { id?: string }[] } = await this.metaClient.get<{ data?: { id?: string }[] }>(
         "ig_hashtag_search",
-        { user_id: this.meta.igUserId, q: name },
+        { user_id: this.metaClient.igUserId, q: name },
       );
       const foundId: string | undefined = found.data?.[0]?.id;
       if (!foundId) throw new MetaError(`#${name} not found`);
       id = foundId;
-      await this.hashtags.save(name, id, this.now());
+      await this.hashtagCache.save(name, id, this.now());
     }
-    await this.hashtags.markUsed(name, this.now());
+    await this.hashtagCache.markUsed(name, this.now());
     const base: Record<string, string> = {
-      user_id: this.meta.igUserId,
+      user_id: this.metaClient.igUserId,
       limit: String(limit),
       ...(after ? { after } : {}),
     };
     let json: PagedRawPosts;
     try {
-      json = await this.meta.get<PagedRawPosts>(`${id}/top_media`, {
+      json = await this.metaClient.get<PagedRawPosts>(`${id}/top_media`, {
         ...base,
         fields: `${HASHTAG_FIELDS},children{media_type,media_url}`,
       });
     } catch {
-      json = await this.meta.get<PagedRawPosts>(`${id}/top_media`, { ...base, fields: HASHTAG_FIELDS });
+      json = await this.metaClient.get<PagedRawPosts>(`${id}/top_media`, { ...base, fields: HASHTAG_FIELDS });
     }
     return { posts: (json.data ?? []).map((rawPost) => parsePost(rawPost, null)), next: nextCursor(json) };
   }

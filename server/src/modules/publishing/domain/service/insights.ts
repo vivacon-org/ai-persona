@@ -11,7 +11,7 @@ import type { PublicationRepo } from "../port/publication-repo";
 export class InsightsService {
   constructor(
     private publicationRepo: PublicationRepo,
-    private insights: InsightsFeed,
+    private insightsFeed: InsightsFeed,
     private metricsRepo: MetricsRepo,
     private clock: Clock,
   ) {}
@@ -72,9 +72,9 @@ export class InsightsService {
       error: null,
     };
     try {
-      if (!mediaId && ig?.permalink) mediaId = await this.insights.findMediaId(ig.permalink);
+      if (!mediaId && ig?.permalink) mediaId = await this.insightsFeed.findMediaId(ig.permalink);
       if (!mediaId) throw new Error("Instagram link not known: add it with Mark as posted");
-      Object.assign(row, await this.insights.metrics(mediaId), { mediaId });
+      Object.assign(row, await this.insightsFeed.metrics(mediaId), { mediaId });
     } catch (err) {
       row.error = (err as Error).message;
     }
