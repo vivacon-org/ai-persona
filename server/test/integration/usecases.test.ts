@@ -18,8 +18,8 @@ import {
   type SourceStatsRepo,
 } from "../../src/modules/trends";
 import type { InsightsFeed } from "../../src/modules/publishing";
-import type { Database } from "../../src/modules/shared/infra/persistence/sqlite";
-import { openNodeSql } from "../../src/modules/shared/infra/persistence/node-db";
+import type { Database } from "../../src/modules/shared/infra/persistence/model/database";
+import { openNodeSql } from "../../src/modules/shared/infra/persistence/sql-lite-provider";
 import { FakeAi, FakeClock, FakeFeed, FakePublisher, MemoryStore, fetched, HOUR, persona } from "../support/helpers";
 
 async function setup(publicBase: string | null = null) {

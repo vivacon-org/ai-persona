@@ -1,7 +1,7 @@
 import { createInterface } from "node:readline";
 import { loadConfig } from "../modules/shared/infra/config/config-node";
 import { PASSWORD_ROUNDS } from "../modules/shared/infra/config/secrets";
-import { loadMigrations } from "../modules/shared/infra/persistence/node-db";
+import { loadMigrations } from "../modules/shared/infra/persistence/sql-lite-provider";
 import { Auth, type AuthService } from "../modules/settings";
 import { makeContainer } from "../app/container";
 import { schemaReady, targetFromArgs, WranglerSettings } from "./wrangler";

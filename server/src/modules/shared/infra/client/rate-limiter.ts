@@ -1,4 +1,4 @@
-import type { CallLog } from "../../domain/port/call-log";
+import type { CallLogRepo } from "../../domain/port/call-log-repo";
 import { QuotaExhausted } from "../../domain/valueobject/quota-exhausted";
 import type { QuotaLimiter } from "./model/quota-limiter";
 
@@ -25,7 +25,7 @@ export function pacificDayStart(now: number): number {
 /** Per-model limits: waits when the per-minute limit is reached, stops when the daily one is. */
 export class RateLimiter implements QuotaLimiter {
   constructor(
-    private callLog: CallLog,
+    private callLogRepo: CallLogRepo,
     private limits: Record<string, { rpm: number; rpd: number }>,
     private now: () => number = Date.now,
     private sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -34,22 +34,22 @@ export class RateLimiter implements QuotaLimiter {
   async acquire(model: string): Promise<void> {
     const limit: { rpm: number; rpd: number } | undefined = this.limits[model];
     if (limit) {
-      if ((await this.callLog.count(model, pacificDayStart(this.now()))) >= limit.rpd) {
+      if ((await this.callLogRepo.count(model, pacificDayStart(this.now()))) >= limit.rpd) {
         throw new QuotaExhausted(`${model}: ${limit.rpd} requests used today (resets at midnight Pacific)`);
       }
-      while ((await this.callLog.count(model, this.now() - MINUTE)) >= limit.rpm) {
-        const oldest: number = (await this.callLog.oldestSince(model, this.now() - MINUTE)) ?? this.now();
+      while ((await this.callLogRepo.count(model, this.now() - MINUTE)) >= limit.rpm) {
+        const oldest: number = (await this.callLogRepo.oldestSince(model, this.now() - MINUTE)) ?? this.now();
         await this.sleep(Math.max(1000, oldest + MINUTE - this.now() + 250));
       }
     }
-    await this.callLog.add(model, this.now());
+    await this.callLogRepo.add(model, this.now());
   }
 
   async usedToday(model: string): Promise<number> {
-    return this.callLog.count(model, pacificDayStart(this.now()));
+    return this.callLogRepo.count(model, pacificDayStart(this.now()));
   }
 
   async prune(before: number): Promise<void> {
-    await this.callLog.prune(before);
+    await this.callLogRepo.prune(before);
   }
 }

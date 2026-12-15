@@ -2,7 +2,7 @@ import type { Clock } from "../shared/domain/port/clock";
 import type { MediaStore } from "../shared/domain/port/media-store";
 import type { PersonaProvider } from "../shared/domain/port/persona-provider";
 import type { MetaClient } from "../shared/infra/client/model/meta-client";
-import type { Database } from "../shared/infra/persistence/sqlite";
+import type { Database } from "../shared/infra/persistence/model/database";
 import type { AiWriter, CandidateRepo, ResultRepo } from "../studio";
 import type { PostRepo } from "../trends";
 import type { InsightsFeed } from "./domain/port/insights-feed";

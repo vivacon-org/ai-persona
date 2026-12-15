@@ -3,7 +3,7 @@ import type { Clock } from "../shared/domain/port/clock";
 import type { MediaStore } from "../shared/domain/port/media-store";
 import type { PersonaProvider } from "../shared/domain/port/persona-provider";
 import type { GeminiClient } from "../shared/infra/client/model/gemini-client";
-import type { Database } from "../shared/infra/persistence/sqlite";
+import type { Database } from "../shared/infra/persistence/model/database";
 import type { PostRepo } from "../trends";
 import type { PostRefresher } from "./domain/port/post-refresher";
 import type { AiWriter } from "./domain/port/ai-writer";

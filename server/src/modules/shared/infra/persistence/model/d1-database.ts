@@ -1,4 +1,4 @@
-import type { SqlValue } from "../sqlite";
+import type { SqlValue } from "./database";
 import type { D1Statement } from "./d1-statement";
 
 export interface D1Database {

@@ -1,6 +1,6 @@
 import type { MediaStore } from "../modules/shared/domain/port/media-store";
 import type { Config } from "../modules/shared/domain/valueobject/config";
-import { D1Sql } from "../modules/shared/infra/persistence/d1-sql";
+import { CloudflareD1Provider } from "../modules/shared/infra/persistence/cloudflare-d1-provider.ts";
 import type { D1Database } from "../modules/shared/infra/persistence/model/d1-database";
 import { KV_MAX_AGE_DAYS, KvMediaStore } from "../modules/shared/infra/storage/kv-media-store";
 import type { KVNamespace } from "../modules/shared/infra/storage/model/kv-namespace";
@@ -38,7 +38,7 @@ export async function cloudflareRuntime(env: { DB: D1Database } & MediaBindings,
   );
   return {
     name: "cloudflare",
-    database: new D1Sql(env.DB),
+    database: new CloudflareD1Provider(env.DB),
     media,
     mediaMaxAgeDays: maxAgeDays,
     logSinks: [new ConsoleSink(true)],

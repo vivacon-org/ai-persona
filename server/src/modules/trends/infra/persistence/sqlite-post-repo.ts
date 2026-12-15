@@ -1,5 +1,6 @@
 import type { MediaItem, MediaType } from "../../../shared/domain/valueobject/media-item";
-import { placeholders, type Database, type SqlRow, type SqlValue } from "../../../shared/infra/persistence/sqlite";
+import type { Database, SqlRow, SqlValue } from "../../../shared/infra/persistence/model/database";
+import { placeholders } from "../../../shared/infra/persistence/sql-helpers";
 import type { Post } from "../../domain/entity/post";
 import type { PostRepo } from "../../domain/port/post-repo";
 import type { PostStatus } from "../../domain/valueobject/post-status";

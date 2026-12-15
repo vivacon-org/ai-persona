@@ -1,9 +1,9 @@
-import type { Database, SqlRow, SqlValue } from "./sqlite";
+import type { Database, SqlRow, SqlValue } from "./model/database";
 import type { D1Database } from "./model/d1-database";
 import type { D1Statement } from "./model/d1-statement";
 
 /** Cloudflare D1: same SQL as the Mac. */
-export class D1Sql implements Database {
+export class CloudflareD1Provider implements Database {
   constructor(private db: D1Database) {}
   private stmt(sql: string, params: SqlValue[]): D1Statement {
     const statement: { bind(...values: SqlValue[]): D1Statement } & D1Statement = this.db.prepare(sql);

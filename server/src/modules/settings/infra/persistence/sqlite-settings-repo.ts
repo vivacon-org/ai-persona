@@ -1,5 +1,5 @@
 import type { SettingsRepo } from "../../../shared/domain/port/settings-repo";
-import type { Database } from "../../../shared/infra/persistence/sqlite";
+import type { Database, SqlRow } from "../../../shared/infra/persistence/model/database";
 
 /** Key/value settings. Secret values are stored already encrypted by the caller. */
 export class SqliteSettingsRepo implements SettingsRepo {
@@ -21,7 +21,7 @@ export class SqliteSettingsRepo implements SettingsRepo {
     await this.database.run("DELETE FROM settings WHERE key = ?", key);
   }
   async list(prefix: string): Promise<Record<string, string>> {
-    const rows: import("../../../shared/infra/persistence/sqlite").SqlRow[] = await this.database.all(
+    const rows: SqlRow[] = await this.database.all(
       "SELECT key, value FROM settings WHERE substr(key, 1, ?) = ?",
       prefix.length,
       prefix,

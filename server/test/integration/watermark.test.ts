@@ -876,7 +876,7 @@ describe("watermark API routes", () => {
     const rt: {
       watermark: () => import("../../src/app/watermark-feature").WatermarkFeature;
       name: "local" | "cloudflare";
-      database: import("../../src/modules/shared/infra/persistence/sqlite").Database;
+      database: import("../../src/modules/shared/infra/persistence/model/database").Database;
       media: import("../../src/modules/shared/domain/port/media-store").MediaStore;
       mediaMaxAgeDays: number | null;
       logSinks: import("../../src/modules/shared/infra/logging/model/log-sink").LogSink[];
@@ -1503,7 +1503,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
     const rt: {
       watermark: () => import("../../src/app/watermark-feature").WatermarkFeature;
       name: "local" | "cloudflare";
-      database: import("../../src/modules/shared/infra/persistence/sqlite").Database;
+      database: import("../../src/modules/shared/infra/persistence/model/database").Database;
       media: import("../../src/modules/shared/domain/port/media-store").MediaStore;
       mediaMaxAgeDays: number | null;
       logSinks: import("../../src/modules/shared/infra/logging/model/log-sink").LogSink[];

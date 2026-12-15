@@ -1,8 +1,8 @@
-import type { CallLog } from "../../domain/port/call-log";
-import type { Database } from "./sqlite";
+import type { CallLogRepo } from "../../domain/port/call-log-repo";
+import type { Database } from "./model/database";
 
 /** Counts AI calls per model for the rate limiter. */
-export class SqliteCallLog implements CallLog {
+export class CallLogRepoImpl implements CallLogRepo {
   constructor(private db: Database) {}
   async count(model: string, since: number): Promise<number> {
     return Number(
@@ -12,7 +12,8 @@ export class SqliteCallLog implements CallLog {
   async oldestSince(model: string, since: number): Promise<number | null> {
     return (
       ((await this.db.get("SELECT MIN(at) AS t FROM api_calls WHERE model = ? AND at >= ?", model, since))?.t as
-        number | null) ?? null
+        | number
+        | null) ?? null
     );
   }
   async add(model: string, at: number): Promise<void> {

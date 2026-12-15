@@ -15,12 +15,12 @@ import type { LogEntry } from "../../src/modules/shared/infra/logging/model/log-
 import type { LogSink } from "../../src/modules/shared/infra/logging/model/log-sink";
 import { DbSink } from "../../src/modules/shared/infra/logging/db-sink";
 import { FileSink } from "../../src/modules/shared/infra/logging/log-node";
-import { openNodeSql } from "../../src/modules/shared/infra/persistence/node-db";
+import { openNodeSql } from "../../src/modules/shared/infra/persistence/sql-lite-provider";
 import { PASSWORD_ROUNDS } from "../../src/modules/shared/infra/config/secrets";
 import { SqliteCandidateRepo, SqliteResultRepo } from "../../src/modules/studio";
 import { SqliteLogRepo, SqliteSettingsRepo, type LogRepo } from "../../src/modules/settings";
 import { SqlitePublicationRepo } from "../../src/modules/publishing";
-import type { Database } from "../../src/modules/shared/infra/persistence/sqlite";
+import type { Database } from "../../src/modules/shared/infra/persistence/model/database";
 import { makeApp } from "../../src/app/app";
 import { buildContainer, type Container } from "../../src/app/build";
 import { makeContainer } from "../../src/app/container";

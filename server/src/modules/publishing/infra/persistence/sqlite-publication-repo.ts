@@ -1,11 +1,11 @@
-import type { Database } from "../../../shared/infra/persistence/sqlite";
+import type { Database, SqlRow } from "../../../shared/infra/persistence/model/database";
 import type { Publication } from "../../domain/entity/publication";
 import type { PublicationRepo } from "../../domain/port/publication-repo";
 
 export class SqlitePublicationRepo implements PublicationRepo {
   constructor(private db: Database) {}
   async find(id: string): Promise<Publication | null> {
-    const row: import("../../../shared/infra/persistence/sqlite").SqlRow | undefined = await this.db.get(
+    const row: SqlRow | undefined = await this.db.get(
       "SELECT data FROM publications WHERE id = ?",
       id,
     );
@@ -26,7 +26,7 @@ export class SqlitePublicationRepo implements PublicationRepo {
     );
   }
   async saveIfUnchanged(previous: Publication, next: Publication): Promise<boolean> {
-    const row: import("../../../shared/infra/persistence/sqlite").SqlRow | undefined = await this.db.get(
+    const row: SqlRow | undefined = await this.db.get(
       "UPDATE publications SET data = ?, status = ? WHERE id = ? AND data = ? RETURNING id",
       JSON.stringify(next),
       next.status,

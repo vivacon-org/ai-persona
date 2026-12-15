@@ -1,4 +1,5 @@
-import { placeholders, type Database, type SqlRow } from "../../../shared/infra/persistence/sqlite";
+import type { Database, SqlRow } from "../../../shared/infra/persistence/model/database";
+import { placeholders } from "../../../shared/infra/persistence/sql-helpers";
 import type { FlowResult } from "../../domain/entity/flow-result";
 import type { ResultRepo } from "../../domain/port/result-repo";
 import type { ResultStatus } from "../../domain/valueobject/result-status";

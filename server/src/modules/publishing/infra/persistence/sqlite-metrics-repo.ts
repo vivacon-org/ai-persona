@@ -1,4 +1,4 @@
-import type { Database } from "../../../shared/infra/persistence/sqlite";
+import type { Database } from "../../../shared/infra/persistence/model/database";
 import type { MetricsRepo } from "../../domain/port/metrics-repo";
 import type { MetricsRow } from "../../domain/valueobject/metrics-row";
 
