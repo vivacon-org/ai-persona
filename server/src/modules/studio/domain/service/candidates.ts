@@ -289,6 +289,10 @@ export class CandidatesService {
     await this.resultRepo.remove(id);
   }
 
+  readMedia(key: string): Promise<Uint8Array> {
+    return this.mediaStore.read(key);
+  }
+
   private async require(id: string) {
     const candidate: Candidate | null = await this.candidateRepo.find(id);
     if (!candidate) throw new DomainError("Candidate not found", "not_found");

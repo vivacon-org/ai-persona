@@ -7,6 +7,8 @@ export type { PersonaRepo } from "./domain/port/persona-repo";
 export type { LogRow } from "./domain/valueobject/log-row";
 export { AuthError, SESSION_COOKIE, SESSION_DAYS } from "./domain/valueobject/auth-error";
 export type { AuthService } from "./domain/port/auth-service";
+export { LogService } from "./domain/service/logs";
+export { SystemStatusService } from "./domain/service/system-status";
 export { TuningService } from "./domain/service/tuning";
 export type { TuningDef } from "./domain/valueobject/tuning-def";
 export { keyList, testKeys } from "./domain/service/keys";
@@ -14,3 +16,4 @@ export { PERSONA_MAX, KEY_DEFS, type KeyGroup, type KeyInfo } from "./domain/val
 export type { KeyTestDeps } from "./domain/port/key-test-deps";
 export { authRoutes } from "./auth-routes";
 export { settingsRoutes } from "./routes";
+export { buildSettingsModule, type SettingsModule } from "./module";

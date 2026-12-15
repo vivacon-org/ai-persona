@@ -52,7 +52,7 @@ export function makeApp(container: Container, options: AppOptions = {}) {
   // No login: for uptime checks. Says that the app and its database answer, and which commit is live (CI deploys
   // check it, so an old build can never pass as the new one).
   app.get("/api/health", async (context) => {
-    await container.database.get("SELECT 1");
+    await container.healthCheck();
     return context.json({
       ok: true,
       runtime: container.runtime,

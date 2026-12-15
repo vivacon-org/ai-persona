@@ -27,7 +27,7 @@ export function keyList(config: Config): KeyInfo[] {
 /** A free call that shows whether a key works. Never throws: the message is shown in Settings. */
 export async function testKeys(deps: KeyTestDeps, group: KeyGroup): Promise<{ ok: boolean; message: string }> {
   try {
-    if (group === "gemini") return { ok: true, message: await deps.geminiApi.check() };
+    if (group === "gemini") return { ok: true, message: await deps.geminiClient.check() };
     if (group === "antigravity") {
       if (!deps.watermark?.generalAvailable) return { ok: false, message: "General watermark removal is disabled." };
       return await deps.watermark.check();

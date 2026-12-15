@@ -1,16 +1,26 @@
 import type { Hono } from "hono";
-import type { Container } from "../../app/build";
+import type { InsightsService, PostsService } from "../publishing";
 import { DomainError } from "../shared/domain/valueobject/domain-error";
-import { PostStatus } from "./domain/valueobject/post-status";
 import { body } from "../shared/infra/config/http";
-
-/** Watched sources and the Trends list (fetch, load more, pick, skip). */
+import type { SourcesService } from "./domain/service/sources";
+import type { TrendFetcher } from "./domain/service/trend-fetcher";
+import type { TrendsService } from "./domain/service/trends";
 import type { FetchProgress } from "./domain/valueobject/fetch-progress";
 import type { FetchSummary } from "./domain/valueobject/fetch-summary";
+import { PostStatus } from "./domain/valueobject/post-status";
+
+export type TrendRoutesDeps = {
+  sourcesService: SourcesService;
+  trendsService: TrendsService;
+  trendFetchService: TrendFetcher;
+  postsService: PostsService;
+  insightsService: InsightsService;
+  metaClient: { readonly usage: number };
+};
 
 export function trendRoutes(
   app: Hono,
-  container: Container,
+  container: TrendRoutesDeps,
   opts: {
     onFetch?: (ids: string[]) => Promise<FetchSummary | { queued: number } | { started: boolean }>;
     fetchProgress?: () => FetchProgress | null;
@@ -80,8 +90,8 @@ export function trendRoutes(
   app.get("/api/today", async (ctx) => {
     const [trends, publications, insights]: [
       import("./index").RankedPost[],
-      Awaited<ReturnType<Container["postsService"]["list"]>>,
-      Awaited<ReturnType<Container["insightsService"]["listMetrics"]>>,
+      Awaited<ReturnType<PostsService["list"]>>,
+      Awaited<ReturnType<InsightsService["listMetrics"]>>,
     ] = await Promise.all([
       container.trendsService.list({ maxAgeDays: 2 }),
       container.postsService.list(),

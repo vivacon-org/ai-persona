@@ -48,4 +48,8 @@ export class RateLimiter implements QuotaLimiter {
   async usedToday(model: string): Promise<number> {
     return this.callLog.count(model, pacificDayStart(this.now()));
   }
+
+  async prune(before: number): Promise<void> {
+    await this.callLog.prune(before);
+  }
 }
