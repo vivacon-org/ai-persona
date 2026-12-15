@@ -38,7 +38,7 @@ export async function cloudflareRuntime(env: { DB: D1Database } & MediaBindings,
   );
   return {
     name: "cloudflare",
-    sql: new D1Sql(env.DB),
+    database: new D1Sql(env.DB),
     media,
     mediaMaxAgeDays: maxAgeDays,
     logSinks: [new ConsoleSink(true)],

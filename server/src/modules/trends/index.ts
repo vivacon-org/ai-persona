@@ -14,6 +14,7 @@ export type { SourceRepo } from "./domain/port/source-repo";
 export type { PostRepo } from "./domain/port/post-repo";
 export type { TrendFeed } from "./domain/port/trend-feed";
 export type { SourceStatsRepo } from "./domain/port/source-stats-repo";
+export type { HashtagCache } from "./domain/port/hashtag-cache";
 export { perHour, median, rank, RATE_GAP_MS } from "./domain/service/scoring";
 export { SourcesService } from "./domain/service/sources";
 export { TrendsService } from "./domain/service/trends";

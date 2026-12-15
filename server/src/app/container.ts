@@ -45,7 +45,7 @@ export async function macRuntime(config: Config, dbPath?: string): Promise<Runti
   mkdirSync(config.dataDir, { recursive: true });
   return {
     name: "mac",
-    sql: await openNodeSql(dbPath ?? join(config.dataDir, "app.sqlite")),
+    database: await openNodeSql(dbPath ?? join(config.dataDir, "app.sqlite")),
     media: new LocalMediaStore(join(config.dataDir, "media"), config.publicMediaBaseUrl),
     logSinks: [new ConsoleSink(false), new FileSink(join(config.root, "server", "logs"))],
     passwordRounds: PASSWORD_ROUNDS.mac,
@@ -57,6 +57,6 @@ export async function macRuntime(config: Config, dbPath?: string): Promise<Runti
 /** Local (Mac) container. Secrets come from ~/ai-persona/.env; settings and persona are in the database. */
 export async function makeContainer(config: Config = loadConfig(), dbPath?: string) {
   const container: ReturnType<typeof buildContainer> = buildContainer(config, await macRuntime(config, dbPath));
-  await container.tuning.load();
+  await container.tuningService.load();
   return container;
 }

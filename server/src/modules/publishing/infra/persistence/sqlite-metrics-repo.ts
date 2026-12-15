@@ -1,9 +1,9 @@
-import type { Sql } from "../../../shared/infra/persistence/sqlite";
+import type { Database } from "../../../shared/infra/persistence/sqlite";
 import type { MetricsRepo } from "../../domain/port/metrics-repo";
 import type { MetricsRow } from "../../domain/valueobject/metrics-row";
 
 export class SqliteMetricsRepo implements MetricsRepo {
-  constructor(private db: Sql) {}
+  constructor(private db: Database) {}
   async add(metrics: MetricsRow): Promise<void> {
     await this.db.run(
       `INSERT OR REPLACE INTO post_metrics (publication_id, at, media_id, reach, likes, comments, saved, shares, views, error)

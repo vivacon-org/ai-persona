@@ -1,11 +1,13 @@
 export { Auth } from "./infra/security/auth";
-export { StoredPersona } from "./infra/persistence/persona";
-export { SqliteSettings } from "./infra/persistence/sqlite-settings";
+export { PersonaRepoImpl, parseName } from "./infra/persistence/persona-repo-impl";
+export { SqliteSettingsRepo } from "./infra/persistence/sqlite-settings-repo";
 export { SqliteLogRepo } from "./infra/persistence/sqlite-log-repo";
-export type { LogRow } from "./infra/persistence/model/log-row";
+export type { LogRepo } from "./domain/port/log-repo";
+export type { PersonaRepo } from "./domain/port/persona-repo";
+export type { LogRow } from "./domain/valueobject/log-row";
 export { AuthError, SESSION_COOKIE, SESSION_DAYS } from "./domain/valueobject/auth-error";
 export type { AuthService } from "./domain/port/auth-service";
-export { TuningStore } from "./domain/service/tuning";
+export { TuningService } from "./domain/service/tuning";
 export type { TuningDef } from "./domain/valueobject/tuning-def";
 export { keyList, testKeys } from "./domain/service/keys";
 export { PERSONA_MAX, KEY_DEFS, type KeyGroup, type KeyInfo } from "./domain/valueobject/key-info";

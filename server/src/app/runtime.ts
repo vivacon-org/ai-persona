@@ -1,7 +1,7 @@
 import type { Log } from "../modules/shared/domain/port/logger";
 import type { MediaStore } from "../modules/shared/domain/port/media-store";
 import type { LogSink } from "../modules/shared/infra/logging/model/log-sink";
-import type { Sql } from "../modules/shared/infra/persistence/sqlite";
+import type { Database } from "../modules/shared/infra/persistence/sqlite";
 import type { WatermarkFeature } from "./watermark-feature";
 
 export type { WatermarkFeature };
@@ -14,7 +14,7 @@ export type { WatermarkFeature };
 export type Runtime = {
   name: "mac" | "cloudflare";
   /** node:sqlite file on the Mac, D1 on Cloudflare (same SQL). */
-  sql: Sql;
+  database: Database;
   /** Folder on the Mac; R2 bucket or KV namespace on Cloudflare. */
   media: MediaStore;
   /** Days a Flow image is kept before CleanupService.staleImages deletes it; null keeps images (folder, R2). */

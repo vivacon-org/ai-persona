@@ -52,7 +52,7 @@ export function makeApp(container: Container, options: AppOptions = {}) {
   // No login: for uptime checks. Says that the app and its database answer, and which commit is live (CI deploys
   // check it, so an old build can never pass as the new one).
   app.get("/api/health", async (context) => {
-    await container.db.get("SELECT 1");
+    await container.database.get("SELECT 1");
     return context.json({
       ok: true,
       runtime: container.runtime,
@@ -62,7 +62,7 @@ export function makeApp(container: Container, options: AppOptions = {}) {
   authRoutes(app, container); // its guard protects everything registered after it
   // Settings and the Meta pause may have been changed by another copy of the app (Cloudflare runs several).
   app.use("/api/*", async (_context, next) => {
-    await Promise.all([container.tuning.refresh(), container.meta.sync()]);
+    await Promise.all([container.tuningService.refresh(), container.metaClient.sync()]);
     await next();
   });
   settingsRoutes(app, container);

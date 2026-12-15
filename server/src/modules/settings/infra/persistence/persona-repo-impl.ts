@@ -1,5 +1,5 @@
-import type { PersonaProvider } from "../../../shared/domain/port/persona-provider";
 import type { SettingsRepo } from "../../../shared/domain/port/settings-repo";
+import type { PersonaRepo } from "../../domain/port/persona-repo";
 
 export const PERSONA_MAX: 20000 = 20_000;
 
@@ -15,7 +15,7 @@ export function parseName(text: string): string | null {
 }
 
 /** Her profile (name, style, voice, rules), saved in the database and edited in Settings → Persona. Same on the Mac and Cloudflare. */
-export class StoredPersona implements PersonaProvider {
+export class PersonaRepoImpl implements PersonaRepo {
   constructor(private settingsRepo: SettingsRepo) {}
   async profile() {
     return (await this.settingsRepo.get("persona.text")) ?? "";

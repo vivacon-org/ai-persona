@@ -18,14 +18,14 @@ export function settingsRoutes(app: Hono, container: Container) {
 
   // Persona: her profile text, used in every Gemini call.
   app.get("/api/persona", async (ctx) =>
-    ctx.json({ text: await container.persona.profile(), name: await container.persona.characterName() }),
+    ctx.json({ text: await container.personaRepo.profile(), name: await container.personaRepo.characterName() }),
   );
   app.put("/api/persona", async (ctx) => {
     const payload: { text?: string } = await body<{ text?: string }>(ctx);
     if (typeof payload.text !== "string") return ctx.json({ error: "text is required" }, 400);
     if (payload.text.length > PERSONA_MAX) return ctx.json({ error: `Too long: max ${PERSONA_MAX} characters` }, 400);
-    await container.persona.save(payload.text);
-    return ctx.json({ text: await container.persona.profile(), name: await container.persona.characterName() });
+    await container.personaRepo.save(payload.text);
+    return ctx.json({ text: await container.personaRepo.profile(), name: await container.personaRepo.characterName() });
   });
 
   // App log of the last 7 days (Settings → Logs). Problems only, unless ?level=all.
@@ -36,14 +36,14 @@ export function settingsRoutes(app: Hono, container: Container) {
 
   // App settings (models, limits, fetch timing). Only valid values are accepted (tuning.ts).
   app.get("/api/settings", async (ctx) => {
-    const list: string[] = await container.models.list();
-    return ctx.json({ modelsReadable: list.length > 0, items: container.tuning.list(list) });
+    const list: string[] = await container.modelList.list();
+    return ctx.json({ modelsReadable: list.length > 0, items: container.tuningService.list(list) });
   });
   app.put("/api/settings/:key", async (ctx) => {
     const payload: { value?: string } = await body<{ value?: string }>(ctx);
-    const list: string[] = await container.models.list();
-    await container.tuning.set(ctx.req.param("key"), String(payload.value ?? ""), list);
-    return ctx.json({ modelsReadable: list.length > 0, items: container.tuning.list(list) });
+    const list: string[] = await container.modelList.list();
+    await container.tuningService.set(ctx.req.param("key"), String(payload.value ?? ""), list);
+    return ctx.json({ modelsReadable: list.length > 0, items: container.tuningService.list(list) });
   });
 
   app.get("/api/setup", async (ctx) => {
@@ -53,7 +53,7 @@ export function settingsRoutes(app: Hono, container: Container) {
       { sourceId: string; followers: number; before: number | null; beforeAt: number | null }[],
     ] = await Promise.all([
       container.sourcesService.list(),
-      container.hashtags.window(Date.now() - 7 * 86_400_000, 7 * 86_400_000),
+      container.hashtagCache.window(Date.now() - 7 * 86_400_000, 7 * 86_400_000),
       container.sourceStatsRepo.growth(Date.now() - 8 * 86_400_000),
     ]);
     return ctx.json({ sources, hashtags, growth });
@@ -78,18 +78,18 @@ export function settingsRoutes(app: Hono, container: Container) {
       Promise.all(
         models.map(async (model) => ({
           model,
-          used: await container.limiter.usedToday(model),
+          used: await container.quotaLimiter.usedToday(model),
           limit: container.config.gemini.limits[model] ?? null,
         })),
       ),
-      container.hashtags.usedSince(Date.now() - 7 * 86_400_000),
+      container.hashtagCache.usedSince(Date.now() - 7 * 86_400_000),
       computeCounts(container),
     ]);
     return ctx.json({
-      meta: container.meta.configured,
-      metaUsage: container.meta.usage,
-      metaPausedUntil: container.meta.pausedUntil,
-      gemini: container.gemini.configured,
+      meta: container.metaClient.configured,
+      metaUsage: container.metaClient.usage,
+      metaPausedUntil: container.metaClient.pausedUntil,
+      gemini: container.geminiApi.configured,
       geminiUsage,
       hashtagsThisWeek,
       autoPublish: !!container.config.publicMediaBaseUrl,
@@ -107,7 +107,7 @@ export function settingsRoutes(app: Hono, container: Container) {
 
   // Hashtag budget: which hashtags hold a slot and when each slot frees up
   app.get("/api/hashtags", async (ctx) =>
-    ctx.json(await container.hashtags.window(Date.now() - 7 * 86_400_000, 7 * 86_400_000)),
+    ctx.json(await container.hashtagCache.window(Date.now() - 7 * 86_400_000, 7 * 86_400_000)),
   );
   app.get("/api/sources/growth", async (ctx) =>
     ctx.json(await container.sourceStatsRepo.growth(Date.now() - 7 * 86_400_000)),

@@ -1,10 +1,11 @@
 import type { LogData, LogLevel } from "../../../shared/domain/valueobject/log-level";
-import type { Sql } from "../../../shared/infra/persistence/sqlite";
-import type { LogRow } from "./model/log-row";
+import type { Database } from "../../../shared/infra/persistence/sqlite";
+import type { LogRepo } from "../../domain/port/log-repo";
+import type { LogRow } from "../../domain/valueobject/log-row";
 
 /** The app log in the database: what Settings → Logs shows, on the Mac and on Cloudflare alike. */
-export class SqliteLogRepo {
-  constructor(private db: Sql) {}
+export class SqliteLogRepo implements LogRepo {
+  constructor(private db: Database) {}
   async add(entry: Omit<LogRow, "data"> & { data?: LogData }): Promise<void> {
     await this.db.run(
       "INSERT INTO logs (at, level, msg, data) VALUES (?,?,?,?)",

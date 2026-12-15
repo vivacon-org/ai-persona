@@ -3,13 +3,13 @@ import type { PlatformResult } from "../../domain/valueobject/platform-result";
 import type { PublishRequest } from "../../domain/valueobject/publish-request";
 import type { Publisher } from "../../domain/port/publisher";
 import { MetaError } from "../../../shared/infra/client/meta-error";
-import type { MetaGraph } from "../../../shared/infra/client/meta-graph";
+import type { MetaClient } from "../../../shared/infra/client/model/meta-client";
 
 export class InstagramPublisher implements Publisher {
   readonly platform: "instagram" = "instagram";
 
   constructor(
-    private metaApi: MetaGraph,
+    private metaApi: MetaClient,
     private wait: (ms: number) => Promise<void> = (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
   ) {}
 

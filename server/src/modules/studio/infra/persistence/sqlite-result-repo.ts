@@ -1,10 +1,10 @@
-import { placeholders, type Sql, type SqlRow } from "../../../shared/infra/persistence/sqlite";
+import { placeholders, type Database, type SqlRow } from "../../../shared/infra/persistence/sqlite";
 import type { FlowResult } from "../../domain/entity/flow-result";
 import type { ResultRepo } from "../../domain/port/result-repo";
 import type { ResultStatus } from "../../domain/valueobject/result-status";
 
 export class SqliteResultRepo implements ResultRepo {
-  constructor(private db: Sql) {}
+  constructor(private db: Database) {}
   async find(id: string): Promise<FlowResult | null> {
     const row: SqlRow | undefined = await this.db.get("SELECT * FROM results WHERE id = ?", id);
     return row ? toResult(row) : null;

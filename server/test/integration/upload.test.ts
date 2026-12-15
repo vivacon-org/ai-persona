@@ -22,14 +22,14 @@ describe("upload Flow images", () => {
   beforeAll(async () => {
     cont = await makeContainer(testConfig(mkdtempSync(join(tmpdir(), "aip-up-"))), ":memory:");
     app = makeApp(cont);
-    await cont.auth.setAccount("owner@example.com", "correct horse");
+    await cont.authService.setAccount("owner@example.com", "correct horse");
     const res: Response = await app.request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }),
       headers: { "Content-Type": "application/json" },
     });
     cookie = res.headers.get("set-cookie")!.split(";")[0] ?? "";
-    await new SqliteCandidateRepo(cont.db).save({
+    await new SqliteCandidateRepo(cont.database).save({
       id: "idea",
       postId: "p",
       mediaIndex: 0,
@@ -51,7 +51,7 @@ describe("upload Flow images", () => {
     const r: FlowResult = (await res.json()) as FlowResult;
     expect(r).toMatchObject({ candidateId: "idea", width: 1080, height: 1350, bytes: jpeg.length, status: "pending" });
     expect(r.file).toBe(`results/${r.id}.jpg`);
-    expect([...(await cont.files.read(r.file))]).toEqual([...jpeg]);
+    expect([...(await cont.mediaStore.read(r.file))]).toEqual([...jpeg]);
   });
 
   it("raw bytes: png and webp keep their type; other types, empty bodies and unknown ideas are refused", async () => {
@@ -140,14 +140,14 @@ describe("upload Flow videos (25 MB at most)", () => {
   beforeAll(async () => {
     cont = await makeContainer(testConfig(mkdtempSync(join(tmpdir(), "aip-vid-"))), ":memory:");
     app = makeApp(cont);
-    await cont.auth.setAccount("owner@example.com", "correct horse");
+    await cont.authService.setAccount("owner@example.com", "correct horse");
     const res: Response = await app.request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }),
       headers: { "Content-Type": "application/json" },
     });
     cookie = res.headers.get("set-cookie")!.split(";")[0] ?? "";
-    await new SqliteCandidateRepo(cont.db).save({
+    await new SqliteCandidateRepo(cont.database).save({
       id: "reel",
       postId: "p",
       mediaIndex: 0,
@@ -217,7 +217,7 @@ describe("upload Flow videos (25 MB at most)", () => {
   });
 
   it("uploads raw-byte video frames for a Reel and rejects non-image frame types", async () => {
-    await new SqliteCandidateRepo(cont.db).save({
+    await new SqliteCandidateRepo(cont.database).save({
       id: "reel-frames",
       postId: "p-reel",
       mediaIndex: 0,
@@ -236,7 +236,7 @@ describe("upload Flow videos (25 MB at most)", () => {
     });
     expect(up.status).toBe(200);
     expect(await up.json()).toEqual({ key: "frames/reel-frames/0/0.jpg" });
-    expect([...(await cont.files.read("frames/reel-frames/0/0.jpg"))]).toEqual([...jpg]);
+    expect([...(await cont.mediaStore.read("frames/reel-frames/0/0.jpg"))]).toEqual([...jpg]);
 
     const bad: Response = await send("/api/candidates/reel-frames/frames?mediaIndex=0&frame=0", {
       method: "POST",

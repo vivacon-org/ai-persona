@@ -160,7 +160,7 @@ export function studioRoutes(app: Hono, container: Container) {
   app.get("/media/*", async (ctx) => {
     const key: string = decodeURIComponent(ctx.req.path.slice("/media/".length));
     try {
-      const bytes: Uint8Array<ArrayBufferLike> = await container.files.read(key);
+      const bytes: Uint8Array<ArrayBufferLike> = await container.mediaStore.read(key);
       return new Response(new Uint8Array(bytes), {
         headers: { "Content-Type": contentTypeOf(key), "Cache-Control": "private, max-age=31536000, immutable" },
       });

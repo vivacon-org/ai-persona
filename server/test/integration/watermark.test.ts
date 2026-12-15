@@ -464,8 +464,8 @@ describe("watermark domain rules", () => {
     const c: ReturnType<typeof buildContainer> = buildContainer(cfg, rt);
     expect(c.watermark?.generalAvailable).toBe(false);
     expect(c.watermark?.customAvailable).toBe(true);
-    await c.tuning.load();
-    await c.auth.setAccount("owner@example.com", "correct horse");
+    await c.tuningService.load();
+    await c.authService.setAccount("owner@example.com", "correct horse");
     const appOff: import("hono").Hono = makeApp(c);
     const login: Response = await appOff.request("/api/auth/login", {
       method: "POST",
@@ -774,9 +774,9 @@ it("records General and Custom image phases in the global logs", async ({ onTest
       },
     ],
   });
-  await c.auth.setAccount("owner@example.com", "correct horse");
+  await c.authService.setAccount("owner@example.com", "correct horse");
   const app: import("hono").Hono = makeApp(c);
-  const token: string = await c.auth.login("owner@example.com", "correct horse");
+  const token: string = await c.authService.login("owner@example.com", "correct horse");
   const headers: { cookie: string } = { cookie: `aip_session=${token}` };
   for (const { base, name, options } of [
     { base: "/api/watermark", name: "general.png", options: { model: "gemini-4-neon" } },
@@ -824,7 +824,7 @@ it("records General and Custom image phases in the global logs", async ({ onTest
     ...generalPhases.map((phase) => `Watermark General · general.png · ${phase}`),
     ...customPhases.map((phase) => `Watermark Custom · custom.png · ${phase}`),
   ]);
-  await c.log.flush();
+  await c.log.flush?.();
   const logs: { msg: string }[] = (await (await app.request("/api/logs?level=all", { headers })).json()) as Array<{
     msg: string;
   }>;
@@ -876,16 +876,16 @@ describe("watermark API routes", () => {
     const rt: {
       watermark: () => import("../../src/app/watermark-feature").WatermarkFeature;
       name: "mac" | "cloudflare";
-      sql: import("../../src/modules/shared/infra/persistence/sqlite").Sql;
+      database: import("../../src/modules/shared/infra/persistence/sqlite").Database;
       media: import("../../src/modules/shared/domain/port/media-store").MediaStore;
       mediaMaxAgeDays: number | null;
       logSinks: import("../../src/modules/shared/infra/logging/model/log-sink").LogSink[];
       passwordRounds: number;
     } = { ...(await macRuntime(cfg, ":memory:")), watermark: () => createWatermarkFeature(fake, "", custom) };
     const c: ReturnType<typeof buildContainer> = buildContainer(cfg, rt);
-    await c.tuning.load();
+    await c.tuningService.load();
     raw = makeApp(c);
-    await c.auth.setAccount("owner@example.com", "correct horse");
+    await c.authService.setAccount("owner@example.com", "correct horse");
     const res: Response = await raw.request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }),
@@ -1503,7 +1503,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
     const rt: {
       watermark: () => import("../../src/app/watermark-feature").WatermarkFeature;
       name: "mac" | "cloudflare";
-      sql: import("../../src/modules/shared/infra/persistence/sqlite").Sql;
+      database: import("../../src/modules/shared/infra/persistence/sqlite").Database;
       media: import("../../src/modules/shared/domain/port/media-store").MediaStore;
       mediaMaxAgeDays: number | null;
       logSinks: import("../../src/modules/shared/infra/logging/model/log-sink").LogSink[];
@@ -1518,9 +1518,9 @@ describe("General static-script classification, pause prompt, and auto-export", 
         ),
     };
     const c: ReturnType<typeof buildContainer> = buildContainer(cfg, rt);
-    await c.tuning.load();
+    await c.tuningService.load();
     const httpApp: import("hono").Hono = makeApp(c);
-    await c.auth.setAccount("owner@example.com", "correct horse");
+    await c.authService.setAccount("owner@example.com", "correct horse");
     const loginRes: Response = await httpApp.request("/api/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },

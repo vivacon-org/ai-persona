@@ -1,4 +1,5 @@
 import { MetaError } from "./meta-error";
+import type { MetaClient } from "./model/meta-client";
 import type { MetaPayload } from "./model/meta-payload";
 import type { UsageStore } from "./model/usage-store";
 
@@ -9,7 +10,7 @@ type Fetch = typeof fetch;
  * Minimal Meta Graph API client: adds the bearer token, watches the rate-limit header, and turns Meta's error JSON
  * into a short message. Everything about trends or publishing lives in MetaTrendFeed and the publishers.
  */
-export class MetaGraph {
+export class MetaGraph implements MetaClient {
   usage: number = 0;
   private usageAt: number = 0;
   private savedAt: number = 0;

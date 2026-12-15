@@ -25,7 +25,7 @@ describe("api", () => {
       await raw.request("/api/auth/status"),
     );
     expect(empty.needsSetup).toBe(true);
-    await c.auth.setAccount("Owner@Example.com", "correct horse"); // what npm run account does
+    await c.authService.setAccount("Owner@Example.com", "correct horse"); // what npm run account does
     const res: Response = await raw.request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }),
@@ -83,7 +83,7 @@ describe("api", () => {
     expect((await put("model1Rpm", "30")).status).toBe(200);
     expect(cont.config.trends.accountPage).toBe(8);
     expect(cont.config.gemini.limits[cont.config.gemini.textModels[0]!]?.rpm).toBe(30);
-    expect(await cont.db.get("SELECT value FROM settings WHERE key = 'tune.accountPage'")).toEqual({ value: "8" });
+    expect(await cont.database.get("SELECT value FROM settings WHERE key = 'tune.accountPage'")).toEqual({ value: "8" });
   });
 
   it("persona: empty at first, saved in the database, name read from the Name: line", async () => {
@@ -98,7 +98,7 @@ describe("api", () => {
       await put("- **Name:** Celine Melita\n- Style: soft"),
     );
     expect(r.name).toBe("Celine Melita");
-    expect(await cont.persona.profile()).toContain("Style: soft");
+    expect(await cont.personaRepo.profile()).toContain("Style: soft");
     expect((await put("x".repeat(20_001))).status).toBe(400);
     expect((await put(5)).status).toBe(400);
   });

@@ -135,7 +135,7 @@ function fromConfig(config: Config): TuningValues {
 }
 
 /** App settings saved in the database (not in .env). apply() changes the running config objects in place: no restart. */
-export class TuningStore {
+export class TuningService {
   private defaults: TuningValues;
   private loadedAt: number = 0;
   constructor(

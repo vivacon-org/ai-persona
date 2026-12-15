@@ -1,5 +1,5 @@
 import type { MediaItem, MediaType } from "../../../shared/domain/valueobject/media-item";
-import { placeholders, type Sql, type SqlRow, type SqlValue } from "../../../shared/infra/persistence/sqlite";
+import { placeholders, type Database, type SqlRow, type SqlValue } from "../../../shared/infra/persistence/sqlite";
 import type { Post } from "../../domain/entity/post";
 import type { PostRepo } from "../../domain/port/post-repo";
 import type { PostStatus } from "../../domain/valueobject/post-status";
@@ -61,7 +61,7 @@ function postParams(post: Post): SqlValue[] {
 }
 
 export class SqlitePostRepo implements PostRepo {
-  constructor(private db: Sql) {}
+  constructor(private db: Database) {}
   async find(id: string): Promise<Post | null> {
     const row: SqlRow | undefined = await this.db.get("SELECT * FROM posts WHERE id = ?", id);
     return row ? toPost(row) : null;

@@ -49,7 +49,7 @@ export function trendRoutes(
   // Refresh reads only sources not read in the last 15 min; {all: true} (Start fresh) reads every active source.
   app.post("/api/trends/fetch", async (ctx) => {
     const mode: "all" | "refresh" = (await body<{ all?: boolean }>(ctx)).all ? "all" : "refresh";
-    const ids: string[] = await container.trendFetchService.fetchPlan(mode, container.meta.usage >= 75);
+    const ids: string[] = await container.trendFetchService.fetchPlan(mode, container.metaClient.usage >= 75);
     if (!ids.length) return ctx.json({ started: false, skipped: true });
     return ctx.json(
       opts.onFetch ? await opts.onFetch(ids) : await container.trendFetchService.fetchAll(undefined, undefined, ids),

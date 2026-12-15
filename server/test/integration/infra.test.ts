@@ -4,13 +4,26 @@ import { parseEnv } from "../../src/modules/shared/infra/config/config";
 import { GeminiClient } from "../../src/modules/shared/infra/client/gemini-client";
 import { pacificDayStart, RateLimiter } from "../../src/modules/shared/infra/client/rate-limiter";
 import { MetaGraph } from "../../src/modules/shared/infra/client/meta-graph";
-import { MetaTrendFeed, parsePost } from "../../src/modules/trends";
-import { MetaInsights, InstagramPublisher, FacebookPublisher } from "../../src/modules/publishing";
+import { MetaTrendFeed, parsePost, type HashtagCache, type TrendFeed } from "../../src/modules/trends";
+import {
+  MetaInsights,
+  InstagramPublisher,
+  FacebookPublisher,
+  type InsightsFeed,
+  type Publisher,
+} from "../../src/modules/publishing";
 import { PublicationFormat } from "../../src/modules/publishing";
-import { parseName } from "../../src/modules/settings/infra/persistence/persona";
+import { parseName } from "../../src/modules/settings";
+import type { CallLog } from "../../src/modules/shared/domain/port/call-log";
 import { SqliteCallLog } from "../../src/modules/shared/infra/persistence/sqlite-call-log";
-import type { Sql } from "../../src/modules/shared/infra/persistence/sqlite";
-import { SqliteHashtagCache, SqlitePostRepo, SqliteSourceStatsRepo } from "../../src/modules/trends";
+import type { Database } from "../../src/modules/shared/infra/persistence/sqlite";
+import {
+  SqliteHashtagCache,
+  SqlitePostRepo,
+  SqliteSourceStatsRepo,
+  type PostRepo,
+  type SourceStatsRepo,
+} from "../../src/modules/trends";
 import { loadMigrations } from "../../src/modules/shared/infra/persistence/node-db";
 import { perHour } from "../../src/modules/trends";
 import type { Post, Snapshot } from "../../src/modules/trends";
@@ -108,7 +121,7 @@ describe("Meta video publishing", () => {
       ],
       calls,
     );
-    const publisher: InstagramPublisher = new InstagramPublisher(new MetaGraph("token", "ig", "v21.0", http));
+    const publisher: Publisher = new InstagramPublisher(new MetaGraph("token", "ig", "v21.0", http));
     expect(await publisher.publish({ ...post, format })).toMatchObject({ ok: true, id: "published" });
     expect(calls[0]!.includes("caption=")).toBe(format !== PublicationFormat.STORY);
     expect(calls[0]).not.toContain("alt_text=");
@@ -135,7 +148,7 @@ describe("Meta video publishing", () => {
       }
       return Response.json({ permalink_url: "https://example.test/reel" });
     }) as typeof fetch;
-    const publisher: FacebookPublisher = new FacebookPublisher(new MetaGraph("token", "ig", "v21.0", http), "page");
+    const publisher: Publisher = new FacebookPublisher(new MetaGraph("token", "ig", "v21.0", http), "page");
     expect(await publisher.publish({ ...post, format })).toMatchObject({ ok: true, id: "clip" });
   });
 
@@ -145,7 +158,7 @@ describe("Meta video publishing", () => {
       [/page\/photos .*published=false/, { id: "photo" }],
       [/page\/photo_stories photo_id=photo/, { post_id: "story" }],
     ]);
-    const publisher: FacebookPublisher = new FacebookPublisher(new MetaGraph("token", "ig", "v21.0", http), "page");
+    const publisher: Publisher = new FacebookPublisher(new MetaGraph("token", "ig", "v21.0", http), "page");
     expect(await publisher.publish({ ...post, media: [image], format: PublicationFormat.STORY })).toMatchObject({
       ok: true,
       id: "story",
@@ -170,8 +183,8 @@ describe("meta client", () => {
   });
 
   it("caches hashtag ids and enforces 30 per week", async () => {
-    const db: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql = await openNodeSql(":memory:");
-    const cache: SqliteHashtagCache = new SqliteHashtagCache(db);
+    const db: Database = await openNodeSql(":memory:");
+    const cache: HashtagCache = new SqliteHashtagCache(db);
     const calls: string[] = [];
     const meta: MetaGraph = new MetaGraph(
       "t",
@@ -192,7 +205,7 @@ describe("meta client", () => {
       ),
     );
     const now: number = Date.now();
-    const feed: MetaTrendFeed = new MetaTrendFeed(meta, cache, () => now);
+    const feed: TrendFeed = new MetaTrendFeed(meta, cache, () => now);
     const first: import("../../src/modules/trends/index").FeedPage = await feed.hashtag("ootd", 5);
     expect(first.posts).toHaveLength(1);
     expect(first.next).toBe("c2");
@@ -222,7 +235,7 @@ describe("meta client", () => {
         else if (url.includes("fields=permalink")) body = { permalink: "https://instagram.com/p/z" };
         return new Response(JSON.stringify(body));
       }) as object as typeof fetch;
-      const pub: InstagramPublisher = new InstagramPublisher(new MetaGraph("t", "ig", "v21.0", http), async () => {});
+      const pub: Publisher = new InstagramPublisher(new MetaGraph("t", "ig", "v21.0", http), async () => {});
       const r: import("../../src/modules/publishing/index").PlatformResult = await pub.publish({
         format: PublicationFormat.CAROUSEL,
         media: [
@@ -290,8 +303,8 @@ describe("meta client", () => {
   });
 
   it("counts a hashtag as used when its posts are read, and tells when the slot frees up", async () => {
-    const db: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql = await openNodeSql(":memory:");
-    const cache: SqliteHashtagCache = new SqliteHashtagCache(db);
+    const db: Database = await openNodeSql(":memory:");
+    const cache: HashtagCache = new SqliteHashtagCache(db);
     const WEEK: number = 7 * 86_400_000;
     const t0: number = 10 * WEEK;
     await cache.save("old", "x", t0 - 8 * 86_400_000); // searched 8 days ago
@@ -320,7 +333,7 @@ describe("meta client", () => {
         return new Response(JSON.stringify({ data: [{ id: "m9", permalink: "https://www.instagram.com/p/abc/" }] }));
       return new Response(JSON.stringify({ like_count: 30, comments_count: 2 }));
     }) as object as typeof fetch;
-    const ins: MetaInsights = new MetaInsights(new MetaGraph("t", "ig", "v21.0", http));
+    const ins: InsightsFeed = new MetaInsights(new MetaGraph("t", "ig", "v21.0", http));
     expect(await ins.metrics("m9")).toEqual({
       reach: 120,
       likes: 30,
@@ -340,7 +353,7 @@ describe("rate limiter", () => {
   });
 
   it("waits at the per-minute limit and throws at the daily limit", async () => {
-    const db: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql = await openNodeSql(":memory:");
+    const db: Database = await openNodeSql(":memory:");
     let now: number = Date.UTC(2026, 11, 10, 12);
     const waits: number[] = [];
     const limiter: RateLimiter = new RateLimiter(
@@ -361,7 +374,7 @@ describe("rate limiter", () => {
   });
 
   it("GeminiClient routes through custom AI Gateway baseUrl and sends cf-aig-authorization when set", async () => {
-    const db: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql = await openNodeSql(":memory:");
+    const db: Database = await openNodeSql(":memory:");
     const lim: RateLimiter = new RateLimiter(new SqliteCallLog(db), {});
     const seen: { url: string; headers: Record<string, string> }[] = [];
     const http: typeof fetch = (async (url: string, init?: RequestInit) => {
@@ -458,11 +471,11 @@ describe("snapshots: only what the ranking needs is kept", () => {
     lastSeenAt: 0,
     status: "new",
   });
-  const kept: (repo: SqlitePostRepo, id: string) => Promise<number[]> = async (repo: SqlitePostRepo, id: string) =>
+  const kept: (repo: PostRepo, id: string) => Promise<number[]> = async (repo: PostRepo, id: string) =>
     ((await repo.snapshotsSince(-1)).get(id) ?? []).map((s) => s.at / MIN);
 
   it("keeps the last 30 minutes plus the newest older one", async () => {
-    const repo: SqlitePostRepo = new SqlitePostRepo(await openNodeSql(":memory:"));
+    const repo: PostRepo = new SqlitePostRepo(await openNodeSql(":memory:"));
     await repo.save(post("p"));
     for (const m of [0, 60, 120, 130, 140]) await repo.addSnapshot({ postId: "p", at: m * MIN, likes: m, comments: 0 });
     expect(await kept(repo, "p")).toEqual([60, 120, 130, 140]);
@@ -471,7 +484,7 @@ describe("snapshots: only what the ranking needs is kept", () => {
   });
 
   it("ranks exactly as with the full history (random fetch times)", async () => {
-    const repo: SqlitePostRepo = new SqlitePostRepo(await openNodeSql(":memory:"));
+    const repo: PostRepo = new SqlitePostRepo(await openNodeSql(":memory:"));
     let seed: number = 7;
     const rnd: () => number = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
     for (let k: number = 0; k < 30; k++) {
@@ -498,14 +511,14 @@ describe("snapshots: only what the ranking needs is kept", () => {
   });
 
   it("migration 0007 trims old databases the same way", async () => {
-    const sql: Sql = await openNodeSql(":memory:");
-    for (const m of [0, 60, 120, 130, 140]) await sql.run("INSERT INTO snapshots VALUES (?,?,?,?)", "p", m * MIN, m, 0);
+    const database: Database = await openNodeSql(":memory:");
+    for (const m of [0, 60, 120, 130, 140]) await database.run("INSERT INTO snapshots VALUES (?,?,?,?)", "p", m * MIN, m, 0);
     for (const stmt of loadMigrations()[6]!
       .split(";")
       .map((s) => s.trim())
       .filter(Boolean))
-      await sql.exec(stmt);
-    expect((await sql.all("SELECT at FROM snapshots ORDER BY at")).map((r) => Number(r.at) / MIN)).toEqual([
+      await database.exec(stmt);
+    expect((await database.all("SELECT at FROM snapshots ORDER BY at")).map((r) => Number(r.at) / MIN)).toEqual([
       60, 120, 130, 140,
     ]);
   });
@@ -514,16 +527,16 @@ describe("snapshots: only what the ranking needs is kept", () => {
 describe("housekeeping: tables that grow are pruned", () => {
   const DAY: 86400000 = 86_400_000;
   it("api_calls: rows older than the cut go, the limiter's window stays", async () => {
-    const db: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql = await openNodeSql(":memory:");
-    const calls: SqliteCallLog = new SqliteCallLog(db);
+    const db: Database = await openNodeSql(":memory:");
+    const calls: CallLog = new SqliteCallLog(db);
     for (const d of [5, 3, 1, 0]) await calls.add("m", 100 * DAY - d * DAY);
     await calls.prune(100 * DAY - 2 * DAY);
     expect(await calls.count("m", 0)).toBe(2);
   });
 
   it("source_stats: old readings go, the newest one before the cut stays as the 'before' value", async () => {
-    const db: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql = await openNodeSql(":memory:");
-    const stats: SqliteSourceStatsRepo = new SqliteSourceStatsRepo(db);
+    const db: Database = await openNodeSql(":memory:");
+    const stats: SourceStatsRepo = new SqliteSourceStatsRepo(db);
     const now: number = 100 * DAY;
     for (const d of [30, 20, 10, 9, 2, 0]) await stats.add("account:a", now - d * DAY, 1000 - d);
     await stats.add("account:b", now - 40 * DAY, 50); // only old readings: the newest stays
