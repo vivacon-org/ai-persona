@@ -11,8 +11,6 @@ cd client && npm install && npm run build
 cd ../server && npm install && npm run account && npm start
 ```
 
-Open [http://localhost:8787](http://localhost:8787).
-
 ## Documentation
 
 - [Architecture and rules](docs/ARCHITECTURE.md)
