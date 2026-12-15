@@ -1,16 +1,16 @@
-import { createInterface } from "node:readline";
+import { createInterface, type Interface as ReadlineInterface } from "node:readline";
 import { loadConfig } from "../modules/shared/infra/config/config-node";
 import { PASSWORD_ROUNDS } from "../modules/shared/infra/config/secrets";
-import { loadMigrations } from "../modules/shared/infra/persistence/sql-lite-provider";
+import { loadMigrations } from "../modules/shared/infra/persistence/sqlite-provider";
 import { Auth, type AuthService } from "../modules/settings";
 import { makeContainer } from "../app/container";
-import { schemaReady, targetFromArgs, WranglerSettings } from "./wrangler";
+import { schemaReady, targetFromArgs, WranglerSettings, type D1Target } from "./wrangler";
 
 // npm run account: creates the one login account, or replaces it (new email and/or password).
 //   npm run account -- --remote   the same for the app on Cloudflare (--local: wrangler dev on this Mac)
 // Typed in the terminal, so the password is not in the shell history. Other browsers are logged out.
 function ask(question: string, hidden = false): Promise<string> {
-  const readlineInterface: import("node:readline").Interface = createInterface({
+  const readlineInterface: ReadlineInterface = createInterface({
     input: process.stdin,
     output: process.stdout,
     terminal: true,
@@ -30,7 +30,7 @@ function ask(question: string, hidden = false): Promise<string> {
   );
 }
 
-const target: import("./wrangler").D1Target | null = targetFromArgs();
+const target: D1Target | null = targetFromArgs();
 let auth: AuthService;
 if (target) {
   if (!schemaReady(target, loadMigrations().length)) {

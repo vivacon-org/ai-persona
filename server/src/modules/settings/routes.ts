@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import type { WatermarkFeature } from "../../app/watermark-feature";
 import type { PostsService } from "../publishing";
+import { DAY } from "../shared/domain/port/clock";
 import type { Config } from "../shared/domain/valueobject/config";
 import { pacificDayStart } from "../shared/infra/client/rate-limiter";
 import type { CandidatesService } from "../studio";
@@ -52,7 +53,7 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps) {
   // App log of the last 7 days (Settings → Logs). Problems only, unless ?level=all.
   app.get("/api/logs", async (ctx) => {
     const levels: string[] = ctx.req.query("level") === "all" ? ["info", "warn", "error"] : ["warn", "error"];
-    return ctx.json(await container.logService.list(Date.now() - 7 * 86_400_000, levels));
+    return ctx.json(await container.logService.list(Date.now() - 7 * DAY, levels));
   });
 
   // App settings (models, limits, fetch timing). Only valid values are accepted (tuning.ts).
@@ -74,8 +75,8 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps) {
       { sourceId: string; followers: number; before: number | null; beforeAt: number | null }[],
     ] = await Promise.all([
       container.sourcesService.list(),
-      container.trendStatsService.hashtagWindow(Date.now() - 7 * 86_400_000, 7 * 86_400_000),
-      container.trendStatsService.sourceGrowth(Date.now() - 8 * 86_400_000),
+      container.trendStatsService.hashtagWindow(Date.now() - 7 * DAY, 7 * DAY),
+      container.trendStatsService.sourceGrowth(Date.now() - 8 * DAY),
     ]);
     return ctx.json({ sources, hashtags, growth });
   });
@@ -103,7 +104,7 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps) {
           limit: container.config.gemini.limits[model] ?? null,
         })),
       ),
-      container.trendStatsService.hashtagsUsedSince(Date.now() - 7 * 86_400_000),
+      container.trendStatsService.hashtagsUsedSince(Date.now() - 7 * DAY),
       computeCounts(container),
     ]);
     return ctx.json({
@@ -114,7 +115,7 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps) {
       accountEveryHours: container.config.trends.accountEveryHours,
       hashtagEveryHours: container.config.trends.hashtagEveryHours,
       accountPriority: container.config.trends.accountPriority,
-      quotaResetsAt: pacificDayStart(Date.now()) + 86_400_000,
+      quotaResetsAt: pacificDayStart(Date.now()) + DAY,
       features: {
         watermarkGeneralTab: container.watermark?.generalAvailable ?? false,
         watermarkCustomAvailable: container.watermark?.customAvailable ?? false,
@@ -125,9 +126,9 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps) {
 
   // Hashtag budget: which hashtags hold a slot and when each slot frees up
   app.get("/api/hashtags", async (ctx) =>
-    ctx.json(await container.trendStatsService.hashtagWindow(Date.now() - 7 * 86_400_000, 7 * 86_400_000)),
+    ctx.json(await container.trendStatsService.hashtagWindow(Date.now() - 7 * DAY, 7 * DAY)),
   );
   app.get("/api/sources/growth", async (ctx) =>
-    ctx.json(await container.trendStatsService.sourceGrowth(Date.now() - 7 * 86_400_000)),
+    ctx.json(await container.trendStatsService.sourceGrowth(Date.now() - 7 * DAY)),
   );
 }

@@ -2,12 +2,14 @@ import type { Hono } from "hono";
 import type { InsightsService, PostsService } from "../publishing";
 import { DomainError } from "../shared/domain/valueobject/domain-error";
 import { body } from "../shared/infra/config/http";
+import type { Source } from "./domain/entity/source";
 import type { SourcesService } from "./domain/service/sources";
 import type { TrendFetcher } from "./domain/service/trend-fetcher";
 import type { TrendsService } from "./domain/service/trends";
 import type { FetchProgress } from "./domain/valueobject/fetch-progress";
 import type { FetchSummary } from "./domain/valueobject/fetch-summary";
 import { PostStatus } from "./domain/valueobject/post-status";
+import type { RankedPost } from "./domain/valueobject/ranked-post";
 
 export type TrendRoutesDeps = {
   sourcesService: SourcesService;
@@ -35,7 +37,7 @@ export function trendRoutes(
     }>(ctx);
     if (payload.kind !== "account" && payload.kind !== "hashtag")
       throw new DomainError("kind must be account or hashtag");
-    const source: import("./index").Source = await container.sourcesService.add(
+    const source: Source = await container.sourcesService.add(
       payload.kind,
       String(payload.name ?? ""),
     );
@@ -77,7 +79,7 @@ export function trendRoutes(
   });
   app.get("/api/trends/view", async (ctx) => {
     const query: Record<string, string | undefined> = ctx.req.query();
-    const [sources, trends]: [import("./index").Source[], import("./index").RankedPost[]] = await Promise.all([
+    const [sources, trends]: [Source[], RankedPost[]] = await Promise.all([
       container.sourcesService.list(),
       container.trendsService.list({
         ...(query.days ? { maxAgeDays: Number(query.days) } : {}),
@@ -89,7 +91,7 @@ export function trendRoutes(
   });
   app.get("/api/today", async (ctx) => {
     const [trends, publications, insights]: [
-      import("./index").RankedPost[],
+      RankedPost[],
       Awaited<ReturnType<PostsService["list"]>>,
       Awaited<ReturnType<InsightsService["listMetrics"]>>,
     ] = await Promise.all([

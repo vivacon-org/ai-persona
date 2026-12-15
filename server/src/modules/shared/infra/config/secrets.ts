@@ -15,7 +15,7 @@ export const randomBytes: (length: number) => Uint8Array<ArrayBuffer> = (length:
   globalThis.crypto.getRandomValues(new Uint8Array(length));
 
 /**
- * PBKDF2 rounds for new hashes, per runtime. The Mac uses 100,000 (the Workers maximum).
+ * PBKDF2 rounds for new hashes, per runtime. Local uses 100,000 (the Workers maximum).
  * Cloudflare's free plan allows 10 ms CPU per request, so it uses a lighter 20,000 (about 1.5 ms).
  * The pepper (APP_SECRET, never in the database) is what makes a stolen database useless on its own.
  */

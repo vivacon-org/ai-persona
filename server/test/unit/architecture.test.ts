@@ -1,6 +1,6 @@
 import type { JsonObject } from "../../src/modules/shared/domain/valueobject/json-value";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { basename, dirname, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT: string = resolve(import.meta.dirname, "../../..");
@@ -279,6 +279,23 @@ describe("modular monolith architecture boundaries", () => {
     );
     for (const flag of requiredFlags) {
       expect(config.compilerOptions[flag], `tsconfig.json must keep compilerOptions.${flag} = true`).toBe(true);
+    }
+  });
+
+  it("enforces kebab-case file names and PascalCase type/class/interface/enum names", () => {
+    const kebabRe: RegExp = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+    const pascalRe: RegExp = /^[A-Z][A-Za-z0-9]*$/;
+    for (const dir of ["server/src", "server/test", "client/src", "client/test"]) {
+      for (const file of walkTs(resolve(ROOT, dir))) {
+        const base: string = basename(file).split(".")[0] ?? "";
+        expect(base, `${toPosix(relative(ROOT, file))} must use kebab-case file naming`).toMatch(kebabRe);
+      }
+    }
+    for (const file of walkTs(resolve(ROOT, "server/src"))) {
+      const src: string = readFileSync(file, "utf8");
+      for (const m of src.matchAll(/^\s*(?:export\s+)?(?:abstract\s+)?(?:class|interface|enum|type)\s+(\w+)/gm)) {
+        expect(m[1], `${toPosix(relative(ROOT, file))}: declaration '${m[1]}' must be PascalCase`).toMatch(pascalRe);
+      }
     }
   });
 });

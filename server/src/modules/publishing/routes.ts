@@ -1,9 +1,11 @@
 import type { Hono } from "hono";
 import type { CandidatesService } from "../studio";
 import { body } from "../shared/infra/config/http";
+import type { Publication } from "./domain/entity/publication";
 import type { InsightsService } from "./domain/service/insights";
 import type { PostsService } from "./domain/service/posts";
 import type { PublishingService } from "./domain/service/publishing";
+import type { MetricsRow } from "./domain/valueobject/metrics-row";
 import type { PublicationPatch } from "./domain/valueobject/publication-patch";
 
 export type PostRoutesDeps = {
@@ -20,8 +22,8 @@ export function postRoutes(app: Hono, container: PostRoutesDeps) {
   app.get("/api/posts/view", async (ctx) => {
     const [results, publications, insights]: [
       Awaited<ReturnType<CandidatesService["listResults"]>>,
-      import("./index").Publication[],
-      import("./index").MetricsRow[],
+      Publication[],
+      MetricsRow[],
     ] = await Promise.all([
       container.candidatesService.listResults(),
       container.postsService.list(),

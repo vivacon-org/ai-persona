@@ -38,13 +38,13 @@ export async function migrate(database: Database, migrations: string[]): Promise
 export async function openNodeSql(path: string): Promise<Database> {
   const db: DatabaseSync = new DatabaseSync(path);
   db.exec("PRAGMA journal_mode = WAL;");
-  const database: Database = new SqlLiteProvider(db);
+  const database: Database = new SqliteProvider(db);
   await migrate(database, loadMigrations());
   return database;
 }
 
 /** node:sqlite locally. */
-export class SqlLiteProvider implements Database {
+export class SqliteProvider implements Database {
   constructor(private db: DatabaseSync) {}
   async all(sql: string, ...params: SqlValue[]): Promise<SqlRow[]> {
     return this.db.prepare(sql).all(...(params as never[])) as SqlRow[];

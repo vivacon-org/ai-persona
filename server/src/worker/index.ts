@@ -11,7 +11,7 @@ import type { QueueJob } from "./queue-job";
 import { cloudflareMedia, cloudflareRuntime } from "./runtime";
 import { servePublicMedia } from "./public-media";
 
-// Cloudflare Worker: same API and web client as the Mac; only the runtime (worker/runtime.ts) differs.
+// Cloudflare Worker: same API and web client as local; only the runtime (worker/runtime.ts) differs.
 // Cron "0 * * * *": one queue message per due source, insights, housekeeping. Cron "* * * * *": publish scheduled posts.
 // Free plan: 10 ms CPU per call, 50 outside requests per call. Each source is its own queue message, so a fetch never adds up.
 
@@ -28,7 +28,7 @@ function container(env: Env, origin?: string): Promise<Container> {
       PUBLIC_MEDIA_BASE_URL: base ? base.replace(/\/$/, "") + "/pub" : "",
     });
     // Secrets are injected at runtime (npm run cf:secrets): APP_SECRET, META_ACCESS_TOKEN, GEMINI_API_KEY.
-    const appContainer: ReturnType<typeof buildContainer> = buildContainer(
+    const appContainer: Container = buildContainer(
       config,
       await cloudflareRuntime(env, config),
     );
@@ -90,7 +90,7 @@ async function timed<T>(
 
 export default {
   async fetch(request: Request, env: Env, context: Ctx): Promise<Response> {
-    const url: import("node:url").URL = new URL(request.url);
+    const url: URL = new URL(request.url);
     if (!url.pathname.startsWith("/api/") && !url.pathname.startsWith("/media/") && !url.pathname.startsWith("/pub/"))
       return env.ASSETS.fetch(request);
     const info: LogData = {

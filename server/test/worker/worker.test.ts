@@ -5,7 +5,7 @@ import { Miniflare } from "miniflare";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CloudflareD1Provider } from "../../src/modules/shared/infra/persistence/cloudflare-d1-provider.ts";
 import type { D1Database } from "../../src/modules/shared/infra/persistence/model/d1-database";
-import { loadMigrations } from "../../src/modules/shared/infra/persistence/sql-lite-provider";
+import { loadMigrations } from "../../src/modules/shared/infra/persistence/sqlite-provider";
 import { PASSWORD_ROUNDS } from "../../src/modules/shared/infra/config/secrets";
 import { SqliteCandidateRepo } from "../../src/modules/studio";
 import { SqlitePublicationRepo } from "../../src/modules/publishing";
