@@ -79,5 +79,15 @@ Old drafts infer the format from their media. Explicit Story selection is requir
     - `modules/watermark/` is local-only and never imported by `worker/`, deployed modules, `shared/`, `app/build.ts`, or `app/app.ts`.
 - **TypeScript strictness:** Both `client/` and `server/` enforce `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `noImplicitReturns`, `noUnusedLocals`, `noUnusedParameters`, and zero `any`.
 
+## Manual DI Container (No DI Library)
+
+The server uses plain TypeScript factory functions instead of a reflection-based DI library (such as InversifyJS or TSyringe):
+
+- **Works with pure TypeScript interfaces:** Interfaces are erased at compile time; reflection DI cannot auto-wire them without string/symbol tokens or `abstract class`es. Manual wiring binds ports (`Database`, `MediaStore`, `MetaClient`, `GeminiClient`, `*Repo`) directly with zero tokens.
+- **Compile-time safety:** Missing or mismatched dependencies fail in `tsc --noEmit` rather than at runtime.
+- **Pure `domain/` layer:** Domain services have zero framework/decorator imports (`@injectable`, `reflect-metadata`).
+- **Cloudflare Workers performance:** Zero reflection/graph-resolution overhead on cold starts under the 10 ms free-plan CPU budget.
+- **Modular & isolated:** Each feature module exposes a `module.ts` builder (`buildSharedModule`, `buildSettingsModule`, `buildTrendsModule`, `buildStudioModule`, `buildPublishingModule`), `buildContainer` composes them, routes accept narrow `*RoutesDeps`, and each entrypoint (`node.ts`, `worker/index.ts`) caches one container instance while tests create isolated in-memory containers.
+
 - [Cloudflare deployment](CLOUDFLARE.md)
 - [Local watermark tools](WATERMARK.md)
