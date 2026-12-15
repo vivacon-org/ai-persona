@@ -1,0 +1,19 @@
+import type { CSSProperties, ReactNode } from "react";
+import { I18N_KEYS, tr } from "@/shared/i18n";
+
+export function StatusMessage({
+  tone = "empty",
+  children,
+  style,
+}: {
+  tone?: "loading" | "empty" | "error";
+  children?: ReactNode;
+  style?: CSSProperties;
+}) {
+  const className: string = tone === "loading" ? "muted status-label" : tone === "error" ? "error" : "muted";
+  return (
+    <p className={className} style={style} role={tone === "error" ? "alert" : "status"}>
+      {children ?? (tone === "loading" ? tr(I18N_KEYS.LOADING_ELLIPSIS) : null)}
+    </p>
+  );
+}

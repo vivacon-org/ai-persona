@@ -22,6 +22,7 @@ const names = {
   "Different hashtags looked up in the last 7 days.": "WEEKLY_HASHTAG_USAGE",
   "Different hashtags looked up in the last 7 days (Instagram allows 30)": "WEEKLY_HASHTAG_LIMIT",
   "Copied!": "COPIED_EXCLAMATION",
+  Default: "THEME_DEFAULT",
   DONE: "DONE_UPPERCASE",
   EXTRA: "EXTRA_UPPERCASE",
   error: "ERROR_LOWERCASE",

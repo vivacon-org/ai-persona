@@ -1,3 +1,5 @@
+@use "@/shared/styles/viewport";
+
 details.fold {
   > summary {
     list-style: none;
@@ -79,16 +81,18 @@ details {
 .ok-text {
   color: var(--ok);
 }
-@media (max-width: 760px) {
-  .key-row {
-    grid-template-columns: 1fr;
-  }
+.sources-table {
+  min-width: 520px;
+}
+
+.hashtag-table {
+  min-width: 380px;
 }
 
 /* App settings */
 .tune-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: 14px 18px;
   margin-top: 10px;
 }
@@ -110,9 +114,21 @@ details {
 .tune-grid.ai {
   grid-template-columns: minmax(240px, 2fr) 1fr 1fr;
 }
-@media (max-width: 760px) {
+@include viewport.tablet {
+  .key-row {
+    grid-template-columns: minmax(160px, 1fr) minmax(0, 2fr);
+  }
+
   .tune-grid.ai {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  }
+}
+
+@include viewport.mobile {
+  .key-row,
+  .tune-grid,
+  .tune-grid.ai {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .persona-text {
@@ -127,10 +143,13 @@ details {
 }
 
 /* Settings -> Logs */
-.log-list {
+.log-list.table-scroll {
   max-height: 360px;
   overflow: auto;
   margin-top: 8px;
+  table {
+    margin-top: 12px;
+  }
   td {
     vertical-align: top;
   }

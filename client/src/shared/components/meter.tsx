@@ -1,3 +1,5 @@
+import { ProgressBar } from "./progress-bar";
+
 export function Meter({
   label,
   used,
@@ -23,9 +25,7 @@ export function Meter({
           {unit}
         </span>
       </div>
-      <div className="bar-track" role="progressbar" aria-valuenow={used} aria-valuemax={max} aria-label={label}>
-        <div className="bar-fill" style={{ width: percent + "%" }} />
-      </div>
+      <ProgressBar label={label} value={used} max={max} />
     </div>
   );
 }

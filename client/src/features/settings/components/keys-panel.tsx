@@ -3,7 +3,7 @@ import type { State, KeyInfo, TabProps } from "@/shared/types";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import { useBusy } from "@/shared/hooks";
-import { Panel } from "@/shared/components";
+import { Badge, Panel, Button } from "@/shared/components";
 
 /** API keys are injected at runtime (.env / wrangler secrets): shown read-only, last 4 characters only. */
 export function KeysPanel({ notify, active }: Pick<TabProps, "notify" | "refresh" | "active">) {
@@ -63,9 +63,9 @@ export function KeysPanel({ notify, active }: Pick<TabProps, "notify" | "refresh
                   {testResult.message}
                 </span>
               )}
-              <button disabled={!!busy} onClick={() => test(group)}>
+              <Button disabled={!!busy} onClick={() => test(group)}>
                 {busy === "t" + group ? "Testing…" : tr(I18N_KEYS.TEST)}
-              </button>
+              </Button>
             </div>
             {keys
               .filter((keyInfo) => keyInfo.group === group)
@@ -73,9 +73,9 @@ export function KeysPanel({ notify, active }: Pick<TabProps, "notify" | "refresh
                 <div key={keyInfo.name} className="key-row">
                   <div className="key-label">
                     <b>{translateExternalText(keyInfo.label)}</b>
-                    <span className={"badge status-label " + (keyInfo.set ? "published" : "failed")}>
+                    <Badge tone={keyInfo.set ? "published" : "failed"} status>
                       {keyInfo.set ? tr(I18N_KEYS.SET) : tr(I18N_KEYS.NOT_SET)}
-                    </span>
+                    </Badge>
                   </div>
                   <div className="key-label">
                     <code className="small">{keyInfo.name}</code>

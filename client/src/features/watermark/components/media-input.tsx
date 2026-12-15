@@ -1,6 +1,7 @@
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State } from "@/shared/types";
-import { useId, useRef, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { Button, FileDropZone, ProgressBar, Spinner, TabList } from "@/shared/components";
 
 const VIDEO_ACCEPT: ".mp4,.mov,.mkv,.avi,.m4v,.webm,video/*" = ".mp4,.mov,.mkv,.avi,.m4v,.webm,video/*";
 
@@ -24,17 +25,20 @@ export function MediaInput({
   onUploadFiles,
   onFetchUrl,
 }: Props) {
+  const sourceTabs: string = useId();
   const urlId: string = useId();
   const pasteHelpId: string = useId();
   const [method, setMethod]: State<"url" | "upload"> = useState<"upload" | "url">("upload");
-  const [dragOver, setDragOver]: State<boolean> = useState(false);
   const [url, setUrl]: State<string> = useState("");
-  const inputRef: import("react").RefObject<HTMLInputElement | null> = useRef<HTMLInputElement>(null);
-
-  const pickFiles: (list: FileList | null | undefined) => void = (list: FileList | null | undefined) => {
-    if (!list?.length || disabled) return;
-    onUploadFiles(Array.from(list));
-  };
+  const progressLabel: string = uploadLabel ?? tr(I18N_KEYS.UPLOADING_MEDIA);
+  const progress: ReactNode = uploadPct !== null && (
+    <div className="col" style={{ gap: 8 }} role="status">
+      <span>
+        {progressLabel} <b>{uploadPct}%</b>
+      </span>
+      <ProgressBar label={progressLabel} value={uploadPct} />
+    </div>
+  );
 
   const pasteImages: (event: React.ClipboardEvent<HTMLInputElement>) => void = (
     event: React.ClipboardEvent<HTMLInputElement>,
@@ -55,81 +59,34 @@ export function MediaInput({
 
   return (
     <div className="col" style={{ gap: 12 }}>
-      <div className="chips filters" role="tablist" aria-label={tr(I18N_KEYS.MEDIA_SOURCE)} style={{ margin: 0 }}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={method === "upload"}
-          className={"chip action" + (method === "upload" ? " " + "on" : "")}
-          disabled={disabled}
-          onClick={() => setMethod("upload")}
-        >
-          {tr(I18N_KEYS.UPLOAD_FILES)}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={method === "url"}
-          className={"chip action" + (method === "url" ? " " + "on" : "")}
-          disabled={disabled}
-          onClick={() => setMethod("url")}
-        >
-          {tr(I18N_KEYS.ADD_FROM_URL)}
-        </button>
-      </div>
+      <TabList<"upload" | "url">
+        id={sourceTabs}
+        className="wm-media-tabs"
+        label={tr(I18N_KEYS.MEDIA_SOURCE)}
+        disabled={disabled}
+        value={method}
+        onChange={setMethod}
+        options={[
+          { value: "upload", label: tr(I18N_KEYS.UPLOAD_FILES) },
+          { value: "url", label: tr(I18N_KEYS.ADD_FROM_URL) },
+        ]}
+      />
 
-      {method === "upload" ? (
-        <div
-          className={"drop" + (dragOver ? " " + "over" : "") + (disabled ? " wm-disabled" : "")}
-          role="button"
-          tabIndex={disabled ? -1 : 0}
-          aria-label={videoOnly ? tr(I18N_KEYS.DROP_VIDEOS_HERE_CLICK) : tr(I18N_KEYS.DROP_VIDEOS_IMAGES_HERE)}
-          onClick={() => !disabled && inputRef.current?.click()}
-          onKeyDown={(event) => {
-            if (!disabled && (event.key === "Enter" || event.key === " ")) {
-              event.preventDefault();
-              inputRef.current?.click();
-            }
-          }}
-          onDragEnter={(event) => {
-            event.preventDefault();
-            if (!disabled) setDragOver(true);
-          }}
-          onDragOver={(event) => {
-            event.preventDefault();
-            if (!disabled) setDragOver(true);
-          }}
-          onDragLeave={(event) => {
-            event.preventDefault();
-            setDragOver(false);
-          }}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDragOver(false);
-            if (!disabled) pickFiles(event.dataTransfer.files);
-          }}
+      <div
+        id={`${sourceTabs}-upload-panel`}
+        role="tabpanel"
+        aria-labelledby={`${sourceTabs}-upload-tab`}
+        hidden={method !== "upload"}
+      >
+        <FileDropZone
+          label={videoOnly ? tr(I18N_KEYS.DROP_VIDEOS_HERE_CLICK) : tr(I18N_KEYS.DROP_VIDEOS_IMAGES_HERE)}
+          accept={videoOnly ? VIDEO_ACCEPT : VIDEO_ACCEPT + ",.jpg,.jpeg,.png,.webp,image/*"}
+          multiple
+          disabled={disabled}
+          onFiles={onUploadFiles}
         >
-          <input
-            ref={inputRef}
-            type="file"
-            accept={videoOnly ? VIDEO_ACCEPT : VIDEO_ACCEPT + ",.jpg,.jpeg,.png,.webp,image/*"}
-            multiple
-            hidden
-            disabled={disabled}
-            onChange={(event) => {
-              pickFiles(event.target.files);
-              event.target.value = "";
-            }}
-          />
           {uploadPct !== null ? (
-            <div className="col" style={{ gap: 8 }}>
-              <span>
-                {uploadLabel ?? tr(I18N_KEYS.UPLOADING_MEDIA)} <b>{uploadPct}%</b>
-              </span>
-              <div className="bar-track">
-                <div className="bar-fill" style={{ width: `${uploadPct}%` }} />
-              </div>
-            </div>
+            progress
           ) : (
             <div className="col" style={{ gap: 4 }}>
               <b>
@@ -139,8 +96,14 @@ export function MediaInput({
               <span className="small muted">MP4, MOV, MKV, AVI, M4V, WEBM{videoOnly ? "" : ", JPG, PNG, WEBP"}</span>
             </div>
           )}
-        </div>
-      ) : (
+        </FileDropZone>
+      </div>
+      <div
+        id={`${sourceTabs}-url-panel`}
+        role="tabpanel"
+        aria-labelledby={`${sourceTabs}-url-tab`}
+        hidden={method !== "url"}
+      >
         <form className="col" style={{ gap: 8 }} onSubmit={(event) => void submitUrl(event)}>
           <label htmlFor={urlId} style={{ marginTop: 0 }}>
             {videoOnly ? tr(I18N_KEYS.VIDEO_URL) : tr(I18N_KEYS.VIDEO_OR_IMAGE_URL)}
@@ -159,31 +122,22 @@ export function MediaInput({
               autoComplete="off"
               spellCheck={false}
             />
-            <button type="submit" className="primary" disabled={disabled || fetchingUrl || !url.trim()}>
+            <Button type="submit" variant="primary" disabled={disabled || fetchingUrl || !url.trim()}>
               {fetchingUrl ? (
                 <>
-                  <span className="spinner" /> <span className="status-label">{tr(I18N_KEYS.ADDING)}</span>
+                  <Spinner /> <span className="status-label">{tr(I18N_KEYS.ADDING)}</span>
                 </>
               ) : (
                 tr(I18N_KEYS.ADD_URL)
               )}
-            </button>
+            </Button>
           </div>
           {!videoOnly && (
             <span id={pasteHelpId} className="small muted">
               {tr(I18N_KEYS.ADD_COPIED_IMAGE_FOCUS)}
             </span>
           )}
-          {uploadPct !== null && (
-            <div className="col" style={{ gap: 8 }} role="status">
-              <span>
-                {uploadLabel ?? tr(I18N_KEYS.UPLOADING_MEDIA)} <b>{uploadPct}%</b>
-              </span>
-              <div className="bar-track">
-                <div className="bar-fill" style={{ width: `${uploadPct}%` }} />
-              </div>
-            </div>
-          )}
+          {progress}
           <span className="small muted">
             {tr(I18N_KEYS.SUPPORTS)} <b>{tr(I18N_KEYS.YOUTUBE)}</b>, <b>{tr(I18N_KEYS.TIKTOK)}</b>,{" "}
             <b>{tr(I18N_KEYS.INSTAGRAM)}</b>, <b>{tr(I18N_KEYS.FACEBOOK)}</b>, <b>X</b>, <b>{tr(I18N_KEYS.REDDIT)}</b>,{" "}
@@ -192,7 +146,7 @@ export function MediaInput({
             {tr(I18N_KEYS.URLS_PUBLIC_LINKS_500)}
           </span>
         </form>
-      )}
+      </div>
     </div>
   );
 }

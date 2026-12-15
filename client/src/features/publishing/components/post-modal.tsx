@@ -1,7 +1,7 @@
 import { type TranslationKey, I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import { translatePostCheck } from "../utils/translate-post-check";
 import type { State, Notify } from "@/shared/types";
-import { MediaThumbnail, Modal, Working } from "@/shared/components";
+import { MediaThumbnail, Modal, ModalHeader, Working, Button, ButtonLink, NativeSelect } from "@/shared/components";
 import { publicationPreviews, mediaUrl, copy, isVideoFile } from "@/shared/utils";
 import "@/features/publishing/styles/publishing.scss";
 import { PublicationFormat, PublicationStatus } from "@/shared/enums";
@@ -147,84 +147,80 @@ export function PostModal({
     originalUrl?: string;
     id: string;
   }[] = publicationPreviews(publication.resultIds, fileOf);
+  const availableMedia: FlowResult[] = ready.filter((result) => !publication.resultIds.includes(result.id));
   return (
     <Modal title={tr(I18N_KEYS.POST_EDITOR)} onClose={handleClose}>
-      <header className="bar">
-        <h2>{isLocked ? tr(I18N_KEYS.SCHEDULED_POST) : tr(I18N_KEYS.POST_EDITOR)}</h2>
+      <ModalHeader
+        heading={isLocked ? tr(I18N_KEYS.SCHEDULED_POST) : tr(I18N_KEYS.POST_EDITOR)}
+        onClose={handleClose}
+        closeLabel={tr(I18N_KEYS.CLOSE_AND_SAVE)}
+      >
         {isDirty && !isLocked && <span className="small muted">{tr(I18N_KEYS.UNSAVED_CHANGES_SAVED_WHEN)}</span>}
-        <div className="grow" />
-        <button className="close" onClick={handleClose} aria-label={tr(I18N_KEYS.CLOSE_AND_SAVE)}>
-          ✕
-        </button>
-      </header>
+      </ModalHeader>
       <div className="modal-body">
         <div className="col images">
           <label htmlFor="publication-format">{tr(I18N_KEYS.POST_FORMAT)}</label>
-          <select
+          <NativeSelect<PublicationFormat | "">
             id="publication-format"
             disabled={isLocked}
             value={publication.format ?? ""}
-            onChange={(event) =>
-              patchPublication({ format: (event.currentTarget.value || undefined) as PublicationFormat | undefined })
-            }
-          >
-            <option value="">{tr(I18N_KEYS.AUTOMATIC)}</option>
-            <option value={PublicationFormat.PHOTO}>{tr(I18N_KEYS.PHOTO)}</option>
-            <option value={PublicationFormat.REEL}>{tr(I18N_KEYS.REEL)}</option>
-            <option value={PublicationFormat.STORY}>{tr(I18N_KEYS.STORY)}</option>
-            <option value={PublicationFormat.CAROUSEL}>{tr(I18N_KEYS.CAROUSEL)}</option>
-          </select>
+            onChange={(format) => patchPublication({ format: format || undefined })}
+            options={[
+              { value: "", label: tr(I18N_KEYS.AUTOMATIC) },
+              { value: PublicationFormat.PHOTO, label: tr(I18N_KEYS.PHOTO) },
+              { value: PublicationFormat.REEL, label: tr(I18N_KEYS.REEL) },
+              { value: PublicationFormat.STORY, label: tr(I18N_KEYS.STORY) },
+              { value: PublicationFormat.CAROUSEL, label: tr(I18N_KEYS.CAROUSEL) },
+            ]}
+          />
           <label>
             {tr(I18N_KEYS.MEDIA)}
             {publication.resultIds.length}/10)
           </label>
-          {publication.resultIds.map((resultId, index) => (
-            <div key={resultId} className="img-row">
-              <MediaThumbnail items={media} index={media.findIndex((item) => item.id === resultId)} />
-              {!isLocked && (
-                <div className="col">
-                  <button disabled={index === 0} onClick={() => moveMedia(index, -1)}>
-                    ↑
-                  </button>
-                  <button disabled={index === publication.resultIds.length - 1} onClick={() => moveMedia(index, 1)}>
-                    ↓
-                  </button>
-                  <button
-                    disabled={publication.resultIds.length === 1}
-                    onClick={() =>
-                      patchPublication({ resultIds: publication.resultIds.filter((itemId) => itemId !== resultId) })
-                    }
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-          {!isLocked &&
-            ready.filter((result) => !publication.resultIds.includes(result.id)).length > 0 &&
-            publication.resultIds.length < 10 && (
-              <select
-                value=""
-                onChange={(event) =>
-                  event.target.value && patchPublication({ resultIds: [...publication.resultIds, event.target.value] })
-                }
-              >
-                <option value="">{tr(I18N_KEYS.ADD_IMAGE)}</option>
-                {ready
-                  .filter((result) => !publication.resultIds.includes(result.id))
-                  .map((result, index) => (
-                    <option key={result.id} value={result.id}>
-                      {isVideoFile(result.file) ? tr(I18N_KEYS.VIDEO) : tr(I18N_KEYS.IMAGE)} {index + 1}
-                    </option>
-                  ))}
-              </select>
-            )}
+          <div className="col post-media-strip">
+            {publication.resultIds.map((resultId, index) => (
+              <div key={resultId} className="img-row">
+                <MediaThumbnail items={media} index={media.findIndex((item) => item.id === resultId)} />
+                {!isLocked && (
+                  <div className="col">
+                    <Button disabled={index === 0} onClick={() => moveMedia(index, -1)}>
+                      ↑
+                    </Button>
+                    <Button disabled={index === publication.resultIds.length - 1} onClick={() => moveMedia(index, 1)}>
+                      ↓
+                    </Button>
+                    <Button
+                      disabled={publication.resultIds.length === 1}
+                      onClick={() =>
+                        patchPublication({ resultIds: publication.resultIds.filter((itemId) => itemId !== resultId) })
+                      }
+                    >
+                      ✕
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          {!isLocked && availableMedia.length > 0 && publication.resultIds.length < 10 && (
+            <NativeSelect
+              aria-label={tr(I18N_KEYS.ADD_IMAGE)}
+              value=""
+              onChange={(id) => id && patchPublication({ resultIds: [...publication.resultIds, id] })}
+              options={[
+                { value: "", label: tr(I18N_KEYS.ADD_IMAGE) },
+                ...availableMedia.map((result, index) => ({
+                  value: result.id,
+                  label: `${tr(isVideoFile(result.file) ? I18N_KEYS.VIDEO : I18N_KEYS.IMAGE)} ${index + 1}`,
+                })),
+              ]}
+            />
+          )}
         </div>
         <div className="col grow">
           <div className="row">
             <span className="muted small">{tr(I18N_KEYS.FILL_FROM)}</span>
-            <button
+            <Button
               disabled={isLocked || !!busy}
               title={tr(I18N_KEYS.WRITTEN_TOGETHER_FLOW_PROMPT)}
               onClick={() =>
@@ -241,8 +237,8 @@ export function PostModal({
               }
             >
               {tr(I18N_KEYS.AI_DRAFT)}
-            </button>
-            <button
+            </Button>
+            <Button
               disabled={isLocked || !!busy}
               title={tr(I18N_KEYS.TREND_POST_S_OWN)}
               onClick={() =>
@@ -259,7 +255,7 @@ export function PostModal({
               }
             >
               {tr(I18N_KEYS.ORIGINAL_POST)}
-            </button>
+            </Button>
           </div>
           <details>
             <summary className="small muted">{tr(I18N_KEYS.NEW_AI_CAPTION_USES)}</summary>
@@ -271,7 +267,7 @@ export function PostModal({
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
               />
-              <button
+              <Button
                 disabled={isLocked || !!busy}
                 onClick={() =>
                   run(
@@ -287,7 +283,7 @@ export function PostModal({
                 }
               >
                 {busy === "ai" ? tr(I18N_KEYS.WRITING) : tr(I18N_KEYS.WRITE_NEW)}
-              </button>
+              </Button>
             </div>
           </details>
           {busy === "ai" && (
@@ -327,7 +323,7 @@ export function PostModal({
               <span key={tag} className="chip">
                 #{tag}
                 {!isLocked && (
-                  <button
+                  <Button
                     type="button"
                     className="chip-x"
                     aria-label={tr(I18N_KEYS.REMOVE_HASHTAG_VALUE1, { value1: tag })}
@@ -336,7 +332,7 @@ export function PostModal({
                     }
                   >
                     ×
-                  </button>
+                  </Button>
                 )}
               </span>
             ))}
@@ -439,7 +435,7 @@ export function PostModal({
             <div className="small muted">
               {tr(I18N_KEYS.BEST_HOURS_SO_FAR)}{" "}
               {bestHours.map((hour) => (
-                <button
+                <Button
                   key={hour}
                   type="button"
                   className="chip action"
@@ -452,7 +448,7 @@ export function PostModal({
                   }}
                 >
                   {String(hour).padStart(2, "0")}:00
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -519,8 +515,8 @@ export function PostModal({
       </div>
       <footer className="bar">
         {!isLocked && (
-          <button
-            className="danger quiet"
+          <Button
+            variant="danger-quiet"
             disabled={!!busy}
             onClick={() => {
               if (!confirm(tr(I18N_KEYS.DISCARD_POST_RETURN_IMAGES))) return;
@@ -536,11 +532,11 @@ export function PostModal({
             }}
           >
             {tr(I18N_KEYS.DISCARD_POST)}
-          </button>
+          </Button>
         )}
         <div className="grow" />
         {isLocked ? (
-          <button
+          <Button
             onClick={() =>
               run(
                 "unschedule",
@@ -554,23 +550,23 @@ export function PostModal({
             }
           >
             {tr(I18N_KEYS.CANCEL_SCHEDULE_BACK_DRAFT)}
-          </button>
+          </Button>
         ) : mode === "manual" ? (
           <>
-            <button onClick={() => copy(fullCaptionText).then(() => notify(tr(I18N_KEYS.CAPTION_COPIED)))}>
+            <Button onClick={() => copy(fullCaptionText).then(() => notify(tr(I18N_KEYS.CAPTION_COPIED)))}>
               {tr(I18N_KEYS.COPY_CAPTION)}
-            </button>
+            </Button>
             {publication.resultIds.map(
               (resultId, index) =>
                 fileOf(resultId) && (
-                  <a
+                  <ButtonLink
                     key={resultId}
-                    className="button"
+
                     href={mediaUrl(fileOf(resultId)!)}
                     download={`post-${index + 1}`}
                   >
                     {isVideoFile(fileOf(resultId)!) ? tr(I18N_KEYS.VIDEO) : tr(I18N_KEYS.IMAGE)} {index + 1}
-                  </a>
+                  </ButtonLink>
                 ),
             )}
             <input
@@ -578,7 +574,7 @@ export function PostModal({
               value={permalink}
               onChange={(event) => setPermalink(event.target.value)}
             />
-            <button
+            <Button
               disabled={!!busy}
               onClick={() =>
                 run(
@@ -592,9 +588,9 @@ export function PostModal({
               }
             >
               {tr(I18N_KEYS.SAVE_DRAFT)}
-            </button>
-            <button
-              className="primary"
+            </Button>
+            <Button
+              variant="primary"
               disabled={!!busy}
               onClick={() =>
                 run(
@@ -610,11 +606,11 @@ export function PostModal({
               }
             >
               {tr(I18N_KEYS.MARK_AS_POSTED)}
-            </button>
+            </Button>
           </>
         ) : (
           <>
-            <button
+            <Button
               disabled={!!busy}
               onClick={() =>
                 run(
@@ -628,9 +624,9 @@ export function PostModal({
               }
             >
               {tr(I18N_KEYS.SAVE_DRAFT)}
-            </button>
-            <button
-              className="primary"
+            </Button>
+            <Button
+              variant="primary"
               disabled={!!busy || (isDirty ? false : errors.length > 0)}
               title={errors.length ? tr(I18N_KEYS.FIX_ERRORS_ABOVE_FIRST) : undefined}
               onClick={() =>
@@ -664,7 +660,7 @@ export function PostModal({
                 : mode === "now"
                   ? tr(I18N_KEYS.POST_NOW)
                   : tr(I18N_KEYS.SCHEDULE)}
-            </button>
+            </Button>
           </>
         )}
       </footer>

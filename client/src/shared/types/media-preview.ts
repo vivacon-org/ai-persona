@@ -8,5 +8,6 @@ export type PreviewMedia = MediaItem & {
 export type MediaSelection = {
   items: readonly PreviewMedia[];
   index: number;
+  fixedSize?: boolean;
   action?: { label: string; onChoose: (index: number) => void };
 };

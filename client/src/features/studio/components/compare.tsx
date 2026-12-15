@@ -4,7 +4,7 @@ import { ResultStatus } from "@/shared/enums";
 import { useEffect } from "react";
 import { typing } from "@/shared/utils";
 import type { CandidateView, FlowResult } from "../types";
-import { IgImage, Modal, ResultMedia } from "@/shared/components";
+import { ComparisonGrid, IgImage, Modal, ModalHeader, ResultMedia } from "@/shared/components";
 import { ResultButtons } from "./result-buttons";
 import { shapeOk } from "../utils/shape-ok";
 
@@ -52,17 +52,13 @@ export function Compare({
   const referenceMedia: MediaItem | undefined = candidate.media[result.mediaIndex ?? candidate.mediaIndex];
   return (
     <Modal title={tr(I18N_KEYS.COMPARE)} onClose={onClose} wide>
-      <header className="bar">
-        <h2>
-          {tr(I18N_KEYS.IMAGE)} {currentIndex + 1} {tr(I18N_KEYS.OF)} {candidate.results.length}
-        </h2>
+      <ModalHeader
+        heading={`${tr(I18N_KEYS.IMAGE)} ${currentIndex + 1} ${tr(I18N_KEYS.OF)} ${candidate.results.length}`}
+        onClose={onClose}
+      >
         <span className="small muted">{tr(I18N_KEYS.KEYS_G_GOOD_D)}</span>
-        <div className="grow" />
-        <button className="close" onClick={onClose} aria-label={tr(I18N_KEYS.CLOSE)}>
-          ✕
-        </button>
-      </header>
-      <div className="compare">
+      </ModalHeader>
+      <ComparisonGrid>
         <figure>
           <IgImage item={referenceMedia} title={tr(I18N_KEYS.REFERENCE_TREND_POST)} />
           <figcaption className="small muted">{tr(I18N_KEYS.REFERENCE)}</figcaption>
@@ -78,7 +74,7 @@ export function Compare({
             <ResultButtons r={result} busy={busy} onStatus={(status) => onStatus(result.id, status)} />
           </figcaption>
         </figure>
-      </div>
+      </ComparisonGrid>
     </Modal>
   );
 }

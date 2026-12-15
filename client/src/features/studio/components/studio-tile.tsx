@@ -1,5 +1,6 @@
 import { I18N_KEYS, tr } from "@/shared/i18n";
-import { MediaThumbnail } from "@/shared/components";
+import { Button, Card, MediaPoster } from "@/shared/components";
+import type { PreviewMedia } from "@/shared/types";
 import { postPreviews } from "@/shared/utils";
 import { ResultStatus } from "@/shared/enums";
 import type { CandidateView } from "../types";
@@ -20,13 +21,12 @@ export function StudioTile({
 }) {
   const pendingCount: number = candidate.results.filter((result) => result.status === ResultStatus.PENDING).length;
   const approvedCount: number = candidate.results.filter((result) => result.status === ResultStatus.GOOD).length;
+  const preview: PreviewMedia | undefined = postPreviews(candidate.media)[candidate.mediaIndex];
   return (
-    <article className="card studio-tile">
-      <MediaThumbnail
-        className="tile-img"
-        items={postPreviews(candidate.media, candidate.post?.permalink)}
-        index={candidate.mediaIndex}
-      />
+    <Card className="studio-tile" onClick={onOpen}>
+      <div className="tile-img" aria-hidden="true">
+        {preview ? <MediaPoster item={preview} /> : <span className="expired">{tr(I18N_KEYS.NO_PREVIEW)}</span>}
+      </div>
       <div className="card-body">
         <Steps stage={stage} short />
         <div className="small muted">
@@ -37,22 +37,25 @@ export function StudioTile({
             : ""}
         </div>
         <div className="row">
-          <button className={stage === Stage.POSTED ? "" : "primary"} onClick={onOpen}>
+          <Button variant={stage === Stage.POSTED ? "default" : "primary"}>
             {tr(NEXT_ACTION[stage])}
             {stage === Stage.REVIEW && pendingCount ? ` ${pendingCount}` : ""}
-          </button>
+          </Button>
           <div className="grow" />
-          <button
+          <Button
             type="button"
-            className="danger quiet"
+            variant="danger-quiet"
             disabled={stage === "posted"}
             title={stage === "posted" ? tr(I18N_KEYS.POST_DISCARD_POST_POSTS) : tr(I18N_KEYS.DISCARD_RETURN_TRENDS)}
-            onClick={onDiscard}
+            onClick={(event) => {
+              event.stopPropagation();
+              onDiscard();
+            }}
           >
             {tr(I18N_KEYS.DISCARD)}
-          </button>
+          </Button>
         </div>
       </div>
-    </article>
+    </Card>
   );
 }

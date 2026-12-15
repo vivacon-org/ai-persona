@@ -1,0 +1,28 @@
+import type { ReactNode } from "react";
+import { CloseButton } from "./close-button";
+
+export function ModalHeader({
+  heading,
+  children,
+  actions,
+  onClose,
+  closeLabel,
+  closeDisabled,
+}: {
+  heading: ReactNode;
+  children?: ReactNode;
+  actions?: ReactNode;
+  onClose: () => void;
+  closeLabel?: string;
+  closeDisabled?: boolean;
+}) {
+  return (
+    <header className="bar">
+      <h2>{heading}</h2>
+      {children}
+      <span className="grow" />
+      {actions}
+      <CloseButton onClick={onClose} disabled={closeDisabled} {...(closeLabel ? { label: closeLabel } : {})} />
+    </header>
+  );
+}

@@ -1,3 +1,4 @@
+import { Button } from "@/shared/components";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import type { State, AuthStatus } from "@/shared/types";
 import { useState } from "react";
@@ -72,9 +73,9 @@ export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }
             {translateLoginError(error)}
           </p>
         )}
-        <button className="primary" disabled={busy || !password || !email}>
+        <Button variant="primary" type="submit" disabled={busy || !password || !email}>
           {busy ? "…" : tr(I18N_KEYS.LOG_IN)}
-        </button>
+        </Button>
         <p className="small muted">
           {tr(I18N_KEYS.FORGOT_THE_PASSWORD_RUN)} <code>npm run account</code> {tr(I18N_KEYS.ON_THE_SERVER)}
         </p>

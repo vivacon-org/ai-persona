@@ -1,3 +1,4 @@
+import { Button } from "@/shared/components";
 import { type TranslationKey, I18N_KEYS, tr } from "@/shared/i18n";
 import { Stage } from "../utils/stage";
 
@@ -45,14 +46,14 @@ export function Steps({
         return (
           <li key={stepNumber} className={className}>
             {onStep ? (
-              <button
+              <Button
                 type="button"
                 role="tab"
                 aria-selected={current === stepNumber}
                 onClick={() => onStep(stepNumber)}
               >
                 {content}
-              </button>
+              </Button>
             ) : (
               content
             )}

@@ -1,0 +1,405 @@
+@use "@/shared/styles/viewport";
+
+.app-nav {
+  --nav-w: 232px;
+  width: var(--nav-w);
+  flex: 0 0 var(--nav-w);
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  height: 100vh;
+  height: 100dvh;
+  padding: 18px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0 20px 10px;
+  }
+}
+.app-nav {
+  .brand {
+    b {
+      display: block;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    span {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+  }
+
+  .nav-items > button,
+  button.sidebar-toggle {
+    background: none;
+    justify-content: flex-start;
+    gap: 11px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-weight: 550;
+    color: var(--muted);
+    width: 100%;
+    svg {
+      flex: 0 0 18px;
+      opacity: 0.85;
+    }
+    &:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    &.active {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      svg {
+        opacity: 1;
+      }
+    }
+    .label {
+      flex: 1;
+      text-align: left;
+    }
+  }
+
+  button.sidebar-toggle {
+    position: absolute;
+    top: 58px;
+    right: -13px;
+    justify-content: center;
+    width: 24px;
+    min-height: 24px;
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: var(--surface);
+
+    svg {
+      flex: none;
+    }
+
+    &:hover {
+      background: var(--surface-2);
+    }
+  }
+
+  .nav-spacer {
+    flex: 1;
+  }
+
+  .nav-items {
+    display: contents;
+  }
+}
+.nav-preferences {
+  --dropdown-inset: auto auto calc(100% + 6px) 0;
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+.app-nav {
+  button.nav-foot {
+    padding: 12px;
+    border-radius: var(--r);
+    background: var(--surface-2);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin-bottom: 6px;
+    &:hover {
+      background: var(--surface-3);
+      color: var(--text);
+    }
+  }
+
+  .nav-foot {
+    .dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 7px;
+      background: var(--faint);
+      vertical-align: 1px;
+      &.on {
+        background: var(--ok);
+        box-shadow: 0 0 0 3px var(--ok-soft);
+      }
+      &.off {
+        background: var(--bad);
+      }
+    }
+  }
+}
+@include viewport.tablet {
+  .app-nav:not(.collapsed) {
+    --nav-w: 176px;
+
+    .nav-foot {
+      padding-inline: 8px;
+    }
+  }
+}
+
+@include viewport.tablet-up {
+  .app-nav {
+    box-shadow: 6px 0 14px -8px light-dark(rgb(16 16 24 / 0.24), rgb(0 0 0 / 0.72));
+  }
+
+  .app-nav:not(.collapsed) {
+    .brand > div,
+    .nav-items > button .label,
+    .nav-foot > span {
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .app-nav.collapsed {
+    --nav-w: 64px;
+
+    .brand {
+      padding-inline-start: 2.5px;
+
+      > div {
+        display: none;
+      }
+    }
+
+    .sidebar-toggle svg {
+      transform: rotate(180deg);
+    }
+
+    button.nav-foot {
+      display: none;
+    }
+
+    .nav-preferences {
+      --dropdown-inset: auto auto 0 calc(100% + 8px);
+    }
+
+    .app-dropdown-trigger {
+      justify-content: center;
+      gap: 3px;
+      padding-inline: 2px;
+      font-size: 11px;
+
+      > svg {
+        width: 14px;
+        height: 14px;
+      }
+    }
+
+    .app-dropdown-value,
+    .app-dropdown-chevron {
+      display: none;
+    }
+
+    .app-dropdown-compact {
+      display: inline;
+    }
+
+    .nav-items > button {
+      position: relative;
+      padding-inline: 9.5px;
+
+      .notification-badge {
+        position: absolute;
+        inset-inline-start: 22.5px;
+        top: calc(50% + 3px);
+        --notification-size: 16px;
+        --notification-font-size: 10px;
+      }
+
+      .label {
+        position: absolute;
+        z-index: 1;
+        inset-inline-start: calc(100% + 6px);
+        top: 50%;
+        transform: translateY(-50%);
+        padding: 6px 10px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-sm);
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: var(--shadow);
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      &:hover .label,
+      &:focus-visible .label {
+        opacity: 1;
+      }
+    }
+  }
+  @media (height < 540px) {
+    .app-nav {
+      position: relative;
+      align-self: flex-start;
+      height: auto;
+      min-height: 100dvh;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .app-nav {
+      transition:
+        width 260ms var(--ease),
+        flex-basis 260ms var(--ease);
+
+      .brand {
+        transition: padding-inline-start 260ms var(--ease);
+      }
+
+      .sidebar-toggle svg {
+        transition: transform 260ms var(--ease);
+      }
+
+      &:not(.collapsed) {
+        .brand > div,
+        .nav-items > button .label,
+        .app-dropdown-value,
+        .nav-foot > span {
+          animation: sidebar-label-in 180ms var(--ease) 100ms both;
+        }
+      }
+    }
+  }
+}
+@keyframes sidebar-label-in {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@include viewport.mobile {
+  .app-nav {
+    width: 100%;
+    height: auto;
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: calc(6px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px
+      max(12px, env(safe-area-inset-left));
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+
+    .brand {
+      min-width: 0;
+      padding: 0;
+
+      .logo {
+        width: 30px;
+        height: 30px;
+      }
+
+      span {
+        display: none;
+      }
+    }
+
+    button.sidebar-toggle,
+    button.nav-foot,
+    .nav-spacer {
+      display: none;
+    }
+
+    .nav-preferences {
+      --dropdown-inset: calc(100% + 6px) 0 auto auto;
+      display: flex;
+      flex: none;
+      margin-top: 0;
+    }
+
+    .app-dropdown-trigger {
+      justify-content: center;
+      gap: 6px;
+      min-width: 44px;
+      min-height: 44px;
+      padding-inline: 8px;
+    }
+
+    .app-dropdown-value {
+      display: none;
+    }
+
+    .app-dropdown-compact {
+      display: inline;
+    }
+
+    .app-dropdown-options li {
+      min-height: 44px;
+    }
+
+    .nav-items {
+      position: fixed;
+      inset: auto 0 0;
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      min-height: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
+      padding: 5px max(6px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom))
+        max(6px, env(safe-area-inset-left));
+      border-top: 1px solid var(--line);
+      background: color-mix(in srgb, var(--surface) 94%, transparent);
+      backdrop-filter: blur(12px);
+      overflow-x: auto;
+    }
+
+    .nav-items > button {
+      position: relative;
+      flex: 1 1 0;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+      min-width: 44px;
+      min-height: 50px;
+      padding: 4px 2px;
+      font-size: clamp(10px, 2.6vw, 11px);
+
+      .label {
+        flex: none;
+        max-width: 100%;
+        min-height: 2.2em;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        line-height: 1.1;
+        text-align: center;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
+      .notification-badge {
+        position: absolute;
+        top: 3px;
+        inset-inline-start: calc(50% + 4px);
+        --notification-size: 15px;
+        --notification-font-size: 9px;
+      }
+    }
+  }
+}

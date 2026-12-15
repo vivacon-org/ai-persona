@@ -1,7 +1,7 @@
 import type { RankedPost } from "@/features/trends";
 import { I18N_KEYS, locale, tr } from "@/shared/i18n";
 import type { MetricsRow, Publication } from "@/features/publishing";
-import { MediaThumbnail, LimitRow } from "@/shared/components";
+import { MediaThumbnail, LimitRow, PageHeader, Surface, Badge, Button, StatusMessage } from "@/shared/components";
 import { postPreviews, ago, compact, limitItems, HOT } from "@/shared/utils";
 import "@/features/today/styles/today.scss";
 import { PublicationStatus } from "@/shared/enums";
@@ -39,29 +39,26 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
 
   return (
     <section>
-      <header className="bar">
-        <h1>{tr(I18N_KEYS.TODAY)}</h1>
-        <span className="muted">{tr(I18N_KEYS.WHAT_NEEDS_YOU_NEXT)}</span>
-      </header>
+      <PageHeader title={tr(I18N_KEYS.TODAY)} description={tr(I18N_KEYS.WHAT_NEEDS_YOU_NEXT)} />
       <div className="today">
-        <div className="panel">
+        <Surface>
           <h2>{tr(I18N_KEYS.NEXT_STEPS)}</h2>
           {!counts ? (
-            <p className="muted status-label">{tr(I18N_KEYS.LOADING_ELLIPSIS)}</p>
+            <StatusMessage tone="loading" />
           ) : open.length === 0 ? (
             <p className="muted">
               {tr(I18N_KEYS.NOTHING_WAITING_PICK_TREND)}{" "}
-              <button className="link" onClick={() => go("trends")}>
+              <Button variant="link" onClick={() => go("trends")}>
                 {tr(I18N_KEYS.OPEN_TRENDS)}
-              </button>
+              </Button>
             </p>
           ) : (
             <ul className="todo">
               {open.map(([count, text, tab]) => (
                 <li key={text}>
-                  <button className="link" onClick={() => go(tab)}>
+                  <Button variant="link" onClick={() => go(tab)}>
                     <b>{count}</b> {text} →
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
@@ -78,8 +75,8 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
               ""
             )}
           </p>
-        </div>
-        <div className="panel">
+        </Surface>
+        <Surface>
           <h2>{tr(I18N_KEYS.LIMITS)}</h2>
           {status ? (
             (() => {
@@ -90,9 +87,9 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
                   {alerts.map((item) => (
                     <LimitRow key={item.name} item={item} />
                   ))}
-                  <button className="link small" onClick={() => go("setup")}>
+                  <Button variant="link" className="small" onClick={() => go("setup")}>
                     {tr(I18N_KEYS.ALL_CONNECTIONS_AND_LIMITS)}
-                  </button>
+                  </Button>
                 </>
               ) : (
                 <>
@@ -103,52 +100,53 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
                       .map((item) => `${item.short} ${item.used}${item.unit ?? ""}/${item.max}${item.unit ?? ""}`)
                       .join(" · ")}
                   </p>
-                  <button className="link small" onClick={() => go("setup")}>
+                  <Button variant="link" className="small" onClick={() => go("setup")}>
                     {tr(I18N_KEYS.DETAILS_IN_SETTINGS)}
-                  </button>
+                  </Button>
                 </>
               );
             })()
           ) : (
-            <p className="muted status-label">{tr(I18N_KEYS.LOADING_ELLIPSIS)}</p>
+            <StatusMessage tone="loading" />
           )}
-        </div>
-        <div className="panel">
+        </Surface>
+        <Surface>
           <h2>{tr(I18N_KEYS.HER_POSTS)}</h2>
           {latest.size === 0 ? (
             <p className="small muted">{tr(I18N_KEYS.NO_INSIGHTS_YET_READ)}</p>
           ) : (
             <p>
               {tr(I18N_KEYS.REACH_OF_THE_LAST)} {latest.size} {tr(I18N_KEYS.MEASURED_POST_S)} <b>{compact(reach)}</b>.{" "}
-              <button className="link" onClick={() => go("publish")}>
+              <Button variant="link" onClick={() => go("publish")}>
                 {tr(I18N_KEYS.DETAILS)}
-              </button>
+              </Button>
             </p>
           )}
-        </div>
+        </Surface>
       </div>
       <h2>
         {tr(I18N_KEYS.HOT_TRENDS)} {HOT}
         {tr(I18N_KEYS.USUAL_LAST_2_DAYS)}
       </h2>
       {!hot ? (
-        <p className="muted status-label">{tr(I18N_KEYS.LOADING_ELLIPSIS)}</p>
+        <StatusMessage tone="loading" />
       ) : hot.length === 0 ? (
         <p className="muted small">
           {tr(I18N_KEYS.NONE_RIGHT_NOW)}{" "}
-          <button className="link" onClick={() => go("trends")}>
+          <Button variant="link" onClick={() => go("trends")}>
             {tr(I18N_KEYS.SEE_ALL_TRENDS)}
-          </button>
+          </Button>
         </p>
       ) : (
         <div className="hot-row">
           {hot.map((post) => (
             <article key={post.id} className="hot-card">
               <MediaThumbnail items={postPreviews(post.media, post.permalink)} index={0} />
-              <span className="badge hot">{post.boost.toFixed(1)}×</span>
-              <button
+              <Badge tone="hot">{post.boost.toFixed(1)}×</Badge>
+              <Button
                 type="button"
-                className="small link"
+                variant="link"
+                className="small"
                 onClick={() => go("trends")}
                 title={tr(I18N_KEYS.OPEN_TRENDS_PICK)}
               >
@@ -156,7 +154,7 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps) {
                   ? "@" + post.username
                   : post.sourceId.replace(/^hashtag:/, "#").replace(/^account:/, "@")}{" "}
                 · {ago(post.postedAt)}
-              </button>
+              </Button>
             </article>
           ))}
         </div>

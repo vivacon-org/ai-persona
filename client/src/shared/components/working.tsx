@@ -1,5 +1,6 @@
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { useElapsed } from "@/shared/hooks";
+import { Spinner } from "./spinner";
 
 export function Working({ steps, hint }: { steps: [string, number][]; hint?: string }) {
   const elapsedSeconds: number = useElapsed();
@@ -17,7 +18,7 @@ export function Working({ steps, hint }: { steps: [string, number][]; hint?: str
       <ol>
         {steps.map(([label], index) => (
           <li key={label} className={index < current ? "done" : index === current ? "now" : ""}>
-            {index < current ? "✓" : index === current ? <span className="spinner" /> : "○"} {label}
+            {index < current ? "✓" : index === current ? <Spinner /> : "○"} {label}
           </li>
         ))}
       </ol>

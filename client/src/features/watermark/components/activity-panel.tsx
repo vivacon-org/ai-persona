@@ -1,4 +1,15 @@
 import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
+import {
+  NotificationBadge,
+  Surface,
+  Badge,
+  ButtonLink,
+  type BadgeTone,
+  ProgressBar,
+  Spinner,
+  StatusMessage,
+  Button,
+} from "@/shared/components";
 import { translatePhase } from "../utils/translate-phase";
 import { StepState } from "../enums/step-state";
 import { buildSteps, type StepView } from "../utils/activity-steps";
@@ -8,7 +19,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import type { WatermarkItemView, WatermarkScriptDecision } from "../types";
 import type { CustomWatermarkScript } from "../utils/custom-scripts";
 
-const ITEM_STATUS_BADGE: Record<WatermarkItemView["status"], { label: I18N_KEYS.TranslationKey; cls: string }> = {
+const ITEM_STATUS_BADGE: Record<WatermarkItemView["status"], { label: I18N_KEYS.TranslationKey; cls: BadgeTone }> = {
   [WatermarkItemStatus.READY]: { label: I18N_KEYS.READY, cls: "draft" },
   [WatermarkItemStatus.QUEUED]: { label: I18N_KEYS.QUEUED, cls: "draft" },
   [WatermarkItemStatus.RUNNING]: { label: I18N_KEYS.IN_PROGRESS, cls: "scheduled" },
@@ -17,7 +28,7 @@ const ITEM_STATUS_BADGE: Record<WatermarkItemView["status"], { label: I18N_KEYS.
   [WatermarkItemStatus.CANCELLED]: { label: I18N_KEYS.STOPPED, cls: "draft" },
 };
 
-const STEP_BADGE: Record<StepState, { label: I18N_KEYS.TranslationKey; cls: string }> = {
+const STEP_BADGE: Record<StepState, { label: I18N_KEYS.TranslationKey; cls: BadgeTone }> = {
   [StepState.DONE]: { label: I18N_KEYS.DONE_UPPERCASE, cls: "published" },
   [StepState.IN_PROGRESS]: { label: I18N_KEYS.IN_PROGRESS_UPPERCASE, cls: "scheduled" },
   [StepState.NOT_STARTED]: { label: I18N_KEYS.NOT_STARTED, cls: "light" },
@@ -80,10 +91,10 @@ export function ActivityPanel({
   );
   const doneCount: number = steps.filter((step) => step.state === StepState.DONE).length;
   const skippedCount: number = steps.filter((step) => step.state === StepState.SKIPPED).length;
-  const activeBadge: { label: I18N_KEYS.TranslationKey; cls: string } | undefined = activeItem
+  const activeBadge: { label: I18N_KEYS.TranslationKey; cls: BadgeTone } | undefined = activeItem
     ? ITEM_STATUS_BADGE[activeItem.status]
     : undefined;
-  const badge: { label: string; cls: string } = isPausedForScript
+  const badge: { label: string; cls: BadgeTone } = isPausedForScript
     ? { label: tr(I18N_KEYS.PAUSED), cls: "published" }
     : activeItem
       ? {
@@ -106,6 +117,7 @@ export function ActivityPanel({
             activeItem.status !== WatermarkItemStatus.QUEUED
           ? Math.max(8, Math.round((doneCount / steps.length) * 100))
           : 0;
+  const indeterminate: boolean = isRunning && activeItem?.progress === null;
 
   const copyLogs: () => Promise<void> = async () => {
     try {
@@ -123,7 +135,7 @@ export function ActivityPanel({
           {items.map((item, idx) => {
             const on: boolean = item.id === activeItem?.id;
             return (
-              <button
+              <Button
                 key={item.id}
                 type="button"
                 role="tab"
@@ -133,34 +145,36 @@ export function ActivityPanel({
                 onClick={() => onSelectItem(item.id)}
               >
                 {item.status === WatermarkItemStatus.RUNNING ? (
-                  <span className="spinner" />
+                  <Spinner />
                 ) : (
                   <i className={"dot " + tabDotClass(item.status)} />
                 )}
                 <span className="wm-item-tab-label">
                   {idx + 1}. {item.media.name}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
       )}
 
-      <section className="panel wm-activity" aria-labelledby={titleId}>
+      <Surface as="section" className="wm-activity" aria-labelledby={titleId}>
         <div className="row" style={{ marginBottom: 12 }}>
           <h2 id={titleId} style={{ margin: 0 }}>
             {tr(I18N_KEYS.LIVE_ACTIVITY)}
           </h2>
-          <span className={"badge status-label " + badge.cls}>{badge.label}</span>
+          <Badge tone={badge.cls} status>
+            {badge.label}
+          </Badge>
           {activeItem && (
             <span className="small muted wm-activity-name" title={activeItem.media.name}>
               {activeItem.media.name}
             </span>
           )}
           <span className="grow" />
-          <button type="button" onClick={copyLogs} disabled={!allLogs.length}>
+          <Button type="button" onClick={copyLogs} disabled={!allLogs.length}>
             {tr(I18N_KEYS.COPY_LOG)}
-          </button>
+          </Button>
         </div>
 
         {activeItem?.pendingScriptMatch && onScriptDecision && (
@@ -170,7 +184,9 @@ export function ActivityPanel({
                 {tr(I18N_KEYS.STATIC_SCRIPT_AVAILABLE)} {activeItem.pendingScriptMatch.scriptName} v
                 {activeItem.pendingScriptMatch.version}
               </b>
-              <span className="badge published status-label">{tr(I18N_KEYS.PAUSED)}</span>
+              <Badge tone="published" status>
+                {tr(I18N_KEYS.PAUSED)}
+              </Badge>
             </div>
             <p className="small" style={{ margin: "6px 0 8px" }}>
               {tr(I18N_KEYS.WE_ALREADY_HAVE_THE)} <b>{activeItem.pendingScriptMatch.scriptName}</b>{" "}
@@ -183,7 +199,7 @@ export function ActivityPanel({
               </p>
             )}
             <div className="row" style={{ gap: 8 }}>
-              <button
+              <Button
                 type="button"
                 className="wm-btn-ok"
                 disabled={decidingItemId === activeItem.id}
@@ -192,27 +208,30 @@ export function ActivityPanel({
                 {decidingItemId === activeItem.id
                   ? tr(I18N_KEYS.APPLYING)
                   : tr(I18N_KEYS.YES_USE_VALUE1_SCRIPT, { value1: activeItem.pendingScriptMatch.scriptName })}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
                 disabled={decidingItemId === activeItem.id}
                 onClick={() => void onScriptDecision(activeItem.id, "continue-ai")}
               >
                 {tr(I18N_KEYS.NO_CONTINUE_AI_SESSION)}
-              </button>
+              </Button>
             </div>
           </div>
         )}
 
         <div className="wm-steps" aria-label={tr(I18N_KEYS.WATERMARK_REMOVAL_STEPS)}>
           {steps.map((step) => {
-            const stepBadge: { label: I18N_KEYS.TranslationKey; cls: string } = STEP_BADGE[step.state];
+            const stepBadge: { label: I18N_KEYS.TranslationKey; cls: BadgeTone } = STEP_BADGE[step.state];
             return (
               <details key={`${activeItem?.id ?? "none"}-${step.id}`} className={"wm-step-item " + step.state}>
                 <summary className="wm-step-summary">
-                  <span className={"wm-step-num " + step.state}>
+                  <NotificationBadge
+                    className={"wm-step-num " + step.state}
+                    inactive={step.state !== StepState.IN_PROGRESS && step.state !== StepState.FAILED}
+                  >
                     {step.state === StepState.DONE ? "✓" : step.state === StepState.SKIPPED ? "–" : step.index}
-                  </span>
+                  </NotificationBadge>
                   <div className="wm-step-text grow">
                     <span className="wm-step-title">{step.title}</span>
                     {(step.detail || step.lines.length > 0) && (
@@ -225,10 +244,10 @@ export function ActivityPanel({
                       </span>
                     )}
                   </div>
-                  <span className={"badge status-label " + stepBadge.cls}>
-                    {step.state === StepState.IN_PROGRESS && <span className="spinner" />}
+                  <Badge tone={stepBadge.cls} status>
+                    {step.state === StepState.IN_PROGRESS && <Spinner />}
                     {tr(stepBadge.label)}
-                  </span>
+                  </Badge>
                 </summary>
                 <div className="wm-step-body">
                   {step.lines.length === 0 ? (
@@ -255,9 +274,9 @@ export function ActivityPanel({
         </div>
 
         {activeItem?.error && activeItem.status === WatermarkItemStatus.FAILED && (
-          <p className="error" style={{ margin: "12px 0 0" }}>
+          <StatusMessage tone="error" style={{ margin: "12px 0 0" }}>
             {activeItem.error}
-          </p>
+          </StatusMessage>
         )}
 
         <div className="progress" style={{ margin: "14px 0 0" }}>
@@ -274,12 +293,12 @@ export function ActivityPanel({
               {skippedCount ? " " + tr(I18N_KEYS.VALUE1_SKIPPED, { value1: skippedCount }) : ""} · {elapsedStr}
             </span>
           </div>
-          <div className="bar-track">
-            <div
-              className={"bar-fill" + (isRunning && activeItem?.progress === null ? " wm-indeterminate" : "")}
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
+          <ProgressBar
+            label={tr(I18N_KEYS.WATERMARK_REMOVAL)}
+            value={indeterminate ? null : progressPct}
+            indeterminatePercent={progressPct}
+            {...(indeterminate ? { fillClassName: "wm-indeterminate" } : {})}
+          />
           <span className="small muted">
             {activeItem && isRunning
               ? customScript
@@ -291,17 +310,19 @@ export function ActivityPanel({
               : tr(I18N_KEYS.OPEN_STEP_SEE_ACTIVITY)}
           </span>
         </div>
-      </section>
+      </Surface>
 
       {activeItem?.result && (
-        <section className="panel wm-result" aria-label={tr(I18N_KEYS.WATERMARK_REMOVAL_RESULT)}>
+        <Surface as="section" className="wm-result" aria-label={tr(I18N_KEYS.WATERMARK_REMOVAL_RESULT)}>
           <div className="row">
             <div className="col" style={{ gap: 2, minWidth: 0 }}>
               <div className="row" style={{ gap: 8 }}>
                 <h2 style={{ margin: 0 }}>
                   {tr(I18N_KEYS.CLEAN)} {activeItem.result.kind} {tr(I18N_KEYS.READY_LOWERCASE)}
                 </h2>
-                <span className="badge published status-label">{tr(I18N_KEYS.DONE)}</span>
+                <Badge tone="published" status>
+                  {tr(I18N_KEYS.DONE)}
+                </Badge>
               </div>
               <span className="small muted" style={{ wordBreak: "break-all" }}>
                 {activeItem.result.name}
@@ -335,7 +356,7 @@ export function ActivityPanel({
             </div>
             <span className="grow" />
             {activeItem.versionUpdate?.ready && !activeItem.versionUpdate.saved && onUpdateVersion && (
-              <button
+              <Button
                 type="button"
                 className="wm-btn-ok"
                 disabled={isRunning || updatingVersionItemId === activeItem.id}
@@ -343,20 +364,20 @@ export function ActivityPanel({
                 title={tr(I18N_KEYS.SAVE_NEW_SCRIPT_VERSION, { value1: activeItem.versionUpdate.scriptName })}
               >
                 {updatingVersionItemId === activeItem.id ? "Overriding…" : tr(I18N_KEYS.UPDATE_VERSION)}
-              </button>
+              </Button>
             )}
-            <button type="button" onClick={() => onPreview(activeItem)} disabled={isRunning}>
+            <Button type="button" onClick={() => onPreview(activeItem)} disabled={isRunning}>
               {tr(I18N_KEYS.PREVIEW_BEFORE_AFTER)}
-            </button>
-            <a
-              className="button primary"
+            </Button>
+            <ButtonLink
+              primary
               href={`${endpoint}/media/${encodeURIComponent(activeItem.id)}/after?download=1`}
               download={activeItem.result.name}
             >
               {tr(I18N_KEYS.DOWNLOAD)}
-            </a>
+            </ButtonLink>
           </div>
-        </section>
+        </Surface>
       )}
     </div>
   );

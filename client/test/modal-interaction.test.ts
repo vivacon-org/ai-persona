@@ -33,3 +33,29 @@ it("focuses the top dialog and closes only that dialog on Escape", async () => {
   expect(closeChild).toHaveBeenCalledOnce();
   expect(closeParent).not.toHaveBeenCalled();
 });
+
+it("blocks dismissal while busy and lets Escape cancel an inner edit", async () => {
+  const user: ReturnType<typeof userEvent.setup> = userEvent.setup();
+  const close: () => void = vi.fn();
+  const cancelEdit: () => void = vi.fn();
+  const props: Parameters<typeof Modal>[0] = {
+    title: "Manage scripts",
+    onClose: close,
+    onEscape: cancelEdit,
+    children: createElement("input", { "aria-label": "Script name" }),
+  };
+  const rendered: ReturnType<typeof render> = render(createElement(Modal, { ...props, dismissible: false }));
+  const backdrop: HTMLElement = screen.getByRole("dialog").parentElement!;
+
+  await user.keyboard("{Escape}");
+  await user.click(backdrop);
+  expect(close).not.toHaveBeenCalled();
+  expect(cancelEdit).not.toHaveBeenCalled();
+
+  rendered.rerender(createElement(Modal, props));
+  await user.keyboard("{Escape}");
+  expect(cancelEdit).toHaveBeenCalledOnce();
+  expect(close).not.toHaveBeenCalled();
+  await user.click(backdrop);
+  expect(close).toHaveBeenCalledOnce();
+});

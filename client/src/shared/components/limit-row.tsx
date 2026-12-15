@@ -1,4 +1,5 @@
 import type { LimitItem } from "@/shared/types";
+import { ProgressBar } from "./progress-bar";
 
 export function LimitRow({ item, detailed }: { item: LimitItem; detailed?: boolean }) {
   const dot: "" | "off" | "on" = item.level === "bad" ? "off" : item.enabled === false ? "" : "on";
@@ -19,15 +20,7 @@ export function LimitRow({ item, detailed }: { item: LimitItem; detailed?: boole
       </div>
       {item.max !== undefined && (
         <div className={"meter " + (item.level === "ok" ? "" : item.level)}>
-          <div
-            className="bar-track"
-            role="progressbar"
-            aria-valuenow={item.used}
-            aria-valuemax={item.max}
-            aria-label={item.name}
-          >
-            <div className="bar-fill" style={{ width: Math.min(100, ((item.used ?? 0) / item.max) * 100) + "%" }} />
-          </div>
+          <ProgressBar label={item.name} value={item.used ?? null} max={item.max} />
         </div>
       )}
       {detailed && item.note && <div className="small muted">{item.note}</div>}

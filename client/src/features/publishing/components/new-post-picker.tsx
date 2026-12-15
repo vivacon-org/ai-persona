@@ -1,6 +1,6 @@
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, PreviewMedia } from "@/shared/types";
-import { MediaThumbnail, Modal } from "@/shared/components";
+import { MediaThumbnail, Modal, ModalHeader, NotificationBadge, Button } from "@/shared/components";
 import { resultPreview } from "@/shared/utils";
 import { useState } from "react";
 import type { FlowResult } from "@/features/studio";
@@ -21,22 +21,17 @@ export function NewPostPicker({
   );
   return (
     <Modal title={tr(I18N_KEYS.NEW_POST)} onClose={onClose}>
-      <header className="bar">
-        <h2>{tr(I18N_KEYS.NEW_POST)}</h2>
+      <ModalHeader heading={tr(I18N_KEYS.NEW_POST)} onClose={onClose}>
         <span className="small muted">{tr(I18N_KEYS.CHOOSE_10_PHOTOS_VIDEOS)}</span>
-        <div className="grow" />
-        <button className="close" onClick={onClose} aria-label={tr(I18N_KEYS.CLOSE)}>
-          ✕
-        </button>
-      </header>
+      </ModalHeader>
       <div className="pickgrid modal-scroll">
         {ready.map((r, index) => {
           const n: number = chosen.indexOf(r.id);
           return (
             <div key={r.id} className={"pick col" + (n >= 0 ? " selected" : "")}>
               <MediaThumbnail items={media} index={index} />
-              {n >= 0 && <span className="order">{n + 1}</span>}
-              <button
+              {n >= 0 && <NotificationBadge className="order">{n + 1}</NotificationBadge>}
+              <Button
                 type="button"
                 aria-pressed={n >= 0}
                 aria-label={tr(I18N_KEYS.SELECT_FLOW_RESULT_POST, { value1: index + 1 })}
@@ -48,18 +43,18 @@ export function NewPostPicker({
                 }
               >
                 {n >= 0 ? tr(I18N_KEYS.REMOVE) : tr(I18N_KEYS.ADD_TO_POST)}
-              </button>
+              </Button>
             </div>
           );
         })}
       </div>
       <footer className="bar">
         <div className="grow" />
-        <button className="primary" disabled={!chosen.length} onClick={() => onCreate(chosen)}>
+        <Button variant="primary" disabled={!chosen.length} onClick={() => onCreate(chosen)}>
           {chosen.length > 1
             ? tr(I18N_KEYS.CREATE_CAROUSEL_ITEMS, { value1: chosen.length })
             : tr(I18N_KEYS.CREATE_POST)}
-        </button>
+        </Button>
       </footer>
     </Modal>
   );

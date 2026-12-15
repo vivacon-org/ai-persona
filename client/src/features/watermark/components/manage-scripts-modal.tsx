@@ -1,6 +1,7 @@
 import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
+import { Badge, Modal, ModalHeader, NotificationBadge, Button } from "@/shared/components";
 import type { State } from "@/shared/types";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import type { CustomWatermarkScript } from "../utils/custom-scripts";
 
@@ -13,7 +14,6 @@ type Props = {
 
 /** Modal displaying registered static watermark removal scripts with inline rename support. */
 export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated, onClose }: Props) {
-  const titleId: string = useId();
   const [scripts, setScripts]: State<readonly CustomWatermarkScript[]> =
     useState<readonly CustomWatermarkScript[]>(initialScripts);
   const [loading, setLoading]: State<boolean> = useState(true);
@@ -44,23 +44,6 @@ export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated,
       cancelled = true;
     };
   }, [endpoint]);
-
-  useEffect(() => {
-    const onKey: (e: KeyboardEvent) => void = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (editingId) {
-        if (!savingId) {
-          setEditingId(null);
-          setDraftName("");
-          setError(null);
-        }
-        return;
-      }
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [editingId, savingId, onClose]);
 
   const startRename: (script: CustomWatermarkScript) => void = (script: CustomWatermarkScript) => {
     setEditingId(script.id);
@@ -114,142 +97,125 @@ export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated,
   };
 
   return (
-    <div
-      className="modal-bg"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !savingId) onClose();
-      }}
+    <Modal
+      title={tr(I18N_KEYS.WATERMARK_SCRIPTS)}
+      className="wm-scripts-modal"
+      onClose={onClose}
+      dismissible={!savingId}
+      onEscape={editingId ? cancelRename : onClose}
     >
-      <div className="modal wm-scripts-modal">
-        <header className="bar">
-          <h2 id={titleId}>{tr(I18N_KEYS.WATERMARK_SCRIPTS)}</h2>
-          <span className="badge">{scripts.length}</span>
-          <span className="grow" />
-          <button
-            type="button"
-            className="close"
-            aria-label={tr(I18N_KEYS.CLOSE)}
-            disabled={Boolean(savingId)}
-            onClick={onClose}
-          >
-            ✕
-          </button>
-        </header>
+      <ModalHeader heading={tr(I18N_KEYS.WATERMARK_SCRIPTS)} onClose={onClose} closeDisabled={Boolean(savingId)}>
+        <NotificationBadge inactive={scripts.length === 0}>{scripts.length}</NotificationBadge>
+      </ModalHeader>
 
-        <p className="small muted" style={{ margin: "0 0 12px" }}>
-          {tr(I18N_KEYS.STATIC_WATERMARK_REMOVAL_SCRIPTS)}
+      <p className="small muted" style={{ margin: "0 0 12px" }}>
+        {tr(I18N_KEYS.STATIC_WATERMARK_REMOVAL_SCRIPTS)}
+      </p>
+
+      {error && (
+        <p className="error" style={{ margin: "0 0 12px" }}>
+          {error}
         </p>
+      )}
 
-        {error && (
-          <p className="error" style={{ margin: "0 0 12px" }}>
-            {error}
+      <div className="modal-scroll">
+        {!scripts.length ? (
+          <p className="small muted" style={{ margin: 0 }}>
+            {loading ? tr(I18N_KEYS.LOADING_SCRIPTS) : tr(I18N_KEYS.NO_STATIC_WATERMARK_SCRIPTS)}
           </p>
-        )}
-
-        <div className="modal-scroll">
-          {!scripts.length ? (
-            <p className="small muted" style={{ margin: 0 }}>
-              {loading ? tr(I18N_KEYS.LOADING_SCRIPTS) : tr(I18N_KEYS.NO_STATIC_WATERMARK_SCRIPTS)}
-            </p>
-          ) : (
-            <div className="wm-scripts-list" role="list">
-              {scripts.map((script) => {
-                const isExported: boolean = script.source === "exported";
-                const isEditing: boolean = editingId === script.id;
-                const isSaving: boolean = savingId === script.id;
-                const createdLabel: string | null = script.createdAt
-                  ? new Date(script.createdAt).toLocaleString(locale())
-                  : null;
-                const updatedLabel: string | null = script.updatedAt
-                  ? new Date(script.updatedAt).toLocaleString(locale())
-                  : null;
-                return (
-                  <div key={script.id} className="wm-script-card" role="listitem">
-                    <div className="row" style={{ gap: 8 }}>
-                      <span className="badge draft">{script.id}</span>
-                      {isEditing ? (
-                        <form
-                          className="row grow"
-                          style={{ gap: 6, flexWrap: "nowrap" }}
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            void submitRename(script);
-                          }}
+        ) : (
+          <div className="wm-scripts-list" role="list">
+            {scripts.map((script) => {
+              const isExported: boolean = script.source === "exported";
+              const isEditing: boolean = editingId === script.id;
+              const isSaving: boolean = savingId === script.id;
+              const createdLabel: string | null = script.createdAt
+                ? new Date(script.createdAt).toLocaleString(locale())
+                : null;
+              const updatedLabel: string | null = script.updatedAt
+                ? new Date(script.updatedAt).toLocaleString(locale())
+                : null;
+              return (
+                <div key={script.id} className="wm-script-card" role="listitem">
+                  <div className="row" style={{ gap: 8 }}>
+                    <Badge tone="draft">{script.id}</Badge>
+                    {isEditing ? (
+                      <form
+                        className="row grow"
+                        style={{ gap: 6, flexWrap: "nowrap" }}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void submitRename(script);
+                        }}
+                      >
+                        <input
+                          type="text"
+                          className="grow"
+                          aria-label={tr(I18N_KEYS.RENAME_WATERMARK_TYPE_VALUE1, { value1: script.id })}
+                          value={draftName}
+                          maxLength={60}
+                          disabled={isSaving}
+                          autoFocus
+                          onChange={(e) => setDraftName(e.target.value)}
+                        />
+                        <Button
+                          type="submit"
+                          className="wm-btn-ok wm-q-action"
+                          disabled={isSaving || !draftName.trim()}
                         >
-                          <input
-                            type="text"
-                            className="grow"
-                            aria-label={tr(I18N_KEYS.RENAME_WATERMARK_TYPE_VALUE1, { value1: script.id })}
-                            value={draftName}
-                            maxLength={60}
-                            disabled={isSaving}
-                            autoFocus
-                            onChange={(e) => setDraftName(e.target.value)}
-                          />
-                          <button
-                            type="submit"
-                            className="wm-btn-ok wm-q-action"
-                            disabled={isSaving || !draftName.trim()}
-                          >
-                            {isSaving ? tr(I18N_KEYS.SAVING) : tr(I18N_KEYS.SAVE)}
-                          </button>
-                          <button type="button" className="wm-q-action" disabled={isSaving} onClick={cancelRename}>
-                            {tr(I18N_KEYS.CANCEL)}
-                          </button>
-                        </form>
-                      ) : (
-                        <>
-                          <b>{script.name}</b>
-                          <span className={"badge " + (isExported ? "published" : "light")}>
-                            {isExported ? tr(I18N_KEYS.AUTO_EXPORTED) : tr(I18N_KEYS.BUILT_IN)}
-                          </span>
-                          {script.version && script.version > 1 && (
-                            <span className="badge scheduled">v{script.version}</span>
-                          )}
-                          <span className="grow" />
-                          <span className="small muted">
-                            {script.logCollapses.length} {tr(I18N_KEYS.STEPS)}
-                          </span>
-                          <button
-                            type="button"
-                            className="wm-q-action"
-                            disabled={Boolean(savingId)}
-                            onClick={() => startRename(script)}
-                          >
-                            {tr(I18N_KEYS.RENAME)}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                    <code className="wm-script-path">{script.scriptFile}</code>
-                    {script.description && (
-                      <p className="small muted" style={{ margin: 0 }}>
-                        {translateExternalText(script.description)}
-                      </p>
-                    )}
-                    {(createdLabel || updatedLabel) && (
-                      <span className="small muted">
-                        {createdLabel ? tr(I18N_KEYS.EXPORTED_VALUE1, { value1: createdLabel }) : ""}
-                        {createdLabel && updatedLabel ? " · " : ""}
-                        {updatedLabel ? tr(I18N_KEYS.UPDATED_VALUE1, { value1: updatedLabel }) : ""}
-                      </span>
+                          {isSaving ? tr(I18N_KEYS.SAVING) : tr(I18N_KEYS.SAVE)}
+                        </Button>
+                        <Button type="button" className="wm-q-action" disabled={isSaving} onClick={cancelRename}>
+                          {tr(I18N_KEYS.CANCEL)}
+                        </Button>
+                      </form>
+                    ) : (
+                      <>
+                        <b>{script.name}</b>
+                        <Badge tone={isExported ? "published" : "light"}>
+                          {isExported ? tr(I18N_KEYS.AUTO_EXPORTED) : tr(I18N_KEYS.BUILT_IN)}
+                        </Badge>
+                        {script.version && script.version > 1 && <Badge tone="scheduled">v{script.version}</Badge>}
+                        <span className="grow" />
+                        <span className="small muted">
+                          {script.logCollapses.length} {tr(I18N_KEYS.STEPS)}
+                        </span>
+                        <Button
+                          type="button"
+                          className="wm-q-action"
+                          disabled={Boolean(savingId)}
+                          onClick={() => startRename(script)}
+                        >
+                          {tr(I18N_KEYS.RENAME)}
+                        </Button>
+                      </>
                     )}
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <footer className="row" style={{ justifyContent: "flex-end" }}>
-          <button type="button" disabled={Boolean(savingId)} onClick={onClose}>
-            {tr(I18N_KEYS.CLOSE)}
-          </button>
-        </footer>
+                  <code className="wm-script-path">{script.scriptFile}</code>
+                  {script.description && (
+                    <p className="small muted" style={{ margin: 0 }}>
+                      {translateExternalText(script.description)}
+                    </p>
+                  )}
+                  {(createdLabel || updatedLabel) && (
+                    <span className="small muted">
+                      {createdLabel ? tr(I18N_KEYS.EXPORTED_VALUE1, { value1: createdLabel }) : ""}
+                      {createdLabel && updatedLabel ? " · " : ""}
+                      {updatedLabel ? tr(I18N_KEYS.UPDATED_VALUE1, { value1: updatedLabel }) : ""}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
-    </div>
+
+      <footer className="row" style={{ justifyContent: "flex-end" }}>
+        <Button type="button" disabled={Boolean(savingId)} onClick={onClose}>
+          {tr(I18N_KEYS.CLOSE)}
+        </Button>
+      </footer>
+    </Modal>
   );
 }
