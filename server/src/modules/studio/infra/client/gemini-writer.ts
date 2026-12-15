@@ -74,7 +74,7 @@ ${sharedRules("video", "who is filming (selfie at arm's length, a friend's phone
 
 export class GeminiWriter implements AiWriter {
   constructor(
-    private client: GeminiClient,
+    private geminiClient: GeminiClient,
     private models: string[],
   ) {}
 
@@ -114,7 +114,7 @@ export class GeminiWriter implements AiWriter {
       "mood",
       ...(video ? VIDEO_KEYS : []),
     ] as const;
-    const json: BriefJson = await this.client.json<BriefJson>(
+    const json: BriefJson = await this.geminiClient.json<BriefJson>(
       this.models,
       system,
       text,
@@ -151,7 +151,7 @@ ${POST_RULES}`;
           .map(([key, value]) => `${key}: ${value}`)
           .join("\n")
       : "(no brief)";
-    const json: DraftJson = await this.client.json<DraftJson>(
+    const json: DraftJson = await this.geminiClient.json<DraftJson>(
       this.models,
       system,
       `Persona profile:\n${persona}\n\nPhoto:\n${scene}\n\nOwner note: ${note || "(none)"}`,

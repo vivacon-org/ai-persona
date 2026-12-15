@@ -4,7 +4,7 @@ import { parseEnv } from "../../src/modules/shared/infra/config/config";
 import { GeminiClientImpl } from "../../src/modules/shared/infra/client/gemini-client-impl";
 import type { GeminiClient } from "../../src/modules/shared/infra/client/model/gemini-client";
 import { pacificDayStart, RateLimiter } from "../../src/modules/shared/infra/client/rate-limiter";
-import { MetaGraph } from "../../src/modules/shared/infra/client/meta-graph";
+import { MetaClientImpl } from "../../src/modules/shared/infra/client/meta-client-impl";
 import { MetaTrendFeed, parsePost, type HashtagCache, type TrendFeed } from "../../src/modules/trends";
 import {
   MetaInsights,
@@ -19,9 +19,9 @@ import type { CallLogRepo } from "../../src/modules/shared/domain/port/call-log-
 import { CallLogRepoImpl } from "../../src/modules/shared/infra/persistence/call-log-repo-impl.ts";
 import type { Database } from "../../src/modules/shared/infra/persistence/model/database";
 import {
-  SqliteHashtagCache,
-  SqlitePostRepo,
-  SqliteSourceStatsRepo,
+  HashtagCacheImpl,
+  PostRepoImpl,
+  SourceStatsRepoImpl,
   type PostRepo,
   type SourceStatsRepo,
 } from "../../src/modules/trends";
@@ -121,7 +121,7 @@ describe("Meta video publishing", () => {
       ],
       calls,
     );
-    const publisher: Publisher = new InstagramPublisher(new MetaGraph("token", "ig", "v21.0", http));
+    const publisher: Publisher = new InstagramPublisher(new MetaClientImpl("token", "ig", "v21.0", http));
     expect(await publisher.publish({ ...post, format })).toMatchObject({ ok: true, id: "published" });
     expect(calls[0]!.includes("caption=")).toBe(format !== PublicationFormat.STORY);
     expect(calls[0]).not.toContain("alt_text=");
@@ -148,7 +148,7 @@ describe("Meta video publishing", () => {
       }
       return Response.json({ permalink_url: "https://example.test/reel" });
     }) as typeof fetch;
-    const publisher: Publisher = new FacebookPublisher(new MetaGraph("token", "ig", "v21.0", http), "page");
+    const publisher: Publisher = new FacebookPublisher(new MetaClientImpl("token", "ig", "v21.0", http), "page");
     expect(await publisher.publish({ ...post, format })).toMatchObject({ ok: true, id: "clip" });
   });
 
@@ -158,7 +158,7 @@ describe("Meta video publishing", () => {
       [/page\/photos .*published=false/, { id: "photo" }],
       [/page\/photo_stories photo_id=photo/, { post_id: "story" }],
     ]);
-    const publisher: Publisher = new FacebookPublisher(new MetaGraph("token", "ig", "v21.0", http), "page");
+    const publisher: Publisher = new FacebookPublisher(new MetaClientImpl("token", "ig", "v21.0", http), "page");
     expect(await publisher.publish({ ...post, media: [image], format: PublicationFormat.STORY })).toMatchObject({
       ok: true,
       id: "story",
@@ -175,7 +175,7 @@ describe("meta client", () => {
       auth = (init?.headers as Record<string, string>).Authorization ?? "";
       return new Response(JSON.stringify({ username: "x" }), { headers: { "x-app-usage": '{"call_count":91}' } });
     }) as object as typeof fetch;
-    const meta: MetaGraph = new MetaGraph("SECRET", "1", "v21.0", http);
+    const meta: MetaClientImpl = new MetaClientImpl("SECRET", "1", "v21.0", http);
     await meta.get("1", { fields: "username" });
     expect(calls[0]).not.toContain("SECRET");
     expect(auth).toBe("Bearer SECRET");
@@ -184,9 +184,9 @@ describe("meta client", () => {
 
   it("caches hashtag ids and enforces 30 per week", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const cache: HashtagCache = new SqliteHashtagCache(db);
+    const cache: HashtagCache = new HashtagCacheImpl(db);
     const calls: string[] = [];
-    const meta: MetaGraph = new MetaGraph(
+    const meta: MetaClientImpl = new MetaClientImpl(
       "t",
       "1",
       "v21.0",
@@ -235,7 +235,7 @@ describe("meta client", () => {
         else if (url.includes("fields=permalink")) body = { permalink: "https://instagram.com/p/z" };
         return new Response(JSON.stringify(body));
       }) as object as typeof fetch;
-      const pub: Publisher = new InstagramPublisher(new MetaGraph("t", "ig", "v21.0", http), async () => {});
+      const pub: Publisher = new InstagramPublisher(new MetaClientImpl("t", "ig", "v21.0", http), async () => {});
       const r: import("../../src/modules/publishing/index").PlatformResult = await pub.publish({
         format: PublicationFormat.CAROUSEL,
         media: [
@@ -271,7 +271,7 @@ describe("meta client", () => {
     let now: number = 1_000_000;
     const http: typeof fetch = (async () =>
       new Response("{}", { headers: { "x-app-usage": '{"call_count":95}' } })) as object as typeof fetch;
-    const meta: MetaGraph = new MetaGraph("t", "1", "v21.0", http, () => now);
+    const meta: MetaClientImpl = new MetaClientImpl("t", "1", "v21.0", http, () => now);
     await meta.get("1");
     await expect(meta.get("1")).rejects.toThrow("Paused until");
     now += 61 * 60_000;
@@ -284,7 +284,7 @@ describe("meta client", () => {
     const saved: { usage: number; at: number }[] = [];
     const http: typeof fetch = (async () =>
       new Response("{}", { headers: { "x-app-usage": `{"call_count":${pct}}` } })) as object as typeof fetch;
-    const meta: MetaGraph = new MetaGraph("t", "1", "v21.0", http, () => now, {
+    const meta: MetaClientImpl = new MetaClientImpl("t", "1", "v21.0", http, () => now, {
       load: async () => null,
       save: async (v) => {
         saved.push(v);
@@ -304,7 +304,7 @@ describe("meta client", () => {
 
   it("counts a hashtag as used when its posts are read, and tells when the slot frees up", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const cache: HashtagCache = new SqliteHashtagCache(db);
+    const cache: HashtagCache = new HashtagCacheImpl(db);
     const WEEK: number = 7 * 86_400_000;
     const t0: number = 10 * WEEK;
     await cache.save("old", "x", t0 - 8 * 86_400_000); // searched 8 days ago
@@ -333,7 +333,7 @@ describe("meta client", () => {
         return new Response(JSON.stringify({ data: [{ id: "m9", permalink: "https://www.instagram.com/p/abc/" }] }));
       return new Response(JSON.stringify({ like_count: 30, comments_count: 2 }));
     }) as object as typeof fetch;
-    const ins: InsightsFeed = new MetaInsights(new MetaGraph("t", "ig", "v21.0", http));
+    const ins: InsightsFeed = new MetaInsights(new MetaClientImpl("t", "ig", "v21.0", http));
     expect(await ins.metrics("m9")).toEqual({
       reach: 120,
       likes: 30,
@@ -475,7 +475,7 @@ describe("snapshots: only what the ranking needs is kept", () => {
     ((await repo.snapshotsSince(-1)).get(id) ?? []).map((s) => s.at / MIN);
 
   it("keeps the last 30 minutes plus the newest older one", async () => {
-    const repo: PostRepo = new SqlitePostRepo(await openNodeSql(":memory:"));
+    const repo: PostRepo = new PostRepoImpl(await openNodeSql(":memory:"));
     await repo.save(post("p"));
     for (const m of [0, 60, 120, 130, 140]) await repo.addSnapshot({ postId: "p", at: m * MIN, likes: m, comments: 0 });
     expect(await kept(repo, "p")).toEqual([60, 120, 130, 140]);
@@ -484,7 +484,7 @@ describe("snapshots: only what the ranking needs is kept", () => {
   });
 
   it("ranks exactly as with the full history (random fetch times)", async () => {
-    const repo: PostRepo = new SqlitePostRepo(await openNodeSql(":memory:"));
+    const repo: PostRepo = new PostRepoImpl(await openNodeSql(":memory:"));
     let seed: number = 7;
     const rnd: () => number = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
     for (let k: number = 0; k < 30; k++) {
@@ -536,7 +536,7 @@ describe("housekeeping: tables that grow are pruned", () => {
 
   it("source_stats: old readings go, the newest one before the cut stays as the 'before' value", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const stats: SourceStatsRepo = new SqliteSourceStatsRepo(db);
+    const stats: SourceStatsRepo = new SourceStatsRepoImpl(db);
     const now: number = 100 * DAY;
     for (const d of [30, 20, 10, 9, 2, 0]) await stats.add("account:a", now - d * DAY, 1000 - d);
     await stats.add("account:b", now - 40 * DAY, 50); // only old readings: the newest stays

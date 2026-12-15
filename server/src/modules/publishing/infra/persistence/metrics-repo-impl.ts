@@ -2,7 +2,7 @@ import type { Database } from "../../../shared/infra/persistence/model/database"
 import type { MetricsRepo } from "../../domain/port/metrics-repo";
 import type { MetricsRow } from "../../domain/valueobject/metrics-row";
 
-export class SqliteMetricsRepo implements MetricsRepo {
+export class MetricsRepoImpl implements MetricsRepo {
   constructor(private db: Database) {}
   async add(metrics: MetricsRow): Promise<void> {
     await this.db.run(

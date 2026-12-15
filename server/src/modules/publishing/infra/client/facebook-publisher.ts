@@ -9,13 +9,13 @@ export class FacebookPublisher implements Publisher {
   readonly platform: "facebook" = "facebook";
 
   constructor(
-    private metaApi: MetaClient,
+    private metaClient: MetaClient,
     private pageId: string,
   ) {}
 
   async publish(request: PublishRequest): Promise<PlatformResult> {
     if (!this.pageId) return { platform: this.platform, ok: false, error: "META_PAGE_ID is empty" };
-    const page: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaApi.get(
+    const page: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.get(
       this.pageId,
       { fields: "access_token" },
     );
@@ -26,7 +26,7 @@ export class FacebookPublisher implements Publisher {
     const info: import("../../../shared/infra/client/model/meta-payload").MetaPayload | null =
       request.format === PublicationFormat.STORY
         ? null
-        : await this.metaApi.get(postId, { fields: "permalink_url" }, pageToken).catch(() => null);
+        : await this.metaClient.get(postId, { fields: "permalink_url" }, pageToken).catch(() => null);
     return {
       platform: this.platform,
       ok: true,
@@ -44,12 +44,12 @@ export class FacebookPublisher implements Publisher {
         return this.publishVideo("video_reels", firstMedia.url, pageToken, request.caption);
       case PublicationFormat.STORY:
         if (firstMedia.kind === "video") return this.publishVideo("video_stories", firstMedia.url, pageToken);
-        const photo: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaApi.post(
+        const photo: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.post(
           photosPath,
           { url: firstMedia.url, published: "false" },
           pageToken,
         );
-        const story: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaApi.post(
+        const story: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.post(
           `${this.pageId}/photo_stories`,
           { photo_id: photo.id },
           pageToken,
@@ -57,14 +57,14 @@ export class FacebookPublisher implements Publisher {
         return story.post_id ?? story.id;
       case PublicationFormat.PHOTO:
         const published: import("../../../shared/infra/client/model/meta-payload").MetaPayload =
-          await this.metaApi.post(photosPath, { url: firstMedia.url, message: request.caption }, pageToken);
+          await this.metaClient.post(photosPath, { url: firstMedia.url, message: request.caption }, pageToken);
         return published.post_id ?? published.id;
       case PublicationFormat.CAROUSEL:
         if (request.media.some((media) => media.kind !== "image"))
           throw new MetaError("Facebook Page carousels accept photos only.");
         const attachments: { media_fbid: string }[] = [];
         for (const media of request.media) {
-          const child: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaApi.post(
+          const child: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.post(
             photosPath,
             { url: media.url, published: "false" },
             pageToken,
@@ -72,7 +72,7 @@ export class FacebookPublisher implements Publisher {
           attachments.push({ media_fbid: child.id });
         }
         return (
-          await this.metaApi.post(
+          await this.metaClient.post(
             `${this.pageId}/feed`,
             { message: request.caption, attached_media: JSON.stringify(attachments) },
             pageToken,
@@ -88,15 +88,15 @@ export class FacebookPublisher implements Publisher {
     caption = "",
   ): Promise<string> {
     const path: string = `${this.pageId}/${edge}`;
-    const session: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaApi.post(
+    const session: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.post(
       path,
       { upload_phase: "start" },
       pageToken,
     );
     const videoId: string | undefined = session.video_id;
     if (typeof videoId !== "string" || !videoId) throw new MetaError("Facebook did not open a video upload session.");
-    await this.metaApi.uploadHostedVideo(videoId, mediaUrl, pageToken);
-    const completion: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaApi.post(
+    await this.metaClient.uploadHostedVideo(videoId, mediaUrl, pageToken);
+    const completion: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.post(
       path,
       {
         upload_phase: "finish",

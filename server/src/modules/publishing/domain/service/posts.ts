@@ -22,8 +22,8 @@ export class PostsService {
     private resultRepo: ResultRepo,
     private candidateRepo: CandidateRepo,
     private postRepo: PostRepo,
-    private ai: AiWriter,
-    private persona: PersonaProvider,
+    private aiWriter: AiWriter,
+    private personaProvider: PersonaProvider,
     private clock: Clock,
     private postLookupService: PostLookup,
   ) {}
@@ -96,7 +96,7 @@ export class PostsService {
       idea: import("../../../studio").Idea | null;
     } | null = await this.sourceOf(publication.resultIds);
     const draft: import("../../../studio").PostDraft = cleanDraft(
-      await this.ai.caption(source?.idea?.brief ?? null, note, await this.persona.profile()),
+      await this.aiWriter.caption(source?.idea?.brief ?? null, note, await this.personaProvider.profile()),
     );
     return this.update(id, draft);
   }

@@ -3,8 +3,8 @@ import type { Database, SqlRow } from "../../../shared/infra/persistence/model/d
 import type { LogRepo } from "../../domain/port/log-repo";
 import type { LogRow } from "../../domain/valueobject/log-row";
 
-/** The app log in the database: what Settings → Logs shows, on the Mac and on Cloudflare alike. */
-export class SqliteLogRepo implements LogRepo {
+/** The app log in the database: what Settings â†’ Logs shows, on the Mac and on Cloudflare alike. */
+export class LogRepoImpl implements LogRepo {
   constructor(private db: Database) {}
   async add(entry: Omit<LogRow, "data"> & { data?: LogData }): Promise<void> {
     await this.db.run(

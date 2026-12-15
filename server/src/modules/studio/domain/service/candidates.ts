@@ -26,9 +26,9 @@ export class CandidatesService {
     private postRepo: PostRepo,
     private resultRepo: ResultRepo,
     private mediaStore: MediaStore,
-    private ai: AiWriter,
-    private persona: PersonaProvider,
-    private refresher: PostRefresher,
+    private aiWriter: AiWriter,
+    private personaProvider: PersonaProvider,
+    private postRefresher: PostRefresher,
     private clock: Clock,
     private publicationRepo?: PublicationRepo,
   ) {}
@@ -95,7 +95,7 @@ export class CandidatesService {
       const durationNote: string =
         opts.durationSec && opts.durationSec > 0 ? `Reference video duration: ~${Math.round(opts.durationSec)}s.` : "";
       const { brief, draft }: { brief: import("../../index").Brief; draft: import("../../index").PostDraft } =
-        await this.ai.brief(
+        await this.aiWriter.brief(
           mediaInput,
           [
             note,
@@ -107,14 +107,14 @@ export class CandidatesService {
           ]
             .filter(Boolean)
             .join("\n"),
-          await this.persona.profile(),
+          await this.personaProvider.profile(),
           kind,
         );
       const ideas: (import("../../index").Idea | null)[] = [...candidate.ideas];
       ideas[index] = {
         brief,
         kind,
-        prompt: flowPrompt(brief, await this.persona.characterName(), kind),
+        prompt: flowPrompt(brief, await this.personaProvider.characterName(), kind),
         draft: cleanDraft(draft),
         at: this.clock.now(),
       };
@@ -158,7 +158,7 @@ export class CandidatesService {
         // expired link: refresh below
       }
     }
-    const post: import("../../../trends").Post | null = await this.refresher.refreshPost(candidate.postId);
+    const post: import("../../../trends").Post | null = await this.postRefresher.refreshPost(candidate.postId);
     const fresh: string | null = post?.media[index] ? imageUrlOf(post.media[index]) : null;
     if (!post || !fresh) {
       throw new DomainError(

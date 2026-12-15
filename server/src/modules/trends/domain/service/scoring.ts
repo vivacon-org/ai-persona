@@ -3,7 +3,7 @@ import type { RankedPost } from "../valueobject/ranked-post";
 import type { Snapshot } from "../valueobject/snapshot";
 
 const HOUR: 3600000 = 3_600_000;
-/** Growth is measured between snapshots at least this far apart. Storage keeps only what that needs (SqlitePostRepo.addSnapshot). */
+/** Growth is measured between snapshots at least this far apart. Storage keeps only what that needs (PostRepoImpl.addSnapshot). */
 export const RATE_GAP_MS: number = 30 * 60_000;
 
 /**

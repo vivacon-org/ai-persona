@@ -12,8 +12,8 @@ import type { ResultRepo } from "./domain/port/result-repo";
 import { CandidatesService } from "./domain/service/candidates";
 import { CleanupService } from "./domain/service/cleanup";
 import { GeminiWriter } from "./infra/client/gemini-writer";
-import { SqliteCandidateRepo } from "./infra/persistence/sqlite-candidate-repo";
-import { SqliteResultRepo } from "./infra/persistence/sqlite-result-repo";
+import { CandidateRepoImpl } from "./infra/persistence/candidate-repo-impl";
+import { ResultRepoImpl } from "./infra/persistence/result-repo-impl";
 
 export type StudioModule = {
   aiWriter: AiWriter;
@@ -34,8 +34,8 @@ export function buildStudioModule(
   postRefresher: PostRefresher,
   publicationRepo: PublicationRepo,
   clock: Clock,
-  candidateRepo: CandidateRepo = new SqliteCandidateRepo(database),
-  resultRepo: ResultRepo = new SqliteResultRepo(database),
+  candidateRepo: CandidateRepo = new CandidateRepoImpl(database),
+  resultRepo: ResultRepo = new ResultRepoImpl(database),
 ): StudioModule {
   const aiWriter: AiWriter = new GeminiWriter(geminiClient, textModels);
   const candidatesService: CandidatesService = new CandidatesService(

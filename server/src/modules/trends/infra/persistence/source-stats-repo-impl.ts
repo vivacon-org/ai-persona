@@ -1,7 +1,7 @@
 import type { Database, SqlRow } from "../../../shared/infra/persistence/model/database";
 import type { SourceStatsRepo } from "../../domain/port/source-stats-repo";
 
-export class SqliteSourceStatsRepo implements SourceStatsRepo {
+export class SourceStatsRepoImpl implements SourceStatsRepo {
   constructor(private db: Database) {}
   async add(sourceId: string, at: number, followers: number): Promise<void> {
     await this.db.run("INSERT OR REPLACE INTO source_stats VALUES (?,?,?)", sourceId, at, followers);

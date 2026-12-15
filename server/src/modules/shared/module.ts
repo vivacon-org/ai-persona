@@ -5,7 +5,7 @@ import type { MediaStore } from "./domain/port/media-store";
 import type { SettingsRepo } from "./domain/port/settings-repo";
 import type { Config } from "./domain/valueobject/config";
 import { GeminiClientImpl } from "./infra/client/gemini-client-impl";
-import { MetaGraph } from "./infra/client/meta-graph";
+import { MetaClientImpl } from "./infra/client/meta-client-impl";
 import { ModelCatalog } from "./infra/client/model-catalog";
 import type { GeminiClient } from "./infra/client/model/gemini-client";
 import type { MetaClient } from "./infra/client/model/meta-client";
@@ -43,7 +43,7 @@ export function buildSharedModule(
   const log: Log = new AppLogger([...logSinks, new DbSink(logSinkRepo)], clock.now);
   const callLogRepo: CallLogRepo = new CallLogRepoImpl(database);
   // The Meta usage reading is shared through the database, so every copy of the app pauses at 90%.
-  const metaClient: MetaClient = new MetaGraph(
+  const metaClient: MetaClient = new MetaClientImpl(
     config.meta.token,
     config.meta.igUserId,
     config.meta.version,

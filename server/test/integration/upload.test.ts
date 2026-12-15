@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { MAX_UPLOAD_BYTES } from "../../src/modules/shared/domain/valueobject/media-item";
 import type { Candidate, FlowResult } from "../../src/modules/studio";
 import { LocalMediaStore } from "../../src/modules/shared/infra/storage/local-media-store";
-import { SqliteCandidateRepo } from "../../src/modules/studio";
+import { CandidateRepoImpl } from "../../src/modules/studio";
 import { makeApp } from "../../src/app/app";
 import { buildContainer, type Container } from "../../src/app/build";
 import { localRuntime } from "../../src/app/container";
@@ -35,7 +35,7 @@ describe("upload Flow images", () => {
       headers: { "Content-Type": "application/json" },
     });
     cookie = res.headers.get("set-cookie")!.split(";")[0] ?? "";
-    await new SqliteCandidateRepo(rt.database).save({
+    await new CandidateRepoImpl(rt.database).save({
       id: "idea",
       postId: "p",
       mediaIndex: 0,
@@ -157,7 +157,7 @@ describe("upload Flow videos (25 MB at most)", () => {
       headers: { "Content-Type": "application/json" },
     });
     cookie = res.headers.get("set-cookie")!.split(";")[0] ?? "";
-    await new SqliteCandidateRepo(rt.database).save({
+    await new CandidateRepoImpl(rt.database).save({
       id: "reel",
       postId: "p",
       mediaIndex: 0,
@@ -227,7 +227,7 @@ describe("upload Flow videos (25 MB at most)", () => {
   });
 
   it("uploads raw-byte video frames for a Reel and rejects non-image frame types", async () => {
-    await new SqliteCandidateRepo(rt.database).save({
+    await new CandidateRepoImpl(rt.database).save({
       id: "reel-frames",
       postId: "p-reel",
       mediaIndex: 0,

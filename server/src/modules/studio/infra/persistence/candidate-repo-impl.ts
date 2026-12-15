@@ -2,7 +2,7 @@ import type { Database, SqlRow } from "../../../shared/infra/persistence/model/d
 import type { Candidate } from "../../domain/entity/candidate";
 import type { CandidateRepo } from "../../domain/port/candidate-repo";
 
-export class SqliteCandidateRepo implements CandidateRepo {
+export class CandidateRepoImpl implements CandidateRepo {
   constructor(private db: Database) {}
   async find(id: string): Promise<Candidate | null> {
     const row: SqlRow | undefined = await this.db.get(

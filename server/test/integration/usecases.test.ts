@@ -3,16 +3,16 @@ import { SourcesService, TrendsService, TrendFetcher } from "../../src/modules/t
 import { CandidatesService } from "../../src/modules/studio";
 import { PostsService, PostLookup, PublishingService, InsightsService } from "../../src/modules/publishing";
 import {
-  SqliteCandidateRepo,
-  SqliteResultRepo,
+  CandidateRepoImpl,
+  ResultRepoImpl,
   type CandidateRepo,
   type ResultRepo,
 } from "../../src/modules/studio";
-import { SqliteMetricsRepo, SqlitePublicationRepo, type PublicationRepo } from "../../src/modules/publishing";
+import { MetricsRepoImpl, PublicationRepoImpl, type PublicationRepo } from "../../src/modules/publishing";
 import {
-  SqlitePostRepo,
-  SqliteSourceRepo,
-  SqliteSourceStatsRepo,
+  PostRepoImpl,
+  SourceRepoImpl,
+  SourceStatsRepoImpl,
   type PostRepo,
   type SourceRepo,
   type SourceStatsRepo,
@@ -32,18 +32,18 @@ async function setup(publicBase: string | null = null) {
     results: ResultRepo;
     pubs: PublicationRepo;
   } = {
-    sources: new SqliteSourceRepo(db),
-    posts: new SqlitePostRepo(db),
-    candidates: new SqliteCandidateRepo(db),
-    results: new SqliteResultRepo(db),
-    pubs: new SqlitePublicationRepo(db),
+    sources: new SourceRepoImpl(db),
+    posts: new PostRepoImpl(db),
+    candidates: new CandidateRepoImpl(db),
+    results: new ResultRepoImpl(db),
+    pubs: new PublicationRepoImpl(db),
   };
   const feed: FakeFeed = new FakeFeed();
   const store: MemoryStore = new MemoryStore(publicBase);
   const ai: FakeAi = new FakeAi();
   const ig: FakePublisher = new FakePublisher("instagram");
   const fb: FakePublisher = new FakePublisher("facebook", { ok: false, error: "page token expired" });
-  const stats: SourceStatsRepo = new SqliteSourceStatsRepo(db);
+  const stats: SourceStatsRepo = new SourceStatsRepoImpl(db);
   const trendFetch: TrendFetcher = new TrendFetcher(repos.sources, repos.posts, feed, clock, undefined, stats);
   const lookup: PostLookup = new PostLookup(repos.pubs, repos.results);
   const insightCalls: string[] = [];
@@ -80,7 +80,7 @@ async function setup(publicBase: string | null = null) {
     ),
     posts: new PostsService(repos.pubs, repos.results, repos.candidates, repos.posts, ai, persona, clock, lookup),
     publishing: new PublishingService(repos.pubs, repos.results, store, [ig, fb], clock, lookup),
-    insights: new InsightsService(repos.pubs, insights, new SqliteMetricsRepo(db), clock),
+    insights: new InsightsService(repos.pubs, insights, new MetricsRepoImpl(db), clock),
   };
 }
 

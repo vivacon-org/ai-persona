@@ -7,7 +7,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - **Client (`client/src/`):** feature-based React + Vite (`app/`, `features/<name>/`, `shared/`). Built into `client/dist/`.
 - **Server (`server/src/`):**
   - `app/`: HTTP app (`app.ts`), DI composition root (`build.ts`), runtime wiring (`container.ts`, `runtime.ts`)
-  - `cli/`: admin & ops CLIs (`account.ts`, `cli.ts`, `cf-migrate.ts`, `cf-secrets.ts`, `wrangler.ts`)
+  - `cli/`: admin & ops CLIs (`init-master-account.ts`, `cli.ts`, `cf-migrate.ts`, `cf-secrets.ts`, `wrangler.ts`)
   - `node/`: local Node.js entrypoint (`node.ts`)
   - `worker/`: Cloudflare Worker entrypoint (`index.ts`, `public-media.ts`, `runtime.ts`)
   - `modules/<name>/`: Clean Architecture modules (`trends`, `studio`, `publishing`, `settings`, `shared`, `watermark`)

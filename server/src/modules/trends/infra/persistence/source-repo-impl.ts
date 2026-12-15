@@ -2,7 +2,7 @@ import type { Database, SqlRow } from "../../../shared/infra/persistence/model/d
 import type { Source, SourceKind } from "../../domain/entity/source";
 import type { SourceRepo } from "../../domain/port/source-repo";
 
-export class SqliteSourceRepo implements SourceRepo {
+export class SourceRepoImpl implements SourceRepo {
   constructor(private db: Database) {}
   async list(): Promise<Source[]> {
     return (await this.db.all("SELECT * FROM sources ORDER BY kind, name")).map(toSource);

@@ -16,8 +16,8 @@ import { PublishingService } from "./domain/service/publishing";
 import { FacebookPublisher } from "./infra/client/facebook-publisher";
 import { InstagramPublisher } from "./infra/client/instagram-publisher";
 import { MetaInsights } from "./infra/client/meta-insights";
-import { SqliteMetricsRepo } from "./infra/persistence/sqlite-metrics-repo";
-import { SqlitePublicationRepo } from "./infra/persistence/sqlite-publication-repo";
+import { MetricsRepoImpl } from "./infra/persistence/metrics-repo-impl";
+import { PublicationRepoImpl } from "./infra/persistence/publication-repo-impl";
 
 export type PublishingModule = {
   publicationRepo: PublicationRepo;
@@ -38,9 +38,9 @@ export function buildPublishingModule(
   candidateRepo: CandidateRepo,
   resultRepo: ResultRepo,
   clock: Clock,
-  publicationRepo: PublicationRepo = new SqlitePublicationRepo(database),
+  publicationRepo: PublicationRepo = new PublicationRepoImpl(database),
 ): PublishingModule {
-  const metricsRepo: MetricsRepo = new SqliteMetricsRepo(database);
+  const metricsRepo: MetricsRepo = new MetricsRepoImpl(database);
   const publishers: Publisher[] = [new InstagramPublisher(metaClient), new FacebookPublisher(metaClient, pageId)];
   const insightsFeed: InsightsFeed = new MetaInsights(metaClient);
   const postLookupService: PostLookup = new PostLookup(publicationRepo, resultRepo);
