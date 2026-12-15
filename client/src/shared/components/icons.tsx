@@ -1,4 +1,10 @@
 const ICON_PATHS: Record<string, string> = {
+  "sidebar-collapse": "M15 6 9 12 15 18",
+  "chevron-down": "M6 9 12 15 18 9",
+  check: "M5 12 10 17 19 8",
+  theme: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 0v20",
+  sun: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
+  moon: "M21 13a9 9 0 1 1-10-10 8 8 0 0 0 10 10Z",
   globe: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20Z",
   today: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
   trends: "M3 17l6-6 4 4 8-8M15 7h6v6",

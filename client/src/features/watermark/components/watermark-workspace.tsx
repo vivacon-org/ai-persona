@@ -1,8 +1,9 @@
+import { SelectField, Button, StatusMessage } from "@/shared/components";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import { uploadOneFile } from "../api/upload-file";
 import type { State, TabProps } from "@/shared/types";
 import { canStartWatermarkItem } from "../types";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/shared/api";
 import type {
   WatermarkItemView,
@@ -32,8 +33,6 @@ import { useAntigravity } from "../hooks/use-antigravity";
 export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mode: WatermarkMode }) {
   const isCustom: boolean = mode === "custom";
   const endpoint: "/api/watermark/custom" | "/api/watermark" = isCustom ? "/api/watermark/custom" : "/api/watermark";
-  const scriptField: string = useId();
-  const versionField: string = useId();
   const [scriptId, setScriptId]: State<string> = useState<string>(CUSTOM_WATERMARK_SCRIPTS[0]?.id ?? "");
   const [selectedVersion, setSelectedVersion]: State<number | null> = useState<number | null>(null);
   const [status, setStatus]: State<WatermarkStatusView | null> = useState<WatermarkStatusView | null>(null);
@@ -355,16 +354,16 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
   return (
     <div>
       {apiError && (
-        <p className="error" style={{ marginBottom: 16 }}>
+        <StatusMessage tone="error" style={{ marginBottom: 16 }}>
           {translateExternalText(apiError)}
-        </p>
+        </StatusMessage>
       )}
       {status && !status.supported && (
-        <p className="error" style={{ marginBottom: 16 }}>
+        <StatusMessage tone="error" style={{ marginBottom: 16 }}>
           {status.reason == null
             ? tr(I18N_KEYS.WATERMARK_REMOVAL_REQUIRES_LOCAL)
             : translateExternalText(status.reason)}
-        </p>
+        </StatusMessage>
       )}
       {!isCustom && (
         <AntigravityBar
@@ -390,24 +389,24 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
               {tr(I18N_KEYS.FOR_AFTER_PARENTHESIS)} {pausedOtherItem.media.name}
             </b>
             <span className="grow" />
-            <button type="button" onClick={() => handleSelectItem(pausedOtherItem.id)}>
+            <Button type="button" onClick={() => handleSelectItem(pausedOtherItem.id)}>
               {tr(I18N_KEYS.VIEW_ITEM)}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               className="wm-btn-ok"
               disabled={decidingItemId === pausedOtherItem.id}
               onClick={() => void handleScriptDecision(pausedOtherItem.id, "use-script")}
             >
               {tr(I18N_KEYS.YES_USE_STATIC_SCRIPT)}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               disabled={decidingItemId === pausedOtherItem.id}
               onClick={() => void handleScriptDecision(pausedOtherItem.id, "continue-ai")}
             >
               {tr(I18N_KEYS.NO_CONTINUE_AI)}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -425,43 +424,30 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
             processorFields={
               isCustom ? (
                 <div className="wm-script-row">
-                  <div className="wm-script-type">
-                    <label htmlFor={scriptField}>{tr(I18N_KEYS.WATERMARK_TYPE)}</label>
-                    <select
-                      id={scriptField}
-                      value={selectedScript?.id ?? ""}
-                      disabled={running}
-                      onChange={(event) => {
-                        setScriptId(event.target.value);
-                        setSelectedVersion(null);
-                      }}
-                    >
-                      {scripts.map((script) => (
-                        <option key={script.id} value={script.id}>
-                          {script.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor={versionField}>{tr(I18N_KEYS.VERSION)}</label>
-                    <select
-                      id={versionField}
-                      value={scriptVersion ?? ""}
-                      disabled={running || !versions.length}
-                      onChange={(event) => setSelectedVersion(Number(event.target.value))}
-                    >
-                      {versions.map(({ version }, index) => (
-                        <option key={version} value={version}>
-                          v{version}
-                          {index === 0 ? " " + tr(I18N_KEYS.LATEST) : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <button type="button" onClick={() => setShowManageScripts(true)}>
+                  <SelectField
+                    fieldClassName="wm-script-type"
+                    label={tr(I18N_KEYS.WATERMARK_TYPE)}
+                    value={selectedScript?.id ?? ""}
+                    disabled={running}
+                    onChange={(id) => {
+                      setScriptId(id);
+                      setSelectedVersion(null);
+                    }}
+                    options={scripts.map((script) => ({ value: script.id, label: script.name }))}
+                  />
+                  <SelectField<number | "">
+                    label={tr(I18N_KEYS.VERSION)}
+                    value={scriptVersion ?? ""}
+                    disabled={running || !versions.length}
+                    onChange={(version) => setSelectedVersion(version === "" ? null : version)}
+                    options={versions.map(({ version }, index) => ({
+                      value: version,
+                      label: `v${version}${index === 0 ? ` ${tr(I18N_KEYS.LATEST)}` : ""}`,
+                    }))}
+                  />
+                  <Button type="button" onClick={() => setShowManageScripts(true)}>
                     {tr(I18N_KEYS.MANAGE)}
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <AntigravityFields

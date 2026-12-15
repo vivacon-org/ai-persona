@@ -1,6 +1,16 @@
 import { type TranslationKey, I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, PreviewMedia } from "@/shared/types";
-import { MediaThumbnail } from "@/shared/components";
+import {
+  Badge,
+  Button,
+  MediaThumbnail,
+  Modal,
+  ModalHeader,
+  NotificationBadge,
+  Surface,
+  type BadgeTone,
+  Spinner,
+} from "@/shared/components";
 import { WatermarkItemStatus } from "../types";
 import { useId, useState } from "react";
 import type { WatermarkItemView } from "../types";
@@ -16,7 +26,7 @@ function formatDur(sec: number): string {
   return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
 }
 
-const ITEM_BADGE: Record<WatermarkItemView["status"], { label: TranslationKey; cls: string }> = {
+const ITEM_BADGE: Record<WatermarkItemView["status"], { label: TranslationKey; cls: BadgeTone }> = {
   [WatermarkItemStatus.READY]: { label: I18N_KEYS.READY, cls: "light" },
   [WatermarkItemStatus.QUEUED]: { label: I18N_KEYS.QUEUED, cls: "draft" },
   [WatermarkItemStatus.RUNNING]: { label: I18N_KEYS.IN_PROGRESS, cls: "scheduled" },
@@ -52,7 +62,6 @@ export function MediaQueue({
   onReorder,
 }: Props) {
   const titleId: string = useId();
-  const confirmTitleId: string = useId();
   const [dragId, setDragId]: State<string | null> = useState<string | null>(null);
   const [overId, setOverId]: State<string | null> = useState<string | null>(null);
   const [confirmItem, setConfirmItem]: State<WatermarkItemView | null> = useState<WatermarkItemView | null>(null);
@@ -100,12 +109,12 @@ export function MediaQueue({
   };
 
   return (
-    <section className="panel wm-queue-panel" aria-labelledby={titleId}>
+    <Surface as="section" className="wm-queue-panel" aria-labelledby={titleId}>
       <div className="row" style={{ marginBottom: 10 }}>
         <h2 id={titleId} style={{ margin: 0 }}>
           {tr(I18N_KEYS.NUMBER_2_MEDIA_LIST)}
         </h2>
-        <span className="badge">{items.length}</span>
+        <NotificationBadge inactive={items.length === 0}>{items.length}</NotificationBadge>
         <span className="grow" />
         {items.length > 1 && <span className="small muted">{tr(I18N_KEYS.DRAG_TO_SORT)}</span>}
       </div>
@@ -118,7 +127,7 @@ export function MediaQueue({
       ) : (
         <div className="wm-queue" role="list">
           {items.map((item, idx) => {
-            const badge: { label: TranslationKey; cls: string } =
+            const badge: { label: TranslationKey; cls: BadgeTone } =
               ITEM_BADGE[item.status] ?? ITEM_BADGE[WatermarkItemStatus.READY];
             const isSelected: boolean = item.id === selectedId;
             const isRunning: boolean = item.status === WatermarkItemStatus.RUNNING;
@@ -208,21 +217,20 @@ export function MediaQueue({
                   </div>
                 </div>
 
-                <span
-                  className={"badge status-label " + (isRunning && item.pendingScriptMatch ? "published" : badge.cls)}
-                >
-                  {isRunning && !item.pendingScriptMatch && <span className="spinner" />}
+                <Badge tone={isRunning && item.pendingScriptMatch ? "published" : badge.cls} status>
+                  {isRunning && !item.pendingScriptMatch && <Spinner />}
                   {isRunning && item.cancel
                     ? tr(I18N_KEYS.STOPPING_ELLIPSIS)
                     : isRunning && item.pendingScriptMatch
                       ? tr(I18N_KEYS.SCRIPT_MATCH)
                       : tr(badge.label)}
-                </span>
+                </Badge>
 
                 {(isRunning || item.status === WatermarkItemStatus.QUEUED) && (
-                  <button
+                  <Button
                     type="button"
-                    className="danger wm-q-action"
+                    variant="danger"
+                    className="wm-q-action"
                     aria-label={tr(I18N_KEYS.STOP_VALUE1, { value1: item.media.name })}
                     disabled={item.cancel}
                     onClick={(event) => {
@@ -231,11 +239,11 @@ export function MediaQueue({
                     }}
                   >
                     {tr(I18N_KEYS.STOP)}
-                  </button>
+                  </Button>
                 )}
 
                 {item.status === WatermarkItemStatus.CANCELLED && (
-                  <button
+                  <Button
                     type="button"
                     className="wm-q-action"
                     aria-label={tr(I18N_KEYS.RETRY_VALUE1, { value1: item.media.name })}
@@ -246,12 +254,13 @@ export function MediaQueue({
                     }}
                   >
                     {tr(I18N_KEYS.RETRY)}
-                  </button>
+                  </Button>
                 )}
 
-                <button
+                <Button
                   type="button"
-                  className="close wm-q-remove"
+                  variant="close"
+                  className="wm-q-remove"
                   aria-label={tr(I18N_KEYS.REMOVE_VALUE1, { value1: item.media.name })}
                   title={isRunning ? tr(I18N_KEYS.STOP_PROCESSING_BEFORE_REMOVING) : tr(I18N_KEYS.REMOVE_FROM_LIST)}
                   disabled={isRunning}
@@ -261,7 +270,7 @@ export function MediaQueue({
                   }}
                 >
                   ✕
-                </button>
+                </Button>
               </div>
             );
           })}
@@ -269,44 +278,31 @@ export function MediaQueue({
       )}
 
       {confirmItem && (
-        <div
-          className="modal-bg"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={confirmTitleId}
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !removing) setConfirmItem(null);
-          }}
+        <Modal
+          title={tr(I18N_KEYS.REMOVE_ITEM)}
+          onClose={() => setConfirmItem(null)}
+          dismissible={!removing}
+          style={{ width: "min(440px, 92vw)" }}
         >
-          <div className="modal" style={{ width: "min(440px, 92vw)" }}>
-            <header className="bar">
-              <h2 id={confirmTitleId}>{tr(I18N_KEYS.REMOVE_ITEM)}</h2>
-              <span className="grow" />
-              <button
-                type="button"
-                className="close"
-                aria-label={tr(I18N_KEYS.CLOSE)}
-                disabled={removing}
-                onClick={() => setConfirmItem(null)}
-              >
-                ✕
-              </button>
-            </header>
-            <p style={{ margin: "0 0 14px" }}>
-              {tr(I18N_KEYS.REMOVE)} <b>{confirmItem.media.name}</b> {tr(I18N_KEYS.FROM_THE_MEDIA_LIST)}
-              {confirmItem.result ? " " + tr(I18N_KEYS.GENERATED_CLEAN_OUTPUT_ALSO) : ""}
-            </p>
-            <footer className="row" style={{ justifyContent: "flex-end" }}>
-              <button type="button" disabled={removing} onClick={() => setConfirmItem(null)}>
-                {tr(I18N_KEYS.CANCEL)}
-              </button>
-              <button type="button" className="danger" disabled={removing} onClick={() => void confirmDelete()}>
-                {removing ? "Removing…" : tr(I18N_KEYS.REMOVE)}
-              </button>
-            </footer>
-          </div>
-        </div>
+          <ModalHeader
+            heading={tr(I18N_KEYS.REMOVE_ITEM)}
+            onClose={() => setConfirmItem(null)}
+            closeDisabled={removing}
+          />
+          <p style={{ margin: "0 0 14px" }}>
+            {tr(I18N_KEYS.REMOVE)} <b>{confirmItem.media.name}</b> {tr(I18N_KEYS.FROM_THE_MEDIA_LIST)}
+            {confirmItem.result ? " " + tr(I18N_KEYS.GENERATED_CLEAN_OUTPUT_ALSO) : ""}
+          </p>
+          <footer className="row" style={{ justifyContent: "flex-end" }}>
+            <Button disabled={removing} onClick={() => setConfirmItem(null)}>
+              {tr(I18N_KEYS.CANCEL)}
+            </Button>
+            <Button variant="danger" disabled={removing} onClick={() => void confirmDelete()}>
+              {removing ? "Removing…" : tr(I18N_KEYS.REMOVE)}
+            </Button>
+          </footer>
+        </Modal>
       )}
-    </section>
+    </Surface>
   );
 }

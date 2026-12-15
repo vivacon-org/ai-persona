@@ -1,3 +1,5 @@
+@use "@/shared/styles/viewport";
+
 .pickgrid {
   display: flex;
   gap: 12px;
@@ -39,15 +41,8 @@
     position: absolute;
     top: 8px;
     left: 8px;
-    background: var(--accent-grad);
-    color: #fff;
-    border-radius: 50%;
-    width: 24px;
-    height: 24px;
-    display: grid;
-    place-items: center;
-    font-size: 12px;
-    font-weight: 700;
+    --notification-size: 24px;
+    --notification-font-size: 12px;
   }
 }
 ul.checks {
@@ -128,9 +123,75 @@ ul.checks {
   word-break: break-word;
 }
 
-@media (max-width: 760px) {
+@include viewport.tablet {
+  .publication-row {
+    flex-wrap: wrap;
+
+    > .grow {
+      flex-basis: 210px;
+    }
+  }
+
   .phone {
-    width: 100%;
+    max-width: 100%;
+  }
+}
+
+@include viewport.mobile {
+  .phone {
+    width: min(100%, 340px);
+    margin-inline: auto;
+  }
+
+  .publication-row {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+
+    > .grow {
+      flex-basis: 100%;
+    }
+
+    > .col {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    button:not(.media-thumbnail) {
+      min-height: 44px;
+    }
+  }
+
+  .pickgrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+
+    img,
+    video {
+      width: 100%;
+    }
+
+    .pick > button:not(.media-thumbnail) {
+      min-height: 44px;
+      white-space: normal;
+    }
+  }
+
+  .images .post-media-strip {
+    flex-direction: row;
+    padding-block: 3px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+
+    .img-row {
+      flex: none;
+
+      button:not(.media-thumbnail) {
+        min-width: 36px;
+        min-height: 36px;
+      }
+    }
   }
 }
 

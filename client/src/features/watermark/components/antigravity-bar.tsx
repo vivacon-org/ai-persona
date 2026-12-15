@@ -1,3 +1,4 @@
+import { Surface, ButtonLink, Button, Badge, Spinner } from "@/shared/components";
 import { type TranslationKey, I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
 import type { State } from "@/shared/types";
 import { useState } from "react";
@@ -101,10 +102,12 @@ export function AntigravityBar({
   };
 
   return (
-    <section className="panel wm-account" aria-label={tr(I18N_KEYS.ANTIGRAVITY_CONNECTION)}>
+    <Surface as="section" className="wm-account" aria-label={tr(I18N_KEYS.ANTIGRAVITY_CONNECTION)}>
       <div className="row" style={{ gap: 10 }}>
         <h2 style={{ margin: 0 }}>{tr(I18N_KEYS.ANTIGRAVITY)}</h2>
-        <span className={"badge status-label " + badgeClass}>{badgeText}</span>
+        <Badge tone={badgeClass} status>
+          {badgeText}
+        </Badge>
         {account?.available && (
           <span className="small muted">
             {tr(account.models.length === 1 ? I18N_KEYS.VALUE1_MODEL : I18N_KEYS.VALUE1_MODELS, {
@@ -133,28 +136,28 @@ export function AntigravityBar({
           ))}
         </fieldset>
 
-        <button type="button" onClick={onRefresh} disabled={busy || pending}>
+        <Button type="button" onClick={onRefresh} disabled={busy || pending}>
           {tr(I18N_KEYS.REFRESH_MODELS)}
-        </button>
+        </Button>
         {isOAuth ? (
           pendingAuth ? (
-            <button type="button" onClick={onCancelAuth} disabled={authBusy}>
+            <Button type="button" onClick={onCancelAuth} disabled={authBusy}>
               {tr(I18N_KEYS.CANCEL_SIGN_IN)}
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
               type="button"
               className={authenticated ? "" : "primary"}
               onClick={onAuth}
               disabled={busy || pending || !account || !account.supported}
             >
               {authenticated ? tr(I18N_KEYS.SIGN_OUT) : tr(I18N_KEYS.SIGN_IN_WITH_GOOGLE)}
-            </button>
+            </Button>
           )
         ) : (
-          <button type="button" onClick={onOpenSettings}>
+          <Button type="button" onClick={onOpenSettings}>
             {tr(I18N_KEYS.API_KEYS)}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -166,12 +169,12 @@ export function AntigravityBar({
                 <span className="small">
                   <b>{tr(I18N_KEYS.STEP_1)}</b> {tr(I18N_KEYS.SIGN_GOOGLE_ACCOUNT_NEW)}
                 </span>
-                <a className="button primary" href={account.authUrl} target="_blank" rel="noopener noreferrer">
+                <ButtonLink primary href={account.authUrl} target="_blank" rel="noopener noreferrer">
                   {tr(I18N_KEYS.OPEN_GOOGLE_SIGN_IN)}
-                </a>
-                <button type="button" onClick={() => void copyAuthUrl()}>
+                </ButtonLink>
+                <Button type="button" onClick={() => void copyAuthUrl()}>
                   {tr(I18N_KEYS.COPY_LINK)}
-                </button>
+                </Button>
               </div>
               <form className="col" style={{ gap: 6 }} onSubmit={(event) => void submit(event)}>
                 <label htmlFor="wm-oauth-code" style={{ marginTop: 2 }}>
@@ -189,21 +192,21 @@ export function AntigravityBar({
                     autoComplete="off"
                     spellCheck={false}
                   />
-                  <button type="submit" className="primary" disabled={authBusy || !code.trim()}>
+                  <Button type="submit" variant="primary" disabled={authBusy || !code.trim()}>
                     {authBusy ? (
                       <>
-                        <span className="spinner" /> {tr(I18N_KEYS.VERIFYING)}
+                        <Spinner /> {tr(I18N_KEYS.VERIFYING)}
                       </>
                     ) : (
                       tr(I18N_KEYS.COMPLETE_SIGN_IN)
                     )}
-                  </button>
+                  </Button>
                 </div>
               </form>
             </>
           ) : (
             <div className="row small muted" style={{ gap: 8 }}>
-              <span className="spinner" />
+              <Spinner />
               <span>{tr(I18N_KEYS.PREPARING_GOOGLE_SIGN_LINK)}</span>
             </div>
           )}
@@ -227,10 +230,10 @@ export function AntigravityBar({
                         })
                       : translateExternalText(quotaWindow.name);
                   return (
-                    <span key={quotaWindow.name} className="badge light" title={tooltip}>
+                    <Badge key={quotaWindow.name} tone="light" title={tooltip}>
                       {quotaLabel(quotaWindow.name, WIN_LABELS)}:{" "}
                       <b>{hasRemaining ? pct.format(quotaWindow.remaining! / 100) : "–"}</b>
-                    </span>
+                    </Badge>
                   );
                 })}
               </div>
@@ -249,6 +252,6 @@ export function AntigravityBar({
           {translateExternalText(account.blocked)}
         </p>
       )}
-    </section>
+    </Surface>
   );
 }

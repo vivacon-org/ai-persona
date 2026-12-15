@@ -1,5 +1,5 @@
 import { I18N_KEYS, tr } from "@/shared/i18n";
-import { Panel } from "@/shared/components";
+import { Panel, Button } from "@/shared/components";
 import { api } from "@/shared/api";
 
 export function AccountPanel() {
@@ -10,16 +10,16 @@ export function AccountPanel() {
           {tr(I18N_KEYS.ONE_ACCOUNT_ONLY_CHANGE)} <code>npm run account</code> {tr(I18N_KEYS.ON_THE_SERVER)}
         </span>
         <span className="grow" />
-        <button
+        <Button
           type="button"
-          className="danger"
+          variant="danger"
           onClick={async () => {
             await api("/api/auth/logout", { method: "POST" });
             location.reload();
           }}
         >
           {tr(I18N_KEYS.LOG_OUT)}
-        </button>
+        </Button>
       </div>
     </Panel>
   );

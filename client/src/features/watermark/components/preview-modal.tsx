@@ -1,5 +1,6 @@
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State } from "@/shared/types";
+import { ButtonLink, ComparisonGrid, Modal, ModalHeader, Button } from "@/shared/components";
 import { useEffect, useRef, useState } from "react";
 import type { WatermarkItemView } from "../types";
 
@@ -21,57 +22,38 @@ export function PreviewModal({ endpoint, item, onClose }: Props) {
   const downloadUrl: string = `${afterUrl}?download=1`;
   const outName: string = item.result?.name ?? item.media.name;
 
-  useEffect(() => {
-    const onKey: (event: KeyboardEvent) => void = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, [onClose]);
-
+  const heading: string = `${tr(I18N_KEYS.BEFORE_AFTER)} ${outName}`;
   return (
-    <div
-      className="modal-bg"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="wm-preview-title"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div className="modal wide">
-        <header className="bar">
-          <h2 id="wm-preview-title">
-            {tr(I18N_KEYS.BEFORE_AFTER)} {outName}
-          </h2>
-          <span className="grow" />
-          <a className="button primary" href={downloadUrl} download={outName}>
+    <Modal title={heading} onClose={onClose} wide>
+      <ModalHeader
+        heading={heading}
+        onClose={onClose}
+        closeLabel={tr(I18N_KEYS.CLOSE_PREVIEW)}
+        actions={
+          <ButtonLink primary href={downloadUrl} download={outName}>
             {tr(I18N_KEYS.DOWNLOAD)}
-          </a>
-          <button type="button" className="close" aria-label={tr(I18N_KEYS.CLOSE_PREVIEW)} onClick={onClose}>
-            ✕
-          </button>
-        </header>
-        {item.media.kind === "video" ? (
-          <VideoCompare beforeUrl={beforeUrl} afterUrl={afterUrl} />
-        ) : (
-          <div className="compare modal-scroll">
-            <figure>
-              <figcaption className="small muted">
-                <b>{tr(I18N_KEYS.BEFORE)}</b>
-              </figcaption>
-              <img src={beforeUrl} alt={tr(I18N_KEYS.ORIGINAL_IMAGE_BEFORE_WATERMARK)} />
-            </figure>
-            <figure>
-              <figcaption className="small muted">
-                <b>{tr(I18N_KEYS.AFTER)}</b>
-              </figcaption>
-              <img src={afterUrl} alt={tr(I18N_KEYS.CLEANED_IMAGE_AFTER_WATERMARK)} />
-            </figure>
-          </div>
-        )}
-      </div>
-    </div>
+          </ButtonLink>
+        }
+      />
+      {item.media.kind === "video" ? (
+        <VideoCompare beforeUrl={beforeUrl} afterUrl={afterUrl} />
+      ) : (
+        <ComparisonGrid className="modal-scroll">
+          <figure>
+            <figcaption className="small muted">
+              <b>{tr(I18N_KEYS.BEFORE)}</b>
+            </figcaption>
+            <img src={beforeUrl} alt={tr(I18N_KEYS.ORIGINAL_IMAGE_BEFORE_WATERMARK)} />
+          </figure>
+          <figure>
+            <figcaption className="small muted">
+              <b>{tr(I18N_KEYS.AFTER)}</b>
+            </figcaption>
+            <img src={afterUrl} alt={tr(I18N_KEYS.CLEANED_IMAGE_AFTER_WATERMARK)} />
+          </figure>
+        </ComparisonGrid>
+      )}
+    </Modal>
   );
 }
 
@@ -213,9 +195,9 @@ function VideoCompare({ beforeUrl, afterUrl }: { beforeUrl: string; afterUrl: st
         </figure>
       </div>
       <div className="row wm-video-controls">
-        <button type="button" onClick={togglePlay}>
+        <Button type="button" onClick={togglePlay}>
           {playing ? tr(I18N_KEYS.PAUSE) : tr(I18N_KEYS.PLAY)}
-        </button>
+        </Button>
         <input
           type="range"
           className="grow"
@@ -230,9 +212,9 @@ function VideoCompare({ beforeUrl, afterUrl }: { beforeUrl: string; afterUrl: st
         <span className="small muted nowrap">
           {clock(time)} / {clock(end)}
         </span>
-        <button type="button" aria-pressed={sound} onClick={toggleSound}>
+        <Button type="button" aria-pressed={sound} onClick={toggleSound}>
           {sound ? tr(I18N_KEYS.MUTE_SOUND) : tr(I18N_KEYS.OPEN_SOUND)}
-        </button>
+        </Button>
       </div>
       {note && (
         <p className="small muted" style={{ margin: 0 }}>

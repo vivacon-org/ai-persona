@@ -1,6 +1,6 @@
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, Notify, Tab, PreviewMedia, MediaItem } from "@/shared/types";
-import { MediaThumbnail, Modal, Working } from "@/shared/components";
+import { CloseButton, MediaThumbnail, Modal, Working, Button, ButtonLink } from "@/shared/components";
 import {
   postPreviews,
   resultPreview,
@@ -315,37 +315,35 @@ export function StudioWindow({
   return (
     <Modal title={tr(I18N_KEYS.POST_IDEA)} onClose={onClose} wide>
       <header className="bar studio-head">
-        <button
+        <Button
           disabled={!onPrev}
           onClick={onPrev ?? undefined}
           aria-label={tr(I18N_KEYS.PREVIOUS_POST_IDEA)}
           title={tr(I18N_KEYS.PREVIOUS_K)}
         >
           ‹
-        </button>
+        </Button>
         <span className="small muted">{position}</span>
-        <button
+        <Button
           disabled={!onNext}
           onClick={onNext ?? undefined}
           aria-label={tr(I18N_KEYS.NEXT_POST_IDEA)}
           title={tr(I18N_KEYS.NEXT_J)}
         >
           ›
-        </button>
+        </Button>
         <Steps stage={stage} current={step} onStep={setStep} />
         <div className="grow" />
         <span className="small muted keys">{tr(I18N_KEYS.KEYS_1_2_3)}</span>
-        <button
-          className="danger quiet"
+        <Button
+          variant="danger-quiet"
           disabled={!!busy || stage === "posted"}
           title={stage === "posted" ? tr(I18N_KEYS.POST_DISCARD_POST_POSTS) : tr(I18N_KEYS.DISCARD_RETURN_TRENDS)}
           onClick={discard}
         >
           {tr(I18N_KEYS.DISCARD)}
-        </button>
-        <button className="close" onClick={onClose} aria-label={tr(I18N_KEYS.CLOSE)}>
-          ✕
-        </button>
+        </Button>
+        <CloseButton onClick={onClose} />
       </header>
       <div className="studio-body">
         <aside className="thumbs">
@@ -422,10 +420,10 @@ export function StudioWindow({
                     onBlur={() => prompt !== idea.prompt && patchCandidate({ prompt })}
                   />
                   <div className="row">
-                    <button className="primary" onClick={() => void copyAndOpenFlow()}>
+                    <Button variant="primary" onClick={() => void copyAndOpenFlow()}>
                       {tr(I18N_KEYS.COPY_OPEN_FLOW)}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       onClick={() =>
                         copy(prompt).then(() =>
                           notify(isVideo ? tr(I18N_KEYS.VIDEO_PROMPT_COPIED) : tr(I18N_KEYS.PROMPT_COPIED)),
@@ -433,9 +431,9 @@ export function StudioWindow({
                       }
                     >
                       {tr(I18N_KEYS.COPY_PROMPT)}
-                    </button>
+                    </Button>
                     <div className="grow" />
-                    <button onClick={() => setStep(2)}>{tr(I18N_KEYS.NEXT_FLOW_IMAGES)}</button>
+                    <Button onClick={() => setStep(2)}>{tr(I18N_KEYS.NEXT_FLOW_IMAGES)}</Button>
                   </div>
                   {idea.draft && (
                     <details>
@@ -459,13 +457,13 @@ export function StudioWindow({
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
                 />
-                <button className={idea ? "" : "primary"} disabled={!!busy} onClick={writePrompt}>
+                <Button className={idea ? "" : "primary"} disabled={!!busy} onClick={writePrompt}>
                   {idea
                     ? tr(I18N_KEYS.REWRITE_PROMPT)
                     : mediaCount > 1
                       ? tr(I18N_KEYS.WRITE_PROMPT_IMAGE, { value1: candidate.mediaIndex + 1 })
                       : tr(I18N_KEYS.WRITE_PROMPT)}
-                </button>
+                </Button>
               </div>
             </>
           )}
@@ -476,13 +474,13 @@ export function StudioWindow({
                 <h2 style={{ margin: 0 }}>{tr(I18N_KEYS.NUMBER_2_FLOW_IMAGES)}</h2>
                 <span className="grow" />
                 {idea && (
-                  <button type="button" onClick={() => copy(prompt).then(() => notify(tr(I18N_KEYS.PROMPT_COPIED)))}>
+                  <Button type="button" onClick={() => copy(prompt).then(() => notify(tr(I18N_KEYS.PROMPT_COPIED)))}>
                     {tr(I18N_KEYS.COPY_PROMPT)}
-                  </button>
+                  </Button>
                 )}
-                <a className="button" href={FLOW_URL} target="_blank" rel="noreferrer">
+                <ButtonLink href={FLOW_URL} target="_blank" rel="noreferrer">
                   {tr(I18N_KEYS.OPEN_GOOGLE_FLOW_EXTERNAL)}
-                </a>
+                </ButtonLink>
               </div>
               {!idea && <p className="small muted">{tr(I18N_KEYS.TIP_WRITE_PROMPT_FIRST)}</p>}
               <DropZone busy={busy === "upload"} onFiles={upload} />
@@ -516,13 +514,13 @@ export function StudioWindow({
                               onRemove={() => removeResult(result.id)}
                             />
                           </div>
-                          <button type="button" onClick={() => setReview(result.id)}>
+                          <Button type="button" onClick={() => setReview(result.id)}>
                             {tr(I18N_KEYS.COMPARE_WITH_REFERENCE)}
-                          </button>
+                          </Button>
                           {watermarkEnabled && (
-                            <button type="button" disabled={!!busy} onClick={() => sendToWatermark(result)}>
+                            <Button type="button" disabled={!!busy} onClick={() => sendToWatermark(result)}>
                               {busy === "wm:" + result.id ? tr(I18N_KEYS.SENDING) : tr(I18N_KEYS.CLEAN_WATERMARK)}
-                            </button>
+                            </Button>
                           )}
                         </figcaption>
                       </figure>
@@ -533,9 +531,9 @@ export function StudioWindow({
               {approvedResults.length > 0 && (
                 <div className="row">
                   <div className="grow" />
-                  <button className="primary" onClick={() => setStep(3)}>
+                  <Button variant="primary" onClick={() => setStep(3)}>
                     {tr(I18N_KEYS.NEXT_POST)}
-                  </button>
+                  </Button>
                 </div>
               )}
             </>
@@ -560,14 +558,14 @@ export function StudioWindow({
                   </div>
                   {unpostedApprovedResults.length ? (
                     <div className="row">
-                      <button className="primary" disabled={!!busy} onClick={newPost}>
+                      <Button variant="primary" disabled={!!busy} onClick={newPost}>
                         {busy === "post"
                           ? tr(I18N_KEYS.OPENING)
                           : tr(I18N_KEYS.NEW_POST_IMAGE, {
                               value1: unpostedApprovedResults.length,
                               value2: unpostedApprovedResults.length > 1 ? tr(I18N_KEYS.S_CAROUSEL) : "",
                             })}
-                      </button>
+                      </Button>
                       <span className="small muted">{tr(I18N_KEYS.CAPTION_HASHTAGS_COME_AI)}</span>
                     </div>
                   ) : (

@@ -22,7 +22,7 @@ export function MediaPopup({ selection, onClose }: { selection: MediaSelection; 
   return (
     <dialog
       ref={dialog}
-      className="media-popup"
+      className={`media-popup${selection.fixedSize ? " fixed-frame" : ""}`}
       aria-label={tr(I18N_KEYS.MEDIA_PREVIEW)}
       onCancel={(event) => {
         event.preventDefault();

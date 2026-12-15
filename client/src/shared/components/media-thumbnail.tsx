@@ -8,6 +8,7 @@ export function MediaThumbnail({
   items,
   index,
   action,
+  fixedSize = false,
   className = "",
   children,
 }: MediaSelection & {
@@ -28,7 +29,7 @@ export function MediaThumbnail({
       }}
       onClick={(event) => {
         event.stopPropagation();
-        open({ items, index, ...(action ? { action } : {}) });
+        open({ items, index, fixedSize, ...(action ? { action } : {}) });
       }}
     >
       {children ?? <MediaPoster key={item.url ?? item.thumbnailUrl} item={item} />}

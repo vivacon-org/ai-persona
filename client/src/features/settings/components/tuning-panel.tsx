@@ -3,7 +3,7 @@ import type { State, TabProps } from "@/shared/types";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import { useBusy } from "@/shared/hooks";
-import { Panel } from "@/shared/components";
+import { Panel, NativeSelect } from "@/shared/components";
 
 export type Tuning = {
   key: string;
@@ -94,17 +94,15 @@ export function TuningPanel({ notify, refresh, active }: Pick<TabProps, "notify"
                         onKeyDown={(event) => event.key === "Enter" && (event.target as HTMLInputElement).blur()}
                       />
                     ) : (
-                      <select
+                      <NativeSelect
                         value={tuning.value}
                         disabled={busy === tuning.key || (tuning.kind === "model" && !data.modelsReadable)}
-                        onChange={(event) => save(tuning, event.target.value)}
-                      >
-                        {tuning.choices!.map((choice) => (
-                          <option key={choice.value} value={choice.value}>
-                            {translateExternalText(choice.label)}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(value) => save(tuning, value)}
+                        options={(tuning.choices ?? []).map((choice) => ({
+                          value: choice.value,
+                          label: translateExternalText(choice.label),
+                        }))}
+                      />
                     )}
                     <span className="small muted">{translateExternalText(tuning.help)}</span>
                   </label>

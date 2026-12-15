@@ -7,7 +7,17 @@ import { ago, limitItems } from "@/shared/utils";
 import { api } from "@/shared/api";
 import type { Source } from "@/features/trends";
 import type { Growth, HashtagSlot } from "../types";
-import { Panel, LimitRow, Meter } from "@/shared/components";
+import {
+  Panel,
+  LimitRow,
+  Meter,
+  TableScroll,
+  PageHeader,
+  Badge,
+  Button,
+  NativeSelect,
+  StatusMessage,
+} from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
 import { KeysPanel } from "./keys-panel";
 import { TuningPanel } from "./tuning-panel";
@@ -69,10 +79,7 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
 
   return (
     <section>
-      <header className="bar">
-        <h1>{tr(I18N_KEYS.SETTINGS)}</h1>
-        <span className="muted">{tr(I18N_KEYS.WHAT_APP_WATCHES_HASHTAG)}</span>
-      </header>
+      <PageHeader title={tr(I18N_KEYS.SETTINGS)} description={tr(I18N_KEYS.WHAT_APP_WATCHES_HASHTAG)} />
       <Panel
         id="watch"
         title={tr(I18N_KEYS.WHAT_WE_WATCH)}
@@ -90,10 +97,15 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
           {tr(I18N_KEYS.HIGHER_TRENDS_PAUSE_HIDES)}
         </p>
         <div className="row">
-          <select value={kind} onChange={(event) => setKind(event.target.value as "account" | "hashtag")}>
-            <option value="account">{tr(I18N_KEYS.ACCOUNT)}</option>
-            <option value="hashtag">{tr(I18N_KEYS.HASHTAG)}</option>
-          </select>
+          <NativeSelect<"account" | "hashtag">
+            aria-label={tr(I18N_KEYS.SOURCE_TYPE)}
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: "account", label: tr(I18N_KEYS.ACCOUNT) },
+              { value: "hashtag", label: tr(I18N_KEYS.HASHTAG) },
+            ]}
+          />
           <input
             className="grow"
             placeholder={
@@ -103,87 +115,89 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
             onChange={(event) => setName(event.target.value)}
             onKeyDown={(event) => event.key === "Enter" && name && !busy && add(kind, name)}
           />
-          <button className="primary" disabled={!name || !!busy} onClick={() => add(kind, name)}>
+          <Button variant="primary" disabled={!name || !!busy} onClick={() => add(kind, name)}>
             {busy === "add" ? tr(I18N_KEYS.ADDING) : tr(I18N_KEYS.ADD)}
-          </button>
+          </Button>
         </div>
-        <table>
-          <tbody>
-            {sources.map((source) => (
-              <tr key={source.id} className={source.active ? "" : "off"}>
-                <td>
-                  {source.kind === "account" ? "@" : "#"}
-                  {source.name}
-                </td>
-                <td className="small muted">
-                  {source.lastFetchedAt
-                    ? tr(I18N_KEYS.FETCHED) + " " + ago(source.lastFetchedAt)
-                    : tr(I18N_KEYS.NOT_FETCHED_YET)}
-                </td>
-                <td className="small">
-                  {source.kind === "account"
-                    ? (() => {
-                        const sourceGrowth: Growth | undefined = growthOf(source.id);
-                        return sourceGrowth ? <GrowthCell g={sourceGrowth} /> : <GrowthCell />;
-                      })()
-                    : null}
-                </td>
-                <td className="small error-text">{source.lastError}</td>
-                <td className="right">
-                  <button
-                    disabled={!!busy}
-                    onClick={() =>
-                      run(
-                        "t" + source.id,
-                        async () => {
-                          await api(`/api/sources/${encodeURIComponent(source.id)}`, {
-                            method: "PATCH",
-                            json: { active: !source.active },
-                          });
-                          await refetch();
-                          refresh();
-                        },
-                        onError,
-                      )
-                    }
-                  >
-                    {busy === "t" + source.id ? "…" : source.active ? tr(I18N_KEYS.PAUSE) : tr(I18N_KEYS.RESUME)}
-                  </button>
-                  <button
-                    className="danger"
-                    disabled={!!busy}
-                    onClick={() => {
-                      if (
-                        !confirm(
-                          tr(I18N_KEYS.REMOVE_POSTS_TRENDS_REMOVED, {
-                            value1: source.kind === "account" ? "@" : "#",
-                            value2: source.name,
-                          }),
+        <TableScroll label={tr(I18N_KEYS.WHAT_WE_WATCH)}>
+          <table className="sources-table">
+            <tbody>
+              {sources.map((source) => (
+                <tr key={source.id} className={source.active ? "" : "off"}>
+                  <td>
+                    {source.kind === "account" ? "@" : "#"}
+                    {source.name}
+                  </td>
+                  <td className="small muted">
+                    {source.lastFetchedAt
+                      ? tr(I18N_KEYS.FETCHED) + " " + ago(source.lastFetchedAt)
+                      : tr(I18N_KEYS.NOT_FETCHED_YET)}
+                  </td>
+                  <td className="small">
+                    {source.kind === "account"
+                      ? (() => {
+                          const sourceGrowth: Growth | undefined = growthOf(source.id);
+                          return sourceGrowth ? <GrowthCell g={sourceGrowth} /> : <GrowthCell />;
+                        })()
+                      : null}
+                  </td>
+                  <td className="small error-text">{source.lastError}</td>
+                  <td className="right">
+                    <Button
+                      disabled={!!busy}
+                      onClick={() =>
+                        run(
+                          "t" + source.id,
+                          async () => {
+                            await api(`/api/sources/${encodeURIComponent(source.id)}`, {
+                              method: "PATCH",
+                              json: { active: !source.active },
+                            });
+                            await refetch();
+                            refresh();
+                          },
+                          onError,
                         )
-                      )
-                        return;
-                      run(
-                        "d" + source.id,
-                        async () => {
-                          const result: { removedPosts: number } = await api<{ removedPosts: number }>(
-                            `/api/sources/${encodeURIComponent(source.id)}`,
-                            { method: "DELETE" },
-                          );
-                          await refetch();
-                          refresh();
-                          notify(tr(I18N_KEYS.REMOVED_POSTS_TRENDS, { value1: result.removedPosts }));
-                        },
-                        onError,
-                      );
-                    }}
-                  >
-                    {tr(I18N_KEYS.REMOVE)}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                      }
+                    >
+                      {busy === "t" + source.id ? "…" : source.active ? tr(I18N_KEYS.PAUSE) : tr(I18N_KEYS.RESUME)}
+                    </Button>
+                    <Button
+                      variant="danger"
+                      disabled={!!busy}
+                      onClick={() => {
+                        if (
+                          !confirm(
+                            tr(I18N_KEYS.REMOVE_POSTS_TRENDS_REMOVED, {
+                              value1: source.kind === "account" ? "@" : "#",
+                              value2: source.name,
+                            }),
+                          )
+                        )
+                          return;
+                        run(
+                          "d" + source.id,
+                          async () => {
+                            const result: { removedPosts: number } = await api<{ removedPosts: number }>(
+                              `/api/sources/${encodeURIComponent(source.id)}`,
+                              { method: "DELETE" },
+                            );
+                            await refetch();
+                            refresh();
+                            notify(tr(I18N_KEYS.REMOVED_POSTS_TRENDS, { value1: result.removedPosts }));
+                          },
+                          onError,
+                        );
+                      }}
+                    >
+                      {tr(I18N_KEYS.REMOVE)}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
       </Panel>
       <Panel
         id="hashtags"
@@ -218,33 +232,38 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
               {tr(I18N_KEYS.SHOW_WHICH_HASHTAGS_HOLD)}
               {slots.length})
             </summary>
-            <table className="small">
-              <tbody>
-                {slots.map((slot) => (
-                  <tr key={slot.name}>
-                    <td>
-                      #{slot.name}
-                      {sources.some((source) => source.kind === "hashtag" && source.name === slot.name) ? (
-                        <span className="badge published status-label"> {tr(I18N_KEYS.WATCHED)}</span>
-                      ) : (
-                        <span className="muted status-label"> {tr(I18N_KEYS.NOT_WATCHED)}</span>
-                      )}
-                    </td>
-                    <td className="muted">
-                      {tr(I18N_KEYS.LAST_READ)} {ago(slot.lastUsedAt)}
-                    </td>
-                    <td className="right muted">
-                      {tr(I18N_KEYS.SLOT_FREE)}{" "}
-                      {new Date(slot.freeAt).toLocaleDateString(locale(), {
-                        weekday: "short",
-                        day: "numeric",
-                        month: "short",
-                      })}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <TableScroll label={tr(I18N_KEYS.HASHTAG_BUDGET)}>
+              <table className="small hashtag-table">
+                <tbody>
+                  {slots.map((slot) => (
+                    <tr key={slot.name}>
+                      <td>
+                        #{slot.name}
+                        {sources.some((source) => source.kind === "hashtag" && source.name === slot.name) ? (
+                          <Badge tone="published" status>
+                            {" "}
+                            {tr(I18N_KEYS.WATCHED)}
+                          </Badge>
+                        ) : (
+                          <span className="muted status-label"> {tr(I18N_KEYS.NOT_WATCHED)}</span>
+                        )}
+                      </td>
+                      <td className="muted">
+                        {tr(I18N_KEYS.LAST_READ)} {ago(slot.lastUsedAt)}
+                      </td>
+                      <td className="right muted">
+                        {tr(I18N_KEYS.SLOT_FREE)}{" "}
+                        {new Date(slot.freeAt).toLocaleDateString(locale(), {
+                          weekday: "short",
+                          day: "numeric",
+                          month: "short",
+                        })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
           </details>
         )}
       </Panel>
@@ -261,7 +280,7 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
               ))}
           </div>
         ) : (
-          <p className="muted status-label">{tr(I18N_KEYS.LOADING_ELLIPSIS)}</p>
+          <StatusMessage tone="loading" />
         )}
       </Panel>
       <LogsPanel notify={notify} active={active} />

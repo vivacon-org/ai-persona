@@ -18,7 +18,7 @@ export function MediaViewer({
   if (!item) return <div className="media empty">{tr(I18N_KEYS.NO_PREVIEW)}</div>;
   return (
     <div className="media">
-      <MediaThumbnail items={postPreviews(media, permalink)} index={index} />
+      <MediaThumbnail items={postPreviews(media, permalink)} index={index} fixedSize />
       {media.length > 1 && (
         <>
           <button

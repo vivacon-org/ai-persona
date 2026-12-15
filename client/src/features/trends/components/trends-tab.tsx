@@ -4,7 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { ago, compact, typing, HOT } from "@/shared/utils";
 import { api } from "@/shared/api";
 import type { RankedPost, Source } from "../types";
-import { LinkButton, MediaViewer } from "@/shared/components";
+import {
+  LinkButton,
+  MediaViewer,
+  PageHeader,
+  Card,
+  Badge,
+  Button,
+  NativeSelect,
+  ProgressBar,
+  Spinner,
+  StatusMessage,
+} from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
 
 type FetchProgress = {
@@ -355,51 +366,62 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
 
   return (
     <section>
-      <header className="bar">
-        <h1>{tr(I18N_KEYS.TRENDS)}</h1>
-        <span className="muted">
-          {tr(I18N_KEYS.RANKED_GROWTH_PER_HOUR)} {lastFetch ? ago(lastFetch) : tr(I18N_KEYS.NEVER)}
-        </span>
-        <div className="grow" />
-      </header>
+      <PageHeader
+        title={tr(I18N_KEYS.TRENDS)}
+        description={tr(I18N_KEYS.RANKED_GROWTH_PER_HOUR) + " " + (lastFetch ? ago(lastFetch) : tr(I18N_KEYS.NEVER))}
+      />
       <div className="bar filters">
-        <select value={filter.source} onChange={(event) => setFilter({ ...filter, source: event.target.value })}>
-          <option value="">{tr(I18N_KEYS.ALL_SOURCES)}</option>
-          <option value="kind:account">{tr(I18N_KEYS.ALL_ACCOUNTS)}</option>
-          <option value="kind:hashtag">{tr(I18N_KEYS.ALL_HASHTAGS)}</option>
-          {sources.map((source) => (
-            <option key={source.id} value={source.id}>
-              {(source.kind === "account" ? "@" : "#") + source.name}
-            </option>
-          ))}
-        </select>
-        <select value={filter.type} onChange={(event) => setFilter({ ...filter, type: event.target.value })}>
-          <option value="">{tr(I18N_KEYS.ALL_TYPES)}</option>
-          <option value="carousel">{tr(I18N_KEYS.CAROUSELS)}</option>
-          <option value="image">{tr(I18N_KEYS.SINGLE_IMAGES)}</option>
-          <option value="video">{tr(I18N_KEYS.VIDEOS)}</option>
-        </select>
-        <select value={filter.days} onChange={(event) => setFilter({ ...filter, days: event.target.value })}>
-          <option value="2">{tr(I18N_KEYS.LAST_2_DAYS)}</option>
-          <option value="7">{tr(I18N_KEYS.LAST_7_DAYS)}</option>
-          <option value="14">{tr(I18N_KEYS.LAST_14_DAYS)}</option>
-          <option value="30">{tr(I18N_KEYS.LAST_30_DAYS)}</option>
-        </select>
-        <button className="primary" disabled={!!busy} onClick={fetchNow}>
+        <NativeSelect
+          aria-label={tr(I18N_KEYS.SOURCE)}
+          value={filter.source}
+          onChange={(source) => setFilter({ ...filter, source })}
+          options={[
+            { value: "", label: tr(I18N_KEYS.ALL_SOURCES) },
+            { value: "kind:account", label: tr(I18N_KEYS.ALL_ACCOUNTS) },
+            { value: "kind:hashtag", label: tr(I18N_KEYS.ALL_HASHTAGS) },
+            ...sources.map((source) => ({
+              value: source.id,
+              label: (source.kind === "account" ? "@" : "#") + source.name,
+            })),
+          ]}
+        />
+        <NativeSelect
+          aria-label={tr(I18N_KEYS.MEDIA_TYPE)}
+          value={filter.type}
+          onChange={(type) => setFilter({ ...filter, type })}
+          options={[
+            { value: "", label: tr(I18N_KEYS.ALL_TYPES) },
+            { value: "carousel", label: tr(I18N_KEYS.CAROUSELS) },
+            { value: "image", label: tr(I18N_KEYS.SINGLE_IMAGES) },
+            { value: "video", label: tr(I18N_KEYS.VIDEOS) },
+          ]}
+        />
+        <NativeSelect
+          aria-label={tr(I18N_KEYS.DATE_RANGE)}
+          value={filter.days}
+          onChange={(days) => setFilter({ ...filter, days })}
+          options={[
+            { value: "2", label: tr(I18N_KEYS.LAST_2_DAYS) },
+            { value: "7", label: tr(I18N_KEYS.LAST_7_DAYS) },
+            { value: "14", label: tr(I18N_KEYS.LAST_14_DAYS) },
+            { value: "30", label: tr(I18N_KEYS.LAST_30_DAYS) },
+          ]}
+        />
+        <Button variant="primary" disabled={!!busy} onClick={fetchNow}>
           {busy === "fetch" ? tr(I18N_KEYS.FETCHING) : tr(I18N_KEYS.REFRESH)}
-        </button>
+        </Button>
         <span className="small muted keys" title={tr(I18N_KEYS.KEYBOARD)}>
           {tr(I18N_KEYS.KEYS_J_K_MOVE)}
         </span>
       </div>
       {progress && (
         <div className="progress">
-          <div className="bar-track">
-            <div
-              className="bar-fill"
-              style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 3}%` }}
-            />
-          </div>
+          <ProgressBar
+            label={tr(I18N_KEYS.FETCHING)}
+            value={progress.total ? progress.done : null}
+            max={progress.total}
+            indeterminatePercent={3}
+          />
           <span className="small muted" data-tick={tick}>
             {progress.queued ? tr(I18N_KEYS.UPDATING_VIA_CLOUDFLARE_QUEUE) + " " : tr(I18N_KEYS.ASKING_INSTAGRAM) + " "}
             {progress.done}/{progress.total || "?"} {tr(I18N_KEYS.SOURCES)}{" "}
@@ -409,9 +431,9 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
         </div>
       )}
       {!posts ? (
-        <p className="muted status-label">{tr(I18N_KEYS.LOADING_ELLIPSIS)}</p>
+        <StatusMessage tone="loading" />
       ) : posts.length === 0 ? (
-        <p className="muted">{tr(I18N_KEYS.NO_POSTS_PRESS_REFRESH)}</p>
+        <StatusMessage>{tr(I18N_KEYS.NO_POSTS_PRESS_REFRESH)}</StatusMessage>
       ) : (
         <div className="grid">
           {visible.map((post, cardIndex) => {
@@ -440,17 +462,17 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
       <div ref={sentinel} className="more-row small muted">
         {!posts ? null : more === "loading" ? (
           <>
-            <span className="spinner" /> {tr(I18N_KEYS.LOADING_MORE_FROM_INSTAGRAM)}
+            <Spinner /> {tr(I18N_KEYS.LOADING_MORE_FROM_INSTAGRAM)}
           </>
         ) : shown < posts.length ? null : more === "paused" && hasMore ? (
-          <button
+          <Button
             onClick={() => {
               emptyLoads.current = 0;
               loadMore();
             }}
           >
             {tr(I18N_KEYS.LOAD_MORE_FROM_INSTAGRAM)}
-          </button>
+          </Button>
         ) : hasMore ? null : posts.length ? (
           tr(I18N_KEYS.S_EVERYTHING_INSTAGRAM_GIVES)
         ) : null}
@@ -487,35 +509,35 @@ function TrendCard({
   const hot: boolean = post.boost >= 2;
   const multi: boolean = post.media.length > 1;
   return (
-    <article id={"trend-" + post.id} className={"card" + (focused ? " focused" : "")} onMouseDown={onFocus}>
+    <Card id={"trend-" + post.id} className={focused ? "focused" : ""} onMouseDown={onFocus}>
       <MediaViewer media={post.media} permalink={post.permalink} index={index} onIndex={onIndex} />
       <div className="card-body">
         <div className="row">
           {source?.kind === "account" && (
-            <span className="badge acct" title={tr(I18N_KEYS.ACCOUNT_FOLLOW_RANKED_HIGHER)}>
+            <Badge tone="acct" title={tr(I18N_KEYS.ACCOUNT_FOLLOW_RANKED_HIGHER)}>
               ★
-            </span>
+            </Badge>
           )}
           {post.boost >= HOT && (
-            <span className="badge fire status-label" title={tr(I18N_KEYS.GROWING_FASTER_THAN_USUAL, { value1: HOT })}>
+            <Badge tone="fire" status title={tr(I18N_KEYS.GROWING_FASTER_THAN_USUAL, { value1: HOT })}>
               {tr(I18N_KEYS.HOT)}
-            </span>
+            </Badge>
           )}
-          <span className={"badge " + (hot ? "hot" : "")}>
+          <Badge tone={hot ? "hot" : "neutral"}>
             {post.boost.toFixed(1)}
             {tr(I18N_KEYS.USUAL)}
-          </span>
-          <span className="badge">
+          </Badge>
+          <Badge>
             +{compact(Math.round(post.perHour))}
             {tr(I18N_KEYS.H)}
-          </span>
-          <span className="badge light">
+          </Badge>
+          <Badge tone="light">
             {post.mediaType === "CAROUSEL_ALBUM"
               ? tr(I18N_KEYS.CAROUSEL_VALUE1, { value1: post.media.length })
               : post.productType === "REELS"
                 ? tr(I18N_KEYS.REEL)
                 : post.mediaType.toLowerCase()}
-          </span>
+          </Badge>
         </div>
         <div className="small muted meta-line">
           {[
@@ -531,8 +553,9 @@ function TrendCard({
           {post.caption.length > 160 ? post.caption.slice(0, 160).trimEnd() + "…" : post.caption}
         </p>
         <div className="row">
-          <button
-            className="primary grow"
+          <Button
+            variant="primary"
+            className="grow"
             disabled={!!busy}
             onClick={onPick}
             title={tr(I18N_KEYS.IMAGE_SCREEN_BECOMES_REFERENCE)}
@@ -542,10 +565,10 @@ function TrendCard({
               : multi
                 ? tr(I18N_KEYS.PICK_IMAGE_VALUE1, { value1: index + 1 })
                 : tr(I18N_KEYS.PICK)}
-          </button>
-          <button disabled={!!busy} onClick={onSkip}>
+          </Button>
+          <Button disabled={!!busy} onClick={onSkip}>
             {tr(I18N_KEYS.SKIP)}
-          </button>
+          </Button>
           <a
             className="button icon"
             href={post.permalink}
@@ -558,6 +581,6 @@ function TrendCard({
           </a>
         </div>
       </div>
-    </article>
+    </Card>
   );
 }

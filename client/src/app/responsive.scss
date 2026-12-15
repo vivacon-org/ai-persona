@@ -1,0 +1,120 @@
+@use "@/shared/styles/viewport";
+
+@include viewport.desktop {
+  .app > main {
+    padding: 30px clamp(32px, 3.25vw, 48px) 60px;
+  }
+}
+
+@include viewport.tablet {
+  .app > main {
+    padding: 22px clamp(18px, 2.5vw, 28px) 44px;
+  }
+
+  .app .panel {
+    padding-inline: 16px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: 14px;
+  }
+
+  .modal {
+    width: min(1040px, 94vw);
+    padding: 16px 18px;
+  }
+
+  .modal-body {
+    gap: 16px;
+  }
+}
+
+@include viewport.mobile {
+  .app {
+    --mobile-nav-height: 66px;
+    flex-direction: column;
+  }
+  .app > main {
+    padding: 16px max(12px, env(safe-area-inset-right))
+      calc(var(--mobile-nav-height) + env(safe-area-inset-bottom) + 20px) max(12px, env(safe-area-inset-left));
+  }
+  .app .panel {
+    padding-inline: 14px;
+  }
+  .app main,
+  .app .modal,
+  .login-card {
+    overflow-wrap: anywhere;
+
+    input,
+    select,
+    textarea {
+      max-width: 100%;
+      font-size: 16px;
+    }
+  }
+  .app main,
+  .app .modal {
+    .row,
+    .bar {
+      > button,
+      > .button {
+        min-height: 44px;
+        max-width: 100%;
+        white-space: normal;
+      }
+    }
+  }
+  h1 {
+    font-size: 21px;
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .modal-body {
+    flex-direction: column;
+    gap: 16px;
+  }
+  .modal,
+  .modal.wide {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100%;
+    min-width: 0;
+    border-radius: 0;
+    padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    overflow: auto;
+    overscroll-behavior: contain;
+
+    > header,
+    > footer {
+      flex-shrink: 0;
+    }
+  }
+  .modal-body,
+  .modal-scroll {
+    min-height: 0;
+    overscroll-behavior: contain;
+  }
+  .modal {
+    .images {
+      width: 100%;
+      flex-basis: auto;
+    }
+  }
+  .keys {
+    display: none;
+  }
+  .toast {
+    bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom) + 10px);
+  }
+  .chips.filters {
+    display: flex;
+    .chip.action {
+      min-height: 40px;
+    }
+  }
+}

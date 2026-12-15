@@ -1,0 +1,135 @@
+import { useState } from "react";
+import { Button, Icon, NotificationBadge } from "@/shared/components";
+import { I18N_KEYS, tr, type TranslationKey } from "@/shared/i18n";
+import type { Counts, State, Status, Tab } from "@/shared/types";
+import { LanguageSelect } from "./language-select";
+import { ThemeSelect } from "./theme-select";
+import "./app-navigation.scss";
+
+const WORKFLOW_TABS: readonly (readonly [Tab, TranslationKey])[] = [
+  ["today", I18N_KEYS.TODAY],
+  ["trends", I18N_KEYS.TRENDS],
+  ["candidates", I18N_KEYS.STUDIO],
+  ["watermark", I18N_KEYS.WATERMARK],
+  ["publish", I18N_KEYS.POSTS],
+];
+
+export function isNavigationTab(value: string): value is Tab {
+  return value === "setup" || WORKFLOW_TABS.some(([id]) => id === value);
+}
+
+function badgeOf(tab: Tab, counts: Counts | null): number {
+  if (!counts) return 0;
+  if (tab === "candidates") return counts.needPrompt + counts.needImages + counts.toReview;
+  if (tab === "publish") return counts.drafts + counts.failed;
+  return 0;
+}
+
+function NavigationItem({
+  tab,
+  label,
+  active,
+  count = 0,
+  onClick,
+}: {
+  tab: Tab;
+  label: string;
+  active: boolean;
+  count?: number;
+  onClick: () => void;
+}) {
+  return (
+    <Button className={active ? "active" : ""} aria-current={active ? "page" : undefined} onClick={onClick}>
+      <Icon name={tab} />
+      <span className="label">{label}</span>
+      {count > 0 && (
+        <NotificationBadge label={tr(I18N_KEYS.VALUE1_WAITING, { value1: count })}>{count}</NotificationBadge>
+      )}
+    </Button>
+  );
+}
+
+export function AppNavigation({
+  activeTab,
+  go,
+  status,
+  counts,
+  watermarkAvailable,
+}: {
+  activeTab: Tab;
+  go: (tab: Tab) => void;
+  status: Status | null;
+  counts: Counts | null;
+  watermarkAvailable: boolean;
+}) {
+  const [collapsed, setCollapsed]: State<boolean> = useState(false);
+  const toggleLabel: string = tr(collapsed ? I18N_KEYS.EXPAND_SIDEBAR : I18N_KEYS.COLLAPSE_SIDEBAR);
+  const visibleTabs: readonly (readonly [Tab, TranslationKey])[] = watermarkAvailable
+    ? WORKFLOW_TABS
+    : WORKFLOW_TABS.filter(([id]) => id !== "watermark");
+
+  return (
+    <nav className={`app-nav${collapsed ? " collapsed" : ""}`} aria-label={tr(I18N_KEYS.WORKFLOW)}>
+      <div className="brand">
+        <img className="logo" src="/favicon.svg" alt="" />
+        <div>
+          <b>{tr(I18N_KEYS.AI_PERSONA)}</b>
+          <span>@melitaceline.mt</span>
+        </div>
+        <Button
+          className="sidebar-toggle"
+          aria-expanded={!collapsed}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          onClick={() => setCollapsed((current) => !current)}
+        >
+          <Icon name="sidebar-collapse" size={16} />
+        </Button>
+      </div>
+      <div className="nav-items">
+        {visibleTabs.map(([id, label]) => (
+          <NavigationItem
+            key={id}
+            tab={id}
+            label={tr(label)}
+            active={activeTab === id}
+            count={badgeOf(id, counts)}
+            onClick={() => go(id)}
+          />
+        ))}
+        <div className="nav-spacer" />
+        <Button
+          className="nav-foot"
+          aria-label={tr(I18N_KEYS.CONNECTIONS_OPEN_SETTINGS)}
+          title={tr(I18N_KEYS.OPEN_SETTINGS)}
+          onClick={() => go("setup")}
+        >
+          <span>
+            <i className={"dot " + (status ? (status.meta && !status.metaPausedUntil ? "on" : "off") : "")} />
+            {tr(I18N_KEYS.META)}
+            {status?.metaPausedUntil ? " " + tr(I18N_KEYS.PAUSED_UPPERCASE) : ""}
+          </span>
+          <span>
+            <i className={"dot " + (status ? (status.gemini ? "on" : "off") : "")} />
+            {tr(I18N_KEYS.GEMINI)}
+          </span>
+          <span>
+            <i className={"dot " + (status?.autoPublish ? "on" : "")} />
+            {tr(I18N_KEYS.AUTO_PUBLISH)}{" "}
+            {status?.autoPublish ? tr(I18N_KEYS.ON_UPPERCASE) : tr(I18N_KEYS.OFF_UPPERCASE)}
+          </span>
+        </Button>
+        <NavigationItem
+          tab="setup"
+          label={tr(I18N_KEYS.SETTINGS)}
+          active={activeTab === "setup"}
+          onClick={() => go("setup")}
+        />
+      </div>
+      <div className="nav-preferences">
+        <LanguageSelect />
+        <ThemeSelect />
+      </div>
+    </nav>
+  );
+}

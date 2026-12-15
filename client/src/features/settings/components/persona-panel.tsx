@@ -3,7 +3,7 @@ import type { State, TabProps } from "@/shared/types";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import { useBusy } from "@/shared/hooks";
-import { Panel } from "@/shared/components";
+import { Panel, Badge, Button } from "@/shared/components";
 
 /** Her profile: name, look, style, voice, rules. Gemini reads it for every prompt and caption. */
 export function PersonaPanel({ notify, active }: Pick<TabProps, "notify" | "active">) {
@@ -61,7 +61,7 @@ export function PersonaPanel({ notify, active }: Pick<TabProps, "notify" | "acti
       extra={
         <>
           {dirty && <span className="small error-text">{tr(I18N_KEYS.NOT_SAVED)}</span>}
-          {saved?.name && <span className="badge published">{saved.name}</span>}
+          {saved?.name && <Badge tone="published">{saved.name}</Badge>}
         </>
       }
     >
@@ -86,15 +86,15 @@ export function PersonaPanel({ notify, active }: Pick<TabProps, "notify" | "acti
           {dirty ? " " + tr(I18N_KEYS.NOT_SAVED_WITH_SEPARATOR) : ""}
         </span>
         <span className="grow" />
-        <button type="button" disabled={!text} onClick={download}>
+        <Button type="button" disabled={!text} onClick={download}>
           {tr(I18N_KEYS.DOWNLOAD_MD)}
-        </button>
-        <button type="button" disabled={!dirty || !!busy} onClick={() => setText(saved!.text)}>
+        </Button>
+        <Button type="button" disabled={!dirty || !!busy} onClick={() => setText(saved!.text)}>
           {tr(I18N_KEYS.UNDO_CHANGES)}
-        </button>
-        <button className="primary" disabled={!dirty || !!busy} onClick={save}>
+        </Button>
+        <Button variant="primary" disabled={!dirty || !!busy} onClick={save}>
           {busy ? tr(I18N_KEYS.SAVING) : tr(I18N_KEYS.SAVE)}
-        </button>
+        </Button>
       </div>
     </Panel>
   );
