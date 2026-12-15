@@ -5,10 +5,7 @@ import type { CandidateRepo } from "../../domain/port/candidate-repo";
 export class CandidateRepoImpl implements CandidateRepo {
   constructor(private db: Database) {}
   async find(id: string): Promise<Candidate | null> {
-    const row: SqlRow | undefined = await this.db.get(
-      "SELECT data FROM candidates WHERE id = ?",
-      id,
-    );
+    const row: SqlRow | undefined = await this.db.get("SELECT data FROM candidates WHERE id = ?", id);
     return row ? toCandidate(row.data as string) : null;
   }
   async list(): Promise<Candidate[]> {

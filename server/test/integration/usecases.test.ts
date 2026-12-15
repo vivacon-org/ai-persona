@@ -2,12 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SourcesService, TrendsService, TrendFetcher } from "../../src/modules/trends";
 import { CandidatesService } from "../../src/modules/studio";
 import { PostsService, PostLookup, PublishingService, InsightsService } from "../../src/modules/publishing";
-import {
-  CandidateRepoImpl,
-  ResultRepoImpl,
-  type CandidateRepo,
-  type ResultRepo,
-} from "../../src/modules/studio";
+import { CandidateRepoImpl, ResultRepoImpl, type CandidateRepo, type ResultRepo } from "../../src/modules/studio";
 import { MetricsRepoImpl, PublicationRepoImpl, type PublicationRepo } from "../../src/modules/publishing";
 import {
   PostRepoImpl,

@@ -28,10 +28,7 @@ function container(env: Env, origin?: string): Promise<Container> {
       PUBLIC_MEDIA_BASE_URL: base ? base.replace(/\/$/, "") + "/pub" : "",
     });
     // Secrets are injected at runtime (npm run cf:secrets): APP_SECRET, META_ACCESS_TOKEN, GEMINI_API_KEY.
-    const appContainer: Container = buildContainer(
-      config,
-      await cloudflareRuntime(env, config),
-    );
+    const appContainer: Container = buildContainer(config, await cloudflareRuntime(env, config));
     if (!base) appContainer.log.warn("PUBLIC_BASE_URL is not set: auto-publishing is off until a request arrives");
     await appContainer.tuningService.load();
     return appContainer;

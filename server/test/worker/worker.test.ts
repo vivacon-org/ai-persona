@@ -133,10 +133,12 @@ beforeAll(async () => {
       .filter(Boolean))
       await db.prepare(stmt).run();
   // What "npm run account -- --local" does: the hash is made outside the Worker, with Cloudflare's rounds.
-  await new Auth(new SettingsRepoImpl(new CloudflareD1Provider(db)), SECRET, Date.now, PASSWORD_ROUNDS.cloudflare).setAccount(
-    "owner@example.com",
-    "correct horse",
-  );
+  await new Auth(
+    new SettingsRepoImpl(new CloudflareD1Provider(db)),
+    SECRET,
+    Date.now,
+    PASSWORD_ROUNDS.cloudflare,
+  ).setAccount("owner@example.com", "correct horse");
   const res: import("miniflare").Response = await call("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }),

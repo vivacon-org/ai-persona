@@ -5,10 +5,7 @@ import type { PublicationRepo } from "../../domain/port/publication-repo";
 export class PublicationRepoImpl implements PublicationRepo {
   constructor(private db: Database) {}
   async find(id: string): Promise<Publication | null> {
-    const row: SqlRow | undefined = await this.db.get(
-      "SELECT data FROM publications WHERE id = ?",
-      id,
-    );
+    const row: SqlRow | undefined = await this.db.get("SELECT data FROM publications WHERE id = ?", id);
     return row ? (JSON.parse(row.data as string) as Publication) : null;
   }
   async list(): Promise<Publication[]> {
