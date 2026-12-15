@@ -70,7 +70,7 @@ Old drafts infer the format from their media. Explicit Story selection is requir
   - `features/watermark/` is only loaded via `@watermark-tab` (`stub.tsx` when `CF_BUILD=1`).
 - **Server (`server/src/`):**
   - `app/`: HTTP app (`app.ts`), DI composition root (`build.ts`), runtime contract (`runtime.ts`, `watermark-feature.ts`, `container.ts`)
-  - `cli/`: admin & ops CLIs (`init-master-account.ts`, `cli.ts`, `cf-migrate.ts`, `cf-secrets.ts`, `wrangler.ts`)
+  - `cli/`: admin & ops CLIs (`init-master-account.ts`, `fetch.ts`, `cf-migrate.ts`, `cf-secrets.ts`, `wrangler.ts`)
   - `node/` & `worker/`: local Node and Cloudflare Worker entrypoints
   - `modules/<name>/` (`trends`, `studio`, `publishing`, `settings`, `shared`, `watermark`):
     - `domain/` has no I/O, no `node:*` imports, and never imports `infra/`, `routes.ts`, or outer `server/src/`.
