@@ -22,7 +22,7 @@ Choose **Language** at the bottom of the sidebar to switch between **English (US
 `client/` and `server/` are standalone apps. Each has its own dependencies, TypeScript configuration, source, and tests.
 
 - **Client.** React and Vite organize the UI into `app/`, `features/`, and `shared/` under `client/src/`. Use lowercase kebab-case filenames and public `index.ts` entry points for shared and cross-feature imports. Tab views use TanStack Query for request caching and deduplication, and styles use nested SCSS. [Client architecture test](client/test/architecture.test.ts)
-- **Server.** The Hono API runs through separate Node.js and Cloudflare Worker entry points. Feature modules separate domain logic from infrastructure. On Windows, local watermark processing launches native executables. If you override the paths with `ANTIGRAVITY_CLI` or `WATERMARK_PYTHON`, point them to `agy.exe` or `python.exe`. [Server architecture test](server/test/unit/architecture.test.ts) · [Watermark setup](docs/WATERMARK.md)
+- **Server.** The Hono API runs through separate local Node.js and Cloudflare Worker entry points. Feature modules separate domain logic from infrastructure, wire dependencies via per-module `module.ts` builders with narrow route deps, and use `kebab-case` filenames with `PascalCase` types. On Windows, local watermark processing launches native executables (`ANTIGRAVITY_CLI` / `WATERMARK_PYTHON` point to `agy.exe` / `python.exe`). [Server architecture test](server/test/unit/architecture.test.ts) · [Watermark setup](docs/WATERMARK.md)
 - **TypeScript.** Both apps require explicit variable and class-field annotations and use type aliases for data shapes. Server interfaces represent behavioral contracts.
 
 ### Editing UI translations
@@ -49,7 +49,7 @@ npm --prefix server run lint
 node scripts/cf-check.mjs
 ```
 
-The full check includes the Cloudflare client build and tests against a local Worker. Inside either app directory, run `yarn format .` to apply Prettier or `yarn precommit` to run that app's pre-commit checks.
+The full check includes the Cloudflare client build and tests against a local Worker. Inside either app directory, run `npm run format -- .` to apply Prettier or `npm run precommit` to run that app's pre-commit checks.
 
 ## Documentation
 
