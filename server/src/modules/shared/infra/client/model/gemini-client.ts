@@ -1,7 +1,7 @@
 import type { SchemaNode } from "./schema-node";
 
 /** Gemini API client contract. */
-export interface GeminiApi {
+export interface GeminiClient {
   readonly configured: boolean;
   listModels(): Promise<string[]>;
   check(): Promise<string>;

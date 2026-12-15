@@ -4,13 +4,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { makeApp } from "../../src/app/app";
-import { makeContainer } from "../../src/app/container";
+import { buildContainer, type Container } from "../../src/app/build";
+import { localRuntime } from "../../src/app/container";
+import type { Runtime } from "../../src/app/runtime";
 import { readJson, testConfig } from "../support/helpers";
 
 describe("api", () => {
   const root: string = mkdtempSync(join(tmpdir(), "aip-"));
   let raw: ReturnType<typeof makeApp>;
-  let cont: Awaited<ReturnType<typeof makeContainer>>;
+  let cont: Container;
+  let rt: Runtime;
   let cookie: string = "";
   // Requests carry the login cookie made in beforeAll.
   const app: { request: (path: string, init?: RequestInit) => Response | Promise<Response> } = {
@@ -18,7 +21,10 @@ describe("api", () => {
       raw.request(path, { ...init, headers: { ...(init.headers as Record<string, string>), cookie } }),
   };
   beforeAll(async () => {
-    const c: Awaited<ReturnType<typeof makeContainer>> = await makeContainer(testConfig(root), ":memory:");
+    const config: ReturnType<typeof testConfig> = testConfig(root);
+    rt = await localRuntime(config, ":memory:");
+    const c: Container = buildContainer(config, rt);
+    await c.tuningService.load();
     raw = makeApp(c);
     cont = c;
     const empty: import("../../src/modules/shared/domain/valueobject/json-value").JsonObject = await readJson(
@@ -83,7 +89,7 @@ describe("api", () => {
     expect((await put("model1Rpm", "30")).status).toBe(200);
     expect(cont.config.trends.accountPage).toBe(8);
     expect(cont.config.gemini.limits[cont.config.gemini.textModels[0]!]?.rpm).toBe(30);
-    expect(await cont.database.get("SELECT value FROM settings WHERE key = 'tune.accountPage'")).toEqual({ value: "8" });
+    expect(await rt.database.get("SELECT value FROM settings WHERE key = 'tune.accountPage'")).toEqual({ value: "8" });
   });
 
   it("persona: empty at first, saved in the database, name read from the Name: line", async () => {

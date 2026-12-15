@@ -1,0 +1,42 @@
+import type { Config } from "../../../shared/domain/valueobject/config";
+import type { KeyTestDeps } from "../port/key-test-deps";
+import type { SystemClients } from "../port/system-clients";
+import type { KeyGroup } from "../valueobject/key-info";
+import { testKeys } from "./keys";
+
+/** Reads external client status, available models, quota usage, and runs key checks for Settings. */
+export class SystemStatusService {
+  constructor(
+    private config: Config,
+    private clients: SystemClients,
+  ) {}
+
+  listAvailableModels(): Promise<string[]> {
+    return this.clients.modelList.list();
+  }
+
+  usedToday(model: string): Promise<number> {
+    return this.clients.quotaLimiter.usedToday(model);
+  }
+
+  summary(): { meta: boolean; metaUsage: number; metaPausedUntil: number | null; gemini: boolean } {
+    return {
+      meta: this.clients.metaClient.configured,
+      metaUsage: this.clients.metaClient.usage,
+      metaPausedUntil: this.clients.metaClient.pausedUntil,
+      gemini: this.clients.geminiClient.configured,
+    };
+  }
+
+  testKeys(group: KeyGroup, watermark?: KeyTestDeps["watermark"]): Promise<{ ok: boolean; message: string }> {
+    return testKeys(
+      {
+        config: this.config,
+        geminiClient: this.clients.geminiClient,
+        metaClient: this.clients.metaClient,
+        watermark: watermark ?? null,
+      },
+      group,
+    );
+  }
+}

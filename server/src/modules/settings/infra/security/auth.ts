@@ -24,7 +24,7 @@ export class Auth implements AuthService {
     private settingsRepo: SettingsRepo,
     private secret: string,
     private now: () => number = Date.now,
-    private rounds: number = PASSWORD_ROUNDS.mac,
+    private rounds: number = PASSWORD_ROUNDS.local,
   ) {
     this.signer = new Signer(secret);
   }

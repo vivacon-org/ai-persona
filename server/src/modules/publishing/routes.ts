@@ -1,15 +1,25 @@
 import type { Hono } from "hono";
-import type { PublicationPatch } from "./domain/valueobject/publication-patch";
-import type { Container } from "../../app/build";
+import type { CandidatesService } from "../studio";
 import { body } from "../shared/infra/config/http";
+import type { InsightsService } from "./domain/service/insights";
+import type { PostsService } from "./domain/service/posts";
+import type { PublishingService } from "./domain/service/publishing";
+import type { PublicationPatch } from "./domain/valueobject/publication-patch";
+
+export type PostRoutesDeps = {
+  postsService: PostsService;
+  publishingService: PublishingService;
+  insightsService: InsightsService;
+  candidatesService: CandidatesService;
+};
 
 /** Posts: drafts, checks, sending, and insights of published posts. */
-export function postRoutes(app: Hono, container: Container) {
+export function postRoutes(app: Hono, container: PostRoutesDeps) {
   // Publishing
   app.get("/api/publications", async (ctx) => ctx.json(await container.postsService.list()));
   app.get("/api/posts/view", async (ctx) => {
     const [results, publications, insights]: [
-      Awaited<ReturnType<Container["candidatesService"]["listResults"]>>,
+      Awaited<ReturnType<CandidatesService["listResults"]>>,
       import("./index").Publication[],
       import("./index").MetricsRow[],
     ] = await Promise.all([

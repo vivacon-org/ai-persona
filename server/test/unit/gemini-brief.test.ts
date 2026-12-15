@@ -1,6 +1,6 @@
 import type { JsonObject } from "../../src/modules/shared/domain/valueobject/json-value";
 import { describe, expect, it } from "vitest";
-import type { GeminiClient } from "../../src/modules/shared/infra/client/gemini-client";
+import type { GeminiClient } from "../../src/modules/shared/infra/client/model/gemini-client";
 import { GeminiWriter } from "../../src/modules/studio";
 
 /** A Gemini client that records what it was asked and answers with the given JSON. */

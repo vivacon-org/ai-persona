@@ -7,20 +7,26 @@ import type { Candidate, FlowResult } from "../../src/modules/studio";
 import { LocalMediaStore } from "../../src/modules/shared/infra/storage/files";
 import { SqliteCandidateRepo } from "../../src/modules/studio";
 import { makeApp } from "../../src/app/app";
-import { makeContainer } from "../../src/app/container";
+import { buildContainer, type Container } from "../../src/app/build";
+import { localRuntime } from "../../src/app/container";
+import type { Runtime } from "../../src/app/runtime";
 import { testConfig } from "../support/helpers";
 
 // Flow image upload: raw bytes, one image per request (little CPU on Cloudflare), and the old form upload still accepted.
 describe("upload Flow images", () => {
   let app: ReturnType<typeof makeApp>;
-  let cont: Awaited<ReturnType<typeof makeContainer>>;
+  let cont: Container;
+  let rt: Runtime;
   let cookie: string = "";
   const send: (path: string, init: RequestInit) => Response | Promise<Response> = (path: string, init: RequestInit) =>
     app.request(path, { ...init, headers: { ...(init.headers as Record<string, string>), cookie } });
   const jpeg: Uint8Array<ArrayBuffer> = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
   beforeAll(async () => {
-    cont = await makeContainer(testConfig(mkdtempSync(join(tmpdir(), "aip-up-"))), ":memory:");
+    const config: ReturnType<typeof testConfig> = testConfig(mkdtempSync(join(tmpdir(), "aip-up-")));
+    rt = await localRuntime(config, ":memory:");
+    cont = buildContainer(config, rt);
+    await cont.tuningService.load();
     app = makeApp(cont);
     await cont.authService.setAccount("owner@example.com", "correct horse");
     const res: Response = await app.request("/api/auth/login", {
@@ -29,7 +35,7 @@ describe("upload Flow images", () => {
       headers: { "Content-Type": "application/json" },
     });
     cookie = res.headers.get("set-cookie")!.split(";")[0] ?? "";
-    await new SqliteCandidateRepo(cont.database).save({
+    await new SqliteCandidateRepo(rt.database).save({
       id: "idea",
       postId: "p",
       mediaIndex: 0,
@@ -51,7 +57,7 @@ describe("upload Flow images", () => {
     const r: FlowResult = (await res.json()) as FlowResult;
     expect(r).toMatchObject({ candidateId: "idea", width: 1080, height: 1350, bytes: jpeg.length, status: "pending" });
     expect(r.file).toBe(`results/${r.id}.jpg`);
-    expect([...(await cont.mediaStore.read(r.file))]).toEqual([...jpeg]);
+    expect([...(await rt.media.read(r.file))]).toEqual([...jpeg]);
   });
 
   it("raw bytes: png and webp keep their type; other types, empty bodies and unknown ideas are refused", async () => {
@@ -131,14 +137,18 @@ describe("local media folder", () => {
 
 describe("upload Flow videos (25 MB at most)", () => {
   let app: ReturnType<typeof makeApp>;
-  let cont: Awaited<ReturnType<typeof makeContainer>>;
+  let cont: Container;
+  let rt: Runtime;
   let cookie: string = "";
   const send: (path: string, init: RequestInit) => Response | Promise<Response> = (path: string, init: RequestInit) =>
     app.request(path, { ...init, headers: { ...(init.headers as Record<string, string>), cookie } });
   const mp4: Uint8Array<ArrayBuffer> = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]); // "ftyp" box start
 
   beforeAll(async () => {
-    cont = await makeContainer(testConfig(mkdtempSync(join(tmpdir(), "aip-vid-"))), ":memory:");
+    const config: ReturnType<typeof testConfig> = testConfig(mkdtempSync(join(tmpdir(), "aip-vid-")));
+    rt = await localRuntime(config, ":memory:");
+    cont = buildContainer(config, rt);
+    await cont.tuningService.load();
     app = makeApp(cont);
     await cont.authService.setAccount("owner@example.com", "correct horse");
     const res: Response = await app.request("/api/auth/login", {
@@ -147,7 +157,7 @@ describe("upload Flow videos (25 MB at most)", () => {
       headers: { "Content-Type": "application/json" },
     });
     cookie = res.headers.get("set-cookie")!.split(";")[0] ?? "";
-    await new SqliteCandidateRepo(cont.database).save({
+    await new SqliteCandidateRepo(rt.database).save({
       id: "reel",
       postId: "p",
       mediaIndex: 0,
@@ -217,7 +227,7 @@ describe("upload Flow videos (25 MB at most)", () => {
   });
 
   it("uploads raw-byte video frames for a Reel and rejects non-image frame types", async () => {
-    await new SqliteCandidateRepo(cont.database).save({
+    await new SqliteCandidateRepo(rt.database).save({
       id: "reel-frames",
       postId: "p-reel",
       mediaIndex: 0,
@@ -236,7 +246,7 @@ describe("upload Flow videos (25 MB at most)", () => {
     });
     expect(up.status).toBe(200);
     expect(await up.json()).toEqual({ key: "frames/reel-frames/0/0.jpg" });
-    expect([...(await cont.mediaStore.read("frames/reel-frames/0/0.jpg"))]).toEqual([...jpg]);
+    expect([...(await rt.media.read("frames/reel-frames/0/0.jpg"))]).toEqual([...jpg]);
 
     const bad: Response = await send("/api/candidates/reel-frames/frames?mediaIndex=0&frame=0", {
       method: "POST",

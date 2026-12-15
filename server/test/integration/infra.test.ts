@@ -1,7 +1,8 @@
 import type { JsonValue } from "../../src/modules/shared/domain/valueobject/json-value";
 import { describe, expect, it } from "vitest";
 import { parseEnv } from "../../src/modules/shared/infra/config/config";
-import { GeminiClient } from "../../src/modules/shared/infra/client/gemini-client";
+import { GeminiClientImpl } from "../../src/modules/shared/infra/client/gemini-client-impl";
+import type { GeminiClient } from "../../src/modules/shared/infra/client/model/gemini-client";
 import { pacificDayStart, RateLimiter } from "../../src/modules/shared/infra/client/rate-limiter";
 import { MetaGraph } from "../../src/modules/shared/infra/client/meta-graph";
 import { MetaTrendFeed, parsePost, type HashtagCache, type TrendFeed } from "../../src/modules/trends";
@@ -386,12 +387,12 @@ describe("rate limiter", () => {
       );
     }) as object as typeof fetch;
 
-    const direct: GeminiClient = new GeminiClient("g-key", lim, http);
+    const direct: GeminiClient = new GeminiClientImpl("g-key", lim, http);
     await direct.check();
     expect(seen[0]!.url).toBe("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1");
     expect(seen[0]!.headers["cf-aig-authorization"]).toBeUndefined();
 
-    const gw: GeminiClient = new GeminiClient(
+    const gw: GeminiClient = new GeminiClientImpl(
       "g-key",
       lim,
       http,

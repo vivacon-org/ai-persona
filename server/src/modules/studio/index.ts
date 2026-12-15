@@ -16,3 +16,4 @@ export { GeminiWriter } from "./infra/client/gemini-writer";
 export { SqliteCandidateRepo } from "./infra/persistence/sqlite-candidate-repo";
 export { SqliteResultRepo } from "./infra/persistence/sqlite-result-repo";
 export { studioRoutes, computeCounts } from "./routes";
+export { buildStudioModule, type StudioModule } from "./module";

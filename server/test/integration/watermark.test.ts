@@ -29,7 +29,7 @@ import { matchesPythonScript, spawnBinSync } from "../../src/modules/watermark/i
 import { createWatermarkFeature } from "../../src/modules/watermark/infra/local";
 import { makeApp } from "../../src/app/app";
 import { buildContainer } from "../../src/app/build";
-import { macRuntime } from "../../src/app/container";
+import { localRuntime } from "../../src/app/container";
 import { readJson, testConfig } from "../support/helpers";
 
 const testProfile: { path: string | null } = vi.hoisted(() => ({ path: null as string | null }));
@@ -460,7 +460,7 @@ describe("watermark domain rules", () => {
       buildCommit: string | null;
       appSecret: string;
     } = { ...testConfig(dir), features };
-    const rt: import("../../src/app/runtime").Runtime = await macRuntime(cfg, ":memory:");
+    const rt: import("../../src/app/runtime").Runtime = await localRuntime(cfg, ":memory:");
     const c: ReturnType<typeof buildContainer> = buildContainer(cfg, rt);
     expect(c.watermark?.generalAvailable).toBe(false);
     expect(c.watermark?.customAvailable).toBe(true);
@@ -762,7 +762,7 @@ it("records General and Custom image phases in the global logs", async ({ onTest
     buildCommit: string | null;
     appSecret: string;
   } = { ...testConfig(root), features: { watermarkGeneralTab: true } };
-  const rt: import("../../src/app/runtime").Runtime = await macRuntime(cfg, ":memory:");
+  const rt: import("../../src/app/runtime").Runtime = await localRuntime(cfg, ":memory:");
   const recorded: string[] = [];
   const c: ReturnType<typeof buildContainer> = buildContainer(cfg, {
     ...rt,
@@ -875,13 +875,13 @@ describe("watermark API routes", () => {
     } = { ...testConfig(root), features: { watermarkGeneralTab: true } };
     const rt: {
       watermark: () => import("../../src/app/watermark-feature").WatermarkFeature;
-      name: "mac" | "cloudflare";
+      name: "local" | "cloudflare";
       database: import("../../src/modules/shared/infra/persistence/sqlite").Database;
       media: import("../../src/modules/shared/domain/port/media-store").MediaStore;
       mediaMaxAgeDays: number | null;
       logSinks: import("../../src/modules/shared/infra/logging/model/log-sink").LogSink[];
       passwordRounds: number;
-    } = { ...(await macRuntime(cfg, ":memory:")), watermark: () => createWatermarkFeature(fake, "", custom) };
+    } = { ...(await localRuntime(cfg, ":memory:")), watermark: () => createWatermarkFeature(fake, "", custom) };
     const c: ReturnType<typeof buildContainer> = buildContainer(cfg, rt);
     await c.tuningService.load();
     raw = makeApp(c);
@@ -1502,14 +1502,14 @@ describe("General static-script classification, pause prompt, and auto-export", 
     } = { ...testConfig(join(root, "http")), features: { watermarkGeneralTab: true } };
     const rt: {
       watermark: () => import("../../src/app/watermark-feature").WatermarkFeature;
-      name: "mac" | "cloudflare";
+      name: "local" | "cloudflare";
       database: import("../../src/modules/shared/infra/persistence/sqlite").Database;
       media: import("../../src/modules/shared/domain/port/media-store").MediaStore;
       mediaMaxAgeDays: number | null;
       logSinks: import("../../src/modules/shared/infra/logging/model/log-sink").LogSink[];
       passwordRounds: number;
     } = {
-      ...(await macRuntime(cfg, ":memory:")),
+      ...(await localRuntime(cfg, ":memory:")),
       watermark: () =>
         createWatermarkFeature(
           runner,

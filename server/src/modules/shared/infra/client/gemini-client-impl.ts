@@ -1,5 +1,5 @@
 import { QuotaExhausted } from "../../domain/valueobject/quota-exhausted";
-import type { GeminiApi } from "./model/gemini-api";
+import type { GeminiClient } from "./model/gemini-client";
 import type { GeminiResponse } from "./model/gemini-response";
 import type { QuotaLimiter } from "./model/quota-limiter";
 import type { SchemaNode } from "./model/schema-node";
@@ -8,7 +8,7 @@ type Fetch = typeof fetch;
 
 const DEFAULT_GEMINI_BASE: "https://generativelanguage.googleapis.com" = "https://generativelanguage.googleapis.com";
 
-export class GeminiClient implements GeminiApi {
+export class GeminiClientImpl implements GeminiClient {
   constructor(
     private apiKey: string,
     private quotaLimiter: QuotaLimiter,

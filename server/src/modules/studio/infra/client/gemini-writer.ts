@@ -1,4 +1,4 @@
-import type { GeminiApi } from "../../../shared/infra/client/model/gemini-api";
+import type { GeminiClient } from "../../../shared/infra/client/model/gemini-client";
 import type { SchemaNode } from "../../../shared/infra/client/model/schema-node";
 import type { AiWriter } from "../../domain/port/ai-writer";
 import type { Brief, PromptKind } from "../../domain/valueobject/brief";
@@ -74,7 +74,7 @@ ${sharedRules("video", "who is filming (selfie at arm's length, a friend's phone
 
 export class GeminiWriter implements AiWriter {
   constructor(
-    private client: GeminiApi,
+    private client: GeminiClient,
     private models: string[],
   ) {}
 

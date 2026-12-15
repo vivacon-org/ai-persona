@@ -24,3 +24,4 @@ export { MetaInsights } from "./infra/client/meta-insights";
 export { SqlitePublicationRepo } from "./infra/persistence/sqlite-publication-repo";
 export { SqliteMetricsRepo } from "./infra/persistence/sqlite-metrics-repo";
 export { postRoutes } from "./routes";
+export { buildPublishingModule, type PublishingModule } from "./module";

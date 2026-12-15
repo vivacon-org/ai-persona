@@ -1,0 +1,76 @@
+import type { CallLog } from "./domain/port/call-log";
+import type { Clock } from "./domain/port/clock";
+import type { Log } from "./domain/port/logger";
+import type { MediaStore } from "./domain/port/media-store";
+import type { SettingsRepo } from "./domain/port/settings-repo";
+import type { Config } from "./domain/valueobject/config";
+import { GeminiClientImpl } from "./infra/client/gemini-client-impl";
+import { MetaGraph } from "./infra/client/meta-graph";
+import { ModelCatalog } from "./infra/client/model-catalog";
+import type { GeminiClient } from "./infra/client/model/gemini-client";
+import type { MetaClient } from "./infra/client/model/meta-client";
+import type { ModelList } from "./infra/client/model/model-list";
+import type { QuotaLimiter } from "./infra/client/model/quota-limiter";
+import { RateLimiter } from "./infra/client/rate-limiter";
+import { AppLogger } from "./infra/logging/app-logger";
+import { DbSink } from "./infra/logging/db-sink";
+import type { LogEntry } from "./infra/logging/model/log-entry";
+import type { LogSink } from "./infra/logging/model/log-sink";
+import { SqliteCallLog } from "./infra/persistence/sqlite-call-log";
+import type { Database } from "./infra/persistence/sqlite";
+
+export type SharedModule = {
+  database: Database;
+  mediaStore: MediaStore;
+  clock: Clock;
+  log: Log;
+  metaClient: MetaClient;
+  geminiClient: GeminiClient;
+  quotaLimiter: QuotaLimiter;
+  modelList: ModelList;
+};
+
+/** Wires shared infrastructure (logging, HTTP clients, rate limiter, model catalog). */
+export function buildSharedModule(
+  config: Config,
+  database: Database,
+  mediaStore: MediaStore,
+  logSinks: LogSink[],
+  settingsRepo: SettingsRepo,
+  logSinkRepo: { add(entry: LogEntry): Promise<void> },
+): SharedModule {
+  const clock: Clock = { now: () => Date.now() };
+  const log: Log = new AppLogger([...logSinks, new DbSink(logSinkRepo)], clock.now);
+  const callLog: CallLog = new SqliteCallLog(database);
+  // The Meta usage reading is shared through the database, so every copy of the app pauses at 90%.
+  const metaClient: MetaClient = new MetaGraph(
+    config.meta.token,
+    config.meta.igUserId,
+    config.meta.version,
+    undefined,
+    clock.now,
+    {
+      load: async () => JSON.parse((await settingsRepo.get("state.metaUsage")) ?? "null"),
+      save: (value) => settingsRepo.set("state.metaUsage", JSON.stringify(value)),
+    },
+  );
+  const quotaLimiter: QuotaLimiter = new RateLimiter(callLog, config.gemini.limits);
+  const geminiClient: GeminiClient = new GeminiClientImpl(
+    config.gemini.apiKey,
+    quotaLimiter,
+    undefined,
+    config.gemini.baseUrl,
+    config.gemini.gatewayToken,
+  );
+  const modelList: ModelList = new ModelCatalog(geminiClient, clock.now);
+  return {
+    database,
+    mediaStore,
+    clock,
+    log,
+    metaClient,
+    geminiClient,
+    quotaLimiter,
+    modelList,
+  };
+}

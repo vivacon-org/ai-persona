@@ -19,8 +19,8 @@ export const randomBytes: (length: number) => Uint8Array<ArrayBuffer> = (length:
  * Cloudflare's free plan allows 10 ms CPU per request, so it uses a lighter 20,000 (about 1.5 ms).
  * The pepper (APP_SECRET, never in the database) is what makes a stolen database useless on its own.
  */
-export const PASSWORD_ROUNDS: { readonly mac: 100000; readonly cloudflare: 20000 } = {
-  mac: 100_000,
+export const PASSWORD_ROUNDS: { readonly local: 100000; readonly cloudflare: 20000 } = {
+  local: 100_000,
   cloudflare: 20_000,
 } as const;
 
@@ -52,7 +52,7 @@ async function pbkdf2(input: string, salt: Uint8Array<ArrayBuffer>, rounds: numb
 export async function hashPassword(
   password: string,
   pepper: string,
-  rounds: number = PASSWORD_ROUNDS.mac,
+  rounds: number = PASSWORD_ROUNDS.local,
 ): Promise<string> {
   const salt: Uint8Array<ArrayBuffer> = randomBytes(16);
   return `pbkdf2p$${rounds}$${b64u(salt)}$${b64u(await pbkdf2(await hmac(pepper, password), salt, rounds))}`;
@@ -63,7 +63,7 @@ export async function verifyPassword(
   password: string,
   stored: string,
   pepper: string,
-  rounds: number = PASSWORD_ROUNDS.mac,
+  rounds: number = PASSWORD_ROUNDS.local,
 ): Promise<{ ok: boolean; rehash: boolean }> {
   const wanted: number = rounds;
   const [kind, storedRounds, salt, hash]: string[] = stored.split("$");

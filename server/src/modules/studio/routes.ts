@@ -1,18 +1,27 @@
 import type { Hono } from "hono";
-import type { FlowResult } from "./domain/entity/flow-result";
-import type { Container } from "../../app/build";
-import { DomainError } from "../shared/domain/valueobject/domain-error";
+import type { PostsService } from "../publishing";
 import { MAX_UPLOAD_BYTES, UPLOAD_TYPES, contentTypeOf } from "../shared/domain/valueobject/media-item";
-import { ResultStatus } from "./domain/valueobject/result-status";
+import { DomainError } from "../shared/domain/valueobject/domain-error";
 import { body } from "../shared/infra/config/http";
+import type { FlowResult } from "./domain/entity/flow-result";
+import type { CandidatesService } from "./domain/service/candidates";
+import { ResultStatus } from "./domain/valueobject/result-status";
 
-type CandidateView = Awaited<ReturnType<Container["candidatesService"]["list"]>>[number];
+type CandidateView = Awaited<ReturnType<CandidatesService["list"]>>[number];
 
-export async function computeCounts(container: Container) {
+export type StudioRoutesDeps = {
+  candidatesService: CandidatesService;
+  postsService: PostsService;
+};
+
+export async function computeCounts(container: {
+  candidatesService: CandidatesService;
+  postsService: PostsService;
+}) {
   const [candidates, results, publications]: [
     CandidateView[],
     FlowResult[],
-    Awaited<ReturnType<Container["postsService"]["list"]>>,
+    Awaited<ReturnType<PostsService["list"]>>,
   ] = await Promise.all([
     container.candidatesService.list(),
     container.candidatesService.listResults(),
@@ -54,11 +63,11 @@ export async function computeCounts(container: Container) {
 }
 
 /** Studio: post ideas, prompts, Flow image uploads and review, and the media files. */
-export function studioRoutes(app: Hono, container: Container) {
+export function studioRoutes(app: Hono, container: StudioRoutesDeps) {
   // Candidates and Flow results
   app.get("/api/candidates", async (ctx) => ctx.json(await container.candidatesService.list()));
   app.get("/api/studio", async (ctx) => {
-    const [candidates, publications]: [CandidateView[], Awaited<ReturnType<Container["postsService"]["list"]>>] =
+    const [candidates, publications]: [CandidateView[], Awaited<ReturnType<PostsService["list"]>>] =
       await Promise.all([container.candidatesService.list(), container.postsService.list()]);
     return ctx.json({ candidates, publications });
   });
@@ -160,7 +169,7 @@ export function studioRoutes(app: Hono, container: Container) {
   app.get("/media/*", async (ctx) => {
     const key: string = decodeURIComponent(ctx.req.path.slice("/media/".length));
     try {
-      const bytes: Uint8Array<ArrayBufferLike> = await container.mediaStore.read(key);
+      const bytes: Uint8Array<ArrayBufferLike> = await container.candidatesService.readMedia(key);
       return new Response(new Uint8Array(bytes), {
         headers: { "Content-Type": contentTypeOf(key), "Cache-Control": "private, max-age=31536000, immutable" },
       });

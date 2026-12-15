@@ -1,12 +1,16 @@
 import type { Hono } from "hono";
-import type { Container } from "../../app/build";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import type { AuthService } from "./domain/port/auth-service";
 import { SESSION_COOKIE, SESSION_DAYS } from "./domain/valueobject/auth-error";
 import { body } from "../shared/infra/config/http";
 
+export type AuthRoutesDeps = {
+  authService: AuthService;
+};
+
 /** Login, logout and the guard that protects /api and /media. Must be registered before the other routes. */
-export function authRoutes(app: Hono, container: Container) {
+export function authRoutes(app: Hono, container: AuthRoutesDeps) {
   // Login. Everything under /api and /media needs it, except these /api/auth routes.
   // There is no route to create an account: the one account is made with npm run account on the server.
   const login: (ctx: Context, cookie: string) => void = (ctx: Context, cookie: string) =>

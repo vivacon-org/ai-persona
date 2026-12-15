@@ -79,16 +79,16 @@ describe("runtime: several copies of the app (Cloudflare)", () => {
     await a.authService.setAccount("me@example.com", "right password");
     const settingsRepo: SettingsRepo = new SqliteSettingsRepo(database);
     expect((await settingsRepo.get("auth.password"))!.split("$")[1]).toBe(String(PASSWORD_ROUNDS.cloudflare));
-    const mac: ReturnType<typeof buildContainer> = buildContainer(testConfig(root()), {
-      name: "mac",
+    const local: ReturnType<typeof buildContainer> = buildContainer(testConfig(root()), {
+      name: "local",
       database,
       media: new MemoryStore(),
       logSinks: [],
-      passwordRounds: PASSWORD_ROUNDS.mac,
+      passwordRounds: PASSWORD_ROUNDS.local,
       mediaMaxAgeDays: null,
     });
-    await mac.authService.login("me@example.com", "right password");
-    expect((await settingsRepo.get("auth.password"))!.split("$")[1]).toBe(String(PASSWORD_ROUNDS.mac));
+    await local.authService.login("me@example.com", "right password");
+    expect((await settingsRepo.get("auth.password"))!.split("$")[1]).toBe(String(PASSWORD_ROUNDS.local));
   });
 });
 
@@ -131,7 +131,7 @@ describe("logs", () => {
     const dir: string = root();
     const c: Awaited<ReturnType<typeof makeContainer>> = await makeContainer(testConfig(dir), ":memory:");
     const app: import("hono").Hono = makeApp(c);
-    expect(await (await app.request("/api/health")).json()).toEqual({ ok: true, runtime: "mac" });
+    expect(await (await app.request("/api/health")).json()).toEqual({ ok: true, runtime: "local" });
     expect((await app.request("/api/logs")).status).toBe(401);
     await c.authService.setAccount("me@example.com", "right password");
     const cookie: string | undefined = (
