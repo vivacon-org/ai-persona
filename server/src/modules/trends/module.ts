@@ -1,6 +1,6 @@
 import type { Clock } from "../shared/domain/port/clock";
 import type { MetaClient } from "../shared/infra/client/model/meta-client";
-import type { Database } from "../shared/infra/persistence/sqlite";
+import type { Database } from "../shared/infra/persistence/model/database";
 import type { CandidateRepo } from "../studio";
 import type { HashtagCache } from "./domain/port/hashtag-cache";
 import type { PostRepo } from "./domain/port/post-repo";

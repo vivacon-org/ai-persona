@@ -1,7 +1,7 @@
 import type { Log } from "../modules/shared/domain/port/logger";
 import type { MediaStore } from "../modules/shared/domain/port/media-store";
 import type { LogSink } from "../modules/shared/infra/logging/model/log-sink";
-import type { Database } from "../modules/shared/infra/persistence/sqlite";
+import type { Database } from "../modules/shared/infra/persistence/model/database";
 import type { WatermarkFeature } from "./watermark-feature";
 
 export type { WatermarkFeature };

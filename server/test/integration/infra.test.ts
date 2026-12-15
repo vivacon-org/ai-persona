@@ -15,9 +15,9 @@ import {
 } from "../../src/modules/publishing";
 import { PublicationFormat } from "../../src/modules/publishing";
 import { parseName } from "../../src/modules/settings";
-import type { CallLog } from "../../src/modules/shared/domain/port/call-log";
-import { SqliteCallLog } from "../../src/modules/shared/infra/persistence/sqlite-call-log";
-import type { Database } from "../../src/modules/shared/infra/persistence/sqlite";
+import type { CallLogRepo } from "../../src/modules/shared/domain/port/call-log-repo";
+import { CallLogRepoImpl } from "../../src/modules/shared/infra/persistence/call-log-repo-impl.ts";
+import type { Database } from "../../src/modules/shared/infra/persistence/model/database";
 import {
   SqliteHashtagCache,
   SqlitePostRepo,
@@ -25,10 +25,9 @@ import {
   type PostRepo,
   type SourceStatsRepo,
 } from "../../src/modules/trends";
-import { loadMigrations } from "../../src/modules/shared/infra/persistence/node-db";
+import { loadMigrations, openNodeSql } from "../../src/modules/shared/infra/persistence/sql-lite-provider";
 import { perHour } from "../../src/modules/trends";
 import type { Post, Snapshot } from "../../src/modules/trends";
-import { openNodeSql } from "../../src/modules/shared/infra/persistence/node-db";
 import { QuotaExhausted } from "../../src/modules/shared/domain/valueobject/quota-exhausted";
 
 describe("config", () => {
@@ -358,7 +357,7 @@ describe("rate limiter", () => {
     let now: number = Date.UTC(2026, 11, 10, 12);
     const waits: number[] = [];
     const limiter: RateLimiter = new RateLimiter(
-      new SqliteCallLog(db),
+      new CallLogRepoImpl(db),
       { m: { rpm: 2, rpd: 3 } },
       () => now,
       async (ms) => {
@@ -376,7 +375,7 @@ describe("rate limiter", () => {
 
   it("GeminiClient routes through custom AI Gateway baseUrl and sends cf-aig-authorization when set", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const lim: RateLimiter = new RateLimiter(new SqliteCallLog(db), {});
+    const lim: RateLimiter = new RateLimiter(new CallLogRepoImpl(db), {});
     const seen: { url: string; headers: Record<string, string> }[] = [];
     const http: typeof fetch = (async (url: string, init?: RequestInit) => {
       seen.push({ url, headers: (init?.headers ?? {}) as Record<string, string> });
@@ -529,7 +528,7 @@ describe("housekeeping: tables that grow are pruned", () => {
   const DAY: 86400000 = 86_400_000;
   it("api_calls: rows older than the cut go, the limiter's window stays", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const calls: CallLog = new SqliteCallLog(db);
+    const calls: CallLogRepo = new CallLogRepoImpl(db);
     for (const d of [5, 3, 1, 0]) await calls.add("m", 100 * DAY - d * DAY);
     await calls.prune(100 * DAY - 2 * DAY);
     expect(await calls.count("m", 0)).toBe(2);

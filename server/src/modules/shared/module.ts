@@ -1,4 +1,4 @@
-import type { CallLog } from "./domain/port/call-log";
+import type { CallLogRepo } from "./domain/port/call-log-repo";
 import type { Clock } from "./domain/port/clock";
 import type { Log } from "./domain/port/logger";
 import type { MediaStore } from "./domain/port/media-store";
@@ -16,8 +16,8 @@ import { AppLogger } from "./infra/logging/app-logger";
 import { DbSink } from "./infra/logging/db-sink";
 import type { LogEntry } from "./infra/logging/model/log-entry";
 import type { LogSink } from "./infra/logging/model/log-sink";
-import { SqliteCallLog } from "./infra/persistence/sqlite-call-log";
-import type { Database } from "./infra/persistence/sqlite";
+import { CallLogRepoImpl } from "./infra/persistence/call-log-repo-impl.ts";
+import type { Database } from "./infra/persistence/model/database";
 
 export type SharedModule = {
   database: Database;
@@ -41,7 +41,7 @@ export function buildSharedModule(
 ): SharedModule {
   const clock: Clock = { now: () => Date.now() };
   const log: Log = new AppLogger([...logSinks, new DbSink(logSinkRepo)], clock.now);
-  const callLog: CallLog = new SqliteCallLog(database);
+  const callLogRepo: CallLogRepo = new CallLogRepoImpl(database);
   // The Meta usage reading is shared through the database, so every copy of the app pauses at 90%.
   const metaClient: MetaClient = new MetaGraph(
     config.meta.token,
@@ -54,7 +54,7 @@ export function buildSharedModule(
       save: (value) => settingsRepo.set("state.metaUsage", JSON.stringify(value)),
     },
   );
-  const quotaLimiter: QuotaLimiter = new RateLimiter(callLog, config.gemini.limits);
+  const quotaLimiter: QuotaLimiter = new RateLimiter(callLogRepo, config.gemini.limits);
   const geminiClient: GeminiClient = new GeminiClientImpl(
     config.gemini.apiKey,
     quotaLimiter,

@@ -1,4 +1,4 @@
-import type { Database, SqlRow } from "../../../shared/infra/persistence/sqlite";
+import type { Database, SqlRow } from "../../../shared/infra/persistence/model/database";
 import type { Source, SourceKind } from "../../domain/entity/source";
 import type { SourceRepo } from "../../domain/port/source-repo";
 

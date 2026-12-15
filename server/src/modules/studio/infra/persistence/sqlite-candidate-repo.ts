@@ -1,11 +1,11 @@
-import type { Database } from "../../../shared/infra/persistence/sqlite";
+import type { Database, SqlRow } from "../../../shared/infra/persistence/model/database";
 import type { Candidate } from "../../domain/entity/candidate";
 import type { CandidateRepo } from "../../domain/port/candidate-repo";
 
 export class SqliteCandidateRepo implements CandidateRepo {
   constructor(private db: Database) {}
   async find(id: string): Promise<Candidate | null> {
-    const row: import("../../../shared/infra/persistence/sqlite").SqlRow | undefined = await this.db.get(
+    const row: SqlRow | undefined = await this.db.get(
       "SELECT data FROM candidates WHERE id = ?",
       id,
     );

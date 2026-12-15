@@ -6,7 +6,7 @@ import { loadConfig } from "../modules/shared/infra/config/config-node";
 import { LocalMediaStore } from "../modules/shared/infra/storage/files";
 import { ConsoleSink } from "../modules/shared/infra/logging/console-sink";
 import { FileSink } from "../modules/shared/infra/logging/log-node";
-import { openNodeSql } from "../modules/shared/infra/persistence/node-db";
+import { openNodeSql } from "../modules/shared/infra/persistence/sql-lite-provider";
 import { PASSWORD_ROUNDS } from "../modules/shared/infra/config/secrets";
 import { buildContainer, type Container } from "./build";
 import type { Runtime, WatermarkFeature } from "./runtime";

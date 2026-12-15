@@ -68,7 +68,7 @@ export function wrangler(args: string[], input?: string): string {
 }
 
 /** Runs SQL on D1 and returns the rows of the last statement. */
-import type { SqlRow, SqlValue } from "../modules/shared/infra/persistence/sqlite";
+import type { SqlRow, SqlValue } from "../modules/shared/infra/persistence/model/database";
 
 export function d1(sql: string, target: D1Target): SqlRow[] {
   const out: string = wrangler(["d1", "execute", D1_NAME, `--${target}`, "--json", "--command", sql]);

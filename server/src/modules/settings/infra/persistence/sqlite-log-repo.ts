@@ -1,5 +1,5 @@
 import type { LogData, LogLevel } from "../../../shared/domain/valueobject/log-level";
-import type { Database } from "../../../shared/infra/persistence/sqlite";
+import type { Database, SqlRow } from "../../../shared/infra/persistence/model/database";
 import type { LogRepo } from "../../domain/port/log-repo";
 import type { LogRow } from "../../domain/valueobject/log-row";
 
@@ -17,7 +17,7 @@ export class SqliteLogRepo implements LogRepo {
   }
   /** Newest first. levels: which levels to return. */
   async list(since: number, levels: string[], limit = 300): Promise<LogRow[]> {
-    const rows: import("../../../shared/infra/persistence/sqlite").SqlRow[] = await this.db.all(
+    const rows: SqlRow[] = await this.db.all(
       `SELECT at, level, msg, data FROM logs WHERE at >= ? AND level IN (${levels.map(() => "?").join(",")}) ORDER BY at DESC, rowid DESC LIMIT ?`,
       since,
       ...levels,

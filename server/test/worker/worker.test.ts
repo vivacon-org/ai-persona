@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Miniflare } from "miniflare";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { D1Sql } from "../../src/modules/shared/infra/persistence/d1-sql";
+import { CloudflareD1Provider } from "../../src/modules/shared/infra/persistence/cloudflare-d1-provider.ts";
 import type { D1Database } from "../../src/modules/shared/infra/persistence/model/d1-database";
-import { loadMigrations } from "../../src/modules/shared/infra/persistence/node-db";
+import { loadMigrations } from "../../src/modules/shared/infra/persistence/sql-lite-provider";
 import { PASSWORD_ROUNDS } from "../../src/modules/shared/infra/config/secrets";
 import { SqliteCandidateRepo } from "../../src/modules/studio";
 import { SqlitePublicationRepo } from "../../src/modules/publishing";
@@ -133,7 +133,7 @@ beforeAll(async () => {
       .filter(Boolean))
       await db.prepare(stmt).run();
   // What "npm run account -- --local" does: the hash is made outside the Worker, with Cloudflare's rounds.
-  await new Auth(new SqliteSettingsRepo(new D1Sql(db)), SECRET, Date.now, PASSWORD_ROUNDS.cloudflare).setAccount(
+  await new Auth(new SqliteSettingsRepo(new CloudflareD1Provider(db)), SECRET, Date.now, PASSWORD_ROUNDS.cloudflare).setAccount(
     "owner@example.com",
     "correct horse",
   );
@@ -151,7 +151,7 @@ beforeEach(() => void (outbound.length = 0));
 describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   it("claims a publication atomically in D1", async () => {
     const publicationRepo: import("../../src/modules/publishing").PublicationRepo = new SqlitePublicationRepo(
-      new D1Sql(db),
+      new CloudflareD1Provider(db),
     );
     const draft: Publication = {
       id: "d1-claim",
@@ -330,7 +330,7 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   });
 
   it("raw-byte upload goes to KV, is timed with its size, and Meta can download it", async () => {
-    await new SqliteCandidateRepo(new D1Sql(db)).save({
+    await new SqliteCandidateRepo(new CloudflareD1Provider(db)).save({
       id: "idea-w",
       postId: "p",
       mediaIndex: 0,
