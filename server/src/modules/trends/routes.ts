@@ -37,10 +37,7 @@ export function trendRoutes(
     }>(ctx);
     if (payload.kind !== "account" && payload.kind !== "hashtag")
       throw new DomainError("kind must be account or hashtag");
-    const source: Source = await container.sourcesService.add(
-      payload.kind,
-      String(payload.name ?? ""),
-    );
+    const source: Source = await container.sourcesService.add(payload.kind, String(payload.name ?? ""));
     if (source.active && source.lastFetchedAt === null && opts.onFetch) await opts.onFetch([source.id]);
     return ctx.json(source);
   });

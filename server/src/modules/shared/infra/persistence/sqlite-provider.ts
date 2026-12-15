@@ -20,7 +20,10 @@ export function loadMigrations(dir = MIGRATIONS_DIR): string[] {
 export async function migrate(database: Database, migrations: string[]): Promise<void> {
   await database.exec("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)");
   let version: number = ((await database.get("SELECT MAX(version) AS v FROM schema_version"))?.v as number | null) ?? 0;
-  if (version === 0 && (await database.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sources'"))) {
+  if (
+    version === 0 &&
+    (await database.get("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sources'"))
+  ) {
     version = 1; // database made before schema_version existed
     await database.run("INSERT INTO schema_version VALUES (1)");
   }

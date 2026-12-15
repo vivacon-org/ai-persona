@@ -37,10 +37,13 @@ export class MetaInsights implements InsightsFeed {
   async findMediaId(permalink: string): Promise<string | null> {
     const normalizeUrl: (url: string) => string = (url: string) =>
       (url.split("?")[0] ?? url).replace(/\/$/, "").replace(/^https?:\/\/(www\.)?/, "");
-    const response: MediaListResponse = await this.metaClient.get<MediaListResponse>(`${this.metaClient.igUserId}/media`, {
-      fields: "id,permalink",
-      limit: "50",
-    });
+    const response: MediaListResponse = await this.metaClient.get<MediaListResponse>(
+      `${this.metaClient.igUserId}/media`,
+      {
+        fields: "id,permalink",
+        limit: "50",
+      },
+    );
     return (
       (response.data ?? []).find((item) => item.permalink && normalizeUrl(item.permalink) === normalizeUrl(permalink))
         ?.id ?? null

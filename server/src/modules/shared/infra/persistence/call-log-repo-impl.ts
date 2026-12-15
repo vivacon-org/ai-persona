@@ -12,8 +12,7 @@ export class CallLogRepoImpl implements CallLogRepo {
   async oldestSince(model: string, since: number): Promise<number | null> {
     return (
       ((await this.db.get("SELECT MIN(at) AS t FROM api_calls WHERE model = ? AND at >= ?", model, since))?.t as
-        | number
-        | null) ?? null
+        number | null) ?? null
     );
   }
   async add(model: string, at: number): Promise<void> {

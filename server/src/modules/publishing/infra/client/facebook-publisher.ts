@@ -64,11 +64,8 @@ export class FacebookPublisher implements Publisher {
           throw new MetaError("Facebook Page carousels accept photos only.");
         const attachments: { media_fbid: string }[] = [];
         for (const media of request.media) {
-          const child: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.post(
-            photosPath,
-            { url: media.url, published: "false" },
-            pageToken,
-          );
+          const child: import("../../../shared/infra/client/model/meta-payload").MetaPayload =
+            await this.metaClient.post(photosPath, { url: media.url, published: "false" }, pageToken);
           attachments.push({ media_fbid: child.id });
         }
         return (
@@ -96,15 +93,16 @@ export class FacebookPublisher implements Publisher {
     const videoId: string | undefined = session.video_id;
     if (typeof videoId !== "string" || !videoId) throw new MetaError("Facebook did not open a video upload session.");
     await this.metaClient.uploadHostedVideo(videoId, mediaUrl, pageToken);
-    const completion: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.post(
-      path,
-      {
-        upload_phase: "finish",
-        video_id: videoId,
-        ...(edge === "video_reels" ? { video_state: "PUBLISHED", description: caption } : {}),
-      },
-      pageToken,
-    );
+    const completion: import("../../../shared/infra/client/model/meta-payload").MetaPayload =
+      await this.metaClient.post(
+        path,
+        {
+          upload_phase: "finish",
+          video_id: videoId,
+          ...(edge === "video_reels" ? { video_state: "PUBLISHED", description: caption } : {}),
+        },
+        pageToken,
+      );
     if (completion.success !== true && !completion.post_id)
       throw new MetaError("Facebook did not accept the video for publishing.");
     return completion.post_id ?? videoId;

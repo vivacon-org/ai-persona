@@ -14,10 +14,7 @@ export type StudioRoutesDeps = {
   postsService: PostsService;
 };
 
-export async function computeCounts(container: {
-  candidatesService: CandidatesService;
-  postsService: PostsService;
-}) {
+export async function computeCounts(container: { candidatesService: CandidatesService; postsService: PostsService }) {
   const [candidates, results, publications]: [
     CandidateView[],
     FlowResult[],
@@ -67,8 +64,10 @@ export function studioRoutes(app: Hono, container: StudioRoutesDeps) {
   // Candidates and Flow results
   app.get("/api/candidates", async (ctx) => ctx.json(await container.candidatesService.list()));
   app.get("/api/studio", async (ctx) => {
-    const [candidates, publications]: [CandidateView[], Awaited<ReturnType<PostsService["list"]>>] =
-      await Promise.all([container.candidatesService.list(), container.postsService.list()]);
+    const [candidates, publications]: [CandidateView[], Awaited<ReturnType<PostsService["list"]>>] = await Promise.all([
+      container.candidatesService.list(),
+      container.postsService.list(),
+    ]);
     return ctx.json({ candidates, publications });
   });
   app.get("/api/counts", async (ctx) => ctx.json(await computeCounts(container)));
