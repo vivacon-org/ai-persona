@@ -1,4 +1,4 @@
-import type { MetaGraph } from "../../../shared/infra/client/meta-graph";
+import type { MetaClient } from "../../../shared/infra/client/model/meta-client";
 import type { InsightsFeed } from "../../domain/port/insights-feed";
 import type { MediaMetrics } from "../../domain/valueobject/media-metrics";
 import type { InsightsApiResponse } from "./model/insights-api-response";
@@ -6,7 +6,7 @@ import type { MediaListResponse } from "./model/media-list-response";
 
 /** Insights of her own Instagram posts. */
 export class MetaInsights implements InsightsFeed {
-  constructor(private meta: MetaGraph) {}
+  constructor(private meta: MetaClient) {}
 
   async metrics(mediaId: string): Promise<MediaMetrics> {
     const out: MediaMetrics = { reach: null, likes: null, comments: null, saved: null, shares: null, views: null };

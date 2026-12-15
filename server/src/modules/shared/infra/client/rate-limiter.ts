@@ -1,5 +1,6 @@
+import type { CallLog } from "../../domain/port/call-log";
 import { QuotaExhausted } from "../../domain/valueobject/quota-exhausted";
-import type { SqliteCallLog } from "../persistence/sqlite-call-log";
+import type { QuotaLimiter } from "./model/quota-limiter";
 
 const MINUTE: 60000 = 60_000;
 
@@ -22,9 +23,9 @@ export function pacificDayStart(now: number): number {
 }
 
 /** Per-model limits: waits when the per-minute limit is reached, stops when the daily one is. */
-export class RateLimiter {
+export class RateLimiter implements QuotaLimiter {
   constructor(
-    private log: SqliteCallLog,
+    private callLog: CallLog,
     private limits: Record<string, { rpm: number; rpd: number }>,
     private now: () => number = Date.now,
     private sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -33,18 +34,18 @@ export class RateLimiter {
   async acquire(model: string): Promise<void> {
     const limit: { rpm: number; rpd: number } | undefined = this.limits[model];
     if (limit) {
-      if ((await this.log.count(model, pacificDayStart(this.now()))) >= limit.rpd) {
+      if ((await this.callLog.count(model, pacificDayStart(this.now()))) >= limit.rpd) {
         throw new QuotaExhausted(`${model}: ${limit.rpd} requests used today (resets at midnight Pacific)`);
       }
-      while ((await this.log.count(model, this.now() - MINUTE)) >= limit.rpm) {
-        const oldest: number = (await this.log.oldestSince(model, this.now() - MINUTE)) ?? this.now();
+      while ((await this.callLog.count(model, this.now() - MINUTE)) >= limit.rpm) {
+        const oldest: number = (await this.callLog.oldestSince(model, this.now() - MINUTE)) ?? this.now();
         await this.sleep(Math.max(1000, oldest + MINUTE - this.now() + 250));
       }
     }
-    await this.log.add(model, this.now());
+    await this.callLog.add(model, this.now());
   }
 
   async usedToday(model: string): Promise<number> {
-    return this.log.count(model, pacificDayStart(this.now()));
+    return this.callLog.count(model, pacificDayStart(this.now()));
   }
 }

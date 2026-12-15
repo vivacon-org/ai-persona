@@ -19,13 +19,13 @@ export function authRoutes(app: Hono, container: Container) {
     });
   app.get("/api/auth/status", async (ctx) =>
     ctx.json({
-      needsSetup: await container.auth.needsSetup(),
-      loggedIn: await container.auth.check(getCookie(ctx, SESSION_COOKIE)),
+      needsSetup: await container.authService.needsSetup(),
+      loggedIn: await container.authService.check(getCookie(ctx, SESSION_COOKIE)),
     }),
   );
   app.post("/api/auth/login", async (ctx) => {
     const payload: { email?: string; password?: string } = await body<{ email?: string; password?: string }>(ctx);
-    login(ctx, await container.auth.login(String(payload.email ?? ""), String(payload.password ?? "")));
+    login(ctx, await container.authService.login(String(payload.email ?? ""), String(payload.password ?? "")));
     return ctx.json({ ok: true });
   });
   app.post("/api/auth/logout", (ctx) => {
@@ -40,7 +40,8 @@ export function authRoutes(app: Hono, container: Container) {
     next: () => Promise<void>,
   ) => {
     if (ctx.req.path.startsWith("/api/auth/")) return next();
-    if (!(await container.auth.check(getCookie(ctx, SESSION_COOKIE)))) return ctx.json({ error: "Please log in" }, 401);
+    if (!(await container.authService.check(getCookie(ctx, SESSION_COOKIE))))
+      return ctx.json({ error: "Please log in" }, 401);
     return next();
   };
   app.use("/api/*", guard);

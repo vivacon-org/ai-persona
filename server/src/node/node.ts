@@ -4,13 +4,14 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { makeApp } from "../app/app";
 import { makeContainer } from "../app/container";
+import type { Log } from "../modules/shared/domain/port/logger";
 import type { FetchProgress, FetchSummary } from "../modules/trends";
 
 // Local server: API + built web client, bound to this Mac only.
 // Background jobs: fetch due sources (accounts hourly, hashtags every 3 h by default), publish scheduled posts every minute.
 const container: Awaited<ReturnType<typeof makeContainer>> = await makeContainer();
 
-const log: import("../modules/shared/infra/logging/app-logger").AppLogger = container.log; // console + ~/ai-persona/logs/app-<day>.log + database (Settings → Logs)
+const log: Log = container.log; // console + ~/ai-persona/logs/app-<day>.log + database (Settings → Logs)
 
 let fetching: Promise<FetchSummary> | null = null;
 let progress: FetchProgress & { running: boolean; startedAt: number; summary: FetchSummary | null } = {
@@ -68,8 +69,8 @@ function startJobs() {
   // Every 10 minutes: fetch the sources that are due (timing from Settings; "Off" kinds are never due).
   const due: () => Promise<void> = async () => {
     if (fetching) return;
-    const busy: boolean = container.meta.usage >= 75;
-    if (busy) log.warn(`Meta usage ${container.meta.usage}%: this round reads accounts only`);
+    const busy: boolean = container.metaClient.usage >= 75;
+    if (busy) log.warn(`Meta usage ${container.metaClient.usage}%: this round reads accounts only`);
     const ids: string[] = await container.trendFetchService.fetchPlan("due", busy);
     if (ids.length) await fetchTrends(ids).catch((error) => log.error(`Fetch failed: ${error.message}`));
   };

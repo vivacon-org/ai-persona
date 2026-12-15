@@ -5,6 +5,7 @@ export interface Logger {
   info(msg: string, data?: LogData): void;
   warn(msg: string, data?: LogData): void;
   error(msg: string, data?: LogData): void;
+  flush?(): Promise<void>;
 }
 
 export type Log = Logger;

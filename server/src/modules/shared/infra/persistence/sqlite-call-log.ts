@@ -1,8 +1,9 @@
-import type { Sql } from "./sqlite";
+import type { CallLog } from "../../domain/port/call-log";
+import type { Database } from "./sqlite";
 
 /** Counts AI calls per model for the rate limiter. */
-export class SqliteCallLog {
-  constructor(private db: Sql) {}
+export class SqliteCallLog implements CallLog {
+  constructor(private db: Database) {}
   async count(model: string, since: number): Promise<number> {
     return Number(
       (await this.db.get("SELECT COUNT(*) AS n FROM api_calls WHERE model = ? AND at >= ?", model, since))?.n ?? 0,

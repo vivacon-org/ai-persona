@@ -2,22 +2,35 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SourcesService, TrendsService, TrendFetcher } from "../../src/modules/trends";
 import { CandidatesService } from "../../src/modules/studio";
 import { PostsService, PostLookup, PublishingService, InsightsService } from "../../src/modules/publishing";
-import { SqliteCandidateRepo, SqliteResultRepo } from "../../src/modules/studio";
-import { SqliteMetricsRepo, SqlitePublicationRepo } from "../../src/modules/publishing";
-import { SqlitePostRepo, SqliteSourceRepo, SqliteSourceStatsRepo } from "../../src/modules/trends";
+import {
+  SqliteCandidateRepo,
+  SqliteResultRepo,
+  type CandidateRepo,
+  type ResultRepo,
+} from "../../src/modules/studio";
+import { SqliteMetricsRepo, SqlitePublicationRepo, type PublicationRepo } from "../../src/modules/publishing";
+import {
+  SqlitePostRepo,
+  SqliteSourceRepo,
+  SqliteSourceStatsRepo,
+  type PostRepo,
+  type SourceRepo,
+  type SourceStatsRepo,
+} from "../../src/modules/trends";
 import type { InsightsFeed } from "../../src/modules/publishing";
+import type { Database } from "../../src/modules/shared/infra/persistence/sqlite";
 import { openNodeSql } from "../../src/modules/shared/infra/persistence/node-db";
 import { FakeAi, FakeClock, FakeFeed, FakePublisher, MemoryStore, fetched, HOUR, persona } from "../support/helpers";
 
 async function setup(publicBase: string | null = null) {
-  const db: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql = await openNodeSql(":memory:");
+  const db: Database = await openNodeSql(":memory:");
   const clock: FakeClock = new FakeClock();
   const repos: {
-    sources: SqliteSourceRepo;
-    posts: SqlitePostRepo;
-    candidates: SqliteCandidateRepo;
-    results: SqliteResultRepo;
-    pubs: SqlitePublicationRepo;
+    sources: SourceRepo;
+    posts: PostRepo;
+    candidates: CandidateRepo;
+    results: ResultRepo;
+    pubs: PublicationRepo;
   } = {
     sources: new SqliteSourceRepo(db),
     posts: new SqlitePostRepo(db),
@@ -30,7 +43,7 @@ async function setup(publicBase: string | null = null) {
   const ai: FakeAi = new FakeAi();
   const ig: FakePublisher = new FakePublisher("instagram");
   const fb: FakePublisher = new FakePublisher("facebook", { ok: false, error: "page token expired" });
-  const stats: SqliteSourceStatsRepo = new SqliteSourceStatsRepo(db);
+  const stats: SourceStatsRepo = new SqliteSourceStatsRepo(db);
   const trendFetch: TrendFetcher = new TrendFetcher(repos.sources, repos.posts, feed, clock, undefined, stats);
   const lookup: PostLookup = new PostLookup(repos.pubs, repos.results);
   const insightCalls: string[] = [];

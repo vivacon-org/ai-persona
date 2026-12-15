@@ -1,11 +1,11 @@
 import type { MediaItem } from "../../../shared/domain/valueobject/media-item";
 import { MetaError } from "../../../shared/infra/client/meta-error";
-import type { MetaGraph } from "../../../shared/infra/client/meta-graph";
+import type { MetaClient } from "../../../shared/infra/client/model/meta-client";
+import type { HashtagCache } from "../../domain/port/hashtag-cache";
 import type { TrendFeed } from "../../domain/port/trend-feed";
 import type { AccountProfile } from "../../domain/valueobject/account-profile";
 import type { FeedPage } from "../../domain/valueobject/feed-page";
 import type { FetchedPost } from "../../domain/valueobject/fetched-post";
-import type { SqliteHashtagCache } from "../persistence/sqlite-hashtag-cache";
 import type { PagedRawPosts } from "./model/paged-raw-posts";
 import type { RawMediaItem } from "./model/raw-media-item";
 import type { RawPost } from "./model/raw-post";
@@ -46,8 +46,8 @@ const nextCursor: (list: PagedRawPosts | undefined) => string | null = (
 
 export class MetaTrendFeed implements TrendFeed {
   constructor(
-    private meta: MetaGraph,
-    private hashtags: SqliteHashtagCache,
+    private meta: MetaClient,
+    private hashtags: HashtagCache,
     private now: () => number = Date.now,
   ) {}
 

@@ -1,14 +1,16 @@
 import type { SettingsRepo } from "../../../shared/domain/port/settings-repo";
-import type { Sql } from "../../../shared/infra/persistence/sqlite";
+import type { Database } from "../../../shared/infra/persistence/sqlite";
 
 /** Key/value settings. Secret values are stored already encrypted by the caller. */
-export class SqliteSettings implements SettingsRepo {
-  constructor(private db: Sql) {}
+export class SqliteSettingsRepo implements SettingsRepo {
+  constructor(private database: Database) {}
   async get(key: string): Promise<string | null> {
-    return ((await this.db.get("SELECT value FROM settings WHERE key = ?", key))?.value as string | undefined) ?? null;
+    return (
+      ((await this.database.get("SELECT value FROM settings WHERE key = ?", key))?.value as string | undefined) ?? null
+    );
   }
   async set(key: string, value: string): Promise<void> {
-    await this.db.run(
+    await this.database.run(
       "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
       key,
       value,
@@ -16,10 +18,10 @@ export class SqliteSettings implements SettingsRepo {
     );
   }
   async delete(key: string): Promise<void> {
-    await this.db.run("DELETE FROM settings WHERE key = ?", key);
+    await this.database.run("DELETE FROM settings WHERE key = ?", key);
   }
   async list(prefix: string): Promise<Record<string, string>> {
-    const rows: import("../../../shared/infra/persistence/sqlite").SqlRow[] = await this.db.all(
+    const rows: import("../../../shared/infra/persistence/sqlite").SqlRow[] = await this.database.all(
       "SELECT key, value FROM settings WHERE substr(key, 1, ?) = ?",
       prefix.length,
       prefix,

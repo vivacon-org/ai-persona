@@ -1,16 +1,17 @@
 import { QuotaExhausted } from "../../domain/valueobject/quota-exhausted";
+import type { GeminiApi } from "./model/gemini-api";
 import type { GeminiResponse } from "./model/gemini-response";
-import type { RateLimiter } from "./rate-limiter";
+import type { QuotaLimiter } from "./model/quota-limiter";
 import type { SchemaNode } from "./model/schema-node";
 
 type Fetch = typeof fetch;
 
 const DEFAULT_GEMINI_BASE: "https://generativelanguage.googleapis.com" = "https://generativelanguage.googleapis.com";
 
-export class GeminiClient {
+export class GeminiClient implements GeminiApi {
   constructor(
     private apiKey: string,
-    private limiter: RateLimiter,
+    private quotaLimiter: QuotaLimiter,
     private http: Fetch = ((input, init) => fetch(input, init)) as Fetch, // wrapped: Workers reject a detached fetch
     private baseUrl: string = DEFAULT_GEMINI_BASE,
     private gatewayToken?: string,
@@ -95,7 +96,7 @@ export class GeminiClient {
     temperature: number,
   ): Promise<T> {
     for (let attempt: number = 0; attempt < 3; attempt++) {
-      await this.limiter.acquire(model);
+      await this.quotaLimiter.acquire(model);
       const response: Response = await this.http(this.url(`/v1beta/models/${model}:generateContent`), {
         method: "POST",
         headers: this.headers({ "Content-Type": "application/json" }),

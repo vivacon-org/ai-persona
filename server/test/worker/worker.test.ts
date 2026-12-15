@@ -9,7 +9,7 @@ import { loadMigrations } from "../../src/modules/shared/infra/persistence/node-
 import { PASSWORD_ROUNDS } from "../../src/modules/shared/infra/config/secrets";
 import { SqliteCandidateRepo } from "../../src/modules/studio";
 import { SqlitePublicationRepo } from "../../src/modules/publishing";
-import { SqliteSettings } from "../../src/modules/settings";
+import { SqliteSettingsRepo } from "../../src/modules/settings";
 import { PublicationStatus, type Publication } from "../../src/modules/publishing";
 import type { Candidate } from "../../src/modules/studio";
 import { Auth } from "../../src/modules/settings";
@@ -133,7 +133,7 @@ beforeAll(async () => {
       .filter(Boolean))
       await db.prepare(stmt).run();
   // What "npm run account -- --local" does: the hash is made outside the Worker, with Cloudflare's rounds.
-  await new Auth(new SqliteSettings(new D1Sql(db)), SECRET, Date.now, PASSWORD_ROUNDS.cloudflare).setAccount(
+  await new Auth(new SqliteSettingsRepo(new D1Sql(db)), SECRET, Date.now, PASSWORD_ROUNDS.cloudflare).setAccount(
     "owner@example.com",
     "correct horse",
   );
@@ -150,7 +150,9 @@ beforeEach(() => void (outbound.length = 0));
 
 describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   it("claims a publication atomically in D1", async () => {
-    const publicationRepo: SqlitePublicationRepo = new SqlitePublicationRepo(new D1Sql(db));
+    const publicationRepo: import("../../src/modules/publishing").PublicationRepo = new SqlitePublicationRepo(
+      new D1Sql(db),
+    );
     const draft: Publication = {
       id: "d1-claim",
       resultIds: [],

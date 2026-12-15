@@ -2,7 +2,7 @@ import { createInterface } from "node:readline";
 import { loadConfig } from "../modules/shared/infra/config/config-node";
 import { PASSWORD_ROUNDS } from "../modules/shared/infra/config/secrets";
 import { loadMigrations } from "../modules/shared/infra/persistence/node-db";
-import { Auth } from "../modules/settings";
+import { Auth, type AuthService } from "../modules/settings";
 import { makeContainer } from "../app/container";
 import { schemaReady, targetFromArgs, WranglerSettings } from "./wrangler";
 
@@ -31,7 +31,7 @@ function ask(question: string, hidden = false): Promise<string> {
 }
 
 const target: import("./wrangler").D1Target | null = targetFromArgs();
-let auth: Auth;
+let auth: AuthService;
 if (target) {
   if (!schemaReady(target, loadMigrations().length)) {
     console.log(
@@ -44,7 +44,7 @@ if (target) {
   console.log(
     target === "remote" ? "Account of the app on Cloudflare." : "Account of the local Cloudflare test (wrangler dev).",
   );
-} else auth = (await makeContainer()).auth;
+} else auth = (await makeContainer()).authService;
 const current: string | null = await auth.email();
 console.log(current ? `Current account: ${current}` : "No account yet.");
 const email: string = (await ask(`Email${current ? ` (Enter keeps ${current})` : ""}: `)) || current || "";

@@ -1,6 +1,7 @@
 import { makeApp } from "../app/app";
 import { buildContainer, type Container } from "../app/build";
 import { configFrom } from "../modules/shared/infra/config/config";
+import type { Log } from "../modules/shared/domain/port/logger";
 import type { LogData } from "../modules/shared/domain/valueobject/log-level";
 import { AppLogger } from "../modules/shared/infra/logging/app-logger";
 import { ConsoleSink } from "../modules/shared/infra/logging/console-sink";
@@ -32,7 +33,7 @@ function container(env: Env, origin?: string): Promise<Container> {
       await cloudflareRuntime(env, config),
     );
     if (!base) appContainer.log.warn("PUBLIC_BASE_URL is not set: auto-publishing is off until a request arrives");
-    await appContainer.tuning.load();
+    await appContainer.tuningService.load();
     return appContainer;
   })().catch((error) => {
     ready = null;
@@ -59,7 +60,7 @@ async function enqueueFetch(env: Env, ids: string[]) {
 // write per request. Workers Logs keeps each invocation's CPU time next to these lines, so CPU can be grouped by route.
 // ms is wall time (Workers' clock moves only while waiting for I/O); cold = the first call this Worker copy serves, which
 // also builds the container.
-const trace: AppLogger = new AppLogger([new ConsoleSink(true)]);
+const trace: Log = new AppLogger([new ConsoleSink(true)]);
 let warm: boolean = false;
 async function timed<T>(
   kind: string,
@@ -136,68 +137,16 @@ async function handle(
     return servePublicMedia(request, url.pathname, cloudflareMedia(env, null).media);
   }
   if (url.pathname.startsWith("/pub/")) return new Response("Not found", { status: 404 }); // nothing else is public
-  const appContainer: {
-    runtime: "mac" | "cloudflare";
-    log: AppLogger;
-    logRepo: import("../modules/settings/index").SqliteLogRepo;
-    cleanupService: import("../modules/studio/index").CleanupService;
-    config: import("../modules/shared/domain/valueobject/config").Config;
-    db: import("../modules/shared/infra/persistence/sqlite").Sql;
-    files: import("../modules/shared/domain/port/media-store").MediaStore;
-    meta: import("../modules/shared/infra/client/meta-graph").MetaGraph;
-    gemini: import("../modules/shared/infra/client/gemini-client").GeminiClient;
-    limiter: import("../modules/shared/infra/client/rate-limiter").RateLimiter;
-    hashtags: import("../modules/trends/index").SqliteHashtagCache;
-    sourceStatsRepo: import("../modules/trends/index").SqliteSourceStatsRepo;
-    auth: import("../modules/settings/index").Auth;
-    tuning: import("../modules/settings/index").TuningStore;
-    persona: import("../modules/settings/index").StoredPersona;
-    models: import("../modules/shared/infra/client/model-catalog").ModelCatalog;
-    sourcesService: import("../modules/trends/index").SourcesService;
-    trendFetchService: import("../modules/trends/index").TrendFetcher;
-    trendsService: import("../modules/trends/index").TrendsService;
-    candidatesService: import("../modules/studio/index").CandidatesService;
-    postsService: import("../modules/publishing/index").PostsService;
-    publishingService: import("../modules/publishing/index").PublishingService;
-    insightsService: import("../modules/publishing/index").InsightsService;
-    watermark: import("../app/watermark-feature").WatermarkFeature | null;
-    housekeeping: () => Promise<void>;
-  } = await container(env, url.origin);
+  const appContainer: Container = await container(env, url.origin);
   const response: Response = await makeApp(appContainer, { onFetch: (ids) => enqueueFetch(env, ids), onRoute }).fetch(
     request,
   );
-  context.waitUntil(appContainer.log.flush()); // log lines still being written to D1
+  context.waitUntil(appContainer.log.flush?.() ?? Promise.resolve()); // log lines still being written to D1
   return response;
 }
 
 async function runCron(event: { cron: string }, env: Env): Promise<boolean> {
-  const appContainer: {
-    runtime: "mac" | "cloudflare";
-    log: AppLogger;
-    logRepo: import("../modules/settings/index").SqliteLogRepo;
-    cleanupService: import("../modules/studio/index").CleanupService;
-    config: import("../modules/shared/domain/valueobject/config").Config;
-    db: import("../modules/shared/infra/persistence/sqlite").Sql;
-    files: import("../modules/shared/domain/port/media-store").MediaStore;
-    meta: import("../modules/shared/infra/client/meta-graph").MetaGraph;
-    gemini: import("../modules/shared/infra/client/gemini-client").GeminiClient;
-    limiter: import("../modules/shared/infra/client/rate-limiter").RateLimiter;
-    hashtags: import("../modules/trends/index").SqliteHashtagCache;
-    sourceStatsRepo: import("../modules/trends/index").SqliteSourceStatsRepo;
-    auth: import("../modules/settings/index").Auth;
-    tuning: import("../modules/settings/index").TuningStore;
-    persona: import("../modules/settings/index").StoredPersona;
-    models: import("../modules/shared/infra/client/model-catalog").ModelCatalog;
-    sourcesService: import("../modules/trends/index").SourcesService;
-    trendFetchService: import("../modules/trends/index").TrendFetcher;
-    trendsService: import("../modules/trends/index").TrendsService;
-    candidatesService: import("../modules/studio/index").CandidatesService;
-    postsService: import("../modules/publishing/index").PostsService;
-    publishingService: import("../modules/publishing/index").PublishingService;
-    insightsService: import("../modules/publishing/index").InsightsService;
-    watermark: import("../app/watermark-feature").WatermarkFeature | null;
-    housekeeping: () => Promise<void>;
-  } = await container(env);
+  const appContainer: Container = await container(env);
   try {
     if (event.cron === "* * * * *") {
       const dueIds: string[] = await appContainer.publishingService.dueIds(appContainer.log);
@@ -207,9 +156,9 @@ async function runCron(event: { cron: string }, env: Env): Promise<boolean> {
       );
       return dueIds.length > 0;
     }
-    await Promise.all([appContainer.tuning.refresh(), appContainer.meta.sync(true)]);
+    await Promise.all([appContainer.tuningService.refresh(), appContainer.metaClient.sync(true)]);
     const [sourceIds, insightIds]: [string[], string[]] = await Promise.all([
-      appContainer.trendFetchService.fetchPlan("due", appContainer.meta.usage >= 75),
+      appContainer.trendFetchService.fetchPlan("due", appContainer.metaClient.usage >= 75),
       appContainer.insightsService.dueIds(),
     ]);
     await enqueueJobs(env, [
@@ -218,46 +167,20 @@ async function runCron(event: { cron: string }, env: Env): Promise<boolean> {
     ]);
     await appContainer.housekeeping();
     appContainer.log.info(
-      `Hourly: ${sourceIds.length} source(s) queued, ${insightIds.length} insight(s) queued, Meta usage ${appContainer.meta.usage}%`,
+      `Hourly: ${sourceIds.length} source(s) queued, ${insightIds.length} insight(s) queued, Meta usage ${appContainer.metaClient.usage}%`,
     );
     return true;
   } catch (error) {
     appContainer.log.error(`Cron ${event.cron}: ${(error as Error).message}`);
     return true;
   } finally {
-    await appContainer.log.flush();
+    await appContainer.log.flush?.();
   }
 }
 
 async function runQueue(batch: { messages: { body: QueueJob; ack(): void }[] }, env: Env) {
-  const appContainer: {
-    runtime: "mac" | "cloudflare";
-    log: AppLogger;
-    logRepo: import("../modules/settings/index").SqliteLogRepo;
-    cleanupService: import("../modules/studio/index").CleanupService;
-    config: import("../modules/shared/domain/valueobject/config").Config;
-    db: import("../modules/shared/infra/persistence/sqlite").Sql;
-    files: import("../modules/shared/domain/port/media-store").MediaStore;
-    meta: import("../modules/shared/infra/client/meta-graph").MetaGraph;
-    gemini: import("../modules/shared/infra/client/gemini-client").GeminiClient;
-    limiter: import("../modules/shared/infra/client/rate-limiter").RateLimiter;
-    hashtags: import("../modules/trends/index").SqliteHashtagCache;
-    sourceStatsRepo: import("../modules/trends/index").SqliteSourceStatsRepo;
-    auth: import("../modules/settings/index").Auth;
-    tuning: import("../modules/settings/index").TuningStore;
-    persona: import("../modules/settings/index").StoredPersona;
-    models: import("../modules/shared/infra/client/model-catalog").ModelCatalog;
-    sourcesService: import("../modules/trends/index").SourcesService;
-    trendFetchService: import("../modules/trends/index").TrendFetcher;
-    trendsService: import("../modules/trends/index").TrendsService;
-    candidatesService: import("../modules/studio/index").CandidatesService;
-    postsService: import("../modules/publishing/index").PostsService;
-    publishingService: import("../modules/publishing/index").PublishingService;
-    insightsService: import("../modules/publishing/index").InsightsService;
-    watermark: import("../app/watermark-feature").WatermarkFeature | null;
-    housekeeping: () => Promise<void>;
-  } = await container(env);
-  await appContainer.tuning.refresh();
+  const appContainer: Container = await container(env);
+  await appContainer.tuningService.refresh();
   for (const message of batch.messages) {
     const job: QueueJob = message.body;
     if ("sourceId" in job) {
@@ -275,5 +198,5 @@ async function runQueue(batch: { messages: { body: QueueJob; ack(): void }[] }, 
     }
     message.ack();
   }
-  await appContainer.log.flush();
+  await appContainer.log.flush?.();
 }

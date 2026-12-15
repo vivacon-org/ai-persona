@@ -1,9 +1,10 @@
-import type { Sql } from "../../../shared/infra/persistence/sqlite";
+import type { Database } from "../../../shared/infra/persistence/sqlite";
+import type { HashtagCache } from "../../domain/port/hashtag-cache";
 
 /** Instagram allows 30 different hashtags per 7 days; known ids are reused for free. */
-export class SqliteHashtagCache {
+export class SqliteHashtagCache implements HashtagCache {
   static readonly weeklyLimit: 30 = 30;
-  constructor(private db: Sql) {}
+  constructor(private db: Database) {}
   async id(name: string): Promise<string | null> {
     return (
       ((await this.db.get("SELECT ig_id FROM hashtags WHERE name = ?", name))?.ig_id as string | undefined) ?? null

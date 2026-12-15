@@ -2,23 +2,27 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } fro
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { Log } from "../../src/modules/shared/domain/port/logger";
+import type { MediaStore } from "../../src/modules/shared/domain/port/media-store";
+import type { SettingsRepo } from "../../src/modules/shared/domain/port/settings-repo";
 import { CleanupService } from "../../src/modules/studio";
-import type { Candidate } from "../../src/modules/studio";
-import type { Publication } from "../../src/modules/publishing";
+import type { Candidate, CandidateRepo, ResultRepo } from "../../src/modules/studio";
+import type { Publication, PublicationRepo } from "../../src/modules/publishing";
 import { KV_MAX_AGE_DAYS, KvMediaStore } from "../../src/modules/shared/infra/storage/kv-media-store";
 import { R2MediaStore } from "../../src/modules/shared/infra/storage/r2-media-store";
 import { AppLogger } from "../../src/modules/shared/infra/logging/app-logger";
 import type { LogEntry } from "../../src/modules/shared/infra/logging/model/log-entry";
+import type { LogSink } from "../../src/modules/shared/infra/logging/model/log-sink";
 import { DbSink } from "../../src/modules/shared/infra/logging/db-sink";
 import { FileSink } from "../../src/modules/shared/infra/logging/log-node";
 import { openNodeSql } from "../../src/modules/shared/infra/persistence/node-db";
 import { PASSWORD_ROUNDS } from "../../src/modules/shared/infra/config/secrets";
 import { SqliteCandidateRepo, SqliteResultRepo } from "../../src/modules/studio";
-import { SqliteLogRepo, SqliteSettings } from "../../src/modules/settings";
+import { SqliteLogRepo, SqliteSettingsRepo, type LogRepo } from "../../src/modules/settings";
 import { SqlitePublicationRepo } from "../../src/modules/publishing";
-import type { Sql } from "../../src/modules/shared/infra/persistence/sqlite";
+import type { Database } from "../../src/modules/shared/infra/persistence/sqlite";
 import { makeApp } from "../../src/app/app";
-import { buildContainer } from "../../src/app/build";
+import { buildContainer, type Container } from "../../src/app/build";
 import { makeContainer } from "../../src/app/container";
 import type { Runtime } from "../../src/app/runtime";
 import { cloudflareMedia } from "../../src/worker/runtime";
@@ -27,11 +31,11 @@ import { FakeClock, MemoryStore, testConfig } from "../support/helpers";
 const DAY: 86400000 = 86_400_000;
 const root: () => string = () => mkdtempSync(join(tmpdir(), "aip-rt-"));
 /** Two copies of the app on one database, like Cloudflare running several Workers. */
-async function twoCopies() {
-  const sql: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql = await openNodeSql(":memory:");
+async function twoCopies(): Promise<{ database: Database; a: Container; b: Container }> {
+  const database: Database = await openNodeSql(":memory:");
   const rt: () => Runtime = (): Runtime => ({
     name: "cloudflare",
-    sql,
+    database,
     media: new MemoryStore(),
     logSinks: [],
     passwordRounds: PASSWORD_ROUNDS.cloudflare,
@@ -39,295 +43,61 @@ async function twoCopies() {
   });
   const a: ReturnType<typeof buildContainer> = buildContainer(testConfig(root()), rt());
   const b: ReturnType<typeof buildContainer> = buildContainer(testConfig(root()), rt());
-  await Promise.all([a.tuning.load(), b.tuning.load()]);
-  return { sql, a, b };
+  await Promise.all([a.tuningService.load(), b.tuningService.load()]);
+  return { database, a, b };
 }
 
 describe("runtime: several copies of the app (Cloudflare)", () => {
   it("count failed logins together and lock in every copy", async () => {
-    const {
-      a,
-      b,
-    }: {
-      sql: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql;
-      a: {
-        runtime: "mac" | "cloudflare";
-        log: AppLogger;
-        logRepo: SqliteLogRepo;
-        cleanupService: CleanupService;
-        config: import("../../src/modules/shared/domain/valueobject/config").Config;
-        db: Sql;
-        files: import("../../src/modules/shared/domain/port/media-store").MediaStore;
-        meta: import("../../src/modules/shared/infra/client/meta-graph").MetaGraph;
-        gemini: import("../../src/modules/shared/infra/client/gemini-client").GeminiClient;
-        limiter: import("../../src/modules/shared/infra/client/rate-limiter").RateLimiter;
-        hashtags: import("../../src/modules/trends/index").SqliteHashtagCache;
-        sourceStatsRepo: import("../../src/modules/trends/index").SqliteSourceStatsRepo;
-        auth: import("../../src/modules/settings/index").Auth;
-        tuning: import("../../src/modules/settings/index").TuningStore;
-        persona: import("../../src/modules/settings/index").StoredPersona;
-        models: import("../../src/modules/shared/infra/client/model-catalog").ModelCatalog;
-        sourcesService: import("../../src/modules/trends/index").SourcesService;
-        trendFetchService: import("../../src/modules/trends/index").TrendFetcher;
-        trendsService: import("../../src/modules/trends/index").TrendsService;
-        candidatesService: import("../../src/modules/studio/index").CandidatesService;
-        postsService: import("../../src/modules/publishing/index").PostsService;
-        publishingService: import("../../src/modules/publishing/index").PublishingService;
-        insightsService: import("../../src/modules/publishing/index").InsightsService;
-        watermark: import("../../src/app/watermark-feature").WatermarkFeature | null;
-        housekeeping: () => Promise<void>;
-      };
-      b: {
-        runtime: "mac" | "cloudflare";
-        log: AppLogger;
-        logRepo: SqliteLogRepo;
-        cleanupService: CleanupService;
-        config: import("../../src/modules/shared/domain/valueobject/config").Config;
-        db: Sql;
-        files: import("../../src/modules/shared/domain/port/media-store").MediaStore;
-        meta: import("../../src/modules/shared/infra/client/meta-graph").MetaGraph;
-        gemini: import("../../src/modules/shared/infra/client/gemini-client").GeminiClient;
-        limiter: import("../../src/modules/shared/infra/client/rate-limiter").RateLimiter;
-        hashtags: import("../../src/modules/trends/index").SqliteHashtagCache;
-        sourceStatsRepo: import("../../src/modules/trends/index").SqliteSourceStatsRepo;
-        auth: import("../../src/modules/settings/index").Auth;
-        tuning: import("../../src/modules/settings/index").TuningStore;
-        persona: import("../../src/modules/settings/index").StoredPersona;
-        models: import("../../src/modules/shared/infra/client/model-catalog").ModelCatalog;
-        sourcesService: import("../../src/modules/trends/index").SourcesService;
-        trendFetchService: import("../../src/modules/trends/index").TrendFetcher;
-        trendsService: import("../../src/modules/trends/index").TrendsService;
-        candidatesService: import("../../src/modules/studio/index").CandidatesService;
-        postsService: import("../../src/modules/publishing/index").PostsService;
-        publishingService: import("../../src/modules/publishing/index").PublishingService;
-        insightsService: import("../../src/modules/publishing/index").InsightsService;
-        watermark: import("../../src/app/watermark-feature").WatermarkFeature | null;
-        housekeeping: () => Promise<void>;
-      };
-    } = await twoCopies();
-    await a.auth.setAccount("me@example.com", "right password");
-    for (let i: number = 0; i < 3; i++) await expect(a.auth.login("me@example.com", "wrong")).rejects.toThrow("Wrong");
-    for (let i: number = 0; i < 2; i++) await expect(b.auth.login("me@example.com", "wrong")).rejects.toThrow("Wrong");
-    await expect(a.auth.login("me@example.com", "right password")).rejects.toThrow("Too many tries");
+    const { a, b }: { database: Database; a: Container; b: Container } = await twoCopies();
+    await a.authService.setAccount("me@example.com", "right password");
+    for (let i: number = 0; i < 3; i++)
+      await expect(a.authService.login("me@example.com", "wrong")).rejects.toThrow("Wrong");
+    for (let i: number = 0; i < 2; i++)
+      await expect(b.authService.login("me@example.com", "wrong")).rejects.toThrow("Wrong");
+    await expect(a.authService.login("me@example.com", "right password")).rejects.toThrow("Too many tries");
   });
 
   it("see a setting changed in another copy after refresh", async () => {
-    const {
-      a,
-      b,
-    }: {
-      sql: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql;
-      a: {
-        runtime: "mac" | "cloudflare";
-        log: AppLogger;
-        logRepo: SqliteLogRepo;
-        cleanupService: CleanupService;
-        config: import("../../src/modules/shared/domain/valueobject/config").Config;
-        db: Sql;
-        files: import("../../src/modules/shared/domain/port/media-store").MediaStore;
-        meta: import("../../src/modules/shared/infra/client/meta-graph").MetaGraph;
-        gemini: import("../../src/modules/shared/infra/client/gemini-client").GeminiClient;
-        limiter: import("../../src/modules/shared/infra/client/rate-limiter").RateLimiter;
-        hashtags: import("../../src/modules/trends/index").SqliteHashtagCache;
-        sourceStatsRepo: import("../../src/modules/trends/index").SqliteSourceStatsRepo;
-        auth: import("../../src/modules/settings/index").Auth;
-        tuning: import("../../src/modules/settings/index").TuningStore;
-        persona: import("../../src/modules/settings/index").StoredPersona;
-        models: import("../../src/modules/shared/infra/client/model-catalog").ModelCatalog;
-        sourcesService: import("../../src/modules/trends/index").SourcesService;
-        trendFetchService: import("../../src/modules/trends/index").TrendFetcher;
-        trendsService: import("../../src/modules/trends/index").TrendsService;
-        candidatesService: import("../../src/modules/studio/index").CandidatesService;
-        postsService: import("../../src/modules/publishing/index").PostsService;
-        publishingService: import("../../src/modules/publishing/index").PublishingService;
-        insightsService: import("../../src/modules/publishing/index").InsightsService;
-        watermark: import("../../src/app/watermark-feature").WatermarkFeature | null;
-        housekeeping: () => Promise<void>;
-      };
-      b: {
-        runtime: "mac" | "cloudflare";
-        log: AppLogger;
-        logRepo: SqliteLogRepo;
-        cleanupService: CleanupService;
-        config: import("../../src/modules/shared/domain/valueobject/config").Config;
-        db: Sql;
-        files: import("../../src/modules/shared/domain/port/media-store").MediaStore;
-        meta: import("../../src/modules/shared/infra/client/meta-graph").MetaGraph;
-        gemini: import("../../src/modules/shared/infra/client/gemini-client").GeminiClient;
-        limiter: import("../../src/modules/shared/infra/client/rate-limiter").RateLimiter;
-        hashtags: import("../../src/modules/trends/index").SqliteHashtagCache;
-        sourceStatsRepo: import("../../src/modules/trends/index").SqliteSourceStatsRepo;
-        auth: import("../../src/modules/settings/index").Auth;
-        tuning: import("../../src/modules/settings/index").TuningStore;
-        persona: import("../../src/modules/settings/index").StoredPersona;
-        models: import("../../src/modules/shared/infra/client/model-catalog").ModelCatalog;
-        sourcesService: import("../../src/modules/trends/index").SourcesService;
-        trendFetchService: import("../../src/modules/trends/index").TrendFetcher;
-        trendsService: import("../../src/modules/trends/index").TrendsService;
-        candidatesService: import("../../src/modules/studio/index").CandidatesService;
-        postsService: import("../../src/modules/publishing/index").PostsService;
-        publishingService: import("../../src/modules/publishing/index").PublishingService;
-        insightsService: import("../../src/modules/publishing/index").InsightsService;
-        watermark: import("../../src/app/watermark-feature").WatermarkFeature | null;
-        housekeeping: () => Promise<void>;
-      };
-    } = await twoCopies();
-    await a.tuning.set("accountPage", "12", []);
+    const { a, b }: { database: Database; a: Container; b: Container } = await twoCopies();
+    await a.tuningService.set("accountPage", "12", []);
     expect(b.config.trends.accountPage).toBe(25);
-    await b.tuning.refresh(0);
+    await b.tuningService.refresh(0);
     expect(b.config.trends.accountPage).toBe(12);
   });
 
   it("share the Meta pause at 90%", async () => {
-    const {
-      sql,
-      b,
-    }: {
-      sql: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql;
-      a: {
-        runtime: "mac" | "cloudflare";
-        log: AppLogger;
-        logRepo: SqliteLogRepo;
-        cleanupService: CleanupService;
-        config: import("../../src/modules/shared/domain/valueobject/config").Config;
-        db: Sql;
-        files: import("../../src/modules/shared/domain/port/media-store").MediaStore;
-        meta: import("../../src/modules/shared/infra/client/meta-graph").MetaGraph;
-        gemini: import("../../src/modules/shared/infra/client/gemini-client").GeminiClient;
-        limiter: import("../../src/modules/shared/infra/client/rate-limiter").RateLimiter;
-        hashtags: import("../../src/modules/trends/index").SqliteHashtagCache;
-        sourceStatsRepo: import("../../src/modules/trends/index").SqliteSourceStatsRepo;
-        auth: import("../../src/modules/settings/index").Auth;
-        tuning: import("../../src/modules/settings/index").TuningStore;
-        persona: import("../../src/modules/settings/index").StoredPersona;
-        models: import("../../src/modules/shared/infra/client/model-catalog").ModelCatalog;
-        sourcesService: import("../../src/modules/trends/index").SourcesService;
-        trendFetchService: import("../../src/modules/trends/index").TrendFetcher;
-        trendsService: import("../../src/modules/trends/index").TrendsService;
-        candidatesService: import("../../src/modules/studio/index").CandidatesService;
-        postsService: import("../../src/modules/publishing/index").PostsService;
-        publishingService: import("../../src/modules/publishing/index").PublishingService;
-        insightsService: import("../../src/modules/publishing/index").InsightsService;
-        watermark: import("../../src/app/watermark-feature").WatermarkFeature | null;
-        housekeeping: () => Promise<void>;
-      };
-      b: {
-        runtime: "mac" | "cloudflare";
-        log: AppLogger;
-        logRepo: SqliteLogRepo;
-        cleanupService: CleanupService;
-        config: import("../../src/modules/shared/domain/valueobject/config").Config;
-        db: Sql;
-        files: import("../../src/modules/shared/domain/port/media-store").MediaStore;
-        meta: import("../../src/modules/shared/infra/client/meta-graph").MetaGraph;
-        gemini: import("../../src/modules/shared/infra/client/gemini-client").GeminiClient;
-        limiter: import("../../src/modules/shared/infra/client/rate-limiter").RateLimiter;
-        hashtags: import("../../src/modules/trends/index").SqliteHashtagCache;
-        sourceStatsRepo: import("../../src/modules/trends/index").SqliteSourceStatsRepo;
-        auth: import("../../src/modules/settings/index").Auth;
-        tuning: import("../../src/modules/settings/index").TuningStore;
-        persona: import("../../src/modules/settings/index").StoredPersona;
-        models: import("../../src/modules/shared/infra/client/model-catalog").ModelCatalog;
-        sourcesService: import("../../src/modules/trends/index").SourcesService;
-        trendFetchService: import("../../src/modules/trends/index").TrendFetcher;
-        trendsService: import("../../src/modules/trends/index").TrendsService;
-        candidatesService: import("../../src/modules/studio/index").CandidatesService;
-        postsService: import("../../src/modules/publishing/index").PostsService;
-        publishingService: import("../../src/modules/publishing/index").PublishingService;
-        insightsService: import("../../src/modules/publishing/index").InsightsService;
-        watermark: import("../../src/app/watermark-feature").WatermarkFeature | null;
-        housekeeping: () => Promise<void>;
-      };
-    } = await twoCopies();
-    await new SqliteSettings(sql).set("state.metaUsage", JSON.stringify({ usage: 95, at: Date.now() }));
-    expect(b.meta.pausedUntil).toBeNull();
-    await b.meta.sync(true);
-    expect(b.meta.pausedUntil).toBeGreaterThan(Date.now());
+    const { database, b }: { database: Database; a: Container; b: Container } = await twoCopies();
+    await new SqliteSettingsRepo(database).set("state.metaUsage", JSON.stringify({ usage: 95, at: Date.now() }));
+    expect(b.metaClient.pausedUntil).toBeNull();
+    await b.metaClient.sync(true);
+    expect(b.metaClient.pausedUntil).toBeGreaterThan(Date.now());
   });
 
   it("hash passwords lighter on Cloudflare; the Mac upgrades such a hash at the next login", async () => {
-    const {
-      sql,
-      a,
-    }: {
-      sql: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql;
-      a: {
-        runtime: "mac" | "cloudflare";
-        log: AppLogger;
-        logRepo: SqliteLogRepo;
-        cleanupService: CleanupService;
-        config: import("../../src/modules/shared/domain/valueobject/config").Config;
-        db: Sql;
-        files: import("../../src/modules/shared/domain/port/media-store").MediaStore;
-        meta: import("../../src/modules/shared/infra/client/meta-graph").MetaGraph;
-        gemini: import("../../src/modules/shared/infra/client/gemini-client").GeminiClient;
-        limiter: import("../../src/modules/shared/infra/client/rate-limiter").RateLimiter;
-        hashtags: import("../../src/modules/trends/index").SqliteHashtagCache;
-        sourceStatsRepo: import("../../src/modules/trends/index").SqliteSourceStatsRepo;
-        auth: import("../../src/modules/settings/index").Auth;
-        tuning: import("../../src/modules/settings/index").TuningStore;
-        persona: import("../../src/modules/settings/index").StoredPersona;
-        models: import("../../src/modules/shared/infra/client/model-catalog").ModelCatalog;
-        sourcesService: import("../../src/modules/trends/index").SourcesService;
-        trendFetchService: import("../../src/modules/trends/index").TrendFetcher;
-        trendsService: import("../../src/modules/trends/index").TrendsService;
-        candidatesService: import("../../src/modules/studio/index").CandidatesService;
-        postsService: import("../../src/modules/publishing/index").PostsService;
-        publishingService: import("../../src/modules/publishing/index").PublishingService;
-        insightsService: import("../../src/modules/publishing/index").InsightsService;
-        watermark: import("../../src/app/watermark-feature").WatermarkFeature | null;
-        housekeeping: () => Promise<void>;
-      };
-      b: {
-        runtime: "mac" | "cloudflare";
-        log: AppLogger;
-        logRepo: SqliteLogRepo;
-        cleanupService: CleanupService;
-        config: import("../../src/modules/shared/domain/valueobject/config").Config;
-        db: Sql;
-        files: import("../../src/modules/shared/domain/port/media-store").MediaStore;
-        meta: import("../../src/modules/shared/infra/client/meta-graph").MetaGraph;
-        gemini: import("../../src/modules/shared/infra/client/gemini-client").GeminiClient;
-        limiter: import("../../src/modules/shared/infra/client/rate-limiter").RateLimiter;
-        hashtags: import("../../src/modules/trends/index").SqliteHashtagCache;
-        sourceStatsRepo: import("../../src/modules/trends/index").SqliteSourceStatsRepo;
-        auth: import("../../src/modules/settings/index").Auth;
-        tuning: import("../../src/modules/settings/index").TuningStore;
-        persona: import("../../src/modules/settings/index").StoredPersona;
-        models: import("../../src/modules/shared/infra/client/model-catalog").ModelCatalog;
-        sourcesService: import("../../src/modules/trends/index").SourcesService;
-        trendFetchService: import("../../src/modules/trends/index").TrendFetcher;
-        trendsService: import("../../src/modules/trends/index").TrendsService;
-        candidatesService: import("../../src/modules/studio/index").CandidatesService;
-        postsService: import("../../src/modules/publishing/index").PostsService;
-        publishingService: import("../../src/modules/publishing/index").PublishingService;
-        insightsService: import("../../src/modules/publishing/index").InsightsService;
-        watermark: import("../../src/app/watermark-feature").WatermarkFeature | null;
-        housekeeping: () => Promise<void>;
-      };
-    } = await twoCopies();
-    await a.auth.setAccount("me@example.com", "right password");
-    const settings: SqliteSettings = new SqliteSettings(sql);
-    expect((await settings.get("auth.password"))!.split("$")[1]).toBe(String(PASSWORD_ROUNDS.cloudflare));
+    const { database, a }: { database: Database; a: Container; b: Container } = await twoCopies();
+    await a.authService.setAccount("me@example.com", "right password");
+    const settingsRepo: SettingsRepo = new SqliteSettingsRepo(database);
+    expect((await settingsRepo.get("auth.password"))!.split("$")[1]).toBe(String(PASSWORD_ROUNDS.cloudflare));
     const mac: ReturnType<typeof buildContainer> = buildContainer(testConfig(root()), {
       name: "mac",
-      sql,
+      database,
       media: new MemoryStore(),
       logSinks: [],
       passwordRounds: PASSWORD_ROUNDS.mac,
       mediaMaxAgeDays: null,
     });
-    await mac.auth.login("me@example.com", "right password");
-    expect((await settings.get("auth.password"))!.split("$")[1]).toBe(String(PASSWORD_ROUNDS.mac));
+    await mac.authService.login("me@example.com", "right password");
+    expect((await settingsRepo.get("auth.password"))!.split("$")[1]).toBe(String(PASSWORD_ROUNDS.mac));
   });
 });
 
 describe("logs", () => {
   it("go to every sink; a broken sink does not break the app; the database keeps them for Settings", async () => {
-    const sql: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql = await openNodeSql(":memory:");
-    const repo: SqliteLogRepo = new SqliteLogRepo(sql);
+    const database: Database = await openNodeSql(":memory:");
+    const repo: LogRepo = new SqliteLogRepo(database);
     const seen: LogEntry[] = [];
-    const log: AppLogger = new AppLogger([
+    const log: Log = new AppLogger([
       { write: (e) => void seen.push(e) },
       {
         write: () => {
@@ -339,7 +109,7 @@ describe("logs", () => {
     log.info("fetched 3 posts");
     log.warn("hashtag failed", { source: "hashtag:ootd" });
     log.error("publish failed");
-    await log.flush();
+    await log.flush?.();
     expect(seen.map((e) => e.level)).toEqual(["info", "warn", "error"]);
     expect((await repo.list(0, ["warn", "error"])).map((r) => r.msg)).toEqual(["publish failed", "hashtag failed"]);
     expect((await repo.list(0, ["warn"]))[0]?.data).toEqual({ source: "hashtag:ootd" });
@@ -351,7 +121,7 @@ describe("logs", () => {
     const dir: string = root();
     writeFileSync(join(dir, "app-2026-11-01.log"), "old");
     writeFileSync(join(dir, "app-2026-12-01.log"), "recent");
-    const sink: FileSink = new FileSink(dir);
+    const sink: LogSink = new FileSink(dir);
     sink.write({ at: new Date(2026, 11, 10, 9).getTime(), level: "warn", msg: "Meta usage 80%" });
     expect(readdirSync(dir).sort()).toEqual(["app-2026-12-01.log", "app-2026-12-10.log"]);
     expect(readFileSync(join(dir, "app-2026-12-10.log"), "utf8")).toMatch(/WARN +Meta usage 80%/);
@@ -363,7 +133,7 @@ describe("logs", () => {
     const app: import("hono").Hono = makeApp(c);
     expect(await (await app.request("/api/health")).json()).toEqual({ ok: true, runtime: "mac" });
     expect((await app.request("/api/logs")).status).toBe(401);
-    await c.auth.setAccount("me@example.com", "right password");
+    await c.authService.setAccount("me@example.com", "right password");
     const cookie: string | undefined = (
       await app.request("/api/auth/login", {
         method: "POST",
@@ -375,7 +145,7 @@ describe("logs", () => {
       .split(";")[0];
     c.log.info("all good");
     c.log.warn("watch out");
-    await c.log.flush();
+    await c.log.flush?.();
     const get: (q: string) => Promise<string[]> = async (q: string) =>
       ((await (await app.request("/api/logs" + q, { headers: { cookie } })).json()) as { msg: string }[]).map(
         (r) => r.msg,
@@ -388,11 +158,11 @@ describe("logs", () => {
 
 describe("cleanup of discarded Flow images", () => {
   it("deletes discarded images after 7 days, unless a post uses them", async () => {
-    const sql: Sql = await openNodeSql(":memory:");
+    const database: Database = await openNodeSql(":memory:");
     const clock: FakeClock = new FakeClock();
-    const results: SqliteResultRepo = new SqliteResultRepo(sql),
-      ideas: SqliteCandidateRepo = new SqliteCandidateRepo(sql),
-      pubs: SqlitePublicationRepo = new SqlitePublicationRepo(sql);
+    const results: ResultRepo = new SqliteResultRepo(database),
+      ideas: CandidateRepo = new SqliteCandidateRepo(database),
+      pubs: PublicationRepo = new SqlitePublicationRepo(database);
     const store: MemoryStore = new MemoryStore();
     const old: number = clock.now() - 8 * DAY,
       recent: number = clock.now() - DAY;
@@ -439,11 +209,11 @@ describe("cleanup of discarded Flow images", () => {
 
 describe("stale images (KV: images live a few days)", () => {
   it("deletes every image older than the limit, file and row, unless an unpublished post needs it", async () => {
-    const sql: Sql = await openNodeSql(":memory:");
+    const database: Database = await openNodeSql(":memory:");
     const clock: FakeClock = new FakeClock();
-    const results: SqliteResultRepo = new SqliteResultRepo(sql),
-      ideas: SqliteCandidateRepo = new SqliteCandidateRepo(sql),
-      pubs: SqlitePublicationRepo = new SqlitePublicationRepo(sql);
+    const results: ResultRepo = new SqliteResultRepo(database),
+      ideas: CandidateRepo = new SqliteCandidateRepo(database),
+      pubs: PublicationRepo = new SqlitePublicationRepo(database);
     const store: MemoryStore = new MemoryStore();
     const old: number = clock.now() - 6 * DAY,
       recent: number = clock.now() - 4 * DAY;
@@ -487,8 +257,8 @@ describe("stale images (KV: images live a few days)", () => {
   });
 
   it("runs hourly only when the runtime says images expire", async () => {
-    const sql: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql = await openNodeSql(":memory:");
-    const results: SqliteResultRepo = new SqliteResultRepo(sql);
+    const database: Database = await openNodeSql(":memory:");
+    const results: ResultRepo = new SqliteResultRepo(database);
     await results.save({
       id: "old",
       candidateId: "idea",
@@ -499,7 +269,7 @@ describe("stale images (KV: images live a few days)", () => {
     });
     const rt: (mediaMaxAgeDays: number | null) => Runtime = (mediaMaxAgeDays: number | null): Runtime => ({
       name: "cloudflare",
-      sql,
+      database,
       media: new MemoryStore(),
       logSinks: [],
       passwordRounds: PASSWORD_ROUNDS.cloudflare,
@@ -543,7 +313,7 @@ describe("Cloudflare image stores", () => {
       put(key: string, value: ArrayBuffer | Uint8Array): Promise<void>;
       delete(key: string): Promise<void>;
     } = memoryKv();
-    const store: KvMediaStore = new KvMediaStore(kv, "https://app.test/pub/");
+    const store: MediaStore = new KvMediaStore(kv, "https://app.test/pub/");
     expect(await store.put("results/a.jpg", new Uint8Array([1, 2, 3]))).toBe("results/a.jpg");
     expect([...(await store.read("results/a.jpg"))]).toEqual([1, 2, 3]);
     expect(store.publicUrl("results/a.jpg")).toBe("https://app.test/pub/results/a.jpg");
@@ -554,7 +324,7 @@ describe("Cloudflare image stores", () => {
   });
 
   it("KV refuses an image over 25 MB instead of failing later", async () => {
-    const store: KvMediaStore = new KvMediaStore(memoryKv(), null);
+    const store: MediaStore = new KvMediaStore(memoryKv(), null);
     await expect(store.put("results/big.jpg", new Uint8Array(KvMediaStore.MAX_BYTES + 1))).rejects.toThrow(/25 MB/);
   });
 
@@ -576,10 +346,10 @@ describe("Cloudflare image stores", () => {
 
 describe("request timing (Cloudflare Workers Logs)", () => {
   it("the app tells the matched route pattern, so timings group by route and not by id", async () => {
-    const sql: import("../../src/modules/shared/infra/persistence/node-sql").NodeSql = await openNodeSql(":memory:");
+    const database: Database = await openNodeSql(":memory:");
     const c: ReturnType<typeof buildContainer> = buildContainer(testConfig(root()), {
       name: "cloudflare",
-      sql,
+      database,
       media: new MemoryStore(),
       logSinks: [],
       passwordRounds: PASSWORD_ROUNDS.cloudflare,

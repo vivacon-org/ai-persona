@@ -27,7 +27,7 @@ export function keyList(config: Config): KeyInfo[] {
 /** A free call that shows whether a key works. Never throws: the message is shown in Settings. */
 export async function testKeys(deps: KeyTestDeps, group: KeyGroup): Promise<{ ok: boolean; message: string }> {
   try {
-    if (group === "gemini") return { ok: true, message: await deps.gemini.check() };
+    if (group === "gemini") return { ok: true, message: await deps.geminiApi.check() };
     if (group === "antigravity") {
       if (!deps.watermark?.generalAvailable) return { ok: false, message: "General watermark removal is disabled." };
       return await deps.watermark.check();
@@ -35,10 +35,12 @@ export async function testKeys(deps: KeyTestDeps, group: KeyGroup): Promise<{ ok
     const metaConfig: { token: string; igUserId: string; pageId: string; version: string } = deps.config.meta;
     if (!metaConfig.token) return { ok: false, message: "No token set" };
     if (metaConfig.igUserId) {
-      const me: { username?: string; name?: string } = await deps.meta.get(metaConfig.igUserId, { fields: "username" });
+      const me: { username?: string; name?: string } = await deps.metaClient.get(metaConfig.igUserId, {
+        fields: "username",
+      });
       return { ok: true, message: `Token works: Instagram @${me.username}` };
     }
-    const me: { username?: string; name?: string } = await deps.meta.get("me", { fields: "name" });
+    const me: { username?: string; name?: string } = await deps.metaClient.get("me", { fields: "name" });
     return { ok: true, message: `Token works (${me.name}), but the Instagram user ID is empty` };
   } catch (err) {
     return { ok: false, message: (err as Error).message };
