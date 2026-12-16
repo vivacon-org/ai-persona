@@ -11,8 +11,9 @@
     "format": "prettier --write",
     "format:check": "prettier --check .",
     "i18n:keys": "node scripts/generate-i18n-keys.mjs",
-    "classes": "typed-scss-modules \"src/**/*.module.scss\" --exportType default --nameFormat camel --nameFormat none --quoteType double --allowArbitraryExtensions",
-    "lint": "npm run i18n:keys -- --check && npm run classes -- --listDifferent && node scripts/lint.mjs",
+    "classes": "vite build --mode classes",
+    "classes:check": "vite build --mode classes-check",
+    "lint": "npm run i18n:keys -- --check && npm run classes:check && node scripts/lint.mjs",
     "precommit": "npm run lint && npm run format:check && npm run typecheck && npm test"
   },
   "dependencies": {
@@ -23,7 +24,6 @@
     "react-i18next": "^18.0.3"
   },
   "devDependencies": {
-    "@helsenorge/typed-scss-modules": "^10.1.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
     "@types/node": "^26.6.12",
