@@ -1,7 +1,6 @@
 import { PageHeader, Surface, TabList } from "@/shared/components";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
-import "@/features/watermark/styles/watermark.scss";
 import { useId, useState } from "react";
 import type { WatermarkMode } from "../types";
 import { WatermarkWorkspace } from "./watermark-workspace";

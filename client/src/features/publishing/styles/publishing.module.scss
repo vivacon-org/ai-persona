@@ -1,4 +1,4 @@
-@use "@/shared/styles/viewport";
+@use "../../../shared/styles/viewport";
 
 .pickgrid {
   display: flex;
@@ -19,7 +19,7 @@
     aspect-ratio: 4/5;
     object-fit: cover;
     border-radius: var(--r);
-    border: 3px solid transparent;
+    border: 3px solid var(--color-transparent);
     display: block;
     transition:
       border-color 0.15s,
@@ -87,10 +87,10 @@ ul.checks {
     width: 28px;
     height: 28px;
     border-radius: 50%;
-    background: var(--accent-grad);
+    background: var(--accent);
     box-shadow:
       0 0 0 2px var(--surface),
-      0 0 0 3.5px #e1306c;
+      0 0 0 3.5px var(--accent);
   }
   img,
   video {
@@ -110,7 +110,7 @@ ul.checks {
       border-radius: 50%;
       background: var(--line-strong);
       &.on {
-        background: #3897f0;
+        background: var(--accent);
       }
     }
   }

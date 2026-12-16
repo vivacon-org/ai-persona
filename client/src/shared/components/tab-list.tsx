@@ -1,3 +1,5 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import type { KeyboardEvent, ReactNode } from "react";
 import { Button } from "./button";
 
@@ -47,7 +49,7 @@ export function TabList<Value extends string>({
   }
 
   return (
-    <div className={className ? `chips filters ${className}` : "chips filters"} role="tablist" aria-label={label}>
+    <div className={joinClasses(classes.chips, classes.filters, className)} role="tablist" aria-label={label}>
       {options.map((option, index) => {
         const selected: boolean = option.value === value;
         return (
@@ -59,7 +61,7 @@ export function TabList<Value extends string>({
             aria-selected={selected}
             disabled={disabled}
             tabIndex={selected && !disabled ? 0 : -1}
-            className={selected ? "chip action on" : "chip action"}
+            className={joinClasses(classes.chip, classes.action, selected && classes.on)}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => handleKey(event, index)}
           >

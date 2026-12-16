@@ -1,3 +1,4 @@
+import classes from "@/shared/styles/classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, PreviewMedia } from "@/shared/types";
 import { useState } from "react";
@@ -22,14 +23,14 @@ export function PopupMedia({ item }: { item: PreviewMedia }) {
   }
   const photo: string | null = type === "VIDEO" ? thumbnailUrl : (url ?? thumbnailUrl);
   return (
-    <div className="media-popup-fallback">
+    <div className={classes.mediaPopupFallback}>
       {!imageFailed && photo ? (
         <img src={photo} alt={label} referrerPolicy="no-referrer" onError={() => setImageFailed(true)} />
       ) : (
         <p>{tr(I18N_KEYS.MEDIA_UNAVAILABLE)}</p>
       )}
       {originalUrl && (type === "VIDEO" || imageFailed || !photo) && (
-        <a className="button" href={originalUrl} target="_blank" rel="noreferrer">
+        <a className={classes.button} href={originalUrl} target="_blank" rel="noreferrer">
           {tr(I18N_KEYS.OPEN_ORIGINAL)}
         </a>
       )}

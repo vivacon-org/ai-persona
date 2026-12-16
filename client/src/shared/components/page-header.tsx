@@ -1,3 +1,4 @@
+import classes from "@/shared/styles/classes";
 import type { ReactNode } from "react";
 
 export function PageHeader({
@@ -10,12 +11,12 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <header className="bar">
+    <header className={classes.bar}>
       <h1>{title}</h1>
-      {description && <span className="muted">{description}</span>}
+      {description && <span className={classes.muted}>{description}</span>}
       {children && (
         <>
-          <span className="grow" />
+          <span className={classes.grow} />
           {children}
         </>
       )}

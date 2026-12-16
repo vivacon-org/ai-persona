@@ -18,7 +18,7 @@
   &.over {
     border-color: var(--accent);
     background: var(--accent-soft);
-    color: var(--accent-text);
+    color: var(--accent);
   }
 
   &[aria-disabled="true"] {

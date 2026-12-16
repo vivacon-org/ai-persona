@@ -1,3 +1,5 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, Notify, Tab, PreviewMedia, MediaItem } from "@/shared/types";
 import { CloseButton, MediaThumbnail, Modal, Working, Button, ButtonLink } from "@/shared/components";
@@ -84,7 +86,13 @@ export function StudioWindow({
   // J / K: previous / next post idea (not while typing or while another window is on top).
   useEffect(() => {
     const handleKeyDown: (event: KeyboardEvent) => void = (event: KeyboardEvent) => {
-      if (isTyping(event) || document.querySelectorAll(".modal").length > 1 || event.metaKey || event.ctrlKey) return;
+      if (
+        isTyping(event) ||
+        document.querySelectorAll(`.${classes.modal}`).length > 1 ||
+        event.metaKey ||
+        event.ctrlKey
+      )
+        return;
       const pressedKey: string = event.key.toLowerCase();
       if (pressedKey === "j" && onNext) onNext();
       else if (pressedKey === "k" && onPrev) onPrev();
@@ -214,7 +222,7 @@ export function StudioWindow({
     const onPaste: (event: ClipboardEvent) => void = (event: ClipboardEvent) => {
       const target: HTMLElement | null = event.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
-      if (document.querySelectorAll(".modal").length > 1 || busy) return;
+      if (document.querySelectorAll(`.${classes.modal}`).length > 1 || busy) return;
       const files: File[] = Array.from(event.clipboardData?.items ?? [])
         .filter((clipboardItem) => clipboardItem.kind === "file" && clipboardItem.type.startsWith("image/"))
         .map((clipboardItem) => clipboardItem.getAsFile())
@@ -314,7 +322,7 @@ export function StudioWindow({
 
   return (
     <Modal title={tr(I18N_KEYS.POST_IDEA)} onClose={onClose} wide>
-      <header className="bar studio-head">
+      <header className={joinClasses(classes.bar, classes.studioHead)}>
         <Button
           disabled={!onPrev}
           onClick={onPrev ?? undefined}
@@ -323,7 +331,7 @@ export function StudioWindow({
         >
           ‹
         </Button>
-        <span className="small muted">{position}</span>
+        <span className={joinClasses(classes.small, classes.muted)}>{position}</span>
         <Button
           disabled={!onNext}
           onClick={onNext ?? undefined}
@@ -333,8 +341,8 @@ export function StudioWindow({
           ›
         </Button>
         <Steps stage={stage} current={step} onStep={setStep} />
-        <div className="grow" />
-        <span className="small muted keys">{tr(I18N_KEYS.KEYS_1_2_3)}</span>
+        <div className={classes.grow} />
+        <span className={joinClasses(classes.small, classes.muted, classes.keys)}>{tr(I18N_KEYS.KEYS_1_2_3)}</span>
         <Button
           variant="danger-quiet"
           disabled={!!busy || stage === "posted"}
@@ -345,40 +353,40 @@ export function StudioWindow({
         </Button>
         <CloseButton onClick={onClose} />
       </header>
-      <div className="studio-body">
-        <aside className="thumbs">
+      <div className={classes.studioBody}>
+        <aside className={classes.thumbs}>
           <MediaThumbnail
-            className="big"
+            className={classes.big}
             items={references}
             index={candidate.mediaIndex}
             {...(chooseReference ? { action: chooseReference } : {})}
           />
           {mediaCount > 1 && (
             <>
-              <div className="strip">
+              <div className={classes.strip}>
                 {references.map((_, index) => (
-                  <div className="reference-thumb" key={index}>
+                  <div className={classes.referenceThumb} key={index}>
                     <MediaThumbnail
-                      className={"thumb" + (index === candidate.mediaIndex ? " selected" : "")}
+                      className={joinClasses(classes.thumb, index === candidate.mediaIndex ? classes.selected : "")}
                       items={references}
                       index={index}
                       {...(chooseReference ? { action: chooseReference } : {})}
                     />
                     {candidate.ideas[index] && (
-                      <span className="tick" title={tr(I18N_KEYS.HAS_A_PROMPT)}>
+                      <span className={classes.tick} title={tr(I18N_KEYS.HAS_A_PROMPT)}>
                         ✓
                       </span>
                     )}
                   </div>
                 ))}
               </div>
-              <div className="small muted">
+              <div className={joinClasses(classes.small, classes.muted)}>
                 {tr(I18N_KEYS.IMAGE)} {candidate.mediaIndex + 1}/{mediaCount}
                 {tr(I18N_KEYS.EACH_IMAGE_KEEPS_OWN)}
               </div>
             </>
           )}
-          <div className="small muted">
+          <div className={joinClasses(classes.small, classes.muted)}>
             {candidate.post?.username ? "@" + candidate.post.username + " · " : ""}
             {candidate.post && (
               <a href={candidate.post.permalink} target="_blank" rel="noreferrer">
@@ -387,8 +395,8 @@ export function StudioWindow({
             )}
           </div>
         </aside>
-        <div className="studio-step col grow">
-          {candidate.error && !working && <div className="error">{candidate.error}</div>}
+        <div className={joinClasses(classes.studioStep, classes.col, classes.grow)}>
+          {candidate.error && !working && <div className={classes.error}>{candidate.error}</div>}
 
           {step === 1 && (
             <>
@@ -396,7 +404,9 @@ export function StudioWindow({
                 ① {isVideo ? tr(I18N_KEYS.VIDEO_PROMPT) : tr(I18N_KEYS.PROMPT)} {tr(I18N_KEYS.FOR)}{" "}
                 {isVideo ? "video" : "image"} {candidate.mediaIndex + 1}
               </h2>
-              {isVideo && <p className="small muted">{tr(I18N_KEYS.REFERENCE_REEL_SO_PROMPT)}</p>}
+              {isVideo && (
+                <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.REFERENCE_REEL_SO_PROMPT)}</p>
+              )}
               {working ? (
                 <Working
                   hint={tr(I18N_KEYS.USUALLY_2_10_S)}
@@ -419,7 +429,7 @@ export function StudioWindow({
                     onChange={(event) => setPrompt(event.target.value)}
                     onBlur={() => prompt !== idea.prompt && patchCandidate({ prompt })}
                   />
-                  <div className="row">
+                  <div className={classes.row}>
                     <Button variant="primary" onClick={() => void copyAndOpenFlow()}>
                       {tr(I18N_KEYS.COPY_OPEN_FLOW)}
                     </Button>
@@ -432,32 +442,36 @@ export function StudioWindow({
                     >
                       {tr(I18N_KEYS.COPY_PROMPT)}
                     </Button>
-                    <div className="grow" />
+                    <div className={classes.grow} />
                     <Button onClick={() => setStep(2)}>{tr(I18N_KEYS.NEXT_FLOW_IMAGES)}</Button>
                   </div>
                   {idea.draft && (
                     <details>
-                      <summary className="small muted">{tr(I18N_KEYS.POST_DRAFT_SAME_AI)}</summary>
-                      <p className="small">{idea.draft.caption}</p>
-                      <p className="small muted">{idea.draft.hashtags.map((tag) => "#" + tag).join(" ")}</p>
+                      <summary className={joinClasses(classes.small, classes.muted)}>
+                        {tr(I18N_KEYS.POST_DRAFT_SAME_AI)}
+                      </summary>
+                      <p className={classes.small}>{idea.draft.caption}</p>
+                      <p className={joinClasses(classes.small, classes.muted)}>
+                        {idea.draft.hashtags.map((tag) => "#" + tag).join(" ")}
+                      </p>
                     </details>
                   )}
                 </>
               ) : (
-                <p className="muted">
+                <p className={classes.muted}>
                   {tr(I18N_KEYS.NO_PROMPT_FOR_IMAGE)} {candidate.mediaIndex + 1} {tr(I18N_KEYS.YET)}
                   {mediaCount > 1 ? " " + tr(I18N_KEYS.CHOOSE_ANOTHER_IMAGE_LEFT) : ""}
                 </p>
               )}
-              <div className="row">
+              <div className={classes.row}>
                 <input
-                  className="grow"
+                  className={classes.grow}
                   disabled={working}
                   placeholder={tr(I18N_KEYS.OPTIONAL_NOTE_AI_E)}
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
                 />
-                <Button className={idea ? "" : "primary"} disabled={!!busy} onClick={writePrompt}>
+                <Button className={idea ? "" : classes.primary} disabled={!!busy} onClick={writePrompt}>
                   {idea
                     ? tr(I18N_KEYS.REWRITE_PROMPT)
                     : mediaCount > 1
@@ -470,9 +484,9 @@ export function StudioWindow({
 
           {step === 2 && (
             <>
-              <div className="row">
+              <div className={classes.row}>
                 <h2 style={{ margin: 0 }}>{tr(I18N_KEYS.NUMBER_2_FLOW_IMAGES)}</h2>
-                <span className="grow" />
+                <span className={classes.grow} />
                 {idea && (
                   <Button type="button" onClick={() => copy(prompt).then(() => notify(tr(I18N_KEYS.PROMPT_COPIED)))}>
                     {tr(I18N_KEYS.COPY_PROMPT)}
@@ -482,30 +496,36 @@ export function StudioWindow({
                   {tr(I18N_KEYS.OPEN_GOOGLE_FLOW_EXTERNAL)}
                 </ButtonLink>
               </div>
-              {!idea && <p className="small muted">{tr(I18N_KEYS.TIP_WRITE_PROMPT_FIRST)}</p>}
+              {!idea && (
+                <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.TIP_WRITE_PROMPT_FIRST)}</p>
+              )}
               <DropZone busy={busy === "upload"} onFiles={upload} />
               {candidate.results.length > 0 ? (
                 <>
-                  <p className="small muted">{tr(I18N_KEYS.CHOOSE_COMPARE_REVIEW_RESULT)}</p>
-                  <div className="results">
+                  <p className={joinClasses(classes.small, classes.muted)}>
+                    {tr(I18N_KEYS.CHOOSE_COMPARE_REVIEW_RESULT)}
+                  </p>
+                  <div className={classes.results}>
                     {candidate.results.map((result, index) => (
-                      <figure key={result.id} className={"result " + result.status}>
+                      <figure key={result.id} className={joinClasses(classes.result, classes[result.status])}>
                         <MediaThumbnail items={results} index={index} />
                         {result.mediaIndex !== null && mediaCount > 1 && (
-                          <span className="from">
+                          <span className={classes.from}>
                             {tr(I18N_KEYS.FROM_IMAGE)} {result.mediaIndex + 1}
                           </span>
                         )}
                         {!shapeOk(result) && (
-                          <span className="shape" title={tr(I18N_KEYS.INSTAGRAM_NEEDS_4_5)}>
+                          <span className={classes.shape} title={tr(I18N_KEYS.INSTAGRAM_NEEDS_4_5)}>
                             {result.width}×{result.height}
                           </span>
                         )}
                         {inPost.has(result.id) && (
-                          <span className="from in-post status-label">{tr(I18N_KEYS.IN_A_POST_LOWERCASE)}</span>
+                          <span className={joinClasses(classes.from, classes.inPost, classes.statusLabel)}>
+                            {tr(I18N_KEYS.IN_A_POST_LOWERCASE)}
+                          </span>
                         )}
-                        <figcaption className="col" style={{ gap: 6 }}>
-                          <div className="row">
+                        <figcaption className={classes.col} style={{ gap: 6 }}>
+                          <div className={classes.row}>
                             <ResultButtons
                               r={result}
                               busy={busy === result.id}
@@ -529,8 +549,8 @@ export function StudioWindow({
                 </>
               ) : null}
               {approvedResults.length > 0 && (
-                <div className="row">
-                  <div className="grow" />
+                <div className={classes.row}>
+                  <div className={classes.grow} />
                   <Button variant="primary" onClick={() => setStep(3)}>
                     {tr(I18N_KEYS.NEXT_POST)}
                   </Button>
@@ -543,21 +563,23 @@ export function StudioWindow({
             <>
               <h2>{tr(I18N_KEYS.NUMBER_3_POST)}</h2>
               {approvedResults.length === 0 ? (
-                <p className="muted">{tr(I18N_KEYS.NO_APPROVED_IMAGE_YET)}</p>
+                <p className={classes.muted}>{tr(I18N_KEYS.NO_APPROVED_IMAGE_YET)}</p>
               ) : (
                 <>
-                  <div className="results">
+                  <div className={classes.results}>
                     {approvedResults.map((result, index) => (
-                      <figure key={result.id} className="result good">
+                      <figure key={result.id} className={joinClasses(classes.result, classes.good)}>
                         <MediaThumbnail items={approved} index={index} />
                         {inPost.has(result.id) && (
-                          <span className="from in-post status-label">{tr(I18N_KEYS.IN_A_POST_LOWERCASE)}</span>
+                          <span className={joinClasses(classes.from, classes.inPost, classes.statusLabel)}>
+                            {tr(I18N_KEYS.IN_A_POST_LOWERCASE)}
+                          </span>
                         )}
                       </figure>
                     ))}
                   </div>
                   {unpostedApprovedResults.length ? (
-                    <div className="row">
+                    <div className={classes.row}>
                       <Button variant="primary" disabled={!!busy} onClick={newPost}>
                         {busy === "post"
                           ? tr(I18N_KEYS.OPENING)
@@ -566,10 +588,12 @@ export function StudioWindow({
                               value2: unpostedApprovedResults.length > 1 ? tr(I18N_KEYS.S_CAROUSEL) : "",
                             })}
                       </Button>
-                      <span className="small muted">{tr(I18N_KEYS.CAPTION_HASHTAGS_COME_AI)}</span>
+                      <span className={joinClasses(classes.small, classes.muted)}>
+                        {tr(I18N_KEYS.CAPTION_HASHTAGS_COME_AI)}
+                      </span>
                     </div>
                   ) : (
-                    <p className="small muted">{tr(I18N_KEYS.ALL_GOOD_IMAGES_POST)}</p>
+                    <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.ALL_GOOD_IMAGES_POST)}</p>
                   )}
                 </>
               )}

@@ -1,7 +1,8 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr } from "@/shared/i18n";
 import { useSetup } from "../api/use-setup";
 import type { State, TabProps } from "@/shared/types";
-import "@/features/settings/styles/settings.scss";
 import { useState } from "react";
 import { ago, limitItems } from "@/shared/utils";
 import { api } from "@/shared/api";
@@ -85,18 +86,18 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
         title={tr(I18N_KEYS.WHAT_WE_WATCH)}
         keepExtra
         extra={
-          <span className="muted small">
+          <span className={joinClasses(classes.muted, classes.small)}>
             {sources.filter((source) => source.active).length} {tr(I18N_KEYS.ACTIVE_LOWERCASE)}
           </span>
         }
       >
-        <p className="muted small">
+        <p className={joinClasses(classes.muted, classes.small)}>
           {tr(I18N_KEYS.ACCOUNTS_MUST_BUSINESS_CREATOR)} {status?.accountEveryHours ?? "?"}{" "}
           {tr(I18N_KEYS.H_AND_HASHTAGS_EVERY)} {status?.hashtagEveryHours ?? "?"} {tr(I18N_KEYS.H_POSTS_ACCOUNTS_RANK)}{" "}
           {status?.accountPriority ?? "?"}
           {tr(I18N_KEYS.HIGHER_TRENDS_PAUSE_HIDES)}
         </p>
-        <div className="row">
+        <div className={classes.row}>
           <NativeSelect<"account" | "hashtag">
             aria-label={tr(I18N_KEYS.SOURCE_TYPE)}
             value={kind}
@@ -107,7 +108,7 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
             ]}
           />
           <input
-            className="grow"
+            className={classes.grow}
             placeholder={
               kind === "account" ? tr(I18N_KEYS.USERNAME_INSTAGRAM_COM_LINK) : tr(I18N_KEYS.HASHTAG_WITH_HASH)
             }
@@ -120,20 +121,20 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
           </Button>
         </div>
         <TableScroll label={tr(I18N_KEYS.WHAT_WE_WATCH)}>
-          <table className="sources-table">
+          <table className={classes.sourcesTable}>
             <tbody>
               {sources.map((source) => (
-                <tr key={source.id} className={source.active ? "" : "off"}>
+                <tr key={source.id} className={source.active ? "" : classes.off}>
                   <td>
                     {source.kind === "account" ? "@" : "#"}
                     {source.name}
                   </td>
-                  <td className="small muted">
+                  <td className={joinClasses(classes.small, classes.muted)}>
                     {source.lastFetchedAt
                       ? tr(I18N_KEYS.FETCHED) + " " + ago(source.lastFetchedAt)
                       : tr(I18N_KEYS.NOT_FETCHED_YET)}
                   </td>
-                  <td className="small">
+                  <td className={classes.small}>
                     {source.kind === "account"
                       ? (() => {
                           const sourceGrowth: Growth | undefined = growthOf(source.id);
@@ -141,8 +142,8 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
                         })()
                       : null}
                   </td>
-                  <td className="small error-text">{source.lastError}</td>
-                  <td className="right">
+                  <td className={joinClasses(classes.small, classes.errorText)}>{source.lastError}</td>
+                  <td className={classes.right}>
                     <Button
                       disabled={!!busy}
                       onClick={() =>
@@ -204,18 +205,18 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
         title={tr(I18N_KEYS.HASHTAG_BUDGET)}
         keepExtra
         extra={
-          <span className="muted small">
+          <span className={joinClasses(classes.muted, classes.small)}>
             {Math.max(0, 30 - used)} {tr(I18N_KEYS.OF_30_LEFT)}
           </span>
         }
       >
         <Meter label={tr(I18N_KEYS.WEEKLY_HASHTAG_LIMIT)} used={used} max={30} />
-        <div className="budget-line">
+        <div className={classes.budgetLine}>
           <span>
             <b>{Math.max(0, 30 - used)}</b> {tr(I18N_KEYS.NEW_HASHTAGS_LEFT)}
           </span>
           {slots[0] && (
-            <span className="muted">
+            <span className={classes.muted}>
               {tr(I18N_KEYS.NEXT_SLOT_FREES)}{" "}
               {new Date(slots[0].freeAt).toLocaleDateString(locale(), {
                 weekday: "short",
@@ -224,16 +225,16 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
               })}
             </span>
           )}
-          <span className="muted">{tr(I18N_KEYS.RE_ADDING_HASHTAG_LIST)}</span>
+          <span className={classes.muted}>{tr(I18N_KEYS.RE_ADDING_HASHTAG_LIST)}</span>
         </div>
         {slots.length > 0 && (
-          <details className="fold">
+          <details className={classes.fold}>
             <summary>
               {tr(I18N_KEYS.SHOW_WHICH_HASHTAGS_HOLD)}
               {slots.length})
             </summary>
             <TableScroll label={tr(I18N_KEYS.HASHTAG_BUDGET)}>
-              <table className="small hashtag-table">
+              <table className={joinClasses(classes.small, classes.hashtagTable)}>
                 <tbody>
                   {slots.map((slot) => (
                     <tr key={slot.name}>
@@ -245,13 +246,16 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
                             {tr(I18N_KEYS.WATCHED)}
                           </Badge>
                         ) : (
-                          <span className="muted status-label"> {tr(I18N_KEYS.NOT_WATCHED)}</span>
+                          <span className={joinClasses(classes.muted, classes.statusLabel)}>
+                            {" "}
+                            {tr(I18N_KEYS.NOT_WATCHED)}
+                          </span>
                         )}
                       </td>
-                      <td className="muted">
+                      <td className={classes.muted}>
                         {tr(I18N_KEYS.LAST_READ)} {ago(slot.lastUsedAt)}
                       </td>
-                      <td className="right muted">
+                      <td className={joinClasses(classes.right, classes.muted)}>
                         {tr(I18N_KEYS.SLOT_FREE)}{" "}
                         {new Date(slot.freeAt).toLocaleDateString(locale(), {
                           weekday: "short",
@@ -272,7 +276,7 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
       <KeysPanel notify={notify} refresh={refresh} active={active} />
       <Panel id="limits" title={tr(I18N_KEYS.CONNECTIONS_AND_LIMITS)}>
         {status ? (
-          <div className="limit-list">
+          <div className={classes.limitList}>
             {limitItems(status)
               .filter((item) => item.name !== tr(I18N_KEYS.HASHTAGS))
               .map((item) => (

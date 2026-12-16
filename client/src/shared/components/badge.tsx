@@ -1,4 +1,6 @@
 import type { ComponentPropsWithoutRef } from "react";
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 
 export type BadgeTone =
   "neutral" | "hot" | "fire" | "acct" | "light" | "draft" | "scheduled" | "publishing" | "published" | "failed";
@@ -6,8 +8,15 @@ export type BadgeTone =
 type BadgeProps = ComponentPropsWithoutRef<"span"> & { tone?: BadgeTone; status?: boolean };
 
 export function Badge({ tone = "neutral", status, className, ...props }: BadgeProps) {
-  const classes: string = ["badge", status ? "status-label" : "", tone === "neutral" ? "" : tone, className]
-    .filter(Boolean)
-    .join(" ");
-  return <span {...props} className={classes} />;
+  return (
+    <span
+      {...props}
+      className={joinClasses(
+        classes.badge,
+        status && classes.statusLabel,
+        tone !== "neutral" && classes[tone],
+        className,
+      )}
+    />
+  );
 }

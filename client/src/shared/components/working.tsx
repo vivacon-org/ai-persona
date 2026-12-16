@@ -1,3 +1,5 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { useElapsed } from "@/shared/hooks";
 import { Spinner } from "./spinner";
@@ -14,15 +16,15 @@ export function Working({ steps, hint }: { steps: [string, number][]; hint?: str
     }
   }
   return (
-    <div className="working">
+    <div className={classes.working}>
       <ol>
         {steps.map(([label], index) => (
-          <li key={label} className={index < current ? "done" : index === current ? "now" : ""}>
+          <li key={label} className={index < current ? classes.done : index === current ? classes.now : ""}>
             {index < current ? "✓" : index === current ? <Spinner /> : "○"} {label}
           </li>
         ))}
       </ol>
-      <div className="small muted">
+      <div className={joinClasses(classes.small, classes.muted)}>
         {tr(I18N_KEYS.VALUE1_S, { value1: elapsedSeconds.toFixed(0) })}
         {hint ? " · " + hint : ""}
       </div>

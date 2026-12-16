@@ -11,7 +11,8 @@
     "format": "prettier --write",
     "format:check": "prettier --check .",
     "i18n:keys": "node scripts/generate-i18n-keys.mjs",
-    "lint": "npm run i18n:keys -- --check && node scripts/lint.mjs",
+    "classes": "typed-scss-modules \"src/**/*.module.scss\" --exportType default --nameFormat camel --nameFormat none --quoteType double --allowArbitraryExtensions",
+    "lint": "npm run i18n:keys -- --check && npm run classes -- --listDifferent && node scripts/lint.mjs",
     "precommit": "npm run lint && npm run format:check && npm run typecheck && npm test"
   },
   "dependencies": {
@@ -31,6 +32,7 @@
     "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
     "sass": "^1.109.0",
+    "typed-scss-modules": "^8.1.1",
     "typescript": "^7.0.2",
     "typescript-ast": "npm:typescript@^5.9.3",
     "vite": "^8.4.2",

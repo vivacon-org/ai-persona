@@ -1,3 +1,4 @@
+import classes from "../styles/classes";
 import { SelectField, Button, StatusMessage } from "@/shared/components";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import { uploadOneFile } from "../api/upload-file";
@@ -381,20 +382,20 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
         />
       )}
       {pausedOtherItem?.pendingScriptMatch && (
-        <div className="wm-script-prompt" role="status" aria-live="polite" style={{ marginBottom: 14 }}>
-          <div className="row" style={{ gap: 8 }}>
-            <b className="ok-text">
+        <div className={classes.wmScriptPrompt} role="status" aria-live="polite" style={{ marginBottom: 14 }}>
+          <div className={classes.row} style={{ gap: 8 }}>
+            <b className={classes.okText}>
               {tr(I18N_KEYS.STATIC_SCRIPT_AVAILABLE_PARENTHESIS)}
               {pausedOtherItem.pendingScriptMatch.scriptName}
               {tr(I18N_KEYS.FOR_AFTER_PARENTHESIS)} {pausedOtherItem.media.name}
             </b>
-            <span className="grow" />
+            <span className={classes.grow} />
             <Button type="button" onClick={() => handleSelectItem(pausedOtherItem.id)}>
               {tr(I18N_KEYS.VIEW_ITEM)}
             </Button>
             <Button
               type="button"
-              className="wm-btn-ok"
+              className={classes.wmBtnOk}
               disabled={decidingItemId === pausedOtherItem.id}
               onClick={() => void handleScriptDecision(pausedOtherItem.id, "use-script")}
             >
@@ -410,8 +411,8 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
           </div>
         </div>
       )}
-      <div className="wm-workspace">
-        <div className="wm-left-col">
+      <div className={classes.wmWorkspace}>
+        <div className={classes.wmLeftCol}>
           <WatermarkSetup
             media={{
               disabled: busyAdd || status?.supported === false,
@@ -423,9 +424,9 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
             }}
             processorFields={
               isCustom ? (
-                <div className="wm-script-row">
+                <div className={classes.wmScriptRow}>
                   <SelectField
-                    fieldClassName="wm-script-type"
+                    fieldClassName={classes.wmScriptType}
                     label={tr(I18N_KEYS.WATERMARK_TYPE)}
                     value={selectedScript?.id ?? ""}
                     disabled={running}

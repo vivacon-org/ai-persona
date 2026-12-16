@@ -1,3 +1,5 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, PreviewMedia } from "@/shared/types";
 import { MediaThumbnail, Modal, ModalHeader, NotificationBadge, Button } from "@/shared/components";
@@ -22,15 +24,15 @@ export function NewPostPicker({
   return (
     <Modal title={tr(I18N_KEYS.NEW_POST)} onClose={onClose}>
       <ModalHeader heading={tr(I18N_KEYS.NEW_POST)} onClose={onClose}>
-        <span className="small muted">{tr(I18N_KEYS.CHOOSE_10_PHOTOS_VIDEOS)}</span>
+        <span className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.CHOOSE_10_PHOTOS_VIDEOS)}</span>
       </ModalHeader>
-      <div className="pickgrid modal-scroll">
+      <div className={joinClasses(classes.pickgrid, classes.modalScroll)}>
         {ready.map((r, index) => {
           const n: number = chosen.indexOf(r.id);
           return (
-            <div key={r.id} className={"pick col" + (n >= 0 ? " selected" : "")}>
+            <div key={r.id} className={joinClasses(classes.pick, classes.col, n >= 0 ? classes.selected : "")}>
               <MediaThumbnail items={media} index={index} />
-              {n >= 0 && <NotificationBadge className="order">{n + 1}</NotificationBadge>}
+              {n >= 0 && <NotificationBadge className={classes.order}>{n + 1}</NotificationBadge>}
               <Button
                 type="button"
                 aria-pressed={n >= 0}
@@ -48,8 +50,8 @@ export function NewPostPicker({
           );
         })}
       </div>
-      <footer className="bar">
-        <div className="grow" />
+      <footer className={classes.bar}>
+        <div className={classes.grow} />
         <Button variant="primary" disabled={!chosen.length} onClick={() => onCreate(chosen)}>
           {chosen.length > 1
             ? tr(I18N_KEYS.CREATE_CAROUSEL_ITEMS, { value1: chosen.length })

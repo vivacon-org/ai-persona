@@ -1,9 +1,10 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import { translatePostCheck } from "../utils/translate-post-check";
 import type { State, Notify } from "@/shared/types";
 import { MediaThumbnail, Modal, ModalHeader, Working, Button, ButtonLink, NativeSelect } from "@/shared/components";
 import { publicationPreviews, mediaUrl, copy, isVideoFile } from "@/shared/utils";
-import "@/features/publishing/styles/publishing.scss";
 import { PublicationFormat, PublicationStatus } from "@/shared/enums";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
@@ -155,10 +156,12 @@ export function PostModal({
         onClose={handleClose}
         closeLabel={tr(I18N_KEYS.CLOSE_AND_SAVE)}
       >
-        {isDirty && !isLocked && <span className="small muted">{tr(I18N_KEYS.UNSAVED_CHANGES_SAVED_WHEN)}</span>}
+        {isDirty && !isLocked && (
+          <span className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.UNSAVED_CHANGES_SAVED_WHEN)}</span>
+        )}
       </ModalHeader>
-      <div className="modal-body">
-        <div className="col images">
+      <div className={classes.modalBody}>
+        <div className={joinClasses(classes.col, classes.images)}>
           <label htmlFor="publication-format">{tr(I18N_KEYS.POST_FORMAT)}</label>
           <NativeSelect<PublicationFormat | "">
             id="publication-format"
@@ -177,12 +180,12 @@ export function PostModal({
             {tr(I18N_KEYS.MEDIA)}
             {publication.resultIds.length}/10)
           </label>
-          <div className="col post-media-strip">
+          <div className={joinClasses(classes.col, classes.postMediaStrip)}>
             {publication.resultIds.map((resultId, index) => (
-              <div key={resultId} className="img-row">
+              <div key={resultId} className={classes.imgRow}>
                 <MediaThumbnail items={media} index={media.findIndex((item) => item.id === resultId)} />
                 {!isLocked && (
-                  <div className="col">
+                  <div className={classes.col}>
                     <Button disabled={index === 0} onClick={() => moveMedia(index, -1)}>
                       ↑
                     </Button>
@@ -217,9 +220,9 @@ export function PostModal({
             />
           )}
         </div>
-        <div className="col grow">
-          <div className="row">
-            <span className="muted small">{tr(I18N_KEYS.FILL_FROM)}</span>
+        <div className={joinClasses(classes.col, classes.grow)}>
+          <div className={classes.row}>
+            <span className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.FILL_FROM)}</span>
             <Button
               disabled={isLocked || !!busy}
               title={tr(I18N_KEYS.WRITTEN_TOGETHER_FLOW_PROMPT)}
@@ -258,10 +261,10 @@ export function PostModal({
             </Button>
           </div>
           <details>
-            <summary className="small muted">{tr(I18N_KEYS.NEW_AI_CAPTION_USES)}</summary>
-            <div className="row">
+            <summary className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.NEW_AI_CAPTION_USES)}</summary>
+            <div className={classes.row}>
               <input
-                className="grow"
+                className={classes.grow}
                 disabled={isLocked}
                 placeholder={tr(I18N_KEYS.NOTE_AI_OPTIONAL_E)}
                 value={note}
@@ -291,7 +294,7 @@ export function PostModal({
           )}
           <label>
             {tr(I18N_KEYS.CAPTION)}{" "}
-            <span className={"small " + (isCaptionOverLimit ? "error-text" : "muted")}>
+            <span className={joinClasses(classes.small, isCaptionOverLimit ? classes.errorText : classes.muted)}>
               {fullCaptionText.length}
               {tr(I18N_KEYS.NUMBER_2200_WITH_HASHTAGS)}
             </span>
@@ -305,27 +308,27 @@ export function PostModal({
           <label>
             {tr(I18N_KEYS.HASHTAGS)}{" "}
             <span
-              className={
-                "small " +
-                (publication.hashtags.length > 30
-                  ? "error-text"
+              className={joinClasses(
+                classes.small,
+                publication.hashtags.length > 30
+                  ? classes.errorText
                   : publication.hashtags.length > 15
-                    ? "warn-text"
-                    : "muted")
-              }
+                    ? classes.warnText
+                    : classes.muted,
+              )}
             >
               {publication.hashtags.length}/30
               {publication.hashtags.length > 15 ? " " + tr(I18N_KEYS.NUMBER_5_10_FOCUSED) : ""}
             </span>
           </label>
-          <div className="chips">
+          <div className={classes.chips}>
             {publication.hashtags.map((tag) => (
-              <span key={tag} className="chip">
+              <span key={tag} className={classes.chip}>
                 #{tag}
                 {!isLocked && (
                   <Button
                     type="button"
-                    className="chip-x"
+                    className={classes.chipX}
                     aria-label={tr(I18N_KEYS.REMOVE_HASHTAG_VALUE1, { value1: tag })}
                     onClick={() =>
                       patchPublication({ hashtags: publication.hashtags.filter((existingTag) => existingTag !== tag) })
@@ -347,17 +350,19 @@ export function PostModal({
             )}
           </div>
           <label>
-            {tr(I18N_KEYS.ALT_TEXT)} <span className="muted small">{tr(I18N_KEYS.PEOPLE_WHO_CAN_T)}</span>
+            {tr(I18N_KEYS.ALT_TEXT)}{" "}
+            <span className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.PEOPLE_WHO_CAN_T)}</span>
           </label>
           <input
             disabled={isLocked}
             value={publication.altText}
             onChange={(event) => patchPublication({ altText: event.target.value })}
           />
-          <div className="row">
-            <div className="col grow">
+          <div className={classes.row}>
+            <div className={joinClasses(classes.col, classes.grow)}>
               <label>
-                {tr(I18N_KEYS.COLLABORATORS)} <span className="muted small">{tr(I18N_KEYS.UP_TO_3_USERNAMES)}</span>
+                {tr(I18N_KEYS.COLLABORATORS)}{" "}
+                <span className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.UP_TO_3_USERNAMES)}</span>
               </label>
               <input
                 disabled={isLocked}
@@ -368,10 +373,12 @@ export function PostModal({
                 }
               />
             </div>
-            <div className="col grow">
+            <div className={joinClasses(classes.col, classes.grow)}>
               <label>
                 {tr(I18N_KEYS.LOCATION_ID)}{" "}
-                <span className="muted small">{tr(I18N_KEYS.OPTIONAL_FACEBOOK_PLACE_ID)}</span>
+                <span className={joinClasses(classes.muted, classes.small)}>
+                  {tr(I18N_KEYS.OPTIONAL_FACEBOOK_PLACE_ID)}
+                </span>
               </label>
               <input
                 disabled={isLocked}
@@ -381,9 +388,9 @@ export function PostModal({
             </div>
           </div>
           <label>{tr(I18N_KEYS.POST_TO)}</label>
-          <div className="row">
+          <div className={classes.row}>
             {PLATFORMS.map(([platformId, label]) => (
-              <label key={platformId} className="check">
+              <label key={platformId} className={classes.check}>
                 <input
                   type="checkbox"
                   disabled={isLocked}
@@ -401,11 +408,11 @@ export function PostModal({
             ))}
           </div>
           <label>{tr(I18N_KEYS.WHEN)}</label>
-          <div className="row">
+          <div className={classes.row}>
             {(["now", "schedule", "manual"] as PublishMode[]).map((publishMode) => (
               <label
                 key={publishMode}
-                className={"check " + (publishMode !== "manual" && !autoPublish ? "disabled" : "")}
+                className={joinClasses(classes.check, publishMode !== "manual" && !autoPublish ? classes.disabled : "")}
               >
                 <input
                   type="radio"
@@ -432,13 +439,13 @@ export function PostModal({
             )}
           </div>
           {mode === "schedule" && bestHours.length > 0 && (
-            <div className="small muted">
+            <div className={joinClasses(classes.small, classes.muted)}>
               {tr(I18N_KEYS.BEST_HOURS_SO_FAR)}{" "}
               {bestHours.map((hour) => (
                 <Button
                   key={hour}
                   type="button"
-                  className="chip action"
+                  className={joinClasses(classes.chip, classes.action)}
                   disabled={isLocked}
                   onClick={() => {
                     const targetDate: Date = new Date();
@@ -453,7 +460,7 @@ export function PostModal({
             </div>
           )}
           {publication.status === PublicationStatus.FAILED && (
-            <div className="error">
+            <div className={classes.error}>
               {tr(I18N_KEYS.LAST_TRY_FAILED)}{" "}
               {publication.results
                 .filter((result) => !result.ok)
@@ -463,42 +470,44 @@ export function PostModal({
           )}
           <label>
             {tr(I18N_KEYS.CHECKS_BEFORE_POSTING)}{" "}
-            {isDirty && <span className="muted small">{tr(I18N_KEYS.LAST_SAVED_VERSION)}</span>}
+            {isDirty && (
+              <span className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.LAST_SAVED_VERSION)}</span>
+            )}
           </label>
           {checks === null ? (
-            <p className="small muted">{tr(I18N_KEYS.CHECKING)}</p>
+            <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.CHECKING)}</p>
           ) : checks.length === 0 ? (
-            <p className="small ok-text">{tr(I18N_KEYS.ALL_GOOD_WITH_CHECK)}</p>
+            <p className={joinClasses(classes.small, classes.okText)}>{tr(I18N_KEYS.ALL_GOOD_WITH_CHECK)}</p>
           ) : (
-            <ul className="checks">
+            <ul className={classes.checks}>
               {checks.map((check) => (
-                <li key={check.text} className={check.level}>
+                <li key={check.text} className={classes[check.level]}>
                   {check.level === "error" ? "✕" : "!"} {translatePostCheck(check.text)}
                 </li>
               ))}
             </ul>
           )}
           {errors.length > 0 && mode !== "manual" && (
-            <p className="small muted">{tr(I18N_KEYS.ERRORS_BLOCK_AUTO_POSTING)}</p>
+            <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.ERRORS_BLOCK_AUTO_POSTING)}</p>
           )}
           <label>{tr(I18N_KEYS.PREVIEW)}</label>
-          <div className="phone">
-            <div className="phone-head">
-              <span className="avatar" /> <b>melitaceline.mt</b>
+          <div className={classes.phone}>
+            <div className={classes.phoneHead}>
+              <span className={classes.avatar} /> <b>melitaceline.mt</b>
             </div>
             {media.length ? (
               <MediaThumbnail items={media} index={0} />
             ) : (
-              <div className="expired">{tr(I18N_KEYS.NO_MEDIA)}</div>
+              <div className={classes.expired}>{tr(I18N_KEYS.NO_MEDIA)}</div>
             )}
             {publication.resultIds.length > 1 && (
-              <div className="dots">
+              <div className={classes.dots}>
                 {publication.resultIds.map((resultId, index) => (
-                  <span key={resultId} className={index === 0 ? "on" : ""} />
+                  <span key={resultId} className={index === 0 ? classes.on : ""} />
                 ))}
               </div>
             )}
-            <p className="phone-caption">
+            <p className={classes.phoneCaption}>
               <b>melitaceline.mt</b>{" "}
               {fullCaptionText ? (
                 fullCaptionText.length > 125 ? (
@@ -507,13 +516,13 @@ export function PostModal({
                   fullCaptionText
                 )
               ) : (
-                <span className="muted">{tr(I18N_KEYS.EMPTY_CAPTION)}</span>
+                <span className={classes.muted}>{tr(I18N_KEYS.EMPTY_CAPTION)}</span>
               )}
             </p>
           </div>
         </div>
       </div>
-      <footer className="bar">
+      <footer className={classes.bar}>
         {!isLocked && (
           <Button
             variant="danger-quiet"
@@ -534,7 +543,7 @@ export function PostModal({
             {tr(I18N_KEYS.DISCARD_POST)}
           </Button>
         )}
-        <div className="grow" />
+        <div className={classes.grow} />
         {isLocked ? (
           <Button
             onClick={() =>

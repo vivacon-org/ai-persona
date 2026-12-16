@@ -1,3 +1,5 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { i18n, tr, translateExternalText } from "@/shared/i18n";
 import type { State, AuthStatus, Status, Counts, Notify, Tab, TabProps, ToastAction } from "@/shared/types";
 import { useTranslation } from "react-i18next";
@@ -109,7 +111,7 @@ function Shell() {
     active: activeTab === tabId,
   });
   return (
-    <div className="app">
+    <div className={classes.app}>
       <AppNavigation
         activeTab={activeTab}
         go={go}
@@ -140,11 +142,11 @@ function Shell() {
         </div>
       </main>
       {toast && (
-        <div className={"toast " + toast.kind} role="status" aria-live="polite">
+        <div className={joinClasses(classes.toast, classes[toast.kind])} role="status" aria-live="polite">
           <span>{translateExternalText(toast.message)}</span>
           {toast.action && (
             <Button
-              className="toast-action"
+              className={classes.toastAction}
               onClick={() => {
                 toast.action!.run();
                 setToast(null);

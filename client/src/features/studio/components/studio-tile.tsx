@@ -1,3 +1,5 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { Button, Card, MediaPoster } from "@/shared/components";
 import type { PreviewMedia } from "@/shared/types";
@@ -23,25 +25,25 @@ export function StudioTile({
   const approvedCount: number = candidate.results.filter((result) => result.status === ResultStatus.GOOD).length;
   const preview: PreviewMedia | undefined = postPreviews(candidate.media)[candidate.mediaIndex];
   return (
-    <Card className="studio-tile" onClick={onOpen}>
-      <div className="tile-img" aria-hidden="true">
-        {preview ? <MediaPoster item={preview} /> : <span className="expired">{tr(I18N_KEYS.NO_PREVIEW)}</span>}
+    <Card className={classes.studioTile} onClick={onOpen}>
+      <div className={classes.tileImg} aria-hidden="true">
+        {preview ? <MediaPoster item={preview} /> : <span className={classes.expired}>{tr(I18N_KEYS.NO_PREVIEW)}</span>}
       </div>
-      <div className="card-body">
+      <div className={classes.cardBody}>
         <Steps stage={stage} short />
-        <div className="small muted">
+        <div className={joinClasses(classes.small, classes.muted)}>
           {candidate.post?.username ? "@" + candidate.post.username : tr(I18N_KEYS.POST_IDEA)}
           {candidate.media.length > 1 ? " " + tr(I18N_KEYS.VALUE1_IMAGES, { value1: candidate.media.length }) : ""}
           {candidate.results.length
             ? " " + tr(I18N_KEYS.VALUE1_FLOW_VALUE2_GOOD, { value1: candidate.results.length, value2: approvedCount })
             : ""}
         </div>
-        <div className="row">
+        <div className={classes.row}>
           <Button variant={stage === Stage.POSTED ? "default" : "primary"}>
             {tr(NEXT_ACTION[stage])}
             {stage === Stage.REVIEW && pendingCount ? ` ${pendingCount}` : ""}
           </Button>
-          <div className="grow" />
+          <div className={classes.grow} />
           <Button
             type="button"
             variant="danger-quiet"

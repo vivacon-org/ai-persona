@@ -1,3 +1,5 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import type { ReactNode } from "react";
 import { Button } from "./button";
 import { NotificationBadge } from "./notification-badge";
@@ -21,13 +23,13 @@ export function FilterGroup<Value extends string>({
   onChange: (value: Value) => void;
 }) {
   return (
-    <div className="chips filters" role="group" aria-label={label}>
+    <div className={joinClasses(classes.chips, classes.filters)} role="group" aria-label={label}>
       {options.map((option) => {
         const selected: boolean = option.value === value;
         return (
           <Button
             key={option.value}
-            className={["chip action", selected ? "on" : "", option.className].filter(Boolean).join(" ")}
+            className={joinClasses(classes.chip, classes.action, selected ? classes.on : "", option.className)}
             aria-pressed={selected}
             onClick={() => onChange(option.value)}
           >

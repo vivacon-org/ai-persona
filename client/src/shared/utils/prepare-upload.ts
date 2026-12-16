@@ -52,7 +52,8 @@ async function toJpeg(file: File): Promise<{ file: File; width: number; height: 
   canvas.width = width;
   canvas.height = height;
   const context: CanvasRenderingContext2D = canvas.getContext("2d")!;
-  context.fillStyle = "#fff"; // transparent PNG areas become white, not black
+  // Use the shared white matte for transparent image areas in the exported JPEG.
+  context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--color-white").trim();
   context.fillRect(0, 0, width, height);
   context.drawImage(bitmap, 0, 0);
   bitmap.close();

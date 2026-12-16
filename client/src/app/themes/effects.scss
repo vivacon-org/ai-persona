@@ -1,0 +1,14 @@
+:root {
+  --ring: 0 0 0 1px var(--accent-contrast), 0 0 0 3px var(--focus);
+  --mobile-nav-bg: color-mix(in srgb, var(--surface) 94%, var(--color-transparent));
+  --toast-action-bg: color-mix(in srgb, currentcolor 12%, var(--color-transparent));
+  --toast-action-hover-bg: color-mix(in srgb, currentcolor 24%, var(--color-transparent));
+
+  --watermark-step-running-border: color-mix(in srgb, var(--info) 45%, var(--surface-border));
+  --watermark-step-done-border: color-mix(in srgb, var(--ok) 30%, var(--surface-border));
+  --watermark-step-failed-border: color-mix(in srgb, var(--bad) 45%, var(--surface-border));
+  --watermark-step-hover-bg: color-mix(in srgb, var(--surface-3) 50%, var(--color-transparent));
+  --watermark-result-border: color-mix(in srgb, var(--ok) 35%, var(--surface-border));
+  --watermark-script-border: color-mix(in srgb, var(--ok) 45%, var(--line));
+  --watermark-exported-border: color-mix(in srgb, var(--ok) 35%, var(--line));
+}

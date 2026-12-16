@@ -1,3 +1,5 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 export function ProgressBar({
   label,
   value,
@@ -17,8 +19,14 @@ export function ProgressBar({
   const percent: number =
     current === undefined ? Math.max(0, Math.min(100, indeterminatePercent)) : (current / limit) * 100;
   return (
-    <div role="progressbar" className="bar-track" aria-label={label} aria-valuenow={current} aria-valuemax={limit}>
-      <div className={fillClassName ? `bar-fill ${fillClassName}` : "bar-fill"} style={{ width: `${percent}%` }} />
+    <div
+      role="progressbar"
+      className={classes.barTrack}
+      aria-label={label}
+      aria-valuenow={current}
+      aria-valuemax={limit}
+    >
+      <div className={joinClasses(classes.barFill, fillClassName)} style={{ width: `${percent}%` }} />
     </div>
   );
 }

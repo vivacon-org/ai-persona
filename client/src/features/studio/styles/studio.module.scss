@@ -1,4 +1,4 @@
-@use "@/shared/styles/viewport";
+@use "../../../shared/styles/viewport";
 
 .grid.studio-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
@@ -49,8 +49,8 @@ ol.steps {
       color: var(--ok);
     }
     &.now {
-      background: var(--accent-soft);
-      color: var(--accent-text);
+      background: var(--highlight-soft);
+      color: var(--highlight);
     }
     &.current {
       box-shadow: 0 0 0 2px var(--accent);
@@ -152,7 +152,7 @@ ol.steps {
       object-fit: cover;
       border-radius: 8px;
       opacity: 0.55;
-      border: 2px solid transparent;
+      border: 2px solid var(--color-transparent);
       transition: opacity 0.15s;
       display: block;
       min-height: 0;
@@ -177,8 +177,13 @@ ol.steps {
     width: 18px;
     height: 18px;
     font-size: 11px;
-    background: var(--accent-grad);
-    color: #fff;
+    background: linear-gradient(
+      135deg,
+      var(--studio-selection-pink) 0%,
+      var(--studio-selection-magenta) 45%,
+      var(--studio-selection-purple) 100%
+    );
+    color: var(--color-white);
     border-radius: 50%;
     display: grid;
     place-items: center;
@@ -201,7 +206,7 @@ ol.steps {
     object-fit: cover;
     border-radius: var(--r);
     display: block;
-    border: 3px solid transparent;
+    border: 3px solid var(--color-transparent);
     transition: border-color 0.15s;
   }
   &.good {
@@ -224,9 +229,9 @@ ol.steps {
     position: absolute;
     top: 8px;
     left: 8px;
-    background: rgba(0, 0, 0, 0.6);
+    background: var(--media-label-overlay);
     backdrop-filter: blur(6px);
-    color: #fff;
+    color: var(--color-white);
     font-size: 11px;
     font-weight: 600;
     padding: 2px 8px;
@@ -235,6 +240,7 @@ ol.steps {
       top: auto;
       bottom: 52px;
       background: var(--ok);
+      color: var(--status-contrast);
     }
   }
   .shape {
@@ -242,7 +248,7 @@ ol.steps {
     top: 8px;
     right: 8px;
     background: var(--bad);
-    color: #fff;
+    color: var(--status-contrast);
     font-size: 11px;
     font-weight: 600;
     padding: 2px 8px;
@@ -330,7 +336,7 @@ ol.steps {
       object-fit: cover;
       border-radius: 8px;
       opacity: 0.55;
-      border: 2px solid transparent;
+      border: 2px solid var(--color-transparent);
       transition: opacity 0.15s;
       min-height: 0;
       font-size: 9px;

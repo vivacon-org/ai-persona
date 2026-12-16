@@ -1,7 +1,8 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
 import { usePosts } from "../api/use-posts";
 import type { State, TabProps } from "@/shared/types";
-import "@/features/publishing/styles/publishing.scss";
 import { PublicationStatus, ResultStatus } from "@/shared/enums";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
@@ -98,7 +99,10 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
       value,
       label: tr(label),
       count,
-      className: value === PublicationStatus.FAILED && count ? "status-label alert" : "status-label",
+      className:
+        value === PublicationStatus.FAILED && count
+          ? joinClasses(classes.statusLabel, classes.alert)
+          : classes.statusLabel,
     };
   });
 
@@ -160,7 +164,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
           }}
         />
       ) : filteredPublications.length === 0 ? (
-        <p className="muted">
+        <p className={classes.muted}>
           {view === PublicationStatus.DRAFT ? (
             <>
               {tr(I18N_KEYS.NO_DRAFTS_START_ONE)}{" "}
@@ -174,19 +178,21 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
           )}
         </p>
       ) : (
-        <div className="list">
+        <div className={classes.list}>
           {filteredPublications.map((publication) => (
-            <ListRow key={publication.id} className="publication-row" onClick={() => setEditing(publication)}>
+            <ListRow key={publication.id} className={classes.publicationRow} onClick={() => setEditing(publication)}>
               <PublicationThumbnails ids={publication.resultIds} fileOf={fileOf} />
-              <div className="grow">
+              <div className={classes.grow}>
                 <div>
-                  {publication.caption.slice(0, 90) || <span className="muted">{tr(I18N_KEYS.NO_CAPTION_YET)}</span>}
+                  {publication.caption.slice(0, 90) || (
+                    <span className={classes.muted}>{tr(I18N_KEYS.NO_CAPTION_YET)}</span>
+                  )}
                 </div>
-                <div className="small muted">
+                <div className={joinClasses(classes.small, classes.muted)}>
                   {publication.platforms.join(" + ")} · {publication.resultIds.length} {tr(I18N_KEYS.IMAGE_S)}
                 </div>
                 {publication.status === PublicationStatus.FAILED && (
-                  <div className="small error-text">
+                  <div className={joinClasses(classes.small, classes.errorText)}>
                     {publication.results
                       .filter((result) => !result.ok)
                       .map((result) => `${result.platform}: ${result.error}`)
@@ -195,7 +201,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
                 )}
               </div>
               <Badge tone={publication.status}>
-                <span className="status-label">{translateExternalText(publication.status)}</span>
+                <span className={classes.statusLabel}>{translateExternalText(publication.status)}</span>
                 {publication.status === PublicationStatus.SCHEDULED && publication.scheduledAt
                   ? new Date(publication.scheduledAt).toLocaleString(locale())
                   : null}

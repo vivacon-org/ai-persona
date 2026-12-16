@@ -1,3 +1,5 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State } from "@/shared/types";
 import { ButtonLink, ComparisonGrid, Modal, ModalHeader, Button } from "@/shared/components";
@@ -38,15 +40,15 @@ export function PreviewModal({ endpoint, item, onClose }: Props) {
       {item.media.kind === "video" ? (
         <VideoCompare beforeUrl={beforeUrl} afterUrl={afterUrl} />
       ) : (
-        <ComparisonGrid className="modal-scroll">
+        <ComparisonGrid className={classes.modalScroll}>
           <figure>
-            <figcaption className="small muted">
+            <figcaption className={joinClasses(classes.small, classes.muted)}>
               <b>{tr(I18N_KEYS.BEFORE)}</b>
             </figcaption>
             <img src={beforeUrl} alt={tr(I18N_KEYS.ORIGINAL_IMAGE_BEFORE_WATERMARK)} />
           </figure>
           <figure>
-            <figcaption className="small muted">
+            <figcaption className={joinClasses(classes.small, classes.muted)}>
               <b>{tr(I18N_KEYS.AFTER)}</b>
             </figcaption>
             <img src={afterUrl} alt={tr(I18N_KEYS.CLEANED_IMAGE_AFTER_WATERMARK)} />
@@ -179,28 +181,28 @@ function VideoCompare({ beforeUrl, afterUrl }: { beforeUrl: string; afterUrl: st
   };
 
   return (
-    <div className="col modal-scroll" style={{ gap: 14 }}>
-      <div className="wm-video-compare">
+    <div className={joinClasses(classes.col, classes.modalScroll)} style={{ gap: 14 }}>
+      <div className={classes.wmVideoCompare}>
         <figure>
-          <figcaption className="small muted">
+          <figcaption className={joinClasses(classes.small, classes.muted)}>
             <b>{tr(I18N_KEYS.BEFORE)}</b>
           </figcaption>
           <video ref={beforeRef} src={beforeUrl} muted playsInline preload="metadata" />
         </figure>
         <figure>
-          <figcaption className="small muted">
+          <figcaption className={joinClasses(classes.small, classes.muted)}>
             <b>{tr(I18N_KEYS.AFTER)}</b>
           </figcaption>
           <video ref={afterRef} src={afterUrl} muted={!sound} playsInline preload="metadata" />
         </figure>
       </div>
-      <div className="row wm-video-controls">
+      <div className={joinClasses(classes.row, classes.wmVideoControls)}>
         <Button type="button" onClick={togglePlay}>
           {playing ? tr(I18N_KEYS.PAUSE) : tr(I18N_KEYS.PLAY)}
         </Button>
         <input
           type="range"
-          className="grow"
+          className={classes.grow}
           min={0}
           max={end || 0}
           step={0.01}
@@ -209,7 +211,7 @@ function VideoCompare({ beforeUrl, afterUrl }: { beforeUrl: string; afterUrl: st
           aria-label={tr(I18N_KEYS.SEEK_BOTH_VIDEOS)}
           onChange={(event) => seekBoth(Number(event.target.value))}
         />
-        <span className="small muted nowrap">
+        <span className={joinClasses(classes.small, classes.muted, classes.nowrap)}>
           {clock(time)} / {clock(end)}
         </span>
         <Button type="button" aria-pressed={sound} onClick={toggleSound}>
@@ -217,7 +219,7 @@ function VideoCompare({ beforeUrl, afterUrl }: { beforeUrl: string; afterUrl: st
         </Button>
       </div>
       {note && (
-        <p className="small muted" style={{ margin: 0 }}>
+        <p className={joinClasses(classes.small, classes.muted)} style={{ margin: 0 }}>
           {note}
         </p>
       )}

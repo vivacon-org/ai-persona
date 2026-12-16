@@ -1,6 +1,7 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import type { State } from "@/shared/types";
-import "./file-drop-zone.scss";
 
 export function FileDropZone({
   label,
@@ -27,7 +28,7 @@ export function FileDropZone({
 
   return (
     <div
-      className={over && !disabled ? "drop over" : "drop"}
+      className={over && !disabled ? joinClasses(classes.drop, classes.over) : classes.drop}
       role="button"
       tabIndex={disabled ? -1 : 0}
       aria-label={label}

@@ -1,3 +1,5 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 export function Modal({
@@ -30,12 +32,12 @@ export function Modal({
       box.current?.querySelector<HTMLElement>(
         "textarea:not(:disabled), input:not(:disabled), button:not(.close):not(:disabled)",
       ) ??
-      box.current?.querySelector<HTMLElement>("button.close:not(:disabled)") ??
+      box.current?.querySelector<HTMLElement>(`button.${classes.close}:not(:disabled)`) ??
       null;
     (firstAction ?? box.current)?.focus();
     // Only the dialog on top reacts (a dialog can open another one, e.g. the compare view).
     const isTopModal: () => boolean = () => {
-      const modals: Element[] = Array.from(document.querySelectorAll(".modal")).filter(
+      const modals: Element[] = Array.from(document.querySelectorAll(`.${classes.modal}`)).filter(
         (modal) => !modal.closest("[hidden]"),
       );
       return modals.at(-1) === box.current && !document.querySelector("dialog[open]");
@@ -49,10 +51,10 @@ export function Modal({
     };
   }, []);
   return (
-    <div className="modal-bg" onClick={() => dismissible && onClose()}>
+    <div className={classes.modalBg} onClick={() => dismissible && onClose()}>
       <div
         ref={box}
-        className={["modal", wide ? "wide" : "", className].filter(Boolean).join(" ")}
+        className={joinClasses(classes.modal, wide ? classes.wide : "", className)}
         style={style}
         role="dialog"
         aria-modal="true"

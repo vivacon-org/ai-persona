@@ -1,3 +1,5 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State } from "@/shared/types";
 import { useId, useState, type ReactNode } from "react";
@@ -32,7 +34,7 @@ export function MediaInput({
   const [url, setUrl]: State<string> = useState("");
   const progressLabel: string = uploadLabel ?? tr(I18N_KEYS.UPLOADING_MEDIA);
   const progress: ReactNode = uploadPct !== null && (
-    <div className="col" style={{ gap: 8 }} role="status">
+    <div className={classes.col} style={{ gap: 8 }} role="status">
       <span>
         {progressLabel} <b>{uploadPct}%</b>
       </span>
@@ -58,10 +60,10 @@ export function MediaInput({
   };
 
   return (
-    <div className="col" style={{ gap: 12 }}>
+    <div className={classes.col} style={{ gap: 12 }}>
       <TabList<"upload" | "url">
         id={sourceTabs}
-        className="wm-media-tabs"
+        className={classes.wmMediaTabs}
         label={tr(I18N_KEYS.MEDIA_SOURCE)}
         disabled={disabled}
         value={method}
@@ -88,12 +90,14 @@ export function MediaInput({
           {uploadPct !== null ? (
             progress
           ) : (
-            <div className="col" style={{ gap: 4 }}>
+            <div className={classes.col} style={{ gap: 4 }}>
               <b>
                 {tr(I18N_KEYS.DROP)} {videoOnly ? tr(I18N_KEYS.VIDEOS_LOWERCASE) : tr(I18N_KEYS.VIDEOS_OR_IMAGES)}{" "}
                 {tr(I18N_KEYS.HERE_CLICK_CHOOSE)}
               </b>
-              <span className="small muted">MP4, MOV, MKV, AVI, M4V, WEBM{videoOnly ? "" : ", JPG, PNG, WEBP"}</span>
+              <span className={joinClasses(classes.small, classes.muted)}>
+                MP4, MOV, MKV, AVI, M4V, WEBM{videoOnly ? "" : ", JPG, PNG, WEBP"}
+              </span>
             </div>
           )}
         </FileDropZone>
@@ -104,14 +108,14 @@ export function MediaInput({
         aria-labelledby={`${sourceTabs}-url-tab`}
         hidden={method !== "url"}
       >
-        <form className="col" style={{ gap: 8 }} onSubmit={(event) => void submitUrl(event)}>
+        <form className={classes.col} style={{ gap: 8 }} onSubmit={(event) => void submitUrl(event)}>
           <label htmlFor={urlId} style={{ marginTop: 0 }}>
             {videoOnly ? tr(I18N_KEYS.VIDEO_URL) : tr(I18N_KEYS.VIDEO_OR_IMAGE_URL)}
           </label>
-          <div className="row" style={{ flexWrap: "nowrap" }}>
+          <div className={classes.row} style={{ flexWrap: "nowrap" }}>
             <input
               id={urlId}
-              className="grow"
+              className={classes.grow}
               type="url"
               value={url}
               onChange={(event) => setUrl(event.target.value)}
@@ -125,7 +129,7 @@ export function MediaInput({
             <Button type="submit" variant="primary" disabled={disabled || fetchingUrl || !url.trim()}>
               {fetchingUrl ? (
                 <>
-                  <Spinner /> <span className="status-label">{tr(I18N_KEYS.ADDING)}</span>
+                  <Spinner /> <span className={classes.statusLabel}>{tr(I18N_KEYS.ADDING)}</span>
                 </>
               ) : (
                 tr(I18N_KEYS.ADD_URL)
@@ -133,12 +137,12 @@ export function MediaInput({
             </Button>
           </div>
           {!videoOnly && (
-            <span id={pasteHelpId} className="small muted">
+            <span id={pasteHelpId} className={joinClasses(classes.small, classes.muted)}>
               {tr(I18N_KEYS.ADD_COPIED_IMAGE_FOCUS)}
             </span>
           )}
           {progress}
-          <span className="small muted">
+          <span className={joinClasses(classes.small, classes.muted)}>
             {tr(I18N_KEYS.SUPPORTS)} <b>{tr(I18N_KEYS.YOUTUBE)}</b>, <b>{tr(I18N_KEYS.TIKTOK)}</b>,{" "}
             <b>{tr(I18N_KEYS.INSTAGRAM)}</b>, <b>{tr(I18N_KEYS.FACEBOOK)}</b>, <b>X</b>, <b>{tr(I18N_KEYS.REDDIT)}</b>,{" "}
             <b>{tr(I18N_KEYS.PINTEREST)}</b>, <b>{tr(I18N_KEYS.VIMEO)}</b>

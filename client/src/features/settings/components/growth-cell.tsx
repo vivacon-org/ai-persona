@@ -1,13 +1,14 @@
+import classes from "../styles/classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { compact } from "@/shared/utils";
 import type { Growth } from "../types";
 
 /** Followers now and the change over about a week (saved at each fetch, no extra API call). */
 export function GrowthCell({ g }: { g?: Growth }) {
-  if (!g) return <span className="muted">{tr(I18N_KEYS.FOLLOWERS_AFTER_NEXT_FETCH)}</span>;
+  if (!g) return <span className={classes.muted}>{tr(I18N_KEYS.FOLLOWERS_AFTER_NEXT_FETCH)}</span>;
   if (g.before === null || g.beforeAt === null)
     return (
-      <span className="muted">
+      <span className={classes.muted}>
         {compact(g.followers)} {tr(I18N_KEYS.FOLLOWERS)}
       </span>
     );
@@ -23,7 +24,7 @@ export function GrowthCell({ g }: { g?: Growth }) {
       })}
     >
       {compact(g.followers)}{" "}
-      <span className={diff > 0 ? "ok-text" : diff < 0 ? "error-text" : "muted"}>
+      <span className={diff > 0 ? classes.okText : diff < 0 ? classes.errorText : classes.muted}>
         {diff >= 0 ? "+" : ""}
         {compact(diff)} ({pct.toFixed(1)}%) / {tr(I18N_KEYS.VALUE1_D, { value1: days })}
       </span>

@@ -30,6 +30,7 @@
     "isolatedModules": true,
     "types": ["vite/client", "node"],
     "allowImportingTsExtensions": true,
+    "allowArbitraryExtensions": true,
     "noEmit": true,
     "paths": {
       "@/*": ["./src/*"],
