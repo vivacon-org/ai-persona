@@ -1,3 +1,5 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State } from "@/shared/types";
 import { useState, type ReactNode } from "react";
@@ -24,10 +26,10 @@ export function Panel({
     setOpen(!open);
   };
   return (
-    <Surface className={"fold-panel" + (open ? "" : " closed")}>
-      <div className="row panel-head">
+    <Surface className={joinClasses(classes.foldPanel, open ? "" : classes.closed)}>
+      <div className={joinClasses(classes.row, classes.panelHead)}>
         <Button
-          className="panel-toggle"
+          className={classes.panelToggle}
           aria-expanded={open}
           title={open ? tr(I18N_KEYS.COLLAPSE) : tr(I18N_KEYS.EXPAND)}
           onClick={toggle}
@@ -36,12 +38,12 @@ export function Panel({
         </Button>
         {extra && (open || keepExtra) && (
           <>
-            <span className="grow" />
+            <span className={classes.grow} />
             {extra}
           </>
         )}
       </div>
-      <div className="panel-body" hidden={!open}>
+      <div className={classes.panelBody} hidden={!open}>
         {children}
       </div>
     </Surface>

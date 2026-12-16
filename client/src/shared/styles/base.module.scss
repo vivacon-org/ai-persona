@@ -1,5 +1,15 @@
-@use "./themes/light";
-@use "./themes/dark";
+@use "./colors";
+
+:export {
+  ok: ok;
+  panelBody: panel-body;
+  pending: pending;
+  trends: trends;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
 
 /* AI Persona — design system (2026-12-10 redesign).
    Tokens first, then base elements, layout, components, then screens. Separate palettes supply the theme colors. */
@@ -7,14 +17,10 @@
 :root {
   --font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
-  --accent: #e1306c;
-  --accent-2: #8a3ffc;
-  --accent-grad: linear-gradient(135deg, #f0457f 0%, #c13584 45%, #8a3ffc 100%);
   --r-sm: 8px;
   --r: 12px;
   --r-lg: 16px;
   --r-xl: 22px;
-  --ring: 0 0 0 3px rgba(225, 48, 108, 0.28);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   font: 14px/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
@@ -31,10 +37,11 @@ body {
   color: var(--text);
 }
 ::selection {
-  background: rgba(225, 48, 108, 0.25);
+  background: var(--accent);
+  color: var(--accent-contrast);
 }
 a {
-  color: var(--accent-text);
+  color: var(--accent);
   text-decoration: none;
   cursor: pointer;
   &:hover {
@@ -71,7 +78,7 @@ h2 {
   }
 }
 img {
-  color: transparent;
+  color: var(--color-transparent);
 }
 [hidden] {
   display: none !important;
@@ -95,7 +102,7 @@ textarea {
   font: inherit;
   color: inherit;
   background: var(--surface-2);
-  border: 1px solid transparent;
+  border: 1px solid var(--color-transparent);
   border-radius: var(--r-sm);
   padding: 7px 13px;
   transition:
@@ -140,7 +147,7 @@ select {
   padding-right: 30px;
   appearance: none;
   cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: var(--select-chevron-image);
   background-repeat: no-repeat;
   background-position: right 10px center;
 }
@@ -171,13 +178,11 @@ button:disabled {
 }
 button.primary,
 a.button.primary {
-  background: var(--accent-grad);
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-contrast);
   border: none;
-  box-shadow: 0 4px 14px rgba(193, 53, 132, 0.28);
   &:hover {
-    filter: brightness(1.07);
-    background: var(--accent-grad);
+    background: var(--accent-hover);
   }
 }
 button.danger {
@@ -188,10 +193,10 @@ button.danger {
 }
 button.danger.quiet,
 button.quiet {
-  background: transparent;
+  background: var(--color-transparent);
 }
 button.close {
-  background: transparent;
+  background: var(--color-transparent);
   width: 36px;
   padding: 0;
   border-radius: 50%;
@@ -207,7 +212,7 @@ button.link {
   border: none;
   padding: 0;
   min-height: 0;
-  color: var(--accent-text);
+  color: var(--accent);
   font-weight: 550;
   &:hover {
     text-decoration: underline;
@@ -318,8 +323,6 @@ ul.plain {
   height: 34px;
   flex: none;
   display: block;
-  border-radius: 29.7%;
-  box-shadow: 0 6px 16px rgba(193, 53, 132, 0.35);
 
   &.big {
     width: 48px;
@@ -473,8 +476,8 @@ main {
   color: var(--muted);
   white-space: nowrap;
   &.hot {
-    background: var(--accent-soft);
-    color: var(--accent-text);
+    background: var(--highlight-soft);
+    color: var(--highlight);
   }
   &.fire {
     background: var(--warn-soft);
@@ -485,7 +488,7 @@ main {
     color: var(--gold);
   }
   &.light {
-    background: transparent;
+    background: var(--color-transparent);
     border: 1px solid var(--line-strong);
   }
   &.draft {
@@ -523,7 +526,7 @@ main {
 }
 .chip {
   background: var(--accent-soft);
-  color: var(--accent-text);
+  color: var(--accent);
   border-radius: 999px;
   padding: 3px 11px;
   font-size: 13px;
@@ -548,7 +551,7 @@ main {
 .chips {
   input {
     border: none;
-    background: transparent;
+    background: var(--color-transparent);
     padding: 4px 6px;
     min-width: 150px;
     box-shadow: none;
@@ -564,7 +567,7 @@ main {
   }
 }
 .chip.action {
-  background: transparent;
+  background: var(--color-transparent);
   color: var(--muted);
   border: none;
   border-radius: 9px;
@@ -616,7 +619,7 @@ main {
 .media {
   position: relative;
   aspect-ratio: 4 / 5;
-  background: #000;
+  background: var(--media-stage);
   img,
   video {
     width: 100%;
@@ -627,7 +630,7 @@ main {
   &.empty {
     display: grid;
     place-items: center;
-    color: var(--faint);
+    color: var(--media-text);
   }
   .nav {
     position: absolute;
@@ -638,13 +641,13 @@ main {
     min-height: 0;
     padding: 0;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.9);
-    color: #111;
+    background: var(--accent);
+    color: var(--accent-contrast);
     border: none;
     font-size: 18px;
     opacity: 0;
     transition: opacity 0.2s;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    box-shadow: var(--shadow-sm);
   }
 }
 .card:hover {
@@ -671,9 +674,9 @@ main {
     position: absolute;
     top: 10px;
     right: 10px;
-    background: rgba(0, 0, 0, 0.55);
+    background: var(--media-overlay);
     backdrop-filter: blur(6px);
-    color: #fff;
+    color: var(--media-text);
     border-radius: 999px;
     padding: 2px 9px;
     font-size: 11.5px;
@@ -689,9 +692,9 @@ main {
     position: absolute;
     bottom: 12px;
     left: 12px;
-    background: rgba(0, 0, 0, 0.6);
+    background: var(--media-overlay);
     backdrop-filter: blur(6px);
-    color: #fff;
+    color: var(--media-text);
     padding: 5px 11px;
     border-radius: 999px;
     font-size: 12px;
@@ -828,7 +831,7 @@ tr.off {
 .modal-bg {
   position: fixed;
   inset: 0;
-  background: rgba(8, 8, 14, 0.55);
+  background: var(--dialog-backdrop);
   backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
@@ -915,9 +918,8 @@ tr.off {
   display: flex;
   gap: 14px;
   align-items: center;
-  background: rgba(24, 24, 30, 0.92);
-  backdrop-filter: blur(10px);
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-contrast);
   padding: 11px 14px 11px 18px;
   border-radius: 14px;
   max-width: min(560px, 92vw);
@@ -926,16 +928,17 @@ tr.off {
   font-weight: 500;
   animation: toast-in 0.25s var(--ease);
   &.error {
-    background: rgba(185, 28, 28, 0.95);
+    background: var(--error-toast-bg);
+    color: var(--color-white);
   }
 }
 .toast-action {
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
+  background: var(--toast-action-bg);
+  color: inherit;
   min-height: 30px;
   padding: 4px 12px;
   &:hover {
-    background: rgba(255, 255, 255, 0.24);
+    background: var(--toast-action-hover-bg);
   }
 }
 @keyframes toast-in {
@@ -975,7 +978,7 @@ tr.off {
   width: 13px;
   height: 13px;
   border: 2px solid currentColor;
-  border-right-color: transparent;
+  border-right-color: var(--color-transparent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
   vertical-align: -2px;
@@ -999,7 +1002,7 @@ tr.off {
 }
 .bar-fill {
   height: 100%;
-  background: var(--accent-grad);
+  background: var(--accent);
   border-radius: 999px;
   transition: width 0.4s var(--ease);
 }
@@ -1124,7 +1127,7 @@ tr.off {
   place-items: center;
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
     max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  background: radial-gradient(60% 50% at 50% 0%, color-mix(in srgb, #c13584 22%, transparent), transparent), var(--bg);
+  background: radial-gradient(65% 50% at 50% 0%, var(--accent-soft), var(--color-transparent)), var(--bg);
 }
 .login-card {
   width: min(380px, 100%);
@@ -1135,7 +1138,7 @@ tr.off {
   border-radius: var(--r-lg);
   background: var(--surface);
   border: 1px solid var(--surface-border);
-  box-shadow: var(--shadow-lg, 0 20px 60px rgba(0, 0, 0, 0.35));
+  box-shadow: var(--shadow-lg);
   h1 {
     margin: 6px 0 0;
     font-size: 22px;
@@ -1185,8 +1188,8 @@ tr.off {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  color: #fff;
-  background: #111c;
+  color: var(--media-text);
+  background: var(--media-overlay);
   border-radius: 50%;
   width: 24px;
   height: 24px;
@@ -1207,7 +1210,7 @@ tr.off {
   box-shadow: var(--shadow-lg);
   color: var(--text);
   &::backdrop {
-    background: #08080ed9;
+    background: var(--media-overlay);
   }
 }
 .media-popup-content {
@@ -1226,8 +1229,8 @@ tr.off {
 }
 .media-popup-stage {
   position: relative;
-  background: #0c0c11;
-  color: #fff;
+  background: var(--media-stage);
+  color: var(--media-text);
   min-height: min(35dvh, 230px);
   display: grid;
   place-items: center;
@@ -1246,12 +1249,12 @@ tr.off {
     padding: 0;
     width: 38px;
     height: 44px;
-    color: #fff;
-    background: #24242f;
-    border-color: #ffffff45;
+    color: var(--accent-contrast);
+    background: var(--accent);
+    border-color: var(--line-strong);
     font-size: 25px;
     &:hover {
-      background: #404050;
+      background: var(--accent-hover);
     }
   }
 }

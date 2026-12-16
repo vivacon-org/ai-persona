@@ -1,10 +1,11 @@
+import classes from "./classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { useState } from "react";
 import { Button, Icon, NotificationBadge } from "@/shared/components";
 import { I18N_KEYS, tr, type TranslationKey } from "@/shared/i18n";
 import type { Counts, State, Status, Tab } from "@/shared/types";
 import { LanguageSelect } from "./language-select";
 import { ThemeSelect } from "./theme-select";
-import "./app-navigation.scss";
 
 const WORKFLOW_TABS: readonly (readonly [Tab, TranslationKey])[] = [
   ["today", I18N_KEYS.TODAY],
@@ -39,9 +40,9 @@ function NavigationItem({
   onClick: () => void;
 }) {
   return (
-    <Button className={active ? "active" : ""} aria-current={active ? "page" : undefined} onClick={onClick}>
+    <Button className={active ? classes.active : ""} aria-current={active ? "page" : undefined} onClick={onClick}>
       <Icon name={tab} />
-      <span className="label">{label}</span>
+      <span className={classes.label}>{label}</span>
       {count > 0 && (
         <NotificationBadge label={tr(I18N_KEYS.VALUE1_WAITING, { value1: count })}>{count}</NotificationBadge>
       )}
@@ -69,15 +70,18 @@ export function AppNavigation({
     : WORKFLOW_TABS.filter(([id]) => id !== "watermark");
 
   return (
-    <nav className={`app-nav${collapsed ? " collapsed" : ""}`} aria-label={tr(I18N_KEYS.WORKFLOW)}>
-      <div className="brand">
-        <img className="logo" src="/favicon.svg" alt="" />
+    <nav
+      className={joinClasses(classes.appNav, collapsed ? classes.collapsed : "")}
+      aria-label={tr(I18N_KEYS.WORKFLOW)}
+    >
+      <div className={classes.brand}>
+        <img className={classes.logo} src="/ai-persona-logo.png" alt="" />
         <div>
           <b>{tr(I18N_KEYS.AI_PERSONA)}</b>
           <span>@melitaceline.mt</span>
         </div>
         <Button
-          className="sidebar-toggle"
+          className={classes.sidebarToggle}
           aria-expanded={!collapsed}
           aria-label={toggleLabel}
           title={toggleLabel}
@@ -86,7 +90,7 @@ export function AppNavigation({
           <Icon name="sidebar-collapse" size={16} />
         </Button>
       </div>
-      <div className="nav-items">
+      <div className={classes.navItems}>
         {visibleTabs.map(([id, label]) => (
           <NavigationItem
             key={id}
@@ -97,24 +101,29 @@ export function AppNavigation({
             onClick={() => go(id)}
           />
         ))}
-        <div className="nav-spacer" />
+        <div className={classes.navSpacer} />
         <Button
-          className="nav-foot"
+          className={classes.navFoot}
           aria-label={tr(I18N_KEYS.CONNECTIONS_OPEN_SETTINGS)}
           title={tr(I18N_KEYS.OPEN_SETTINGS)}
           onClick={() => go("setup")}
         >
           <span>
-            <i className={"dot " + (status ? (status.meta && !status.metaPausedUntil ? "on" : "off") : "")} />
+            <i
+              className={joinClasses(
+                classes.dot,
+                status ? (status.meta && !status.metaPausedUntil ? classes.on : classes.off) : "",
+              )}
+            />
             {tr(I18N_KEYS.META)}
             {status?.metaPausedUntil ? " " + tr(I18N_KEYS.PAUSED_UPPERCASE) : ""}
           </span>
           <span>
-            <i className={"dot " + (status ? (status.gemini ? "on" : "off") : "")} />
+            <i className={joinClasses(classes.dot, status ? (status.gemini ? classes.on : classes.off) : "")} />
             {tr(I18N_KEYS.GEMINI)}
           </span>
           <span>
-            <i className={"dot " + (status?.autoPublish ? "on" : "")} />
+            <i className={joinClasses(classes.dot, status?.autoPublish ? classes.on : "")} />
             {tr(I18N_KEYS.AUTO_PUBLISH)}{" "}
             {status?.autoPublish ? tr(I18N_KEYS.ON_UPPERCASE) : tr(I18N_KEYS.OFF_UPPERCASE)}
           </span>
@@ -126,7 +135,7 @@ export function AppNavigation({
           onClick={() => go("setup")}
         />
       </div>
-      <div className="nav-preferences">
+      <div className={classes.navPreferences}>
         <LanguageSelect />
         <ThemeSelect />
       </div>

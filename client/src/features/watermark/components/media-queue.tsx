@@ -1,3 +1,5 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, PreviewMedia } from "@/shared/types";
 import {
@@ -109,23 +111,25 @@ export function MediaQueue({
   };
 
   return (
-    <Surface as="section" className="wm-queue-panel" aria-labelledby={titleId}>
-      <div className="row" style={{ marginBottom: 10 }}>
+    <Surface as="section" className={classes.wmQueuePanel} aria-labelledby={titleId}>
+      <div className={classes.row} style={{ marginBottom: 10 }}>
         <h2 id={titleId} style={{ margin: 0 }}>
           {tr(I18N_KEYS.NUMBER_2_MEDIA_LIST)}
         </h2>
         <NotificationBadge inactive={items.length === 0}>{items.length}</NotificationBadge>
-        <span className="grow" />
-        {items.length > 1 && <span className="small muted">{tr(I18N_KEYS.DRAG_TO_SORT)}</span>}
+        <span className={classes.grow} />
+        {items.length > 1 && (
+          <span className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.DRAG_TO_SORT)}</span>
+        )}
       </div>
 
       {!items.length ? (
-        <p className="small muted" style={{ margin: 0 }}>
+        <p className={joinClasses(classes.small, classes.muted)} style={{ margin: 0 }}>
           {tr(I18N_KEYS.NO)} {videoOnly ? tr(I18N_KEYS.VIDEOS_LOWERCASE) : tr(I18N_KEYS.VIDEOS_OR_IMAGES)}{" "}
           {tr(I18N_KEYS.YET_UPLOAD_FILES_ADD)}
         </p>
       ) : (
-        <div className="wm-queue" role="list">
+        <div className={classes.wmQueue} role="list">
           {items.map((item, idx) => {
             const badge: { label: TranslationKey; cls: BadgeTone } =
               ITEM_BADGE[item.status] ?? ITEM_BADGE[WatermarkItemStatus.READY];
@@ -161,42 +165,42 @@ export function MediaQueue({
                   setOverId(null);
                 }}
                 onClick={() => onSelect(item.id)}
-                className={
-                  "wm-q-item" +
-                  (isSelected ? " " + "active" : "") +
-                  (overId === item.id ? " drag-over" : "") +
-                  (dragId === item.id ? " dragging" : "")
-                }
+                className={joinClasses(
+                  classes.wmQItem,
+                  isSelected ? classes.active : "",
+                  overId === item.id ? classes.dragOver : "",
+                  dragId === item.id ? classes.dragging : "",
+                )}
               >
                 <span
-                  className={"wm-q-handle" + (!draggable ? " disabled" : "")}
+                  className={joinClasses(classes.wmQHandle, !draggable ? classes.disabled : "")}
                   title={isRunning ? tr(I18N_KEYS.CANNOT_REORDER_WHILE_RUNNING) : tr(I18N_KEYS.DRAG_TO_REORDER)}
                   aria-hidden="true"
                 >
                   ⋮⋮
                 </span>
 
-                <MediaThumbnail className="wm-q-thumb" items={media} index={idx}>
+                <MediaThumbnail className={classes.wmQThumb} items={media} index={idx}>
                   {item.hasThumb ? (
                     <img src={`${endpoint}/items/${encodeURIComponent(item.id)}/thumb`} alt="" loading="lazy" />
                   ) : (
-                    <span className="small muted">
+                    <span className={joinClasses(classes.small, classes.muted)}>
                       {item.media.kind === "video" ? tr(I18N_KEYS.VID) : tr(I18N_KEYS.IMG)}
                     </span>
                   )}
-                  <span className="wm-q-kind">
+                  <span className={classes.wmQKind}>
                     {item.media.kind === "video" ? tr(I18N_KEYS.VID) : tr(I18N_KEYS.IMG)}
                   </span>
                 </MediaThumbnail>
 
-                <div className="wm-q-info grow">
-                  <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-                    <span className="small muted">{idx + 1}.</span>
-                    <b className="wm-q-name" title={item.media.name}>
+                <div className={joinClasses(classes.wmQInfo, classes.grow)}>
+                  <div className={classes.row} style={{ gap: 6, flexWrap: "nowrap" }}>
+                    <span className={joinClasses(classes.small, classes.muted)}>{idx + 1}.</span>
+                    <b className={classes.wmQName} title={item.media.name}>
                       {item.media.name}
                     </b>
                   </div>
-                  <div className="row small muted" style={{ gap: 8 }}>
+                  <div className={joinClasses(classes.row, classes.small, classes.muted)} style={{ gap: 8 }}>
                     {item.media.width && item.media.height && (
                       <span>
                         {item.media.width}×{item.media.height}
@@ -230,7 +234,7 @@ export function MediaQueue({
                   <Button
                     type="button"
                     variant="danger"
-                    className="wm-q-action"
+                    className={classes.wmQAction}
                     aria-label={tr(I18N_KEYS.STOP_VALUE1, { value1: item.media.name })}
                     disabled={item.cancel}
                     onClick={(event) => {
@@ -245,7 +249,7 @@ export function MediaQueue({
                 {item.status === WatermarkItemStatus.CANCELLED && (
                   <Button
                     type="button"
-                    className="wm-q-action"
+                    className={classes.wmQAction}
                     aria-label={tr(I18N_KEYS.RETRY_VALUE1, { value1: item.media.name })}
                     disabled={!canRetry}
                     onClick={(event) => {
@@ -260,7 +264,7 @@ export function MediaQueue({
                 <Button
                   type="button"
                   variant="close"
-                  className="wm-q-remove"
+                  className={classes.wmQRemove}
                   aria-label={tr(I18N_KEYS.REMOVE_VALUE1, { value1: item.media.name })}
                   title={isRunning ? tr(I18N_KEYS.STOP_PROCESSING_BEFORE_REMOVING) : tr(I18N_KEYS.REMOVE_FROM_LIST)}
                   disabled={isRunning}
@@ -293,7 +297,7 @@ export function MediaQueue({
             {tr(I18N_KEYS.REMOVE)} <b>{confirmItem.media.name}</b> {tr(I18N_KEYS.FROM_THE_MEDIA_LIST)}
             {confirmItem.result ? " " + tr(I18N_KEYS.GENERATED_CLEAN_OUTPUT_ALSO) : ""}
           </p>
-          <footer className="row" style={{ justifyContent: "flex-end" }}>
+          <footer className={classes.row} style={{ justifyContent: "flex-end" }}>
             <Button disabled={removing} onClick={() => setConfirmItem(null)}>
               {tr(I18N_KEYS.CANCEL)}
             </Button>

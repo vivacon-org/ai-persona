@@ -1,6 +1,7 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import type { ReactNode } from "react";
-import "./comparison-grid.scss";
 
 export function ComparisonGrid({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={className ? `compare ${className}` : "compare"}>{children}</div>;
+  return <div className={joinClasses(classes.compare, className)}>{children}</div>;
 }

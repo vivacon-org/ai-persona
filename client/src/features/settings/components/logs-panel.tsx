@@ -1,3 +1,5 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
 import { Badge, Panel, StatusMessage, TableScroll, Button } from "@/shared/components";
@@ -35,28 +37,28 @@ export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active"
       title={tr(I18N_KEYS.LOGS)}
       extra={
         <>
-          <Button className={all ? "" : "primary"} onClick={() => setAll(false)}>
+          <Button className={all ? "" : classes.primary} onClick={() => setAll(false)}>
             {tr(I18N_KEYS.PROBLEMS)}
           </Button>
-          <Button className={all ? "primary" : ""} onClick={() => setAll(true)}>
+          <Button className={all ? classes.primary : ""} onClick={() => setAll(true)}>
             {tr(I18N_KEYS.EVERYTHING)}
           </Button>
           <Button onClick={() => load()}>{tr(I18N_KEYS.REFRESH)}</Button>
         </>
       }
     >
-      <p className="muted small">{tr(I18N_KEYS.LAST_7_DAYS_MAC)}</p>
+      <p className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.LAST_7_DAYS_MAC)}</p>
       {rows === null ? (
         <StatusMessage tone="loading" />
       ) : rows.length === 0 ? (
         <StatusMessage>{all ? tr(I18N_KEYS.NOTHING_LOGGED_YET) : tr(I18N_KEYS.NO_PROBLEMS_LAST_7)}</StatusMessage>
       ) : (
-        <TableScroll label={tr(I18N_KEYS.LOGS)} className="log-list">
-          <table className="small">
+        <TableScroll label={tr(I18N_KEYS.LOGS)} className={classes.logList}>
+          <table className={classes.small}>
             <tbody>
               {rows.map((row, index) => (
                 <tr key={index}>
-                  <td className="muted nowrap">
+                  <td className={joinClasses(classes.muted, classes.nowrap)}>
                     {new Date(row.at).toLocaleString(locale(), {
                       day: "numeric",
                       month: "short",
@@ -69,7 +71,7 @@ export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active"
                       {translateExternalText(row.level)}
                     </Badge>
                   </td>
-                  <td className="log-msg">{row.msg}</td>
+                  <td className={classes.logMsg}>{row.msg}</td>
                 </tr>
               ))}
             </tbody>

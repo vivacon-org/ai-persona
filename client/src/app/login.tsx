@@ -1,3 +1,5 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { Button } from "@/shared/components";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import type { State, AuthStatus } from "@/shared/types";
@@ -31,11 +33,11 @@ export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }
   };
   if (auth.needsSetup)
     return (
-      <div className="login-page">
-        <div className="login-card">
-          <img className="logo big" src="/favicon.svg" alt="" />
+      <div className={classes.loginPage}>
+        <div className={classes.loginCard}>
+          <img className={joinClasses(classes.logo, classes.big)} src="/ai-persona-logo.png" alt="" />
           <h1>{tr(I18N_KEYS.NO_ACCOUNT_YET)}</h1>
-          <p className="muted">
+          <p className={classes.muted}>
             {tr(I18N_KEYS.ACCOUNT_CREATED_SERVER_NOT)} <code>server/</code> {tr(I18N_KEYS.RUN)}{" "}
             <code>npm run account</code>
             {tr(I18N_KEYS.THEN_RELOAD_THIS_PAGE)}
@@ -44,11 +46,11 @@ export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }
       </div>
     );
   return (
-    <div className="login-page">
-      <form className="login-card" onSubmit={submit}>
-        <img className="logo big" src="/favicon.svg" alt="" />
+    <div className={classes.loginPage}>
+      <form className={classes.loginCard} onSubmit={submit}>
+        <img className={joinClasses(classes.logo, classes.big)} src="/ai-persona-logo.png" alt="" />
         <h1>{tr(I18N_KEYS.WELCOME_BACK)}</h1>
-        <p className="muted">{tr(I18N_KEYS.LOG_AI_PERSONA)}</p>
+        <p className={classes.muted}>{tr(I18N_KEYS.LOG_AI_PERSONA)}</p>
         <label>
           {tr(I18N_KEYS.EMAIL)}
           <input
@@ -69,14 +71,14 @@ export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }
           />
         </label>
         {error && (
-          <p className="error-text" role="alert">
+          <p className={classes.errorText} role="alert">
             {translateLoginError(error)}
           </p>
         )}
         <Button variant="primary" type="submit" disabled={busy || !password || !email}>
           {busy ? "…" : tr(I18N_KEYS.LOG_IN)}
         </Button>
-        <p className="small muted">
+        <p className={joinClasses(classes.small, classes.muted)}>
           {tr(I18N_KEYS.FORGOT_THE_PASSWORD_RUN)} <code>npm run account</code> {tr(I18N_KEYS.ON_THE_SERVER)}
         </p>
       </form>

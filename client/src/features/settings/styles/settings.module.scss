@@ -1,4 +1,4 @@
-@use "@/shared/styles/viewport";
+@use "../../../shared/styles/viewport";
 
 details.fold {
   > summary {
@@ -156,7 +156,4 @@ details {
 }
 .log-msg {
   word-break: break-word;
-}
-.nowrap {
-  white-space: nowrap;
 }

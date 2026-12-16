@@ -1,3 +1,5 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, MediaItem } from "@/shared/types";
 import { useEffect, useState } from "react";
@@ -19,7 +21,7 @@ export function IgImage({
   useEffect(() => setBroken(false), [url]);
   if (!url || broken) {
     return (
-      <div className={(className ?? "") + " expired"} title={title} onClick={onClick}>
+      <div className={joinClasses(className ?? "", classes.expired)} title={title} onClick={onClick}>
         {tr(I18N_KEYS.LINK_EXPIRED)}
       </div>
     );

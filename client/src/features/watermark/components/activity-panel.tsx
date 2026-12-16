@@ -1,3 +1,5 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
 import {
   NotificationBadge,
@@ -37,12 +39,18 @@ const STEP_BADGE: Record<StepState, { label: I18N_KEYS.TranslationKey; cls: Badg
   [StepState.STOPPED]: { label: I18N_KEYS.STOPPED_UPPERCASE, cls: "draft" },
 };
 
-function tabDotClass(status: WatermarkItemView["status"]): string {
-  if (status === WatermarkItemStatus.COMPLETED) return "on";
-  if (status === WatermarkItemStatus.FAILED) return "off";
-  if (status === WatermarkItemStatus.RUNNING) return "run";
-  return "";
+function tabDotClass(status: WatermarkItemView["status"]): string | undefined {
+  if (status === WatermarkItemStatus.COMPLETED) return classes.on;
+  if (status === WatermarkItemStatus.FAILED) return classes.off;
+  if (status === WatermarkItemStatus.RUNNING) return classes.run;
+  return undefined;
 }
+
+const logClasses: Record<"error" | "impl" | "normal", string> = {
+  error: classes.wmLogError,
+  impl: classes.wmLogImpl,
+  normal: classes.wmLogNormal,
+};
 
 type Props = {
   endpoint: string;
@@ -129,9 +137,9 @@ export function ActivityPanel({
   };
 
   return (
-    <div className="wm-right-col">
+    <div className={classes.wmRightCol}>
       {items.length > 0 && (
-        <div className="wm-item-tabs" role="tablist" aria-label={tr(I18N_KEYS.MEDIA_ITEMS)}>
+        <div className={classes.wmItemTabs} role="tablist" aria-label={tr(I18N_KEYS.MEDIA_ITEMS)}>
           {items.map((item, idx) => {
             const on: boolean = item.id === activeItem?.id;
             return (
@@ -140,16 +148,16 @@ export function ActivityPanel({
                 type="button"
                 role="tab"
                 aria-selected={on}
-                className={"wm-item-tab" + (on ? " " + "on" : "")}
+                className={joinClasses(classes.wmItemTab, on ? classes.on : "")}
                 title={`${idx + 1}. ${item.media.name} (${tr(ITEM_STATUS_BADGE[item.status].label).toLocaleUpperCase(locale())})`}
                 onClick={() => onSelectItem(item.id)}
               >
                 {item.status === WatermarkItemStatus.RUNNING ? (
                   <Spinner />
                 ) : (
-                  <i className={"dot " + tabDotClass(item.status)} />
+                  <i className={joinClasses(classes.dot, tabDotClass(item.status))} />
                 )}
-                <span className="wm-item-tab-label">
+                <span className={classes.wmItemTabLabel}>
                   {idx + 1}. {item.media.name}
                 </span>
               </Button>
@@ -158,8 +166,8 @@ export function ActivityPanel({
         </div>
       )}
 
-      <Surface as="section" className="wm-activity" aria-labelledby={titleId}>
-        <div className="row" style={{ marginBottom: 12 }}>
+      <Surface as="section" className={classes.wmActivity} aria-labelledby={titleId}>
+        <div className={classes.row} style={{ marginBottom: 12 }}>
           <h2 id={titleId} style={{ margin: 0 }}>
             {tr(I18N_KEYS.LIVE_ACTIVITY)}
           </h2>
@@ -167,20 +175,23 @@ export function ActivityPanel({
             {badge.label}
           </Badge>
           {activeItem && (
-            <span className="small muted wm-activity-name" title={activeItem.media.name}>
+            <span
+              className={joinClasses(classes.small, classes.muted, classes.wmActivityName)}
+              title={activeItem.media.name}
+            >
               {activeItem.media.name}
             </span>
           )}
-          <span className="grow" />
+          <span className={classes.grow} />
           <Button type="button" onClick={copyLogs} disabled={!allLogs.length}>
             {tr(I18N_KEYS.COPY_LOG)}
           </Button>
         </div>
 
         {activeItem?.pendingScriptMatch && onScriptDecision && (
-          <div className="wm-script-prompt" role="status" aria-live="polite">
-            <div className="row" style={{ gap: 8 }}>
-              <b className="ok-text">
+          <div className={classes.wmScriptPrompt} role="status" aria-live="polite">
+            <div className={classes.row} style={{ gap: 8 }}>
+              <b className={classes.okText}>
                 {tr(I18N_KEYS.STATIC_SCRIPT_AVAILABLE)} {activeItem.pendingScriptMatch.scriptName} v
                 {activeItem.pendingScriptMatch.version}
               </b>
@@ -188,20 +199,20 @@ export function ActivityPanel({
                 {tr(I18N_KEYS.PAUSED)}
               </Badge>
             </div>
-            <p className="small" style={{ margin: "6px 0 8px" }}>
+            <p className={classes.small} style={{ margin: "6px 0 8px" }}>
               {tr(I18N_KEYS.WE_ALREADY_HAVE_THE)} <b>{activeItem.pendingScriptMatch.scriptName}</b>{" "}
               {tr(I18N_KEYS.WATERMARK_TYPE_STATIC_SCRIPTS)} (<code>{activeItem.pendingScriptMatch.scriptFile}</code>
               {tr(I18N_KEYS.DO_ACCEPT_REMOVE_WATERMARK)}
             </p>
             {activeItem.pendingScriptMatch.message && (
-              <p className="small muted" style={{ margin: "0 0 10px" }}>
+              <p className={joinClasses(classes.small, classes.muted)} style={{ margin: "0 0 10px" }}>
                 {activeItem.pendingScriptMatch.message}
               </p>
             )}
-            <div className="row" style={{ gap: 8 }}>
+            <div className={classes.row} style={{ gap: 8 }}>
               <Button
                 type="button"
-                className="wm-btn-ok"
+                className={classes.wmBtnOk}
                 disabled={decidingItemId === activeItem.id}
                 onClick={() => void onScriptDecision(activeItem.id, "use-script")}
               >
@@ -220,22 +231,25 @@ export function ActivityPanel({
           </div>
         )}
 
-        <div className="wm-steps" aria-label={tr(I18N_KEYS.WATERMARK_REMOVAL_STEPS)}>
+        <div className={classes.wmSteps} aria-label={tr(I18N_KEYS.WATERMARK_REMOVAL_STEPS)}>
           {steps.map((step) => {
             const stepBadge: { label: I18N_KEYS.TranslationKey; cls: BadgeTone } = STEP_BADGE[step.state];
             return (
-              <details key={`${activeItem?.id ?? "none"}-${step.id}`} className={"wm-step-item " + step.state}>
-                <summary className="wm-step-summary">
+              <details
+                key={`${activeItem?.id ?? "none"}-${step.id}`}
+                className={joinClasses(classes.wmStepItem, classes[step.state])}
+              >
+                <summary className={classes.wmStepSummary}>
                   <NotificationBadge
-                    className={"wm-step-num " + step.state}
+                    className={joinClasses(classes.wmStepNum, classes[step.state])}
                     inactive={step.state !== StepState.IN_PROGRESS && step.state !== StepState.FAILED}
                   >
                     {step.state === StepState.DONE ? "✓" : step.state === StepState.SKIPPED ? "–" : step.index}
                   </NotificationBadge>
-                  <div className="wm-step-text grow">
-                    <span className="wm-step-title">{step.title}</span>
+                  <div className={joinClasses(classes.wmStepText, classes.grow)}>
+                    <span className={classes.wmStepTitle}>{step.title}</span>
                     {(step.detail || step.lines.length > 0) && (
-                      <span className="small muted wm-step-sub">
+                      <span className={joinClasses(classes.small, classes.muted, classes.wmStepSub)}>
                         {step.detail
                           ? translateExternalText(step.detail)
                           : tr(step.lines.length === 1 ? I18N_KEYS.VALUE1_EVENT : I18N_KEYS.VALUE1_EVENTS, {
@@ -249,9 +263,9 @@ export function ActivityPanel({
                     {tr(stepBadge.label)}
                   </Badge>
                 </summary>
-                <div className="wm-step-body">
+                <div className={classes.wmStepBody}>
                   {step.lines.length === 0 ? (
-                    <div className="muted">
+                    <div className={classes.muted}>
                       {step.state === StepState.NOT_STARTED
                         ? tr(I18N_KEYS.WAITING_PREVIOUS_STEPS_FINISH)
                         : step.state === StepState.SKIPPED
@@ -262,7 +276,7 @@ export function ActivityPanel({
                     </div>
                   ) : (
                     step.lines.map((line, index) => (
-                      <div key={index} className={"wm-log-" + line.tone}>
+                      <div key={index} className={logClasses[line.tone]}>
                         {line.text}
                       </div>
                     ))
@@ -279,16 +293,16 @@ export function ActivityPanel({
           </StatusMessage>
         )}
 
-        <div className="progress" style={{ margin: "14px 0 0" }}>
-          <div className="row small">
-            <span className="grow status-label">
+        <div className={classes.progress} style={{ margin: "14px 0 0" }}>
+          <div className={joinClasses(classes.row, classes.small)}>
+            <span className={joinClasses(classes.grow, classes.statusLabel)}>
               {activeItem
                 ? isRunning
                   ? translatePhase(activeItem.phase)
                   : badge.label
                 : tr(I18N_KEYS.WAITING_FOR_MEDIA)}
             </span>
-            <span className="muted nowrap">
+            <span className={joinClasses(classes.muted, classes.nowrap)}>
               {doneCount}/{steps.length} {tr(I18N_KEYS.STEPS)}
               {skippedCount ? " " + tr(I18N_KEYS.VALUE1_SKIPPED, { value1: skippedCount }) : ""} · {elapsedStr}
             </span>
@@ -297,9 +311,9 @@ export function ActivityPanel({
             label={tr(I18N_KEYS.WATERMARK_REMOVAL)}
             value={indeterminate ? null : progressPct}
             indeterminatePercent={progressPct}
-            {...(indeterminate ? { fillClassName: "wm-indeterminate" } : {})}
+            {...(indeterminate ? { fillClassName: classes.wmIndeterminate } : {})}
           />
-          <span className="small muted">
+          <span className={joinClasses(classes.small, classes.muted)}>
             {activeItem && isRunning
               ? customScript
                 ? tr(I18N_KEYS.WATERMARK_TYPE_VALUE1, { value1: customScript.name })
@@ -313,10 +327,10 @@ export function ActivityPanel({
       </Surface>
 
       {activeItem?.result && (
-        <Surface as="section" className="wm-result" aria-label={tr(I18N_KEYS.WATERMARK_REMOVAL_RESULT)}>
-          <div className="row">
-            <div className="col" style={{ gap: 2, minWidth: 0 }}>
-              <div className="row" style={{ gap: 8 }}>
+        <Surface as="section" className={classes.wmResult} aria-label={tr(I18N_KEYS.WATERMARK_REMOVAL_RESULT)}>
+          <div className={classes.row}>
+            <div className={classes.col} style={{ gap: 2, minWidth: 0 }}>
+              <div className={classes.row} style={{ gap: 8 }}>
                 <h2 style={{ margin: 0 }}>
                   {tr(I18N_KEYS.CLEAN)} {activeItem.result.kind} {tr(I18N_KEYS.READY_LOWERCASE)}
                 </h2>
@@ -324,7 +338,7 @@ export function ActivityPanel({
                   {tr(I18N_KEYS.DONE)}
                 </Badge>
               </div>
-              <span className="small muted" style={{ wordBreak: "break-all" }}>
+              <span className={joinClasses(classes.small, classes.muted)} style={{ wordBreak: "break-all" }}>
                 {activeItem.result.name}
                 {customScript
                   ? " " + tr(I18N_KEYS.SCRIPT_VALUE1, { value1: customScript.name })
@@ -333,20 +347,20 @@ export function ActivityPanel({
                     : ""}
               </span>
               {activeItem.exportedScript && (
-                <div className="wm-exported-note small">
+                <div className={joinClasses(classes.wmExportedNote, classes.small)}>
                   {tr(I18N_KEYS.AUTO_EXPORTED_NEW_STATIC)} <b>{activeItem.exportedScript.name}</b> (
                   <code>{activeItem.exportedScript.scriptFile}</code>)
                 </div>
               )}
               {activeItem.versionUpdate?.saved && (
-                <div className="wm-exported-note small">
+                <div className={joinClasses(classes.wmExportedNote, classes.small)}>
                   {tr(I18N_KEYS.SAVED_NEW_SCRIPT_VERSION)} <b>{activeItem.versionUpdate.scriptName}</b>
                   {activeItem.versionUpdate.version ? ` (v${activeItem.versionUpdate.version})` : ""} (
                   <code>{activeItem.versionUpdate.scriptFile}</code>)
                 </div>
               )}
               {activeItem.versionUpdate && !activeItem.versionUpdate.ready && !activeItem.versionUpdate.saved && (
-                <span className="small muted">
+                <span className={joinClasses(classes.small, classes.muted)}>
                   {tr(I18N_KEYS.NEW_SCRIPT_VERSION_UNAVAILABLE)}
                   {activeItem.versionUpdate.reason
                     ? `: ${translateExternalText(activeItem.versionUpdate.reason)}`
@@ -354,11 +368,11 @@ export function ActivityPanel({
                 </span>
               )}
             </div>
-            <span className="grow" />
+            <span className={classes.grow} />
             {activeItem.versionUpdate?.ready && !activeItem.versionUpdate.saved && onUpdateVersion && (
               <Button
                 type="button"
-                className="wm-btn-ok"
+                className={classes.wmBtnOk}
                 disabled={isRunning || updatingVersionItemId === activeItem.id}
                 onClick={() => void onUpdateVersion(activeItem.id)}
                 title={tr(I18N_KEYS.SAVE_NEW_SCRIPT_VERSION, { value1: activeItem.versionUpdate.scriptName })}

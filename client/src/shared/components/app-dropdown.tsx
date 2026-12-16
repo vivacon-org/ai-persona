@@ -1,7 +1,7 @@
+import classes from "@/shared/styles/classes";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import type { State } from "@/shared/types";
 import { Icon } from "./icons";
-import "./app-dropdown.scss";
 
 export type AppDropdownOption<Value extends string> = {
   value: Value;
@@ -90,10 +90,10 @@ export function AppDropdown<Value extends string>({ label, icon, options, value,
   }
 
   return (
-    <div className="app-dropdown" ref={root}>
+    <div className={classes.appDropdown} ref={root}>
       <button
         type="button"
-        className="app-dropdown-trigger"
+        className={classes.appDropdownTrigger}
         role="combobox"
         aria-label={label}
         aria-describedby={`${id}-value`}
@@ -110,19 +110,19 @@ export function AppDropdown<Value extends string>({ label, icon, options, value,
         onKeyDown={handleKey}
       >
         {selectedIcon && <Icon name={selectedIcon} size={16} />}
-        <span id={`${id}-value`} className="app-dropdown-value" lang={selected?.lang}>
+        <span id={`${id}-value`} className={classes.appDropdownValue} lang={selected?.lang}>
           {selected?.label ?? label}
         </span>
         {selected?.compactLabel && (
-          <span className="app-dropdown-compact" aria-hidden="true">
+          <span className={classes.appDropdownCompact} aria-hidden="true">
             {selected.compactLabel}
           </span>
         )}
-        <span className="app-dropdown-chevron">
+        <span className={classes.appDropdownChevron}>
           <Icon name="chevron-down" size={14} />
         </span>
       </button>
-      <ul id={id} className="app-dropdown-options" role="listbox" aria-label={label} hidden={!open}>
+      <ul id={id} className={classes.appDropdownOptions} role="listbox" aria-label={label} hidden={!open}>
         {options.map((option, index) => (
           <li
             key={option.value}

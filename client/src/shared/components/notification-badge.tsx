@@ -1,4 +1,5 @@
-import "./notification-badge.scss";
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 
 export function NotificationBadge({
   children,
@@ -13,7 +14,7 @@ export function NotificationBadge({
 }) {
   return (
     <span
-      className={`notification-badge${inactive ? " inactive" : ""}${className ? ` ${className}` : ""}`}
+      className={joinClasses(classes.notificationBadge, inactive && classes.inactive, className)}
       aria-label={label}
     >
       {children}

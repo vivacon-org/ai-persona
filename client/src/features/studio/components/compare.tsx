@@ -1,3 +1,5 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import type { MediaItem } from "@/shared/types";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { ResultStatus } from "@/shared/enums";
@@ -56,17 +58,17 @@ export function Compare({
         heading={`${tr(I18N_KEYS.IMAGE)} ${currentIndex + 1} ${tr(I18N_KEYS.OF)} ${candidate.results.length}`}
         onClose={onClose}
       >
-        <span className="small muted">{tr(I18N_KEYS.KEYS_G_GOOD_D)}</span>
+        <span className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.KEYS_G_GOOD_D)}</span>
       </ModalHeader>
       <ComparisonGrid>
         <figure>
           <IgImage item={referenceMedia} title={tr(I18N_KEYS.REFERENCE_TREND_POST)} />
-          <figcaption className="small muted">{tr(I18N_KEYS.REFERENCE)}</figcaption>
+          <figcaption className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.REFERENCE)}</figcaption>
         </figure>
-        <figure className={"result " + result.status}>
+        <figure className={joinClasses(classes.result, classes[result.status])}>
           <ResultMedia file={result.file} alt={tr(I18N_KEYS.FLOW_RESULT)} />
-          <figcaption className="row">
-            <span className="small muted grow">
+          <figcaption className={classes.row}>
+            <span className={joinClasses(classes.small, classes.muted, classes.grow)}>
               {tr(I18N_KEYS.FLOW)}
               {result.width ? ` · ${result.width}×${result.height}` : ""}
               {!shapeOk(result) ? " " + tr(I18N_KEYS.SHAPE_NOT_ALLOWED_INSTAGRAM) : ""}

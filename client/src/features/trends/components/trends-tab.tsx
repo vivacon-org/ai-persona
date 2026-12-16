@@ -1,3 +1,5 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
 import { useEffect, useRef, useState } from "react";
@@ -337,7 +339,14 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
   useEffect(() => {
     if (!active) return;
     const handleKeyDown: (event: KeyboardEvent) => void = (event: KeyboardEvent) => {
-      if (typing(event) || event.metaKey || event.ctrlKey || event.altKey || document.querySelector(".modal")) return;
+      if (
+        typing(event) ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        document.querySelector(`.${classes.modal}`)
+      )
+        return;
       const pressedKey: string = event.key.toLowerCase();
       const currentPost: RankedPost | undefined = visible[focus];
       if (pressedKey === "j" || pressedKey === "k") {
@@ -370,7 +379,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
         title={tr(I18N_KEYS.TRENDS)}
         description={tr(I18N_KEYS.RANKED_GROWTH_PER_HOUR) + " " + (lastFetch ? ago(lastFetch) : tr(I18N_KEYS.NEVER))}
       />
-      <div className="bar filters">
+      <div className={joinClasses(classes.bar, classes.filters)}>
         <NativeSelect
           aria-label={tr(I18N_KEYS.SOURCE)}
           value={filter.source}
@@ -410,19 +419,19 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
         <Button variant="primary" disabled={!!busy} onClick={fetchNow}>
           {busy === "fetch" ? tr(I18N_KEYS.FETCHING) : tr(I18N_KEYS.REFRESH)}
         </Button>
-        <span className="small muted keys" title={tr(I18N_KEYS.KEYBOARD)}>
+        <span className={joinClasses(classes.small, classes.muted, classes.keys)} title={tr(I18N_KEYS.KEYBOARD)}>
           {tr(I18N_KEYS.KEYS_J_K_MOVE)}
         </span>
       </div>
       {progress && (
-        <div className="progress">
+        <div className={classes.progress}>
           <ProgressBar
             label={tr(I18N_KEYS.FETCHING)}
             value={progress.total ? progress.done : null}
             max={progress.total}
             indeterminatePercent={3}
           />
-          <span className="small muted" data-tick={tick}>
+          <span className={joinClasses(classes.small, classes.muted)} data-tick={tick}>
             {progress.queued ? tr(I18N_KEYS.UPDATING_VIA_CLOUDFLARE_QUEUE) + " " : tr(I18N_KEYS.ASKING_INSTAGRAM) + " "}
             {progress.done}/{progress.total || "?"} {tr(I18N_KEYS.SOURCES)}{" "}
             {Math.max(0, Math.round((Date.now() - progress.startedAt) / 1000))} {tr(I18N_KEYS.S)}
@@ -435,7 +444,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
       ) : posts.length === 0 ? (
         <StatusMessage>{tr(I18N_KEYS.NO_POSTS_PRESS_REFRESH)}</StatusMessage>
       ) : (
-        <div className="grid">
+        <div className={classes.grid}>
           {visible.map((post, cardIndex) => {
             const source: Source | undefined = sources.find((item) => item.id === post.sourceId);
             return (
@@ -455,11 +464,11 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
           })}
           {more === "loading" &&
             Array.from({ length: 4 }, (_, skeletonIndex) => (
-              <div key={"sk" + skeletonIndex} className="card skeleton" />
+              <div key={"sk" + skeletonIndex} className={joinClasses(classes.card, classes.skeleton)} />
             ))}
         </div>
       )}
-      <div ref={sentinel} className="more-row small muted">
+      <div ref={sentinel} className={joinClasses(classes.moreRow, classes.small, classes.muted)}>
         {!posts ? null : more === "loading" ? (
           <>
             <Spinner /> {tr(I18N_KEYS.LOADING_MORE_FROM_INSTAGRAM)}
@@ -477,7 +486,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
           tr(I18N_KEYS.S_EVERYTHING_INSTAGRAM_GIVES)
         ) : null}
       </div>
-      <p className="muted small">
+      <p className={joinClasses(classes.muted, classes.small)}>
         {tr(I18N_KEYS.PICKED_POSTS_GO_TO)}{" "}
         <LinkButton onClick={() => go("candidates")}>{tr(I18N_KEYS.STUDIO)}</LinkButton>.
       </p>
@@ -509,10 +518,10 @@ function TrendCard({
   const hot: boolean = post.boost >= 2;
   const multi: boolean = post.media.length > 1;
   return (
-    <Card id={"trend-" + post.id} className={focused ? "focused" : ""} onMouseDown={onFocus}>
+    <Card id={"trend-" + post.id} className={focused ? classes.focused : ""} onMouseDown={onFocus}>
       <MediaViewer media={post.media} permalink={post.permalink} index={index} onIndex={onIndex} />
-      <div className="card-body">
-        <div className="row">
+      <div className={classes.cardBody}>
+        <div className={classes.row}>
           {source?.kind === "account" && (
             <Badge tone="acct" title={tr(I18N_KEYS.ACCOUNT_FOLLOW_RANKED_HIGHER)}>
               ★
@@ -539,7 +548,7 @@ function TrendCard({
                 : post.mediaType.toLowerCase()}
           </Badge>
         </div>
-        <div className="small muted meta-line">
+        <div className={joinClasses(classes.small, classes.muted, classes.metaLine)}>
           {[
             post.username ? "@" + post.username : source ? (source.kind === "account" ? "@" : "#") + source.name : "",
             ago(post.postedAt),
@@ -549,13 +558,13 @@ function TrendCard({
             .filter(Boolean)
             .join(" · ")}
         </div>
-        <p className="caption" title={post.caption}>
+        <p className={classes.caption} title={post.caption}>
           {post.caption.length > 160 ? post.caption.slice(0, 160).trimEnd() + "…" : post.caption}
         </p>
-        <div className="row">
+        <div className={classes.row}>
           <Button
             variant="primary"
-            className="grow"
+            className={classes.grow}
             disabled={!!busy}
             onClick={onPick}
             title={tr(I18N_KEYS.IMAGE_SCREEN_BECOMES_REFERENCE)}
@@ -570,7 +579,7 @@ function TrendCard({
             {tr(I18N_KEYS.SKIP)}
           </Button>
           <a
-            className="button icon"
+            className={joinClasses(classes.button, classes.icon)}
             href={post.permalink}
             target="_blank"
             rel="noreferrer"

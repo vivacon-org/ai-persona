@@ -1,3 +1,5 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import type { ReactNode } from "react";
 
 export function TableScroll({
@@ -10,12 +12,7 @@ export function TableScroll({
   className?: string;
 }) {
   return (
-    <div
-      className={className ? `table-scroll ${className}` : "table-scroll"}
-      role="region"
-      aria-label={label}
-      tabIndex={0}
-    >
+    <div className={joinClasses(classes.tableScroll, className)} role="region" aria-label={label} tabIndex={0}>
       {children}
     </div>
   );

@@ -1,4 +1,4 @@
-@use "@/shared/styles/viewport";
+@use "../../../shared/styles/viewport";
 
 .today {
   display: grid;
@@ -41,11 +41,11 @@ ul.todo {
     white-space: normal;
     &:hover {
       background: var(--accent-soft);
-      color: var(--accent-text);
+      color: var(--accent);
     }
   }
   b {
-    color: var(--accent-text);
+    color: var(--accent);
     min-width: 18px;
   }
 }
@@ -88,8 +88,8 @@ ul.todo {
     position: absolute;
     top: 8px;
     left: 8px;
-    background: rgba(0, 0, 0, 0.6);
-    color: #fff;
+    background: var(--media-label-overlay);
+    color: var(--color-white);
     backdrop-filter: blur(6px);
   }
   .small {
@@ -108,8 +108,8 @@ ul.todo {
     position: absolute;
     top: 8px;
     left: 8px;
-    background: rgba(0, 0, 0, 0.6);
-    color: #fff;
+    background: var(--media-label-overlay);
+    color: var(--color-white);
     backdrop-filter: blur(6px);
     pointer-events: none;
   }

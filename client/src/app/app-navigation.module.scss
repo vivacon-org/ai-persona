@@ -1,4 +1,4 @@
-@use "@/shared/styles/viewport";
+@use "../shared/styles/viewport";
 
 .app-nav {
   --nav-w: 232px;
@@ -58,7 +58,7 @@
     }
     &.active {
       background: var(--accent-soft);
-      color: var(--accent-text);
+      color: var(--accent);
       svg {
         opacity: 1;
       }
@@ -154,7 +154,7 @@
 
 @include viewport.tablet-up {
   .app-nav {
-    box-shadow: 6px 0 14px -8px light-dark(rgb(16 16 24 / 0.24), rgb(0 0 0 / 0.72));
+    box-shadow: var(--shadow-nav);
   }
 
   .app-nav:not(.collapsed) {
@@ -363,7 +363,7 @@
       padding: 5px max(6px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom))
         max(6px, env(safe-area-inset-left));
       border-top: 1px solid var(--line);
-      background: color-mix(in srgb, var(--surface) 94%, transparent);
+      background: var(--mobile-nav-bg);
       backdrop-filter: blur(12px);
       overflow-x: auto;
     }

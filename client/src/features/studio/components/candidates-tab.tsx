@@ -1,9 +1,10 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, tr } from "@/shared/i18n";
 import { PageHeader, ButtonLink, FilterGroup, type FilterOption, Button, StatusMessage } from "@/shared/components";
 import { FLOW_URL } from "../utils/flow-url";
 import { useStudio } from "../api/use-studio";
 import type { State, TabProps } from "@/shared/types";
-import "@/features/studio/styles/studio.scss";
 import { CandidateStatus } from "@/shared/enums";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
@@ -66,7 +67,7 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
     value: stage,
     label: tr(label),
     count: countByStage(stage),
-    ...(stage === "all" ? {} : { className: "status-label" }),
+    ...(stage === "all" ? {} : { className: classes.statusLabel }),
   }));
   const postedCount: number = countByStage(Stage.POSTED);
   if (postedCount > 0)
@@ -74,7 +75,7 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
       value: Stage.POSTED,
       label: tr(I18N_KEYS.IN_A_POST),
       count: postedCount,
-      className: "status-label",
+      className: classes.statusLabel,
     });
   const visibleCandidates: { candidate: CandidateView; stage: Stage }[] = openEntries.filter((entry) =>
     filter === "all" ? entry.stage !== Stage.POSTED : entry.stage === filter,
@@ -106,7 +107,7 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
       {!items ? (
         <StatusMessage tone="loading" />
       ) : visibleCandidates.length === 0 ? (
-        <p className="muted">
+        <p className={classes.muted}>
           {filter === "all" ? (
             <>
               {tr(I18N_KEYS.NOTHING_HERE)}{" "}
@@ -120,7 +121,7 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
           )}
         </p>
       ) : (
-        <div className="grid studio-grid">
+        <div className={joinClasses(classes.grid, classes.studioGrid)}>
           {visibleCandidates.map(({ candidate, stage }) => (
             <StudioTile
               key={candidate.id}

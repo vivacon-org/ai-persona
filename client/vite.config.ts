@@ -8,6 +8,7 @@ const cfBuild: boolean = process.env.CF_BUILD === "1";
 export default defineConfig({
   root: import.meta.dirname,
   plugins: [react()],
+  css: { modules: { generateScopedName: "[local]", localsConvention: "camelCase" } },
   resolve: {
     alias: {
       "@": resolve(import.meta.dirname, "src"),

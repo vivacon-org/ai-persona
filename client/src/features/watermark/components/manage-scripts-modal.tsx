@@ -1,3 +1,5 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
 import { Badge, Modal, ModalHeader, NotificationBadge, Button } from "@/shared/components";
 import type { State } from "@/shared/types";
@@ -99,7 +101,7 @@ export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated,
   return (
     <Modal
       title={tr(I18N_KEYS.WATERMARK_SCRIPTS)}
-      className="wm-scripts-modal"
+      className={classes.wmScriptsModal}
       onClose={onClose}
       dismissible={!savingId}
       onEscape={editingId ? cancelRename : onClose}
@@ -108,23 +110,23 @@ export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated,
         <NotificationBadge inactive={scripts.length === 0}>{scripts.length}</NotificationBadge>
       </ModalHeader>
 
-      <p className="small muted" style={{ margin: "0 0 12px" }}>
+      <p className={joinClasses(classes.small, classes.muted)} style={{ margin: "0 0 12px" }}>
         {tr(I18N_KEYS.STATIC_WATERMARK_REMOVAL_SCRIPTS)}
       </p>
 
       {error && (
-        <p className="error" style={{ margin: "0 0 12px" }}>
+        <p className={classes.error} style={{ margin: "0 0 12px" }}>
           {error}
         </p>
       )}
 
-      <div className="modal-scroll">
+      <div className={classes.modalScroll}>
         {!scripts.length ? (
-          <p className="small muted" style={{ margin: 0 }}>
+          <p className={joinClasses(classes.small, classes.muted)} style={{ margin: 0 }}>
             {loading ? tr(I18N_KEYS.LOADING_SCRIPTS) : tr(I18N_KEYS.NO_STATIC_WATERMARK_SCRIPTS)}
           </p>
         ) : (
-          <div className="wm-scripts-list" role="list">
+          <div className={classes.wmScriptsList} role="list">
             {scripts.map((script) => {
               const isExported: boolean = script.source === "exported";
               const isEditing: boolean = editingId === script.id;
@@ -136,12 +138,12 @@ export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated,
                 ? new Date(script.updatedAt).toLocaleString(locale())
                 : null;
               return (
-                <div key={script.id} className="wm-script-card" role="listitem">
-                  <div className="row" style={{ gap: 8 }}>
+                <div key={script.id} className={classes.wmScriptCard} role="listitem">
+                  <div className={classes.row} style={{ gap: 8 }}>
                     <Badge tone="draft">{script.id}</Badge>
                     {isEditing ? (
                       <form
-                        className="row grow"
+                        className={joinClasses(classes.row, classes.grow)}
                         style={{ gap: 6, flexWrap: "nowrap" }}
                         onSubmit={(e) => {
                           e.preventDefault();
@@ -150,7 +152,7 @@ export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated,
                       >
                         <input
                           type="text"
-                          className="grow"
+                          className={classes.grow}
                           aria-label={tr(I18N_KEYS.RENAME_WATERMARK_TYPE_VALUE1, { value1: script.id })}
                           value={draftName}
                           maxLength={60}
@@ -160,12 +162,12 @@ export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated,
                         />
                         <Button
                           type="submit"
-                          className="wm-btn-ok wm-q-action"
+                          className={joinClasses(classes.wmBtnOk, classes.wmQAction)}
                           disabled={isSaving || !draftName.trim()}
                         >
                           {isSaving ? tr(I18N_KEYS.SAVING) : tr(I18N_KEYS.SAVE)}
                         </Button>
-                        <Button type="button" className="wm-q-action" disabled={isSaving} onClick={cancelRename}>
+                        <Button type="button" className={classes.wmQAction} disabled={isSaving} onClick={cancelRename}>
                           {tr(I18N_KEYS.CANCEL)}
                         </Button>
                       </form>
@@ -176,13 +178,13 @@ export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated,
                           {isExported ? tr(I18N_KEYS.AUTO_EXPORTED) : tr(I18N_KEYS.BUILT_IN)}
                         </Badge>
                         {script.version && script.version > 1 && <Badge tone="scheduled">v{script.version}</Badge>}
-                        <span className="grow" />
-                        <span className="small muted">
+                        <span className={classes.grow} />
+                        <span className={joinClasses(classes.small, classes.muted)}>
                           {script.logCollapses.length} {tr(I18N_KEYS.STEPS)}
                         </span>
                         <Button
                           type="button"
-                          className="wm-q-action"
+                          className={classes.wmQAction}
                           disabled={Boolean(savingId)}
                           onClick={() => startRename(script)}
                         >
@@ -191,14 +193,14 @@ export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated,
                       </>
                     )}
                   </div>
-                  <code className="wm-script-path">{script.scriptFile}</code>
+                  <code className={classes.wmScriptPath}>{script.scriptFile}</code>
                   {script.description && (
-                    <p className="small muted" style={{ margin: 0 }}>
+                    <p className={joinClasses(classes.small, classes.muted)} style={{ margin: 0 }}>
                       {translateExternalText(script.description)}
                     </p>
                   )}
                   {(createdLabel || updatedLabel) && (
-                    <span className="small muted">
+                    <span className={joinClasses(classes.small, classes.muted)}>
                       {createdLabel ? tr(I18N_KEYS.EXPORTED_VALUE1, { value1: createdLabel }) : ""}
                       {createdLabel && updatedLabel ? " · " : ""}
                       {updatedLabel ? tr(I18N_KEYS.UPDATED_VALUE1, { value1: updatedLabel }) : ""}
@@ -211,7 +213,7 @@ export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated,
         )}
       </div>
 
-      <footer className="row" style={{ justifyContent: "flex-end" }}>
+      <footer className={classes.row} style={{ justifyContent: "flex-end" }}>
         <Button type="button" disabled={Boolean(savingId)} onClick={onClose}>
           {tr(I18N_KEYS.CLOSE)}
         </Button>
