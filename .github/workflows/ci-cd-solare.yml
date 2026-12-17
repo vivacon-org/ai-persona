@@ -124,9 +124,13 @@ jobs:
           SFTP_PASS: ${{ secrets.SOLARE_SFTP_PASS }}
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-          lftp -u "$SFTP_USER","$SFTP_PASS" -p "${SFTP_PORT:-2022}" "sftp://$SFTP_HOST" << 'EOF'
+          timeout 120 lftp -u "$SFTP_USER","$SFTP_PASS" -p "${SFTP_PORT:-2022}" "sftp://$SFTP_HOST" << 'EOF'
+          set cmd:fail-exit yes
+          set net:timeout 20
+          set net:max-retries 3
+          set net:reconnect-interval-base 5
           set sftp:auto-confirm yes
-          set ssl:verify-certificate no
+          set sftp:connect-program "ssh -a -x -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15"
           put dist-solare/index.js -o /index.js
           put dist-solare/package.json -o /package.json
           put dist-solare/package-lock.json -o /package-lock.json
