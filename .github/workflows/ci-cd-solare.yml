@@ -77,7 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
-      name: production
+      name: ${{ github.ref == 'refs/heads/main' && 'production' || 'solare-branch' }}
       url: https://celine-studio.duckdns.org:27101
     concurrency:
       group: deploy-solare-production
