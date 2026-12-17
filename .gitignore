@@ -24,6 +24,7 @@ desktop.ini
 # Node / Vite / Wrangler / TypeScript
 node_modules/
 dist/
+dist-solare/
 .dev.vars
 .wrangler/
 *.tsbuildinfo

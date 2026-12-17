@@ -1,0 +1,94 @@
+# Builds the standalone Node.js bundle and deploys it to Solare (Pterodactyl) via SFTP + Client API restart.
+# Required repository secrets:
+#   SOLARE_SFTP_HOST  (e.g. ams03.solare.cc)
+#   SOLARE_SFTP_PORT  (e.g. 2022)
+#   SOLARE_SFTP_USER  (e.g. hungdoan-tech.ce66759a)
+#   SOLARE_SFTP_PASS  (your Solare panel password)
+#   SOLARE_SERVER_ID  (e.g. ce66759a)
+#   SOLARE_API_KEY    (Client API key from Account -> API Credentials on we.solare.cc)
+name: Deploy Solare
+
+on:
+  push:
+    branches: [deploy/solare-node]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-solare-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check-and-deploy:
+    name: check and deploy (solare)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
+
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Client lint, formatting, types, tests
+        working-directory: client
+        run: |
+          npm run lint
+          npm run format:check
+          npm run typecheck
+          npm test
+
+      - name: Server lint, formatting, types, tests
+        working-directory: server
+        run: |
+          npm run lint
+          npm run format:check
+          npm run typecheck
+          npm test
+
+      - name: Build standalone Solare bundle
+        run: node scripts/solare-build.mjs
+
+      - name: Upload bundle to Solare via SFTP
+        env:
+          SFTP_HOST: ${{ secrets.SOLARE_SFTP_HOST }}
+          SFTP_PORT: ${{ secrets.SOLARE_SFTP_PORT }}
+          SFTP_USER: ${{ secrets.SOLARE_SFTP_USER }}
+          SFTP_PASS: ${{ secrets.SOLARE_SFTP_PASS }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          lftp -u "$SFTP_USER","$SFTP_PASS" -p "${SFTP_PORT:-2022}" "sftp://$SFTP_HOST" << 'EOF'
+          set sftp:auto-confirm yes
+          set ssl:verify-certificate no
+          mirror -R --delete --verbose \
+            --exclude ^\.env$ \
+            --exclude ^web-data/ \
+            --exclude ^node_modules/ \
+            --exclude ^server/logs/ \
+            dist-solare /
+          bye
+          EOF
+
+      - name: Restart Solare server
+        env:
+          SOLARE_SERVER_ID: ${{ secrets.SOLARE_SERVER_ID }}
+          SOLARE_API_KEY: ${{ secrets.SOLARE_API_KEY }}
+        run: |
+          curl -fsS -X POST "https://we.solare.cc/api/client/servers/${SOLARE_SERVER_ID}/power" \
+            -H "Authorization: Bearer ${SOLARE_API_KEY}" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json" \
+            -d '{"signal": "restart"}'

@@ -1,11 +1,14 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { createServer as createHttpsServer } from "node:https";
 import { join } from "node:path";
 import { makeApp } from "../app/app";
 import { makeContainer } from "../app/container";
 import type { Log } from "../modules/shared/domain/port/logger";
+import { parseEnv } from "../modules/shared/infra/config/config";
 import type { FetchProgress, FetchSummary } from "../modules/trends";
+import { loadTlsConfig, type TlsOptions } from "./tls";
 
 // Local server: API + built web client, bound to this Mac only.
 // Background jobs: fetch due sources (accounts hourly, hashtags every 3 h by default), publish scheduled posts every minute.
@@ -49,15 +52,45 @@ const app: import("hono").Hono = makeApp(container, {
   },
   fetchProgress: () => progress,
 });
-const dist: string = join(import.meta.dirname, "../../../client/dist");
-if (existsSync(dist)) {
+const distCandidates: string[] = [
+  join(import.meta.dirname, "client/dist"),
+  join(import.meta.dirname, "../../../client/dist"),
+];
+const dist: string | undefined = distCandidates.find((candidate) => existsSync(candidate));
+if (dist) {
   app.use("/*", serveStatic({ root: dist }));
   app.get("*", serveStatic({ path: join(dist, "index.html") }));
 }
 
-serve({ fetch: app.fetch, port: container.config.port, hostname: "127.0.0.1" }, () =>
-  log.info(`AI Persona web: http://localhost:${container.config.port}`),
-);
+function resolveHost(root: string): string {
+  if (process.env.WEB_HOST?.trim()) return process.env.WEB_HOST.trim();
+  try {
+    const fileEnv: Record<string, string> = parseEnv(readFileSync(join(root, ".env"), "utf8"));
+    if (fileEnv.WEB_HOST?.trim()) return fileEnv.WEB_HOST.trim();
+  } catch {
+    // no .env
+  }
+  return "127.0.0.1";
+}
+
+const host: string = resolveHost(container.config.root);
+const tls: TlsOptions | null = await loadTlsConfig(container.config.root, container.config.dataDir, log);
+if (tls) {
+  serve(
+    {
+      fetch: app.fetch,
+      port: container.config.port,
+      hostname: host,
+      createServer: createHttpsServer,
+      serverOptions: { key: tls.key, cert: tls.cert },
+    },
+    () => log.info(`AI Persona web: https://${tls.domain ?? host}:${container.config.port}`),
+  );
+} else {
+  serve({ fetch: app.fetch, port: container.config.port, hostname: host }, () =>
+    log.info(`AI Persona web: http://${host === "0.0.0.0" ? "localhost" : host}:${container.config.port}`),
+  );
+}
 
 // LOCAL_JOBS=off in .env: this server only answers the page (and its buttons). Use it when Cloudflare is the live copy,
 // so the two never both publish a scheduled post, fetch trends or spend Meta/Gemini quota on their own.

@@ -18,6 +18,7 @@
     "cf:secrets": "tsx src/cli/cf-secrets.ts",
     "cf:migrate": "tsx src/cli/cf-migrate.ts",
     "cf:logs": "wrangler tail --config wrangler.jsonc --format pretty",
+    "solare:build": "node ../scripts/solare-build.mjs",
     "watermark:check": "tsx src/modules/watermark/infra/setup.ts --check",
     "watermark:setup": "tsx src/modules/watermark/infra/setup.ts",
     "format": "prettier --write",
@@ -27,10 +28,12 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "acme-client": "^5.4.0",
     "hono": "^5.0.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
     "miniflare": "^5.20261207.1",
     "prettier": "^3.10.3",
     "tsx": "^4.23.15",

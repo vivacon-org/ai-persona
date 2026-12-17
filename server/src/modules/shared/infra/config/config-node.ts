@@ -1,14 +1,16 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { configFrom, parseEnv } from "./config";
 import type { Config } from "../../domain/valueobject/config";
 
 /**
  * The project folder (holds .env, web-data/, logs/ and web/). AI_PERSONA_ROOT wins; otherwise it is found from this file's
- * own place (web/src/infra → three levels up), so the app works wherever the folder is cloned, on Mac, Windows or Linux.
+ * own place (bundled alongside migrations/, or web/src/infra → six levels up), so the app works wherever it runs.
  */
 export function projectRoot(env: Record<string, string | undefined> = process.env): string {
-  return env.AI_PERSONA_ROOT || join(import.meta.dirname, "..", "..", "..", "..", "..", "..");
+  if (env.AI_PERSONA_ROOT) return env.AI_PERSONA_ROOT;
+  if (existsSync(join(import.meta.dirname, "migrations"))) return import.meta.dirname;
+  return join(import.meta.dirname, "..", "..", "..", "..", "..", "..");
 }
 
 /** <project>/.env, with the process environment winning. Secrets stay in memory only. */

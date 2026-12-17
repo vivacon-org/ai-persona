@@ -1,9 +1,12 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { Database, SqlRow, SqlValue } from "./model/database";
 
-const MIGRATIONS_DIR: string = join(import.meta.dirname, "../../../../../migrations");
+const BUNDLED_MIGRATIONS: string = join(import.meta.dirname, "migrations");
+const MIGRATIONS_DIR: string = existsSync(BUNDLED_MIGRATIONS)
+  ? BUNDLED_MIGRATIONS
+  : join(import.meta.dirname, "../../../../../migrations");
 
 /** The migration files' SQL, in order (0001_…, 0002_…). */
 export function loadMigrations(dir = MIGRATIONS_DIR): string[] {

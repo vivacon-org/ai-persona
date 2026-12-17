@@ -14,30 +14,34 @@ import type { Runtime, WatermarkFeature } from "./runtime";
 export type { Container };
 
 /** Loads the local watermark plugin without pulling its Node runner into the Worker. */
-async function loadLocalWatermark(config: Config): Promise<NonNullable<Runtime["watermark"]>> {
-  const modulePath: "../modules/watermark/infra/local" = "../modules/watermark/infra/local";
-  const watermarkModule: {
-    createLocalWatermarkFeature: (
-      dataDir: string,
-      apiKey: string,
-      generalEnabled: boolean,
-      log: Log,
-    ) => WatermarkFeature;
-  } = (await import(/* @vite-ignore */ modulePath)) as {
-    createLocalWatermarkFeature: (
-      dataDir: string,
-      apiKey: string,
-      generalEnabled: boolean,
-      log: Log,
-    ) => WatermarkFeature;
-  };
-  return (log) =>
-    watermarkModule.createLocalWatermarkFeature(
-      config.dataDir,
-      config.antigravity.apiKey,
-      config.features.watermarkGeneralTab,
-      log,
-    );
+async function loadLocalWatermark(config: Config): Promise<((log: Log) => WatermarkFeature) | null> {
+  try {
+    const modulePath: "../modules/watermark/infra/local" = "../modules/watermark/infra/local";
+    const watermarkModule: {
+      createLocalWatermarkFeature: (
+        dataDir: string,
+        apiKey: string,
+        generalEnabled: boolean,
+        log: Log,
+      ) => WatermarkFeature;
+    } = (await import(/* @vite-ignore */ modulePath)) as {
+      createLocalWatermarkFeature: (
+        dataDir: string,
+        apiKey: string,
+        generalEnabled: boolean,
+        log: Log,
+      ) => WatermarkFeature;
+    };
+    return (log) =>
+      watermarkModule.createLocalWatermarkFeature(
+        config.dataDir,
+        config.antigravity.apiKey,
+        config.features.watermarkGeneralTab,
+        log,
+      );
+  } catch {
+    return null;
+  }
 }
 
 /** The local runtime: SQLite file, media folder, logs to the console and ~/ai-persona/logs/app-<day>.log. */
