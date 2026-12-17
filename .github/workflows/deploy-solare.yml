@@ -1,11 +1,3 @@
-# Checks every push and pull request; deploys to Solare when main or deploy/solare-node changes and checks pass.
-# Required repository secrets:
-#   SOLARE_SFTP_HOST  (e.g. ams03.solare.cc)
-#   SOLARE_SFTP_PORT  (e.g. 2022)
-#   SOLARE_SFTP_USER  (e.g. hungdoan-tech.ce66759a)
-#   SOLARE_SFTP_PASS  (your Solare panel password)
-#   SOLARE_SERVER_ID  (e.g. ce66759a)
-#   SOLARE_API_KEY    (Client API key from Account -> API Credentials on we.solare.cc)
 name: CI/CD (Solare)
 
 on:
@@ -68,7 +60,6 @@ jobs:
         working-directory: server
         run: npm test
 
-  # Reports the exact "check" status name required by main branch protection.
   check:
     name: check
     needs: check-os
