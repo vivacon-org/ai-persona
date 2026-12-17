@@ -1,12 +1,9 @@
-# Checks every push and pull request; deploys to Cloudflare when main changes and the checks pass.
+# Cloudflare CI/CD (temporarily manual-only via workflow_dispatch while Solare is the active main deployment).
 # Deploy needs two repository secrets: CLOUDFLARE_API_TOKEN (Workers Scripts, D1, Workers KV, Queues: edit; Account: read)
 # and CLOUDFLARE_ACCOUNT_ID. The app's own secrets (APP_SECRET, GEMINI_API_KEY, META_ACCESS_TOKEN) stay in Cloudflare.
-name: CI/CD
+name: CI/CD (Cloudflare)
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:

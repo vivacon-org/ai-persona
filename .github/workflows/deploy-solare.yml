@@ -1,4 +1,4 @@
-# Builds the standalone Node.js bundle and deploys it to Solare (Pterodactyl) via SFTP + Client API restart.
+# Checks every push and pull request; deploys to Solare when main or deploy/solare-node changes and checks pass.
 # Required repository secrets:
 #   SOLARE_SFTP_HOST  (e.g. ams03.solare.cc)
 #   SOLARE_SFTP_PORT  (e.g. 2022)
@@ -6,24 +6,29 @@
 #   SOLARE_SFTP_PASS  (your Solare panel password)
 #   SOLARE_SERVER_ID  (e.g. ce66759a)
 #   SOLARE_API_KEY    (Client API key from Account -> API Credentials on we.solare.cc)
-name: Deploy Solare
+name: CI/CD (Solare)
 
 on:
   push:
-    branches: [deploy/solare-node]
+    branches: [main, deploy/solare-node]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-solare-${{ github.ref }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  check-and-deploy:
-    name: check and deploy (solare)
-    runs-on: ubuntu-latest
+  check-os:
+    name: check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -34,35 +39,93 @@ jobs:
           cache-dependency-path: |
             client/package-lock.json
             server/package-lock.json
-
       - name: Install client dependencies
         working-directory: client
         run: npm ci
-
       - name: Install server dependencies
         working-directory: server
         run: npm ci
-
-      - name: Client lint, formatting, types, tests
+      - name: Client lint and formatting
         working-directory: client
         run: |
           npm run lint
           npm run format:check
-          npm run typecheck
-          npm test
-
-      - name: Server lint, formatting, types, tests
+      - name: Server lint and formatting
         working-directory: server
         run: |
           npm run lint
           npm run format:check
-          npm run typecheck
-          npm test
+      - name: Client types (TypeScript)
+        working-directory: client
+        run: npm run typecheck
+      - name: Client unit tests
+        working-directory: client
+        run: npm test
+      - name: Server types (TypeScript)
+        working-directory: server
+        run: npm run typecheck
+      - name: Server unit & architecture tests (no network)
+        working-directory: server
+        run: npm test
 
+  # Reports the exact "check" status name required by main branch protection.
+  check:
+    name: check
+    needs: check-os
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify OS checks passed
+        if: needs.check-os.result != 'success'
+        run: exit 1
+
+  deploy:
+    name: deploy
+    needs: check
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/deploy/solare-node')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://celine-studio.duckdns.org:27101
+    concurrency:
+      group: deploy-solare-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - name: Is this still the newest commit on branch?
+        id: latest
+        run: |
+          head=$(git ls-remote origin "${GITHUB_REF}" | cut -f1)
+          echo "This run: $GITHUB_SHA"
+          echo "Remote now: $head"
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::${GITHUB_REF} moved on to ${head:0:7}; skipping older commit (${GITHUB_SHA:0:7})."
+          fi
+      - if: steps.latest.outputs.deploy == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+      - name: Install client dependencies
+        if: steps.latest.outputs.deploy == 'true'
+        working-directory: client
+        run: npm ci
+      - name: Install server dependencies
+        if: steps.latest.outputs.deploy == 'true'
+        working-directory: server
+        run: npm ci
       - name: Build standalone Solare bundle
+        if: steps.latest.outputs.deploy == 'true'
         run: node scripts/solare-build.mjs
-
       - name: Upload bundle to Solare via SFTP
+        if: steps.latest.outputs.deploy == 'true'
         env:
           SFTP_HOST: ${{ secrets.SOLARE_SFTP_HOST }}
           SFTP_PORT: ${{ secrets.SOLARE_SFTP_PORT }}
@@ -80,8 +143,8 @@ jobs:
           mirror -R --delete --verbose dist-solare/migrations /migrations
           bye
           EOF
-
       - name: Restart Solare server
+        if: steps.latest.outputs.deploy == 'true'
         env:
           SOLARE_SERVER_ID: ${{ secrets.SOLARE_SERVER_ID }}
           SOLARE_API_KEY: ${{ secrets.SOLARE_API_KEY }}
@@ -91,3 +154,14 @@ jobs:
             -H "Content-Type: application/json" \
             -H "Accept: application/json" \
             -d '{"signal": "restart"}'
+      - name: Verify live health
+        if: steps.latest.outputs.deploy == 'true'
+        run: |
+          for i in $(seq 1 12); do
+            if body=$(curl -fsS https://celine-studio.duckdns.org:27101/api/health 2>/dev/null); then
+              echo "$body"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Solare app did not respond on /api/health within 60s"; exit 1
