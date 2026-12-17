@@ -11,6 +11,7 @@ import { PersonaRepoImpl } from "./infra/persistence/persona-repo-impl";
 import { LogRepoImpl } from "./infra/persistence/log-repo-impl";
 import { SettingsRepoImpl } from "./infra/persistence/settings-repo-impl";
 import { Auth } from "./infra/security/auth";
+import { SocialOAuth } from "./infra/client/social-oauth";
 
 export type SettingsModule = {
   settingsRepo: SettingsRepo;
@@ -18,6 +19,7 @@ export type SettingsModule = {
   authService: AuthService;
   tuningService: TuningService;
   logService: LogService;
+  socialOAuthService: SocialOAuth;
 };
 
 /** Wires settings, persona, auth, tuning, and app logs. */
@@ -28,7 +30,7 @@ export function buildSettingsModule(
   passwordRounds: number,
   onTuningChange: () => void,
 ): SettingsModule {
-  const settingsRepo: SettingsRepo = new SettingsRepoImpl(database);
+  const settingsRepo: SettingsRepoImpl = new SettingsRepoImpl(database);
   const logRepo: LogRepo = new LogRepoImpl(database);
   const logService: LogService = new LogService(logRepo);
   const personaRepo: PersonaRepo = new PersonaRepoImpl(settingsRepo);
@@ -40,5 +42,6 @@ export function buildSettingsModule(
     authService,
     tuningService,
     logService,
+    socialOAuthService: new SocialOAuth(settingsRepo, config),
   };
 }

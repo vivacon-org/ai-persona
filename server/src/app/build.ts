@@ -1,5 +1,8 @@
 import {
   buildPublishingModule,
+  DashboardFeed,
+  DashboardService,
+  DashboardSnapshotsRepo,
   PublicationRepoImpl,
   type PublicationRepo,
   type PublishingModule,
@@ -27,12 +30,13 @@ export type Container = ReturnType<typeof buildContainer>;
  * snapshots (PostRepoImpl.addSnapshot), trend posts (TrendFetcher.prune). Kept for good: sources, candidates, results in use,
  * publications and their insights (post_metrics), settings, hashtags (30 per week at most).
  */
-const RETENTION_DAYS: { logs: number; apiCalls: number; sourceStats: number } = {
+const RETENTION_DAYS: { logs: number; apiCalls: number; sourceStats: number; dashboardSnapshots: number } = {
   logs: DbSink.KEEP_DAYS,
   /** Gemini rate limiter: looks back one (Pacific) day at most. */
   apiCalls: 2,
   /** Follower growth shows 7 days. */
   sourceStats: 8,
+  dashboardSnapshots: 90,
 };
 
 /** Composition root shared by the Mac and Cloudflare: wires modules together. What differs comes in runtime. */
@@ -109,6 +113,13 @@ export function buildContainer(config: Config, runtime: Runtime) {
   );
 
   const systemStatusService: SystemStatusService = new SystemStatusService(config, shared);
+  const dashboardSnapshotsRepo: DashboardSnapshotsRepo = new DashboardSnapshotsRepo(shared.database);
+  const dashboardService: DashboardService = new DashboardService(
+    new DashboardFeed(shared.metaClient, config.meta.pageId, () => settings.socialOAuthService.youtubeAccess()),
+    dashboardSnapshotsRepo,
+    shared.clock,
+    RETENTION_DAYS.dashboardSnapshots,
+  );
 
   async function healthCheck(): Promise<void> {
     await shared.database.get("SELECT 1");
@@ -125,6 +136,7 @@ export function buildContainer(config: Config, runtime: Runtime) {
     await settings.logService.prune(ago(RETENTION_DAYS.logs));
     await shared.quotaLimiter.prune(ago(RETENTION_DAYS.apiCalls));
     await trends.trendStatsService.pruneSourceStats(ago(RETENTION_DAYS.sourceStats));
+    await dashboardSnapshotsRepo.prune(ago(RETENTION_DAYS.dashboardSnapshots));
   }
 
   return {
@@ -133,6 +145,7 @@ export function buildContainer(config: Config, runtime: Runtime) {
     log: shared.log,
     metaClient: shared.metaClient,
     authService: settings.authService,
+    socialOAuthService: settings.socialOAuthService,
     tuningService: settings.tuningService,
     personaRepo: settings.personaRepo,
     logService: settings.logService,
@@ -145,6 +158,7 @@ export function buildContainer(config: Config, runtime: Runtime) {
     postsService: publishing.postsService,
     publishingService: publishing.publishingService,
     insightsService: publishing.insightsService,
+    dashboardService,
     watermark: runtime.watermark?.(shared.log) ?? null,
     healthCheck,
     housekeeping,

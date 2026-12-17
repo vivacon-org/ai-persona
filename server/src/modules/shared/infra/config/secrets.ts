@@ -9,7 +9,7 @@ export const b64u: (bytes: Uint8Array) => string = (bytes: Uint8Array) =>
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
-const unb64u: (encoded: string) => Uint8Array<ArrayBuffer> = (encoded: string) =>
+export const unb64u: (encoded: string) => Uint8Array<ArrayBuffer> = (encoded: string) =>
   Uint8Array.from(atob(encoded.replace(/-/g, "+").replace(/_/g, "/")), (char) => char.charCodeAt(0));
 export const randomBytes: (length: number) => Uint8Array<ArrayBuffer> = (length: number) =>
   globalThis.crypto.getRandomValues(new Uint8Array(length));

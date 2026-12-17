@@ -52,6 +52,20 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
       pageId: readValue("META_PAGE_ID"),
       version: readValue("META_GRAPH_VERSION") || "v21.0",
     },
+    socialOAuth: {
+      youtube: {
+        clientId: readValue("YOUTUBE_CLIENT_ID"),
+        clientSecret: readValue("YOUTUBE_CLIENT_SECRET"),
+        redirectUri: readValue("YOUTUBE_REDIRECT_URI"),
+        refreshToken: readValue("YOUTUBE_REFRESH_TOKEN"),
+      },
+      tiktok: {
+        clientId: readValue("TIKTOK_CLIENT_KEY"),
+        clientSecret: readValue("TIKTOK_CLIENT_SECRET"),
+        redirectUri: readValue("TIKTOK_REDIRECT_URI"),
+        refreshToken: readValue("TIKTOK_REFRESH_TOKEN"),
+      },
+    },
     // Order tried. flash-lite first: measured about 2 s per call, flash took 11-20 s on the free tier.
     gemini: {
       apiKey: readValue("GEMINI_API_KEY"),

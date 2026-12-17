@@ -48,6 +48,7 @@ flowchart LR
 | Generate a prompt | `POST /api/candidates/:id/prompt` awaits Gemini and returns the prompt and draft in the same response. The Cloudflare deployment routes Gemini requests through AI Gateway. |
 | Refresh trends | The API or hourly cron enqueues one message per source. A consumer fetches one Meta page, reads existing IDs in one query, and writes posts and trimmed snapshots in one D1 batch. |
 | Publish | The API publishes a draft immediately. The every-minute cron queues due scheduled posts and the consumer publishes them. Both paths claim the post in D1 and save each platform result so retries skip completed platforms. |
+| Dashboard | The API reads one provider page at a time for the connected Instagram account, Facebook Page, or YouTube channel. It stores one reading per post per hour when a page is opened or refreshed. Charts also use available Instagram publishing insights. Hourly housekeeping removes dashboard readings older than 90 days. |
 
 ## Publishing formats
 
