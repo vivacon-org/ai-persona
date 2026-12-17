@@ -62,18 +62,33 @@ if (dist) {
   app.get("*", serveStatic({ path: join(dist, "index.html") }));
 }
 
-function resolveHost(root: string): string {
-  if (process.env.WEB_HOST?.trim()) return process.env.WEB_HOST.trim();
+function readNodeEnv(root: string): Record<string, string | undefined> {
+  let fileEnv: Record<string, string> = {};
   try {
-    const fileEnv: Record<string, string> = parseEnv(readFileSync(join(root, ".env"), "utf8"));
-    if (fileEnv.WEB_HOST?.trim()) return fileEnv.WEB_HOST.trim();
+    fileEnv = parseEnv(readFileSync(join(root, ".env"), "utf8"));
   } catch {
     // no .env
   }
-  return "127.0.0.1";
+  const merged: Record<string, string | undefined> = { ...fileEnv };
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value) merged[key] = value;
+  }
+  return merged;
 }
 
-const host: string = resolveHost(container.config.root);
+const nodeEnv: Record<string, string | undefined> = readNodeEnv(container.config.root);
+const initEmail: string | undefined = nodeEnv.INIT_ACCOUNT_EMAIL?.trim();
+const initPassword: string | undefined = nodeEnv.INIT_ACCOUNT_PASSWORD?.trim();
+if (initEmail && initPassword && !(await container.authService.email())) {
+  try {
+    await container.authService.setAccount(initEmail, initPassword);
+    log.info(`Initialized master account for ${initEmail.toLowerCase()}`);
+  } catch (error) {
+    log.error(`Failed to initialize master account: ${(error as Error).message}`);
+  }
+}
+
+const host: string = nodeEnv.WEB_HOST?.trim() || "127.0.0.1";
 const tls: TlsOptions | null = await loadTlsConfig(container.config.root, container.config.dataDir, log);
 if (tls) {
   serve(
