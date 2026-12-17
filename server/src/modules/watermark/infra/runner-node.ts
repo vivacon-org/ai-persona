@@ -43,18 +43,13 @@ import { classifyWatermarkMedia, WATERMARK_MIME } from "../domain/service";
 import {
   buildAcpEnv,
   extractLoginUrl,
-  findAgyExecutable,
   randomId,
   readAntigravityModels,
   readAntigravityQuota,
   runAntigravityRemoval,
-  safeRm,
-  sanitizeLogLine,
-  spawnBin,
-  spawnBinSync,
-  whichBin,
   type AntigravityRemovalResult,
 } from "./acp";
+import { findAgyExecutable, safeRm, sanitizeLogLine, spawnBin, spawnBinSync, whichBin } from "./bin";
 import type { ProbeMeta } from "./model/probe-meta";
 import type { QueueEntry } from "./model/queue-entry";
 

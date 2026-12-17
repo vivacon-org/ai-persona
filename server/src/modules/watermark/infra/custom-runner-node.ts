@@ -4,7 +4,7 @@ import type { ScriptCheckResult } from "./model/script-check-result";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { sanitizeLogLine, whichBin } from "./acp";
+import { sanitizeLogLine, whichBin } from "./bin";
 import { parseCustomWatermarkStep, watermarkScriptVersions } from "../domain/custom-scripts";
 import {
   DEFAULT_REPO_ROOT,
