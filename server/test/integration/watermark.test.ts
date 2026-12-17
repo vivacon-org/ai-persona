@@ -944,8 +944,8 @@ describe("watermark API routes", () => {
     expect(custom.startedOpts).toBeNull();
     expect((await start("01")).status).toBe(200);
     expect(custom.startedOpts).toEqual({ scriptId: "01" });
-    expect((await start("01", 1)).status).toBe(200);
-    expect(custom.startedOpts).toEqual({ scriptId: "01", scriptVersion: 1 });
+    expect((await start("01", 2)).status).toBe(200);
+    expect(custom.startedOpts).toEqual({ scriptId: "01", scriptVersion: 2 });
     expect(accountStatus).not.toHaveBeenCalled();
     expect((await app.request(`${base}/media/${item.id}/before`)).status).toBe(200);
   });

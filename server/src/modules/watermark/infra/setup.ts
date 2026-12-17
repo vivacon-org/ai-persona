@@ -1,4 +1,4 @@
-import { findAgyExecutable, whichBin } from "./acp";
+import { findAgyExecutable, whichBin } from "./bin";
 
 // npm run watermark:check   checks all CLI tools (agy, ffmpeg, ffprobe) without modifying anything
 

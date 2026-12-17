@@ -6,7 +6,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { safeRm, whichBin } from "./acp";
+import { safeRm, whichBin } from "./bin";
 import { DEFAULT_REPO_ROOT, registerExportedWatermarkScript } from "./custom-scripts-node";
 import { checkCustomWatermarkScript } from "./custom-runner-node";
 import type { WatermarkMediaKind } from "../domain/types";

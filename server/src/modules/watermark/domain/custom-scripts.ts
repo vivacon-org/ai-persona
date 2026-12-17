@@ -22,10 +22,7 @@ export const CUSTOM_WATERMARK_SCRIPTS: readonly CustomWatermarkScript[] = [
     name: "Gemini",
     scriptFile: "server/src/modules/watermark/scripts/gemini/gemini-v2.mjs",
     version: 2,
-    versions: [
-      { version: 2, scriptFile: "server/src/modules/watermark/scripts/gemini/gemini-v2.mjs" },
-      { version: 1, scriptFile: "server/src/modules/watermark/scripts/gemini/gemini-v1.mjs" },
-    ],
+    versions: [{ version: 2, scriptFile: "server/src/modules/watermark/scripts/gemini/gemini-v2.mjs" }],
     source: "builtin",
     description:
       "Google Flow / Gemini translucent sparkle watermark in the bottom-right corner (video & image up to 4K).",
