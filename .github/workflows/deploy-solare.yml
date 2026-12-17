@@ -73,12 +73,11 @@ jobs:
           lftp -u "$SFTP_USER","$SFTP_PASS" -p "${SFTP_PORT:-2022}" "sftp://$SFTP_HOST" << 'EOF'
           set sftp:auto-confirm yes
           set ssl:verify-certificate no
-          mirror -R --delete --verbose \
-            --exclude ^\.env$ \
-            --exclude ^web-data/ \
-            --exclude ^node_modules/ \
-            --exclude ^server/logs/ \
-            dist-solare /
+          put dist-solare/index.js -o /index.js
+          put dist-solare/package.json -o /package.json
+          put dist-solare/package-lock.json -o /package-lock.json
+          mirror -R --delete --verbose dist-solare/client /client
+          mirror -R --delete --verbose dist-solare/migrations /migrations
           bye
           EOF
 
