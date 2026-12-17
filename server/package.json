@@ -19,7 +19,6 @@
     "cf:migrate": "tsx src/cli/cf-migrate.ts",
     "cf:logs": "wrangler tail --config wrangler.jsonc --format pretty",
     "watermark:check": "tsx src/modules/watermark/infra/setup.ts --check",
-    "watermark:setup": "tsx src/modules/watermark/infra/setup.ts",
     "format": "prettier --write",
     "format:check": "prettier --check .",
     "lint": "node scripts/lint.mjs",
@@ -27,9 +26,12 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "ffmpeg-static": "^5.3.0",
+    "ffprobe-static": "^3.1.0",
     "hono": "^5.0.0"
   },
   "devDependencies": {
+    "@types/ffmpeg-static": "^3.0.3",
     "@types/node": "^26.6.11",
     "miniflare": "^5.20261207.1",
     "prettier": "^3.10.3",

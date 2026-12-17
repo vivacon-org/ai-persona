@@ -25,7 +25,7 @@ import {
 import { LocalWatermarkRunner } from "../../src/modules/watermark/infra/runner-node";
 import * as acp from "../../src/modules/watermark/infra/acp";
 import * as customRunner from "../../src/modules/watermark/infra/custom-runner-node";
-import { matchesPythonScript, spawnBinSync } from "../../src/modules/watermark/infra/acp";
+import { matchesNodeScript, spawnBinSync } from "../../src/modules/watermark/infra/acp";
 import { createWatermarkFeature } from "../../src/modules/watermark/infra/local";
 import { makeApp } from "../../src/app/app";
 import { buildContainer } from "../../src/app/build";
@@ -173,7 +173,6 @@ it.for([
     );
     testProfile.path = profile;
     vi.stubEnv("ANTIGRAVITY_CLI", process.execPath);
-    vi.stubEnv("WATERMARK_PYTHON", process.execPath);
     vi.stubEnv("NODE_OPTIONS", `--require "${preload.replace(/\\/g, "/")}"`);
 
     if (outcome === "copy fails") mkdirSync(output);
@@ -497,20 +496,26 @@ describe("watermark domain rules", () => {
     expect(st.blocked).toMatch(/ANTIGRAVITY_API_KEY/);
   });
 
-  it("matches valid probe/repair python commands across quotes while blocking shell chaining", () => {
+  it("matches valid probe/repair node commands across quotes while blocking shell chaining", () => {
     const dir: string = mkdtempSync(join(tmpdir(), "aip-wm-cmd-"));
-    const script: string = join(dir, "studio_write_probe.py");
-    writeFileSync(script, "print('ok')", "utf8");
-    const py: string = process.execPath;
-    const expected: string = `${py} '${script}'`;
-    expect(matchesPythonScript(expected, expected, py, dir, "studio_write_probe.py")).toBe(true);
-    expect(matchesPythonScript(`python "${script}"`, expected, py, dir, "studio_write_probe.py")).toBe(true);
-    expect(matchesPythonScript(`python studio_write_probe.py`, expected, py, dir, "studio_write_probe.py", dir)).toBe(
-      true,
+    const script: string = join(dir, "studio_write_probe.mjs");
+    writeFileSync(script, "console.log('ok')", "utf8");
+    const nodeExe: string = process.execPath;
+    const expected: string = `${nodeExe} '${script}'`;
+    expect(matchesNodeScript(expected, expected, nodeExe, dir, "studio_write_probe.mjs")).toBe(true);
+    expect(matchesNodeScript(`node "${script}"`, expected, nodeExe, dir, "studio_write_probe.mjs")).toBe(true);
+    expect(
+      matchesNodeScript(`node studio_write_probe.mjs`, expected, nodeExe, dir, "studio_write_probe.mjs", dir),
+    ).toBe(true);
+    expect(matchesNodeScript(`node "${script}" ; whoami`, expected, nodeExe, dir, "studio_write_probe.mjs")).toBe(
+      false,
     );
-    expect(matchesPythonScript(`python "${script}" ; whoami`, expected, py, dir, "studio_write_probe.py")).toBe(false);
-    expect(matchesPythonScript(`python -c "import os"`, expected, py, dir, "studio_write_probe.py")).toBe(false);
-    expect(matchesPythonScript(expected, `${py} '${join(dir, "repair.py")}'`, py, dir, "repair.py")).toBe(false);
+    expect(matchesNodeScript(`node -e "process.exit(0)"`, expected, nodeExe, dir, "studio_write_probe.mjs")).toBe(
+      false,
+    );
+    expect(matchesNodeScript(expected, `${nodeExe} '${join(dir, "repair.mjs")}'`, nodeExe, dir, "repair.mjs")).toBe(
+      false,
+    );
   });
 });
 
@@ -1107,7 +1112,7 @@ describe("watermark API routes", () => {
     expect(body.scripts[0]).toMatchObject({
       id: "01",
       name: "Gemini",
-      scriptFile: "server/src/modules/watermark/scripts/01-gemini/v2.mjs",
+      scriptFile: "server/src/modules/watermark/scripts/gemini/gemini-v2.mjs",
     });
 
     const badRename: Response = await app.request("/api/watermark/custom/scripts/01", {
@@ -1419,8 +1424,8 @@ describe("General static-script classification, pause prompt, and auto-export", 
     });
     expect(readFileSync(oldScriptAbs, "utf8")).toBe(oldScriptSource);
 
-    const newScriptFile: "server/src/modules/watermark/scripts/02-veo/v2.mjs" =
-      "server/src/modules/watermark/scripts/02-veo/v2.mjs";
+    const newScriptFile: "server/src/modules/watermark/scripts/veo/veo-v2.mjs" =
+      "server/src/modules/watermark/scripts/veo/veo-v2.mjs";
     const savedView: WatermarkItemView = await runner.updateWatermarkScriptVersion(item.id);
     expect(savedView.versionUpdate).toMatchObject({
       scriptId: "02",
@@ -1624,7 +1629,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
     expect(prepared.scriptSource).not.toContain("writeGrayPng");
     expect(prepared.scriptSource).not.toContain("alphaMapB64");
 
-    // When preferAiRepair=true (Override flow after declining static script), AI's repair.py is embedded as full-content engine.
+    // When preferAiRepair=true (Override flow after declining static script), AI's repair.mjs is embedded as full-content engine.
     const preparedOverride: import("../../src/modules/watermark/infra/model/prepared-watermark-script").PreparedWatermarkScript =
       await prepareWatermarkScript({
         sourcePath: opaqueWmImg,
@@ -1634,14 +1639,15 @@ describe("General static-script classification, pause prompt, and auto-export", 
         nameOverride: "OpaqueTest",
         targetVersion: 5,
         preferAiRepair: true,
-        repairScript: "# custom AI repair\nimport shutil\nshutil.copy('source.png', 'candidate.png')\n",
+        repairScript:
+          "// custom AI repair\nimport { copyFileSync } from 'node:fs';\ncopyFileSync('source.png', 'candidate.png');\n",
         sourceExt: ".png",
         candidateName: "candidate.png",
       });
     expect(preparedOverride.ok).toBe(true);
     expect(preparedOverride.mode).toBe("ai-repair");
     expect(preparedOverride.scriptSource).toContain("OpaqueTest (v5)");
-    expect(preparedOverride.scriptSource).toContain("EMBEDDED_REPAIR_PY");
-    expect(preparedOverride.scriptSource).toContain("# custom AI repair");
+    expect(preparedOverride.scriptSource).toContain("EMBEDDED_REPAIR_MJS");
+    expect(preparedOverride.scriptSource).toContain("// custom AI repair");
   }, 30_000);
 });
