@@ -5,6 +5,10 @@ export type Config = {
   /** Local server only: run the background jobs (fetch, publish scheduled posts, insights, cleanup). LOCAL_JOBS=off when Cloudflare runs them. */
   localJobs: boolean;
   meta: { token: string; igUserId: string; pageId: string; version: string };
+  socialOAuth: Record<
+    "youtube" | "tiktok",
+    { clientId: string; clientSecret: string; redirectUri: string; refreshToken: string }
+  >;
   gemini: {
     apiKey: string;
     baseUrl?: string;

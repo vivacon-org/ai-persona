@@ -83,6 +83,9 @@ beforeAll(async () => {
             META_IG_USER_ID: text("1"),
             META_PAGE_ID: text("2"),
             META_GRAPH_VERSION: text("v21.0"),
+            TIKTOK_CLIENT_KEY: text("test-tiktok-client"),
+            TIKTOK_CLIENT_SECRET: text("test-tiktok-secret"),
+            TIKTOK_REFRESH_TOKEN: text("test-tiktok-refresh"),
             PUBLIC_BASE_URL: text("https://app.test"),
             FEATURE_WATERMARK_GENERAL_TAB: text("false"),
           },
@@ -92,6 +95,14 @@ beforeAll(async () => {
             type: "fetcher",
             handler: (req) => {
               outbound.push(req.url);
+              if (req.url === "https://open.tiktokapis.com/v2/oauth/token/") {
+                return Response.json({ access_token: "access", refresh_token: "rotated" }) as never;
+              }
+              if (req.url === "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name") {
+                return Response.json({
+                  data: { user: { open_id: "profile-id", display_name: "Test Profile" } },
+                }) as never;
+              }
               if (new URL(req.url).searchParams.get("fields")?.includes("business_discovery.username(queue_batch)")) {
                 return Response.json({
                   business_discovery: {
@@ -151,6 +162,28 @@ afterAll(() => mf?.dispose());
 beforeEach(() => void (outbound.length = 0));
 
 describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
+  it("verifies a TikTok refresh token and saves the rotated grant in D1", async () => {
+    const headers: Record<string, string> = { origin: "https://app.test" };
+    const verified: import("miniflare").Response = await call("/api/connections/tiktok/verify-token", {
+      method: "POST",
+      headers,
+    });
+    expect(outbound).toEqual([
+      "https://open.tiktokapis.com/v2/oauth/token/",
+      "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name",
+    ]);
+    expect(await verified.json()).toEqual({ ok: true });
+    expect(await (await call("/api/connections")).json()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          provider: "tiktok",
+          tokenConfigured: true,
+          account: { id: "profile-id", name: "Test Profile" },
+        }),
+      ]),
+    );
+  });
+
   it("claims a publication atomically in D1", async () => {
     const publicationRepo: import("../../src/modules/publishing").PublicationRepo = new PublicationRepoImpl(
       new CloudflareD1Provider(db),
@@ -226,6 +259,7 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
       "results",
       "publications",
       "post_metrics",
+      "post_dashboard_snapshots",
       "settings",
       "logs",
     ])

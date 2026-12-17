@@ -1,7 +1,7 @@
 import type { TranslationKey } from "@/shared/i18n";
 import type { Status } from "./status";
 
-export type Tab = "today" | "trends" | "candidates" | "watermark" | "publish" | "setup";
+export type Tab = "today" | "dashboard" | "trends" | "candidates" | "watermark" | "publish" | "setup";
 
 export type ToastAction = {
   label: TranslationKey;

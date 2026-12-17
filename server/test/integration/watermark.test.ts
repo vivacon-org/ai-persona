@@ -441,6 +441,7 @@ describe("watermark domain rules", () => {
       port: number;
       localJobs: boolean;
       meta: { token: string; igUserId: string; pageId: string; version: string };
+      socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
       gemini: {
         apiKey: string;
         baseUrl?: string;
@@ -743,6 +744,7 @@ it("records General and Custom image phases in the global logs", async ({ onTest
     port: number;
     localJobs: boolean;
     meta: { token: string; igUserId: string; pageId: string; version: string };
+    socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
     gemini: {
       apiKey: string;
       baseUrl?: string;
@@ -854,6 +856,7 @@ describe("watermark API routes", () => {
       port: number;
       localJobs: boolean;
       meta: { token: string; igUserId: string; pageId: string; version: string };
+      socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
       gemini: {
         apiKey: string;
         baseUrl?: string;
@@ -1481,6 +1484,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
       port: number;
       localJobs: boolean;
       meta: { token: string; igUserId: string; pageId: string; version: string };
+      socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
       gemini: {
         apiKey: string;
         baseUrl?: string;

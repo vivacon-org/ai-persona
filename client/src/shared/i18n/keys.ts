@@ -171,6 +171,21 @@ export const CUSTOM: TranslationKey = "Custom";
 export const CUSTOM_VIDEO_WATERMARK_REMOVAL: TranslationKey =
   "Custom video watermark removal is available on the local web server.";
 export const DARK: TranslationKey = "Dark";
+export const DASHBOARD: TranslationKey = "Dashboard";
+export const DASHBOARD_COMMENTS: TranslationKey = "Comments";
+export const DASHBOARD_DETAILS: TranslationKey = "Details";
+export const DASHBOARD_EMPTY: TranslationKey = "No posts on this page.";
+export const DASHBOARD_LIKES: TranslationKey = "Likes";
+export const DASHBOARD_METRIC: TranslationKey = "Chart metric";
+export const DASHBOARD_NEXT_PAGE: TranslationKey = "Next page";
+export const DASHBOARD_NO_METRICS: TranslationKey = "No metric readings yet.";
+export const DASHBOARD_PAGINATION: TranslationKey = "Post pages";
+export const DASHBOARD_PREVIOUS_PAGE: TranslationKey = "Previous page";
+export const DASHBOARD_REACTIONS: TranslationKey = "Reactions";
+export const DASHBOARD_SAVES: TranslationKey = "Saves";
+export const DASHBOARD_TIKTOK_EMPTY: TranslationKey = "No TikTok posts yet.";
+export const DASHBOARD_UNTITLED: TranslationKey = "Untitled post";
+export const DASHBOARD_UPLOADS: TranslationKey = "Uploads";
 export const DATE_RANGE: TranslationKey = "Date range";
 export const DAY_S: TranslationKey = "{{value1}} → {{value2}} in {{value3}} day(s)";
 export const DEFAULT: TranslationKey = "· default";
@@ -713,6 +728,25 @@ export const SKIPPED: TranslationKey = "Skipped";
 export const SKIPPED_UPPERCASE: TranslationKey = "SKIPPED";
 export const SKIPPED_WITH_PERIOD: TranslationKey = "Skipped.";
 export const SLOT_FREE: TranslationKey = "slot free";
+export const SOCIAL_ACCESS_NOT_GRANTED: TranslationKey = "Account access was declined.";
+export const SOCIAL_ACCOUNTS: TranslationKey = "Social accounts";
+export const SOCIAL_ACCOUNT_LINKED: TranslationKey = "Account linked.";
+export const SOCIAL_CONFIGURE_PROVIDER: TranslationKey =
+  "Configure the provider on the server and register this callback URL.";
+export const SOCIAL_CONFIGURE_TOKEN: TranslationKey =
+  "For token setup, configure the client credentials and this refresh token on the server.";
+export const SOCIAL_CONNECT: TranslationKey = "Connect";
+export const SOCIAL_LINKED: TranslationKey = "Linked";
+export const SOCIAL_LINK_FAILED: TranslationKey =
+  "Could not link the account. Check the provider configuration and try again.";
+export const SOCIAL_NO_YOUTUBE_CHANNEL: TranslationKey = "The selected Google account has no YouTube channel.";
+export const SOCIAL_RECONNECT: TranslationKey = "Reconnect";
+export const SOCIAL_REMOVE_LINK: TranslationKey = "Remove link";
+export const SOCIAL_SIGN_IN_EXPIRED: TranslationKey = "This sign-in request expired. Start again from Settings.";
+export const SOCIAL_TIKTOK_HTTPS: TranslationKey =
+  "TikTok requires an HTTPS callback. Set the HTTPS app URL on the server.";
+export const SOCIAL_UNLINKED: TranslationKey = "Unlinked";
+export const SOCIAL_VERIFY_TOKEN: TranslationKey = "Verify token";
 export const SOURCE: TranslationKey = "Source";
 export const SOURCES: TranslationKey = "sources ·";
 export const SOURCES_FAILED_SEE_SETTINGS: TranslationKey = ", {{value1}} sources failed (see Settings)";

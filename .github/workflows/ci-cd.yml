@@ -45,31 +45,8 @@ jobs:
       - name: Install server dependencies
         working-directory: server
         run: npm ci
-      - name: Client lint and formatting
-        working-directory: client
-        run: |
-          npm run lint
-          npm run format:check
-      - name: Server lint and formatting
-        working-directory: server
-        run: |
-          npm run lint
-          npm run format:check
-      - name: Client types (TypeScript)
-        working-directory: client
-        run: npm run typecheck
-      - name: Client unit tests
-        working-directory: client
-        run: npm test
-      - name: Server types (TypeScript)
-        working-directory: server
-        run: npm run typecheck
-      - name: Server unit & architecture tests (no network)
-        working-directory: server
-        run: npm test
-      - name: Server worker tests (build + workerd with local D1, KV, queue)
-        working-directory: server
-        run: npm run test:worker
+      - name: Run CI checks
+        run: node scripts/cf-check.mjs
 
   # Reports the exact "check" status name required by main branch protection.
   check:
