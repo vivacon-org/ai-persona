@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const rootDir = resolve(import.meta.dirname, "..");
 const clientDir = resolve(rootDir, "client");
@@ -21,22 +22,17 @@ rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 
 // 3. Bundle server/src/node/node.ts into dist-solare/index.js (externalize npm deps for Solare's npm install).
-const esbuildBin = resolve(serverDir, "node_modules/esbuild/bin/esbuild");
-const serverBuild = spawnSync(
-  process.execPath,
-  [
-    esbuildBin,
-    "src/node/node.ts",
-    "--bundle",
-    "--platform=node",
-    "--format=esm",
-    "--target=node22",
-    "--packages=external",
-    `--outfile=${resolve(outDir, "index.js")}`,
-  ],
-  { cwd: serverDir, stdio: "inherit" },
-);
-if ((serverBuild.status ?? 1) !== 0) process.exit(serverBuild.status ?? 1);
+const esbuildModule = await import(pathToFileURL(resolve(serverDir, "node_modules/esbuild/lib/main.js")).href);
+await esbuildModule.build({
+  entryPoints: [resolve(serverDir, "src/node/node.ts")],
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  target: "node22",
+  packages: "external",
+  outfile: resolve(outDir, "index.js"),
+  logLevel: "info",
+});
 
 // 4. Copy runtime assets: client/dist, migrations, package.json (Node >=22), package-lock.json.
 cpSync(resolve(clientDir, "dist"), resolve(outDir, "client/dist"), { recursive: true });
