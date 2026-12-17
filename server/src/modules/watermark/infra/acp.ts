@@ -8,6 +8,8 @@ import {
   type SpawnSyncOptionsWithStringEncoding,
 } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { createRequire } from "node:module";
+import ffmpegStatic from "ffmpeg-static";
 import {
   copyFileSync,
   existsSync,
@@ -106,55 +108,44 @@ function isExecutablePath(path: string): boolean {
   return (process.platform !== "win32" || WIN_EXEC_EXT.test(path)) && existsSync(path);
 }
 
+function findBundledFfprobe(): string | null {
+  try {
+    const require: NodeRequire = createRequire(import.meta.url);
+    const mod: { path?: string } = require("ffprobe-static") as { path?: string };
+    return mod.path && isExecutablePath(mod.path) ? mod.path : null;
+  } catch {
+    return null;
+  }
+}
+
 export function whichBin(name: string): string | null {
+  if (name === "ffmpeg") {
+    if (process.env.FFMPEG_PATH && isExecutablePath(process.env.FFMPEG_PATH)) return process.env.FFMPEG_PATH;
+    if (typeof ffmpegStatic === "string" && isExecutablePath(ffmpegStatic)) return ffmpegStatic;
+  }
+  if (name === "ffprobe") {
+    if (process.env.FFPROBE_PATH && isExecutablePath(process.env.FFPROBE_PATH)) return process.env.FFPROBE_PATH;
+    const bundled: string | null = findBundledFfprobe();
+    if (bundled) return bundled;
+  }
   const cmd: "which" | "where" = process.platform === "win32" ? "where" : "which";
   const result: import("node:child_process").SpawnSyncReturns<string> = spawnSync(cmd, [name], {
     encoding: "utf8",
     windowsHide: true,
   });
-  if (result.status !== 0 || !result.stdout) return null;
-  return (
-    result.stdout
+  if (result.status === 0 && result.stdout) {
+    const found: string | undefined = result.stdout
       .split(/\r?\n/)
       .map((line) => line.trim())
-      .find((candidate) => candidate && isExecutablePath(candidate)) ?? null
-  );
+      .find((candidate) => candidate && isExecutablePath(candidate));
+    if (found) return found;
+  }
+  return null;
 }
 
 export function findAgyExecutable(): string | null {
   if (process.env.ANTIGRAVITY_CLI && isExecutablePath(process.env.ANTIGRAVITY_CLI)) return process.env.ANTIGRAVITY_CLI;
   return whichBin("agy");
-}
-
-function findNonStorePython(name: string): string | null {
-  const cmd: "which" | "where" = process.platform === "win32" ? "where" : "which";
-  const result: import("node:child_process").SpawnSyncReturns<string> = spawnSync(cmd, [name], {
-    encoding: "utf8",
-    windowsHide: true,
-  });
-  if (result.status !== 0 || !result.stdout) return null;
-  const candidates: string[] = result.stdout
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  return (
-    candidates.find(
-      (candidatePath) =>
-        (process.platform !== "win32" || !candidatePath.toLowerCase().includes("windowsapps")) &&
-        isExecutablePath(candidatePath),
-    ) ?? null
-  );
-}
-
-export function findPythonExecutable(): string | null {
-  if (process.env.WATERMARK_PYTHON && isExecutablePath(process.env.WATERMARK_PYTHON))
-    return process.env.WATERMARK_PYTHON;
-  const names: string[] = process.platform === "win32" ? ["python", "python3"] : ["python3", "python"];
-  for (const name of names) {
-    const found: string | null = findNonStorePython(name);
-    if (found) return found;
-  }
-  return null;
 }
 
 /**
@@ -700,21 +691,35 @@ export function readAntigravityQuota(): { groups?: AntigravityQuotaGroup[]; erro
   }
 }
 
-const WRITE_PROBE_PY: string = `from pathlib import Path
-import subprocess
+const WRITE_PROBE_MJS: string = `import { spawnSync } from "node:child_process";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-workspace = Path(__file__).resolve().parent
-probe = workspace / "studio-probe"
-probe.mkdir()
-subprocess.run(
-    ["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
-     "color=black:size=16x16:rate=1", "-frames:v", "1", "-c:v", "libx264",
-     str(probe / "probe.mp4")],
-    check=True,
-)
-(probe / "probe.mp4").unlink()
-probe.rmdir()
-(workspace / "studio-write-ready").write_text("ready", encoding="utf-8")
+const workspace = dirname(fileURLToPath(import.meta.url));
+const probe = join(workspace, "studio-probe");
+mkdirSync(probe);
+const res = spawnSync(
+  process.env.FFMPEG_PATH || "ffmpeg",
+  [
+    "-nostdin",
+    "-v",
+    "error",
+    "-f",
+    "lavfi",
+    "-i",
+    "color=black:size=16x16:rate=1",
+    "-frames:v",
+    "1",
+    "-c:v",
+    "libx264",
+    join(probe, "probe.mp4"),
+  ],
+  { stdio: "inherit" },
+);
+if (res.status !== 0) process.exit(res.status ?? 1);
+rmSync(probe, { recursive: true, force: true });
+writeFileSync(join(workspace, "studio-write-ready"), "ready", "utf8");
 `;
 
 function regularJobFile(folder: string, name: string): string | null {
@@ -732,15 +737,15 @@ function regularJobFile(folder: string, name: string): string | null {
   }
 }
 
-function pythonScriptCommand(pythonExe: string, scriptPath: string): string {
-  const resolvedPython: string = realpathSync(pythonExe);
+function nodeScriptCommand(nodeExe: string, scriptPath: string): string {
+  const resolvedNode: string = realpathSync(nodeExe);
   if (process.platform === "win32") {
-    const pyArg: string = resolvedPython.includes(" ") ? `& '${resolvedPython.replace(/'/g, "''")}'` : resolvedPython;
+    const nodeArg: string = resolvedNode.includes(" ") ? `& '${resolvedNode.replace(/'/g, "''")}'` : resolvedNode;
     const scArg: string = `'${scriptPath.replace(/'/g, "''")}'`;
-    return `${pyArg} ${scArg}`;
+    return `${nodeArg} ${scArg}`;
   }
   const quoteArg: (arg: string) => string = (arg: string) => `'${arg.replace(/'/g, "'\\''")}'`;
-  return `${quoteArg(resolvedPython)} ${quoteArg(scriptPath)}`;
+  return `${quoteArg(resolvedNode)} ${quoteArg(scriptPath)}`;
 }
 
 function findNativeScratch(sessionId: string, customGeminiDir: string | null): string {
@@ -799,11 +804,11 @@ function normPath(filePath: string): string {
   return process.platform === "win32" ? resolved.toLowerCase() : resolved;
 }
 
-/** Validates that a command runs ONLY `<python> <folder>/<scriptName>` with no extra flags or shell chaining. */
-export function matchesPythonScript(
+/** Validates that a command runs ONLY `<node> <folder>/<scriptName>` with no extra flags or shell chaining. */
+export function matchesNodeScript(
   requested: string,
   expectedCommand: string,
-  pythonExe: string,
+  nodeExe: string,
   folder: string,
   scriptName: string,
   cwd?: string,
@@ -816,16 +821,15 @@ export function matchesPythonScript(
   const lowerExe: string = exeTok.toLowerCase();
   const scriptFile: string | null = regularJobFile(folder, scriptName);
   if (!scriptFile) return false;
-  let expectedPy: string;
+  let expectedNode: string;
   let expectedScript: string;
   try {
-    expectedPy = normPath(realpathSync(pythonExe));
+    expectedNode = normPath(realpathSync(nodeExe));
     expectedScript = normPath(realpathSync(scriptFile));
   } catch {
     return false;
   }
-  const exeOk: boolean =
-    lowerExe === "python" || lowerExe === "python.exe" || lowerExe === "python3" || normPath(exeTok) === expectedPy;
+  const exeOk: boolean = lowerExe === "node" || lowerExe === "node.exe" || normPath(exeTok) === expectedNode;
   if (!exeOk) return false;
   const candidates: string[] = [scriptTok, join(folder, scriptTok), ...(cwd ? [join(cwd, scriptTok)] : [])];
   return candidates.some((candidate) => {
@@ -852,7 +856,7 @@ function extractCommandLine(event: JsonObject, tool?: JsonObject): { cmd: string
 function editorPermission(
   folder: string,
   expectedCommand: string,
-  pythonExe: string,
+  nodeExe: string,
   updates: Map<string, JsonObject>,
   request: JsonObject,
   scriptName: string,
@@ -892,8 +896,7 @@ function editorPermission(
     if (raw[key]) return null;
   }
   if (!regularJobFile(folder, scriptName)) return null;
-  if (!requested || !matchesPythonScript(requested, expectedCommand, pythonExe, folder, scriptName, reqCwd))
-    return null;
+  if (!requested || !matchesNodeScript(requested, expectedCommand, nodeExe, folder, scriptName, reqCwd)) return null;
 
   const options: { kind?: string; name?: string; optionId?: string }[] =
     (request.options as Array<{ kind?: string; name?: string; optionId?: string }> | undefined) ?? [];
@@ -935,13 +938,12 @@ function normalizeCapturedRepairScript(
 
 /**
  * Runs a single Antigravity ACP edit session in its native sandbox scratch directory.
- * Mirrors local-watermark-removal/antigravity_video.py for both videos and images, with no separate review step.
+ * Uses Node.js (.mjs) + FFmpeg for both videos and images, with no separate review step.
  */
 export async function runAntigravityRemoval(
   options: RunAntigravityRemovalOpts,
 ): Promise<AntigravityRemovalResult | void> {
-  const pythonExe: string | null = findPythonExecutable();
-  if (!pythonExe) throw new Error("Python was not found on PATH.");
+  const nodeExe: string = process.execPath;
 
   const initialDir: string = realpathSync(mkdtempSync(join(tmpdir(), "aip-wm-agy-")));
   let handle: AcpSessionHandle | null = null;
@@ -972,10 +974,10 @@ export async function runAntigravityRemoval(
       copyFileSync(reference.path, join(staging, basename(reference.path)));
     }
 
-    const probeScript: string = join(staging, "studio_write_probe.py");
-    writeFileSync(probeScript, WRITE_PROBE_PY, "utf8");
-    const probeCommand: string = pythonScriptCommand(pythonExe, probeScript);
-    const repairCommand: string = pythonScriptCommand(pythonExe, join(staging, "repair.py"));
+    const probeScript: string = join(staging, "studio_write_probe.mjs");
+    writeFileSync(probeScript, WRITE_PROBE_MJS, "utf8");
+    const probeCommand: string = nodeScriptCommand(nodeExe, probeScript);
+    const repairCommand: string = nodeScriptCommand(nodeExe, join(staging, "repair.mjs"));
 
     const dimNote: string = options.frameSize
       ? `The source dimensions are ${options.frameSize.width}x${options.frameSize.height}. `
@@ -985,33 +987,33 @@ export async function runAntigravityRemoval(
       options.kind === "video"
         ? `Use your native session scratch workspace at ${staging}. Create a real MP4 there. ` +
           `Before analyzing the video, run exactly ${probeCommand}. ` +
-          `Wait for it to finish. It is a read/write test for Python and FFmpeg. Stop if it fails; do not edit the probe or its marker. ` +
+          `Wait for it to finish. It is a read/write test for Node.js and FFmpeg. Stop if it fails; do not edit the probe or its marker. ` +
           dimNote +
           `The required deliverable is a complete, playable video with all visible watermarks/logos cleanly removed. ` +
           `Work directly in this session. Do not delegate to other agents or run orchestration workflows. ` +
           `Inspect the attached sampled frames to locate every visible watermark or logo overlay and choose an initial repair in one short analysis pass. ` +
           `Then run the full render. Do not spend this turn on alternative sweeps or comparison PNGs. ` +
-          `The untouched working input is ${localSource}. Create ${join(staging, "repair.py")}, then run exactly ${repairCommand}. ` +
+          `The untouched working input is ${localSource}. Create ${join(staging, "repair.mjs")} (ESM Node.js script), then run exactly ${repairCommand}. ` +
           `Only the probe and repair commands are approved by the client. ` +
-          `At the start of repair.py, change the Python working directory to the directory containing that script. ` +
-          `Put FFmpeg and ffprobe calls inside the Python script using subprocess argument lists. ` +
+          `At the start of repair.mjs, resolve paths relative to import.meta.dirname. ` +
+          `Put FFmpeg and ffprobe calls inside the Node.js script using node:child_process argument arrays (no shell). ` +
           `Keep all inputs, temporary frames, and output inside this workspace. Do not install packages or request to bypass the sandbox. ` +
-          `Use FFmpeg and available local Python libraries (e.g. numpy + rawvideo pipe or ffmpeg filters like delogo/removelogo). ` +
+          `Use FFmpeg filters (e.g. delogo, removelogo, lut2, gblur, median, maskedmerge, or raw RGB Buffer pipe). ` +
           `For a translucent static watermark, estimate its shape and alpha from frames and reverse the blend where possible; otherwise repair smoothly to match surrounding motion and texture. ` +
           `Preserve frame dimensions, timing, background detail, and audio. Render to ${partialName}, verify with ffprobe, then atomically rename to ${candidateName}. ` +
           `Finish as soon as ${candidateName} exists.`
         : `Use your native session scratch workspace at ${staging}. Create a clean repaired image there. ` +
           `Before analyzing the image, run exactly ${probeCommand}. ` +
-          `Wait for it to finish. It is a read/write test for Python and FFmpeg. Stop if it fails; do not edit the probe or its marker. ` +
+          `Wait for it to finish. It is a read/write test for Node.js and FFmpeg. Stop if it fails; do not edit the probe or its marker. ` +
           dimNote +
           `The required deliverable is the repaired image with all visible watermarks/logos/text overlays cleanly removed. ` +
           `Work directly in this session. Do not delegate to other agents or run orchestration workflows. ` +
           `Inspect the attached image carefully to locate every visible watermark and choose the cleanest repair in one short analysis pass. ` +
-          `The untouched working input is ${localSource}. Create ${join(staging, "repair.py")}, then run exactly ${repairCommand}. ` +
+          `The untouched working input is ${localSource}. Create ${join(staging, "repair.mjs")} (ESM Node.js script), then run exactly ${repairCommand}. ` +
           `Only the probe and repair commands are approved by the client. ` +
-          `At the start of repair.py, change the Python working directory to the directory containing that script. ` +
+          `At the start of repair.mjs, resolve paths relative to import.meta.dirname. ` +
           `Keep all inputs, temporary files, and output inside this workspace. Do not install packages or request to bypass the sandbox. ` +
-          `Use FFmpeg and available local Python libraries (e.g. numpy + ffmpeg raw RGB pipe, delogo, blur/patch blending, or reverse-alpha unblending for translucent logos). ` +
+          `Use FFmpeg filters (e.g. delogo, lut2, gblur, median, maskedmerge, or raw RGB Buffer pipe). ` +
           `Preserve exact image dimensions, aspect ratio, colors, and surrounding detail. Render to ${partialName}, verify dimensions, then atomically rename to ${candidateName}. ` +
           `Finish as soon as ${candidateName} exists.`;
 
@@ -1033,7 +1035,7 @@ export async function runAntigravityRemoval(
     const syncProbeDone: () => boolean = () => {
       if (!probeCompleted && probeReady()) {
         probeCompleted = true;
-        options.onLog("IMPLEMENTATION_CLI Antigravity: Python and FFmpeg sandbox write probe passed");
+        options.onLog("IMPLEMENTATION_CLI Antigravity: Node.js and FFmpeg sandbox write probe passed");
         options.onPhase("Workspace ready · analyzing watermark");
       }
       return probeCompleted;
@@ -1041,21 +1043,21 @@ export async function runAntigravityRemoval(
 
     handle.setPermission((request) => {
       syncProbeDone();
-      const probeFile: string | null = regularJobFile(staging!, "studio_write_probe.py");
-      if (probeFile && readFileSync(probeFile, "utf8") === WRITE_PROBE_PY) {
+      const probeFile: string | null = regularJobFile(staging!, "studio_write_probe.mjs");
+      if (probeFile && readFileSync(probeFile, "utf8") === WRITE_PROBE_MJS) {
         const optionId: string | null = editorPermission(
           staging!,
           probeCommand,
-          pythonExe,
+          nodeExe,
           updates,
           request,
-          "studio_write_probe.py",
+          "studio_write_probe.mjs",
           initialDir,
         );
         if (optionId) return optionId;
       }
       if (!syncProbeDone()) return null;
-      return editorPermission(staging!, repairCommand, pythonExe, updates, request, "repair.py", initialDir);
+      return editorPermission(staging!, repairCommand, nodeExe, updates, request, "repair.mjs", initialDir);
     });
 
     await setSessionMode(handle, handle.session, "accept-edits");
@@ -1126,7 +1128,7 @@ export async function runAntigravityRemoval(
             const { cmd }: { cmd: string; raw: JsonObject } = extractCommandLine(merged);
             const toolStatus: string = String(merged.status ?? "");
             const isProbe: boolean = Boolean(
-              cmd && matchesPythonScript(cmd, probeCommand, pythonExe, staging!, "studio_write_probe.py", initialDir),
+              cmd && matchesNodeScript(cmd, probeCommand, nodeExe, staging!, "studio_write_probe.mjs", initialDir),
             );
             if (toolStatus === "completed" || toolStatus === "failed") {
               if (isProbe) {
@@ -1184,7 +1186,7 @@ export async function runAntigravityRemoval(
     options.onOutputReady?.();
     let repairScript: string | undefined;
     try {
-      const repairFile: string | null = regularJobFile(staging, "repair.py");
+      const repairFile: string | null = regularJobFile(staging, "repair.mjs");
       if (repairFile) {
         const rawRepair: string = readFileSync(repairFile, "utf8");
         if (rawRepair.trim()) {

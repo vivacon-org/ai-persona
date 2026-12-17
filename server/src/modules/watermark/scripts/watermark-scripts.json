@@ -2,7 +2,7 @@
   {
     "id": "01",
     "name": "Gemini",
-    "scriptFile": "server/src/modules/watermark/scripts/01-gemini/v2.mjs",
+    "scriptFile": "server/src/modules/watermark/scripts/gemini/gemini-v2.mjs",
     "source": "builtin",
     "description": "Google Flow / Gemini translucent sparkle watermark in the bottom-right corner (video & image up to 4K).",
     "createdAt": null,
@@ -36,14 +36,14 @@
       },
       {
         "version": 1,
-        "scriptFile": "server/src/modules/watermark/scripts/01-gemini/v1.mjs"
+        "scriptFile": "server/src/modules/watermark/scripts/gemini/gemini-v1.mjs"
       }
     ]
   },
   {
     "id": "02",
     "name": "Veo",
-    "scriptFile": "server/src/modules/watermark/scripts/02-veo/v1.mjs",
+    "scriptFile": "server/src/modules/watermark/scripts/veo/veo-v1.mjs",
     "source": "exported",
     "version": 1,
     "description": "Static delogo script v1 (1920x1080, bottom-right).",
@@ -74,7 +74,7 @@
     "versions": [
       {
         "version": 1,
-        "scriptFile": "server/src/modules/watermark/scripts/02-veo/v1.mjs"
+        "scriptFile": "server/src/modules/watermark/scripts/veo/veo-v1.mjs"
       }
     ]
   }

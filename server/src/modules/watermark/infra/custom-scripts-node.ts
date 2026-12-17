@@ -171,7 +171,7 @@ export function registerExportedWatermarkScript(
     const name: string = existing.some((entry) => entry.name.toLowerCase() === baseName.toLowerCase())
       ? `${baseName} (${id})`
       : baseName;
-    const folder: string = `${id}-${slugifyScriptName(input.preferredSlug || name)}`;
+    const folder: string = slugifyScriptName(input.preferredSlug || name);
     return publishVersion(repoRoot, folder, 1, input.scriptSource, (version) => {
       const entry: CustomWatermarkScript = {
         id,
@@ -198,9 +198,12 @@ export function addWatermarkScriptVersion(
     const previous: readonly WatermarkScriptVersion[] = watermarkScriptVersions(current);
     const [registeredFolder, filename]: string[] = current.scriptFile.slice(SCRIPTS_PATH.length + 1).split("/");
     const folder: string =
-      registeredFolder && /^[0-9]+-[a-z0-9-]+$/.test(registeredFolder) && filename && /^v\d+\.mjs$/.test(filename)
+      registeredFolder &&
+      /^[a-z0-9-]+$/.test(registeredFolder) &&
+      filename &&
+      new RegExp(`^${registeredFolder}-v\\d+\\.mjs$`).test(filename)
         ? registeredFolder
-        : `${current.id}-${slugifyScriptName(current.name)}`;
+        : slugifyScriptName(current.name);
     return publishVersion(repoRoot, folder, (current.version ?? 1) + 1, input.scriptSource, (version) => {
       const description: string | undefined = input.description
         ?.trim()
@@ -236,12 +239,12 @@ function publishVersion(
   scriptSource: string,
   update: (version: WatermarkScriptVersion) => { entry: CustomWatermarkScript; scripts: CustomWatermarkScript[] },
 ): CustomWatermarkScript {
-  if (!/^[0-9]+-[a-z0-9-]+$/.test(folder)) throw new Error("Invalid watermark type folder.");
+  if (!/^[a-z0-9-]+$/.test(folder)) throw new Error("Invalid watermark type folder.");
   let version: number = initialVersion;
-  let scriptFile: string = `${SCRIPTS_PATH}/${folder}/v${version}.mjs`;
+  let scriptFile: string = `${SCRIPTS_PATH}/${folder}/${folder}-v${version}.mjs`;
   while (existsSync(join(repoRoot, scriptFile))) {
     version++;
-    scriptFile = `${SCRIPTS_PATH}/${folder}/v${version}.mjs`;
+    scriptFile = `${SCRIPTS_PATH}/${folder}/${folder}-v${version}.mjs`;
   }
   const absolutePath: string = join(repoRoot, scriptFile);
   mkdirSync(dirname(absolutePath), { recursive: true });

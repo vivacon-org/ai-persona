@@ -8,12 +8,10 @@ import {
   closeSync,
   readFileSync,
   readSync,
-  readdirSync,
   renameSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { DomainError } from "../../shared/domain/valueobject/domain-error";
@@ -41,12 +39,11 @@ import {
 } from "./custom-scripts-node";
 import * as customRunner from "./custom-runner-node";
 import * as exportScript from "./export-script-node";
-import { classifyWatermarkMedia, VIDEO_EXTENSIONS, IMAGE_EXTENSIONS, WATERMARK_MIME } from "../domain/service";
+import { classifyWatermarkMedia, WATERMARK_MIME } from "../domain/service";
 import {
   buildAcpEnv,
   extractLoginUrl,
   findAgyExecutable,
-  findPythonExecutable,
   randomId,
   readAntigravityModels,
   readAntigravityQuota,
@@ -278,35 +275,6 @@ function filenameFromUrl(url: string, fallbackExt: string): string {
   } catch {
     return "media" + fallbackExt;
   }
-}
-
-function findYtDlpCommand(): { cmd: string; prefix: string[] } | null {
-  if (process.env.YTDLP_PATH && existsSync(process.env.YTDLP_PATH)) {
-    return { cmd: process.env.YTDLP_PATH, prefix: [] };
-  }
-  const bin: string | null = whichBin("yt-dlp");
-  if (bin) return { cmd: bin, prefix: [] };
-  if (process.platform === "win32") {
-    const home: string = homedir();
-    const candidates: string[] = [
-      join(home, "AppData", "Local", "Microsoft", "WinGet", "Links", "yt-dlp.exe"),
-      join(home, "AppData", "Roaming", "Python", "Python312", "Scripts", "yt-dlp.exe"),
-      "C:\\Python312\\Scripts\\yt-dlp.exe",
-    ];
-    for (const candidate of candidates) {
-      if (existsSync(candidate)) return { cmd: candidate, prefix: [] };
-    }
-  }
-  const pythonExe: string | null = findPythonExecutable();
-  if (pythonExe) {
-    const check: import("node:child_process").SpawnSyncReturns<string> = spawnSync(
-      pythonExe,
-      ["-m", "yt_dlp", "--version"],
-      { encoding: "utf8", timeout: 5_000, windowsHide: true },
-    );
-    if (check.status === 0) return { cmd: pythonExe, prefix: ["-m", "yt_dlp"] };
-  }
-  return null;
 }
 
 function extractOgMediaUrl(html: string, baseUrl: string): string | null {
@@ -926,27 +894,6 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         return this.stageDownloaded(id, folder, name, buffer, url);
       }
 
-      const ytdlp: { cmd: string; prefix: string[] } | null = findYtDlpCommand();
-      if (ytdlp) {
-        await response.body?.cancel().catch(() => {});
-        const downloaded: string = await this.downloadWithYtDlp(ytdlp, url, folder);
-        const info: { kind: WatermarkMediaKind; ext: string; mime: string } | null = classifyWatermarkMedia(downloaded);
-        if (!info) throw new DomainError("Downloaded media format is not supported.", "invalid");
-        const meta: ProbeMeta = probeMedia(downloaded);
-        const size: number = statSync(downloaded).size;
-        const entry: QueueEntry = this.createEntry(id, folder, downloaded, {
-          name: downloaded.replace(/\\/g, "/").split("/").pop() ?? "video.mp4",
-          kind: info.kind,
-          mime: info.mime,
-          bytes: size,
-          width: meta.width,
-          height: meta.height,
-          durationSec: meta.durationSec,
-          sourceUrl: url,
-        });
-        return this.toView(entry);
-      }
-
       if (contentType.toLowerCase().includes("text/html")) {
         const html: string = (await response.text()).slice(0, 250_000);
         const mediaUrl: string | null = extractOgMediaUrl(html, response.url || url);
@@ -968,7 +915,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         }
       }
       throw new DomainError(
-        "This URL is a web page (e.g. YouTube/Facebook). Install yt-dlp so the local server can download it: npm run watermark:setup",
+        "This URL is a web page without a direct media link. Please upload the video or image file directly.",
         "invalid",
       );
     } catch (err) {
@@ -1002,66 +949,6 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       sourceUrl,
     });
     return this.toView(entry);
-  }
-
-  private downloadWithYtDlp(ytdlp: { cmd: string; prefix: string[] }, url: string, folder: string): Promise<string> {
-    return new Promise((resolveDownload, rejectDownload) => {
-      const ffmpeg: string | null = whichBin("ffmpeg");
-      const args: string[] = [
-        ...ytdlp.prefix,
-        "--no-playlist",
-        "--no-warnings",
-        "--max-filesize",
-        "500M",
-        "-f",
-        "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b",
-        "--merge-output-format",
-        "mp4",
-        ...(ffmpeg ? ["--ffmpeg-location", resolve(ffmpeg, "..")] : []),
-        "-o",
-        join(folder, "%(title).80B.%(ext)s"),
-        "--",
-        url,
-      ];
-      const proc: ChildProcess = spawnBin(ytdlp.cmd, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-      let stderr: string = "";
-      proc.stderr?.on("data", (chunk) => {
-        stderr += String(chunk);
-      });
-      const timer: NodeJS.Timeout = setTimeout(() => {
-        try {
-          proc.kill("SIGKILL");
-        } catch {}
-        rejectDownload(new DomainError("Downloading from URL timed out.", "invalid"));
-      }, 180_000);
-      proc.on("error", (error) => {
-        clearTimeout(timer);
-        rejectDownload(new DomainError(`yt-dlp failed: ${error.message}`, "invalid"));
-      });
-      proc.on("exit", (code) => {
-        clearTimeout(timer);
-        if (code !== 0) {
-          const msg: string = stderr
-            .split(/\r?\n/)
-            .map((line) => line.trim())
-            .filter(Boolean)
-            .slice(-2)
-            .join(" ");
-          return rejectDownload(new DomainError(msg || "yt-dlp could not download this URL.", "invalid"));
-        }
-        const files: string[] = readdirSync(folder)
-          .filter((file) => {
-            if (file === "thumb.jpg") return false;
-            const fileExt: string = extname(file).toLowerCase();
-            return VIDEO_EXTENSIONS.has(fileExt) || IMAGE_EXTENSIONS.has(fileExt);
-          })
-          .map((file) => join(folder, file))
-          .sort((firstPath, secondPath) => statSync(secondPath).size - statSync(firstPath).size);
-        if (!files[0])
-          return rejectDownload(new DomainError("yt-dlp did not produce a supported video or image file.", "invalid"));
-        resolveDownload(files[0]);
-      });
-    });
   }
 
   async removeItem(itemId: string): Promise<void> {
