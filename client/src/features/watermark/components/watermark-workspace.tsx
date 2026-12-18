@@ -42,7 +42,6 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
   const [allLogs, setAllLogs]: State<string[]> = useState<string[]>([]);
   const [uploadPct, setUploadPct]: State<number | null> = useState<number | null>(null);
   const [uploadLabel, setUploadLabel]: State<string | null> = useState<string | null>(null);
-  const [fetchingUrl, setFetchingUrl]: State<boolean> = useState(false);
   const [starting, setStarting]: State<boolean> = useState(false);
   const [previewItem, setPreviewItem]: State<WatermarkItemView | null> = useState<WatermarkItemView | null>(null);
   const [showManageScripts, setShowManageScripts]: State<boolean> = useState(false);
@@ -184,8 +183,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
   } = useAntigravity(active && !isCustom, running, notify);
   const pendingItems: WatermarkItemView[] = items.filter((item) => canStartWatermarkItem(item.status));
   const pendingCount: number = pendingItems.length;
-  const busyAdd: boolean =
-    uploadPct !== null || fetchingUrl || Boolean(status?.uploading) || Boolean(status?.fetchingUrl);
+  const busyAdd: boolean = uploadPct !== null || Boolean(status?.uploading);
 
   const handleUploadFiles: (files: File[]) => Promise<void> = async (files: File[]) => {
     if (!files.length) return;
@@ -218,22 +216,6 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
       notify(added === 1 ? tr(I18N_KEYS.MEDIA_ADDED_TO_LIST) : tr(I18N_KEYS.ADDED_ITEMS_LIST, { value1: added }));
       if (!selectedRef.current && lastId) selectItem(lastId);
       await loadStatus(selectedRef.current ?? lastId);
-    }
-  };
-
-  const handleFetchUrl: (url: string) => Promise<boolean> = async (url: string): Promise<boolean> => {
-    setFetchingUrl(true);
-    try {
-      const item: WatermarkItemView = await api<WatermarkItemView>(`${endpoint}/url`, { json: { url } });
-      notify(tr(I18N_KEYS.ADDED_VALUE1_TO_LIST, { value1: item.media.name }));
-      if (!selectedRef.current) selectItem(item.id);
-      await loadStatus(selectedRef.current ?? item.id);
-      return true;
-    } catch (error) {
-      notify((error as Error).message, "error");
-      return false;
-    } finally {
-      setFetchingUrl(false);
     }
   };
 
@@ -418,9 +400,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
               disabled: busyAdd || status?.supported === false,
               uploadLabel,
               uploadPct,
-              fetchingUrl: fetchingUrl || Boolean(status?.fetchingUrl),
               onUploadFiles: (files) => void handleUploadFiles(files),
-              onFetchUrl: handleFetchUrl,
             }}
             processorFields={
               isCustom ? (

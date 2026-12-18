@@ -13,9 +13,7 @@ type StepDef = {
 
 const STEPS: { id: string; title: I18N_KEYS.TranslationKey }[] = [
   { id: "prepare", title: I18N_KEYS.PREPARE_CLASSIFY_MEDIA },
-  { id: "connect", title: I18N_KEYS.CONNECT_ANTIGRAVITY_MODEL },
-  { id: "probe", title: I18N_KEYS.VERIFY_SANDBOX_WORKSPACE },
-  { id: "analyze", title: I18N_KEYS.ANALYZE_WATERMARK_WRITE_SCRIPT },
+  { id: "analyze", title: I18N_KEYS.ANALYZING_WATERMARK },
   { id: "render", title: I18N_KEYS.RENDER_CLEAN_MEDIA },
   { id: "finalize", title: I18N_KEYS.FINALIZE_OUTPUT },
 ];
@@ -96,7 +94,7 @@ function stepLabelFor(text: string, event: JsonObject | null): string | null {
 function classifyStep(
   raw: string,
   text: string,
-  event: JsonObject | null,
+  _event: JsonObject | null,
   activeIdx: number,
   probePassed: boolean,
 ): { idx: number; probeNowPassed: boolean } {
@@ -109,59 +107,20 @@ function classifyStep(
       raw,
     )
   ) {
-    return { idx: 5, probeNowPassed: true };
+    return { idx: 3, probeNowPassed: true };
+  }
+  if (/^PHASE\s+Removing watermark|^PROGRESS\s+\d+|complete (?:video|image) ready/i.test(text)) {
+    return { idx: Math.max(activeIdx, 2), probeNowPassed: true };
+  }
+  if (/^PHASE\s+(?:Detecting watermark|Estimating translucent alpha)|^Gemini detected\s+\d+/i.test(raw)) {
+    return { idx: Math.max(activeIdx, 1), probeNowPassed: probePassed };
   }
   if (
-    /^Starting watermark removal|^PHASE\s+(?:Reading media|Static script|User (?:accepted|declined)|No existing static|Extracting video|Preparing image)|^(?:Checking static|Matched static|No match for)/i.test(
+    /^Starting watermark removal|^PHASE\s+(?:Reading media|Static script|User (?:accepted|declined)|No existing static|Extracting frame)|^(?:Checking static|Matched static|No match for)/i.test(
       raw,
     )
   ) {
     return { idx: Math.max(activeIdx, 0), probeNowPassed: probePassed };
-  }
-  if (
-    /^PHASE\s+(?:Staging the render|Antigravity is editing)/i.test(raw) ||
-    /^(?:request\s*·\s*(?:initialize|session\/new|session\/set_|session\/prompt)|mode\s*·|model\s*·|effort\s*·)/i.test(
-      text,
-    )
-  ) {
-    return { idx: Math.max(activeIdx, 1), probeNowPassed: probePassed };
-  }
-  if (/sandbox write probe passed/i.test(text)) {
-    return { idx: Math.max(activeIdx, 2), probeNowPassed: true };
-  }
-  if (/studio_write_probe/i.test(text)) {
-    return { idx: Math.max(activeIdx, 2), probeNowPassed: probePassed };
-  }
-  if (/^PROGRESS\s+\d+|complete (?:video|image) ready|turn finished/i.test(text)) {
-    return { idx: Math.max(activeIdx, 4), probeNowPassed: true };
-  }
-  if (/tool permission/i.test(text)) {
-    return { idx: Math.max(activeIdx, probePassed ? 4 : 2), probeNowPassed: probePassed };
-  }
-  if (event) {
-    const kind: string = String(event.sessionUpdate ?? event.type ?? "");
-    const tool: string = String(event.name ?? "");
-    const title: string = String(event.title ?? "");
-    if (event.method === "session/request_permission") {
-      return { idx: Math.max(activeIdx, probePassed ? 4 : 2), probeNowPassed: probePassed };
-    }
-    if (kind === "tool_call" || kind === "tool_call_update") {
-      if (/studio_write_probe/i.test(title) || (!probePassed && (tool === "run_command" || event.kind === "execute"))) {
-        return { idx: Math.max(activeIdx, 2), probeNowPassed: probePassed };
-      }
-      if (
-        probePassed &&
-        (tool === "run_command" || event.kind === "execute" || (/repair\.py/i.test(title) && event.kind === "execute"))
-      ) {
-        return { idx: Math.max(activeIdx, 4), probeNowPassed: probePassed };
-      }
-      if (probePassed) {
-        return { idx: Math.max(activeIdx, 3), probeNowPassed: probePassed };
-      }
-    }
-    if (probePassed && (kind === "agent_thought_chunk" || kind === "reasoning" || kind === "agent_message_chunk")) {
-      return { idx: Math.max(activeIdx, 3), probeNowPassed: probePassed };
-    }
   }
   return { idx: activeIdx, probeNowPassed: probePassed };
 }
