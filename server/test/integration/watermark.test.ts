@@ -23,9 +23,9 @@ import {
   WatermarkService,
 } from "../../src/modules/watermark/domain/service";
 import { LocalWatermarkRunner } from "../../src/modules/watermark/infra/runner-node";
-import * as acp from "../../src/modules/watermark/infra/acp";
+import * as acp from "../../src/modules/watermark/infra/legacy-agy/acp";
 import * as customRunner from "../../src/modules/watermark/infra/custom-runner-node";
-import { matchesNodeScript, spawnBinSync } from "../../src/modules/watermark/infra/acp";
+import { matchesNodeScript, spawnBinSync } from "../../src/modules/watermark/infra/legacy-agy/acp";
 import { createWatermarkFeature } from "../../src/modules/watermark/infra/local";
 import { makeApp } from "../../src/app/app";
 import { buildContainer } from "../../src/app/build";
