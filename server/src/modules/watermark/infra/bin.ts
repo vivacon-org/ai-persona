@@ -5,6 +5,7 @@ import {
   type SpawnOptions,
   type SpawnSyncOptionsWithStringEncoding,
 } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import ffmpegStatic from "ffmpeg-static";
@@ -43,6 +44,12 @@ export function spawnBin(executable: string, args: string[], options: SpawnOptio
 /** Synchronous version of spawnBin for short CLI probes/commands. */
 export function spawnBinSync(executable: string, args: string[], options: SpawnSyncOptionsWithStringEncoding) {
   return spawnSync(executable, args, { ...options, shell: false });
+}
+
+export function randomId(length = 12): string {
+  return randomBytes(Math.ceil(length / 2))
+    .toString("hex")
+    .slice(0, length);
 }
 
 export function isExecutablePath(path: string): boolean {
@@ -92,9 +99,4 @@ export function whichBin(name: string): string | null {
 
   binCache.set(name, resolved);
   return resolved;
-}
-
-export function findAgyExecutable(): string | null {
-  if (process.env.ANTIGRAVITY_CLI && isExecutablePath(process.env.ANTIGRAVITY_CLI)) return process.env.ANTIGRAVITY_CLI;
-  return whichBin("agy");
 }

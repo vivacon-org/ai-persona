@@ -40,14 +40,14 @@ export function createWatermarkFeature(
       if (!status.supported)
         return {
           ok: false,
-          message: status.blocked || status.error || "Antigravity CLI is unavailable on this runtime",
+          message: status.blocked || status.error || "Watermark removal is unavailable on this runtime",
         };
       if (status.available)
         return {
           ok: true,
-          message: `Antigravity ready (${status.models.length} models · ${status.authMode === "oauth" ? "OAuth" : "API key"})`,
+          message: `Gemini API ready (${status.models.length} models)`,
         };
-      return { ok: false, message: status.blocked || status.error || "Antigravity is not authenticated" };
+      return { ok: false, message: status.blocked || status.error || "GEMINI_API_KEY is not configured" };
     },
   };
 }
