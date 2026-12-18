@@ -48,8 +48,9 @@ import {
   readAntigravityQuota,
   runAntigravityRemoval,
   type AntigravityRemovalResult,
-} from "./acp";
+} from "./legacy-agy/acp";
 import { findAgyExecutable, safeRm, sanitizeLogLine, spawnBin, spawnBinSync, whichBin } from "./bin";
+import { runGeminiApiRemoval } from "./gemini-removal";
 import type { ProbeMeta } from "./model/probe-meta";
 import type { QueueEntry } from "./model/queue-entry";
 
@@ -469,15 +470,29 @@ export class LocalWatermarkRunner implements WatermarkRunner {
 
   private async probeAccount(mode: AntigravityAuthMode): Promise<AntigravityAccountStatus> {
     const apiKeySet: boolean = Boolean(this.apiKey.trim());
-    if (mode === "api-key" && !apiKeySet) {
+    if (mode === "api-key") {
+      if (!apiKeySet) {
+        return {
+          supported: true,
+          authMode: mode,
+          apiKeySet,
+          authenticated: false,
+          available: false,
+          models: [],
+          blocked: "ANTIGRAVITY_API_KEY is not set in .env. Add it and restart the server, or switch to OAuth.",
+        };
+      }
       return {
         supported: true,
         authMode: mode,
-        apiKeySet,
-        authenticated: false,
-        available: false,
-        models: [],
-        blocked: "ANTIGRAVITY_API_KEY is not set in .env. Add it and restart the server, or switch to OAuth.",
+        apiKeySet: true,
+        authenticated: true,
+        available: true,
+        models: [
+          { id: "gemini-3.5-flash", name: "Gemini 3.5 Flash", default: true, efforts: [] },
+          { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash Lite", default: false, efforts: [] },
+          { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", default: false, efforts: [] },
+        ],
       };
     }
     const exe: string | null = findAgyExecutable();
@@ -501,10 +516,9 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       blocked = err instanceof Error ? err.message : String(err);
     }
     const available: boolean = models.length > 0;
-    const quota:
-      { groups?: import("../domain/types").AntigravityQuotaGroup[]; error?: string; updatedAt: number } | undefined =
-      mode === "oauth" ? readAntigravityQuota() : undefined;
-    const authenticated: boolean = mode === "api-key" ? available : available || Boolean(quota?.groups?.length);
+    const quota: { groups?: import("../domain/types").AntigravityQuotaGroup[]; error?: string; updatedAt: number } =
+      readAntigravityQuota();
+    const authenticated: boolean = available || Boolean(quota?.groups?.length);
     return {
       supported: true,
       authMode: mode,
@@ -1376,6 +1390,41 @@ export class LocalWatermarkRunner implements WatermarkRunner {
 
     const frameSize: { width: number; height: number } | null =
       entry.media.width && entry.media.height ? { width: entry.media.width, height: entry.media.height } : null;
+    const validateOutput: (candidatePath: string) => boolean = (candidatePath) => {
+      try {
+        const probed: ProbeMeta = probeMedia(candidatePath);
+        if (!frameSize) return true;
+        return probed.width === frameSize.width && probed.height === frameSize.height;
+      } catch {
+        return false;
+      }
+    };
+    const onLog: (line: string) => void = (line) => {
+      entry.logs.push(line);
+      const progressMatch: RegExpExecArray | null = /^PROGRESS\s+(\d+)\s+(.+)$/.exec(line);
+      const nextProgress: number = progressMatch ? Math.min(98, Number(progressMatch[1])) : 0;
+      if (progressMatch?.[2] && nextProgress >= (entry.progress ?? 0)) {
+        entry.progress = nextProgress;
+        this.setPhase(entry, progressMatch[2]);
+      }
+    };
+
+    if (this.authMode === "api-key") {
+      return runGeminiApiRemoval({
+        sourcePath: entry.sourcePath,
+        kind: entry.media.kind,
+        outputPath: outPath,
+        apiKey: this.apiKey,
+        model: entry.model!,
+        frameSize,
+        signal,
+        onPhase: (phase) => this.setPhase(entry, phase),
+        onOutputReady,
+        onLog,
+        validateOutput,
+      });
+    }
+
     return runAntigravityRemoval({
       sourcePath: entry.sourcePath,
       kind: entry.media.kind,
@@ -1389,24 +1438,8 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       signal,
       onPhase: (phase) => this.setPhase(entry, phase),
       onOutputReady,
-      onLog: (line) => {
-        entry.logs.push(line);
-        const progressMatch: RegExpExecArray | null = /^PROGRESS\s+(\d+)\s+(.+)$/.exec(line);
-        const nextProgress: number = progressMatch ? Math.min(98, Number(progressMatch[1])) : 0;
-        if (progressMatch?.[2] && nextProgress >= (entry.progress ?? 0)) {
-          entry.progress = nextProgress;
-          this.setPhase(entry, progressMatch[2]);
-        }
-      },
-      validateOutput: (candidatePath) => {
-        try {
-          const probed: ProbeMeta = probeMedia(candidatePath);
-          if (!frameSize) return true;
-          return probed.width === frameSize.width && probed.height === frameSize.height;
-        } catch {
-          return false;
-        }
-      },
+      onLog,
+      validateOutput,
     });
   }
 

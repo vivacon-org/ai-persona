@@ -1,5 +1,5 @@
-import type { JsonObject, JsonValue } from "../../shared/domain/valueobject/json-value";
-import type { AntigravityRemovalResult } from "./model/antigravity-removal-result";
+import type { JsonObject, JsonValue } from "../../../shared/domain/valueobject/json-value";
+import type { AntigravityRemovalResult } from "../model/antigravity-removal-result";
 import type { ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -16,13 +16,13 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
-import type { AntigravityAuthMode, AntigravityModel, AntigravityQuotaGroup } from "../domain/types";
-import type { AcpEnvSetup } from "./model/acp-env-setup";
-import type { AcpSessionHandle } from "./model/acp-session-handle";
-import type { RawOption } from "./model/raw-option";
-import type { RunAntigravityRemovalOpts } from "./model/run-antigravity-removal-opts";
+import type { AntigravityAuthMode, AntigravityModel, AntigravityQuotaGroup } from "../../domain/types";
+import type { AcpEnvSetup } from "../model/acp-env-setup";
+import type { AcpSessionHandle } from "../model/acp-session-handle";
+import type { RawOption } from "../model/raw-option";
+import type { RunAntigravityRemovalOpts } from "../model/run-antigravity-removal-opts";
 
-import { findAgyExecutable, safeRm, sanitizeLogLine, spawnBin, spawnBinSync, whichBin } from "./bin";
+import { findAgyExecutable, safeRm, sanitizeLogLine, spawnBin, spawnBinSync, whichBin } from "../bin";
 
 export type { RunAntigravityRemovalOpts };
 export { findAgyExecutable, safeRm, sanitizeLogLine, spawnBin, spawnBinSync, whichBin };
