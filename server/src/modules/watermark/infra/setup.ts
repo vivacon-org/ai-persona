@@ -1,6 +1,6 @@
-import { findAgyExecutable, whichBin } from "./bin";
+import { whichBin } from "./bin";
 
-// npm run watermark:check   checks all CLI tools (agy, ffmpeg, ffprobe) without modifying anything
+// npm run watermark:check   checks all CLI tools (ffmpeg, ffprobe) without modifying anything
 
 type CheckRow = {
   name: string;
@@ -12,15 +12,6 @@ type CheckRow = {
 
 function runChecks(): CheckRow[] {
   const rows: CheckRow[] = [];
-  const agy: string | null = findAgyExecutable();
-  rows.push({
-    name: "Antigravity CLI (agy)",
-    required: false,
-    ok: Boolean(agy),
-    detail: agy ?? "not found on PATH (optional: only needed for General AI mode)",
-    hint: "Install Antigravity CLI (https://antigravity.google) or set ANTIGRAVITY_CLI.",
-  });
-
   const ffmpeg: string | null = whichBin("ffmpeg");
   rows.push({
     name: "FFmpeg",
@@ -45,9 +36,8 @@ function runChecks(): CheckRow[] {
 function printReport(rows: CheckRow[]): boolean {
   console.log("\nWatermark tool status:");
   for (const row of rows) {
-    const icon: "✓" | "✕" | "!" = row.ok ? "✓" : row.required ? "✕" : "!";
-    const tag: "required" | "optional" = row.required ? "required" : "optional";
-    console.log(`  [${icon}] ${row.name.padEnd(28)} (${tag})  ${row.detail}`);
+    const icon: "✓" | "✕" = row.ok ? "✓" : "✕";
+    console.log(`  [${icon}] ${row.name.padEnd(12)} (required)  ${row.detail}`);
     if (!row.ok && row.hint) console.log(`      -> ${row.hint}`);
   }
   const missingReq: CheckRow[] = rows.filter((row) => row.required && !row.ok);
