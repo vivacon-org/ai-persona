@@ -911,8 +911,10 @@ function emitResult(opts, payload, code) {
 }
 
 function runCommand(bin, args, { captureBinary = false, timeoutMs = 120_000, cwd = undefined } = {}) {
+  const resolvedBin =
+    bin === "ffmpeg" ? (process.env.FFMPEG_PATH || "ffmpeg") : bin === "ffprobe" ? (process.env.FFPROBE_PATH || "ffprobe") : bin;
   return new Promise((resolvePromise, rejectPromise) => {
-    const child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, ...(cwd ? { cwd } : {}) });
+    const child = spawn(resolvedBin, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, ...(cwd ? { cwd } : {}) });
     activeChildren.add(child);
     const outChunks = [];
     const errChunks = [];
@@ -1333,7 +1335,14 @@ async function runGeneratedScriptSelfTest(options: {
     {
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, TMPDIR: options.workDir, TMP: options.workDir, TEMP: options.workDir },
+      env: {
+        ...process.env,
+        TMPDIR: options.workDir,
+        TMP: options.workDir,
+        TEMP: options.workDir,
+        ...(whichBin("ffmpeg") ? { FFMPEG_PATH: whichBin("ffmpeg")! } : {}),
+        ...(whichBin("ffprobe") ? { FFPROBE_PATH: whichBin("ffprobe")! } : {}),
+      },
     },
   );
   let stdout: string = "";
