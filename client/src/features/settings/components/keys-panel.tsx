@@ -55,7 +55,14 @@ export function KeysPanel({
         {tr(I18N_KEYS.KEYS_INJECTED_WHEN_SERVER)} <code>~/ai-persona/.env</code>{" "}
         {tr(I18N_KEYS.RESTART_SERVER_CLOUDFLARE_RUN)} <code>wrangler secret put NAME</code>.
       </p>
-      <div className={classes.col} style={{ gap: 14, marginTop: 12 }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))",
+          gap: 14,
+          marginTop: 12,
+        }}
+      >
         {groups.map(([group, title]) => {
           const testResult: { ok: boolean; message: string } | undefined = tests[group];
           const groupLimits: ReactNode = group === "meta" ? metaLimits : geminiLimits;
