@@ -4,16 +4,25 @@ import { i18n, tr, translateExternalText } from "@/shared/i18n";
 import type { State, AuthStatus, Status, Counts, Notify, Tab, TabProps, ToastAction } from "@/shared/types";
 import { useTranslation } from "react-i18next";
 import { AppNavigation, isNavigationTab } from "./app-navigation";
-import { MediaPopupProvider, Button } from "@/shared/components";
-import { useCallback, useEffect, useState } from "react";
+import { MediaPopupProvider, Button, StatusMessage } from "@/shared/components";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api, queryClient } from "@/shared/api";
 import { Login } from "./login";
 import { TodayTab } from "@/features/today";
-import { TrendsTab } from "@/features/trends";
-import { CandidatesTab } from "@/features/studio";
-import { WatermarkTab } from "@watermark-tab";
 import { PublishTab } from "@/features/publishing";
-import { SetupTab } from "@/features/settings";
+
+const TrendsTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
+  import("@/features/trends").then((m) => ({ default: m.TrendsTab })),
+);
+const CandidatesTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
+  import("@/features/studio").then((m) => ({ default: m.CandidatesTab })),
+);
+const WatermarkTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
+  import("@watermark-tab").then((m) => ({ default: m.WatermarkTab })),
+);
+const SetupTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
+  import("@/features/settings").then((m) => ({ default: m.SetupTab })),
+);
 
 export type { Counts, Notify, Tab, TabProps, ToastAction };
 
@@ -129,21 +138,29 @@ function Shell() {
           <TodayTab {...props("today")} />
         </div>
         <div hidden={activeTab !== "trends"}>
-          <TrendsTab {...props("trends")} />
+          <Suspense fallback={<StatusMessage tone="loading" />}>
+            <TrendsTab {...props("trends")} />
+          </Suspense>
         </div>
         <div hidden={activeTab !== "candidates"}>
-          <CandidatesTab {...props("candidates")} />
+          <Suspense fallback={<StatusMessage tone="loading" />}>
+            <CandidatesTab {...props("candidates")} />
+          </Suspense>
         </div>
         {watermarkAvailable && (
           <div hidden={activeTab !== "watermark"}>
-            <WatermarkTab {...props("watermark")} />
+            <Suspense fallback={<StatusMessage tone="loading" />}>
+              <WatermarkTab {...props("watermark")} />
+            </Suspense>
           </div>
         )}
         <div hidden={activeTab !== "publish"}>
           <PublishTab {...props("publish")} />
         </div>
         <div hidden={activeTab !== "setup"}>
-          <SetupTab {...props("setup")} />
+          <Suspense fallback={<StatusMessage tone="loading" />}>
+            <SetupTab {...props("setup")} />
+          </Suspense>
         </div>
       </main>
       {toast && (
