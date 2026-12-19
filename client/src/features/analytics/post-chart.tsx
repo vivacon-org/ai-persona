@@ -1,7 +1,7 @@
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { locale } from "@/shared/i18n";
 import { compact } from "@/shared/utils";
-import styles from "./dashboard.module.scss";
+import styles from "./analytics.module.scss";
 import type { MetricReading } from "./types";
 
 type DayPoint = { day: number; value: number | null };

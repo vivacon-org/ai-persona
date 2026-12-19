@@ -1,12 +1,14 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
-import { Button, PageHeader, StatusMessage } from "@/shared/components";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { api } from "@/shared/api";
+import { Button, LinkButton, PageHeader, ProgressBar, StatusMessage } from "@/shared/components";
 import { useApiView } from "@/shared/hooks";
 import { I18N_KEYS, tr, translateExternalText, type TranslationKey } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
+import sharedClasses from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
-import { DashboardPost } from "./dashboard-post";
-import styles from "./dashboard.module.scss";
-import type { DashboardPage, Platform } from "./types";
+import { AnalyticsPost } from "./analytics-post";
+import styles from "./analytics.module.scss";
+import type { AnalyticsPage, Platform } from "./types";
 
 const platforms: readonly (readonly [Platform, TranslationKey])[] = [
   ["instagram", I18N_KEYS.INSTAGRAM],
@@ -15,11 +17,17 @@ const platforms: readonly (readonly [Platform, TranslationKey])[] = [
   ["tiktok", I18N_KEYS.TIKTOK],
 ];
 
-export function DashboardTab({
+export function AnalyticsTab({
   active,
   notify,
+  status,
+  go,
   embedded = false,
-}: Pick<TabProps, "active" | "notify"> & { embedded?: boolean }) {
+}: Pick<TabProps, "active" | "notify"> & {
+  status?: TabProps["status"] | undefined;
+  go?: TabProps["go"] | undefined;
+  embedded?: boolean;
+}) {
   const [selected, setSelected]: State<Platform> = useState<Platform>("instagram");
   const [details, setDetails]: State<boolean> = useState(false);
   const [refreshTick, setRefreshTick]: State<number> = useState(0);
@@ -38,12 +46,12 @@ export function DashboardTab({
     if (!platform) return;
     event.preventDefault();
     setSelected(platform);
-    document.getElementById(`dashboard-tab-${platform}`)?.focus();
+    document.getElementById(`analytics-tab-${platform}`)?.focus();
   }
 
   const detailsSwitch: React.JSX.Element = (
     <Button
-      className={styles.dashboardSwitch}
+      className={styles.feedSwitch}
       role="switch"
       aria-checked={details}
       onClick={() => setDetails((current) => !current)}
@@ -62,10 +70,10 @@ export function DashboardTab({
       {platforms.map(([platform, label], index) => (
         <Button
           key={platform}
-          id={`dashboard-tab-${platform}`}
+          id={`analytics-tab-${platform}`}
           role="tab"
           aria-selected={selected === platform}
-          aria-controls={`dashboard-panel-${platform}`}
+          aria-controls={`analytics-panel-${platform}`}
           tabIndex={selected === platform ? 0 : -1}
           onClick={() => setSelected(platform)}
           onKeyDown={(event) => moveTab(event, index)}
@@ -99,19 +107,24 @@ export function DashboardTab({
       {platforms.map(([platform]) => (
         <div
           key={platform}
-          id={`dashboard-panel-${platform}`}
+          id={`analytics-panel-${platform}`}
           role="tabpanel"
-          aria-labelledby={`dashboard-tab-${platform}`}
+          aria-labelledby={`analytics-tab-${platform}`}
           tabIndex={0}
           hidden={selected !== platform}
         >
           {platform === "tiktok" ? (
-            <StatusMessage>{tr(I18N_KEYS.DASHBOARD_TIKTOK_EMPTY)}</StatusMessage>
+            <StatusMessage>
+              {tr(I18N_KEYS.DASHBOARD_TIKTOK_EMPTY)}{" "}
+              {go && <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>}
+            </StatusMessage>
           ) : (
             <PlatformPosts
               platform={platform}
               active={active && selected === platform}
               notify={notify}
+              status={status}
+              go={go}
               details={details}
               embedded={embedded}
               refreshTick={selected === platform ? refreshTick : 0}
@@ -128,12 +141,16 @@ function PlatformPosts({
   platform,
   active,
   notify,
+  status,
+  go,
   details,
   embedded,
   refreshTick,
   onFetchingChange,
 }: Pick<TabProps, "active" | "notify"> & {
   platform: Exclude<Platform, "tiktok">;
+  status?: TabProps["status"] | undefined;
+  go?: TabProps["go"] | undefined;
   details: boolean;
   embedded: boolean;
   refreshTick: number;
@@ -141,16 +158,54 @@ function PlatformPosts({
 }) {
   const [pages, setPages]: State<string[]> = useState<string[]>([]);
   const cursor: string | undefined = pages.at(-1);
-  const url: string = `/api/dashboard/${platform}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`;
-  const { data, error, isPending, isFetching, refetch }: ReturnType<typeof useApiView<DashboardPage>> =
-    useApiView<DashboardPage>(url, active, notify);
+  const url: string = `/api/analytics/${platform}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`;
+  const { data, error, isPending, isFetching, refetch }: ReturnType<typeof useApiView<AnalyticsPage>> =
+    useApiView<AnalyticsPage>(url, active, notify);
+
+  const [syncing, setSyncing]: State<boolean> = useState(false);
+  const [syncProgress, setSyncProgress]: State<number> = useState(0);
+  const timersRef: { current: number[] } = useRef<number[]>([]);
 
   useEffect(() => {
-    onFetchingChange?.(isFetching);
-  }, [isFetching, onFetchingChange]);
+    return () => {
+      for (const timer of timersRef.current) clearTimeout(timer);
+      timersRef.current = [];
+    };
+  }, []);
 
   useEffect(() => {
-    if (refreshTick > 0) void refetch();
+    onFetchingChange?.(isFetching || syncing);
+  }, [isFetching, syncing, onFetchingChange]);
+
+  const triggerRefresh: () => Promise<void> = async () => {
+    for (const timer of timersRef.current) clearTimeout(timer);
+    timersRef.current = [];
+    setSyncing(true);
+    setSyncProgress(15);
+    try {
+      await api(`/api/analytics/${platform}/refresh`, { method: "POST" });
+      setSyncProgress(40);
+      await refetch();
+      const first: number = window.setTimeout(() => {
+        setSyncProgress(75);
+        void refetch();
+      }, 2000);
+      const second: number = window.setTimeout(() => {
+        setSyncProgress(100);
+        void refetch();
+        setSyncing(false);
+        setSyncProgress(0);
+      }, 5000);
+      timersRef.current = [first, second];
+    } catch (err) {
+      setSyncing(false);
+      setSyncProgress(0);
+      notify((err as Error).message, "error");
+    }
+  };
+
+  useEffect(() => {
+    if (refreshTick > 0) void triggerRefresh();
   }, [refreshTick]);
 
   return (
@@ -158,17 +213,39 @@ function PlatformPosts({
       {!embedded && (
         <div className={styles.toolbar}>
           <p>{tr(platform === "youtube" ? I18N_KEYS.DASHBOARD_UPLOADS : I18N_KEYS.POSTS)}</p>
-          <Button disabled={isFetching} onClick={() => void refetch()}>
-            {tr(isFetching ? I18N_KEYS.REFRESHING : I18N_KEYS.REFRESH)}
+          <Button disabled={isFetching || syncing} onClick={() => void triggerRefresh()}>
+            {tr(isFetching || syncing ? I18N_KEYS.REFRESHING : I18N_KEYS.REFRESH)}
           </Button>
+        </div>
+      )}
+      {syncing && (
+        <div className={sharedClasses.progress}>
+          <ProgressBar label={tr(I18N_KEYS.FETCHING)} value={syncProgress} max={100} indeterminatePercent={3} />
+          <span className={joinClasses(sharedClasses.small, sharedClasses.muted)}>{syncProgress}%</span>
         </div>
       )}
       {isPending && !error && <StatusMessage tone="loading" />}
       {error && <StatusMessage tone="error">{translateExternalText(error.message)}</StatusMessage>}
-      {data && !data.posts.length && <StatusMessage>{tr(I18N_KEYS.DASHBOARD_EMPTY)}</StatusMessage>}
+      {data && !data.posts.length && (
+        <StatusMessage>
+          {(platform === "instagram" || platform === "facebook") && status && !status.meta ? (
+            <>
+              Not connected to {platform === "instagram" ? tr(I18N_KEYS.INSTAGRAM) : tr(I18N_KEYS.FACEBOOK)} yet.{" "}
+              {go && <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>}
+            </>
+          ) : (
+            <>
+              {tr(I18N_KEYS.DASHBOARD_EMPTY)}{" "}
+              {platform === "youtube" && go && (
+                <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>
+              )}
+            </>
+          )}
+        </StatusMessage>
+      )}
       <div className={joinClasses(styles.posts, details && styles.detailsGrid)}>
         {data?.posts.map((post) => (
-          <DashboardPost key={post.id} post={post} details={details} />
+          <AnalyticsPost key={post.id} post={post} details={details} />
         ))}
       </div>
       {(pages.length > 0 || !!data?.next) && (

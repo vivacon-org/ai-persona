@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import classes from "../styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, locale, tr } from "@/shared/i18n";
-import { Badge, MediaThumbnail, Surface, ListRow, Button } from "@/shared/components";
+import { Badge, Card, MediaPoster, MediaThumbnail, Surface, Button } from "@/shared/components";
 import { publicationPreviews, compact } from "@/shared/utils";
 import { fullCaption } from "../utils/full-caption";
 import { type MetricsRow, type Publication, type PlatformResult } from "../types";
@@ -80,23 +80,44 @@ export function Published({
       {list.length === 0 ? (
         !socialAccounts && <p className={classes.muted}>{tr(I18N_KEYS.NOTHING_POSTED_YET)}</p>
       ) : (
-        <div className={classes.list}>
+        <div className={classes.grid}>
           {list.map((publication) => {
             const metric: MetricsRow | undefined = latest(publication.id);
             const instagramResult: PlatformResult | undefined = publication.results.find(
               (result) => result.platform === "instagram",
             );
+            const preview: ReturnType<typeof publicationPreviews>[number] | undefined = publicationPreviews(
+              publication.resultIds,
+              fileOf,
+            )[0];
             return (
-              <ListRow key={publication.id} className={joinClasses(classes.publicationRow, classes.static)}>
-                <PublicationThumbnails ids={publication.resultIds} fileOf={fileOf} />
-                <div className={classes.grow}>
+              <Card key={publication.id}>
+                <div className={classes.cardPoster} aria-hidden="true">
+                  {preview ? (
+                    <MediaPoster item={preview} />
+                  ) : (
+                    <span className={classes.expired}>{tr(I18N_KEYS.NO_PREVIEW)}</span>
+                  )}
+                </div>
+                <div className={classes.cardBody}>
+                  <div className={classes.row}>
+                    {publication.results.map((result) => (
+                      <Badge key={result.platform} tone={result.ok ? "published" : "failed"} status>
+                        {result.permalink ? (
+                          <a href={result.permalink} target="_blank" rel="noreferrer">
+                            {result.platform} ↗
+                          </a>
+                        ) : (
+                          result.platform
+                        )}
+                      </Badge>
+                    ))}
+                  </div>
                   <div className={joinClasses(classes.small, classes.muted)}>
                     {publication.publishedAt && new Date(publication.publishedAt).toLocaleString(locale())} ·{" "}
                     {publication.mode === "manual" ? tr(I18N_KEYS.POSTED_BY_HAND) : tr(I18N_KEYS.AUTO)}
                   </div>
-                  <pre className={joinClasses(classes.preview, classes.small)}>
-                    {fullCaption(publication).slice(0, 300)}
-                  </pre>
+                  <div className={classes.small}>{fullCaption(publication).slice(0, 120)}</div>
                   {metric && !metric.error ? (
                     <div className={joinClasses(classes.row, classes.small, classes.stats)}>
                       {NUMS.map(
@@ -107,9 +128,6 @@ export function Published({
                             </span>
                           ),
                       )}
-                      <span className={classes.muted}>
-                        {tr(I18N_KEYS.READ)} {new Date(metric.at).toLocaleString(locale())}
-                      </span>
                     </div>
                   ) : metric?.error ? (
                     <div className={joinClasses(classes.small, classes.errorText)}>
@@ -122,30 +140,20 @@ export function Published({
                       {tr(I18N_KEYS.NO_INSIGHTS_INSTAGRAM_LINK)}
                     </div>
                   ) : null}
+                  <div className={classes.row}>
+                    <div className={classes.grow} />
+                    <Button
+                      type="button"
+                      variant="danger"
+                      disabled={!!busy}
+                      title={tr(I18N_KEYS.REMOVE_PUBLISHED_RETURN_IMAGES)}
+                      onClick={() => onDiscard(publication)}
+                    >
+                      {tr(I18N_KEYS.DISCARD)}
+                    </Button>
+                  </div>
                 </div>
-                <div className={classes.col}>
-                  {publication.results.map((result) => (
-                    <Badge key={result.platform} tone={result.ok ? "published" : "failed"} status>
-                      {result.permalink ? (
-                        <a href={result.permalink} target="_blank" rel="noreferrer">
-                          {result.platform} ↗
-                        </a>
-                      ) : (
-                        result.platform
-                      )}
-                    </Badge>
-                  ))}
-                  <Button
-                    type="button"
-                    variant="danger-quiet"
-                    disabled={!!busy}
-                    title={tr(I18N_KEYS.REMOVE_PUBLISHED_RETURN_IMAGES)}
-                    onClick={() => onDiscard(publication)}
-                  >
-                    {tr(I18N_KEYS.DISCARD)}
-                  </Button>
-                </div>
-              </ListRow>
+              </Card>
             );
           })}
         </div>

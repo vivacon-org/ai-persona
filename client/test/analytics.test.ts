@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { DashboardTab } from "@/features/dashboard";
+import { AnalyticsTab } from "@/features/analytics";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { dailyPoints } from "@/features/dashboard/post-chart";
+import { dailyPoints } from "@/features/analytics/post-chart";
 
 afterEach(() => {
   cleanup();
@@ -50,7 +50,7 @@ it("starts in overview, shows the metric line in Details, and switches to the em
   const client: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const user: ReturnType<typeof userEvent.setup> = userEvent.setup();
   render(
-    createElement(QueryClientProvider, { client }, createElement(DashboardTab, { active: true, notify: vi.fn() })),
+    createElement(QueryClientProvider, { client }, createElement(AnalyticsTab, { active: true, notify: vi.fn() })),
   );
   expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
     "Instagram",
@@ -81,7 +81,7 @@ it("starts in overview, shows the metric line in Details, and switches to the em
   expect(screen.getByRole("link", { name: "Instagram post" })).toBeTruthy();
   await user.click(screen.getByRole("tab", { name: "TikTok" }));
   expect(within(screen.getByRole("tabpanel", { name: "TikTok" })).getByText("No TikTok posts yet.")).toBeTruthy();
-  expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["/api/dashboard/instagram"]);
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual(["/api/analytics/instagram"]);
   client.clear();
 });
 

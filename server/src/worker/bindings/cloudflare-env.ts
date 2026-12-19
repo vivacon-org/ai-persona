@@ -11,7 +11,11 @@ import type { D1Database, Fetcher, KVNamespace, Queue, R2Bucket } from "@cloudfl
  */
 
 /** Job payloads sent through the `FETCH_QUEUE` Cloudflare Queue (one job per message). */
-export type QueueJob = { sourceId: string } | { insightPubId: string } | { publishId: string };
+export type QueueJob =
+  | { sourceId: string }
+  | { insightPubId: string }
+  | { publishId: string }
+  | { analyticsPlatform: "instagram" | "facebook" | "youtube" };
 
 /**
  * Built-in Cloudflare storage bindings configured in `wrangler.jsonc` (one of the two):

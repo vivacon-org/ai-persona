@@ -1,5 +1,4 @@
 import classes from "../styles/classes";
-import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, tr } from "@/shared/i18n";
 import { PageHeader, ButtonLink, FilterGroup, type FilterOption, Button, StatusMessage } from "@/shared/components";
 import { FLOW_URL } from "../utils/flow-url";
@@ -121,7 +120,7 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
           )}
         </p>
       ) : (
-        <div className={joinClasses(classes.grid, classes.studioGrid)}>
+        <div className={classes.grid}>
           {visibleCandidates.map(({ candidate, stage }) => (
             <StudioTile
               key={candidate.id}

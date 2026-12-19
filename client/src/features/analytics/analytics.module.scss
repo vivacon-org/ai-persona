@@ -1,4 +1,4 @@
-.dashboardSwitch {
+.feedSwitch {
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -87,19 +87,19 @@
 }
 
 .posts {
-  --dashboard-card-width: 220px;
+  --analytics-card-width: 220px;
 
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--dashboard-card-width)), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--analytics-card-width)), 1fr));
   gap: 14px;
 
   @media (max-width: 600px) {
-    --dashboard-card-width: 150px;
+    --analytics-card-width: 150px;
   }
 }
 
 .detailsGrid {
-  --dashboard-card-width: 400px;
+  --analytics-card-width: 400px;
 }
 
 .overviewPost {

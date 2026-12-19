@@ -8,7 +8,7 @@ import type { Container } from "./build";
 import { AuthError } from "../modules/settings/domain/valueobject/auth-error";
 import { authRoutes } from "../modules/settings/auth-routes";
 import { postRoutes } from "../modules/publishing/routes";
-import { dashboardRoutes } from "../modules/publishing/dashboard-routes";
+import { analyticsRoutes } from "../modules/publishing/analytics-routes";
 import { settingsRoutes } from "../modules/settings/routes";
 import { socialRoutes } from "../modules/settings/social-routes";
 import { studioRoutes } from "../modules/studio/routes";
@@ -18,6 +18,10 @@ export type AppOptions = {
   /** Starts a trend fetch in the background (Node: in process; Cloudflare: a queue). */
   onFetch?: (ids: string[]) => Promise<FetchSummary | { queued: number } | { started: boolean }>;
   fetchProgress?: () => FetchProgress | null;
+  /** Starts an analytics sync for one platform in the background (Node: in process; Cloudflare: a queue). */
+  onAnalyticsRefresh?: (
+    platform: import("../modules/publishing/domain/valueobject/analytics-post").AnalyticsPlatform,
+  ) => Promise<{ queued: number } | { started: boolean }>;
   /** Told the matched route pattern of each request (e.g. /api/candidates/:id/results), for request timing logs. */
   onRoute?: (route: string) => void;
 };
@@ -72,7 +76,7 @@ export function makeApp(container: Container, options: AppOptions = {}) {
   trendRoutes(app, container, options);
   studioRoutes(app, container);
   postRoutes(app, container);
-  dashboardRoutes(app, container.dashboardService);
+  analyticsRoutes(app, container.analyticsService, options.onAnalyticsRefresh);
   container.watermark?.mount(app);
   app.all("/api/*", (context) => context.json({ error: "Not found" }, 404));
   return app;
