@@ -1,4 +1,4 @@
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useState } from "react";
 import { locale } from "@/shared/i18n";
 import { compact } from "@/shared/utils";
 import styles from "./analytics.module.scss";
@@ -29,6 +29,16 @@ export function dailyPoints(readings: MetricReading[], publishedAt: number | nul
   });
 }
 
+const CHART_W: number = 360;
+const CHART_H: number = 156;
+const PAD: { top: number; right: number; bottom: number; left: number } = {
+  top: 12,
+  right: 12,
+  bottom: 24,
+  left: 40,
+};
+
+/** Lightweight, zero-dependency inline SVG line chart for daily post metrics. */
 export default function PostChart({
   readings,
   publishedAt,
@@ -38,6 +48,7 @@ export default function PostChart({
   publishedAt: number | null;
   label: string;
 }) {
+  const [hovered, setHovered]: [number | null, (index: number | null) => void] = useState<number | null>(null);
   const points: DayPoint[] = dailyPoints(readings, publishedAt, Date.now());
   const language: string = locale();
   const shortDate: Intl.DateTimeFormat = new Intl.DateTimeFormat(language, {
@@ -50,45 +61,107 @@ export default function PostChart({
     timeZone: "UTC",
   });
 
+  const numericValues: number[] = points.map((p) => p.value).filter((v): v is number => v !== null);
+  const maxVal: number = Math.max(1, ...numericValues);
+  const plotW: number = CHART_W - PAD.left - PAD.right;
+  const plotH: number = CHART_H - PAD.top - PAD.bottom;
+
+  const xOf: (index: number) => number = (index) =>
+    points.length <= 1 ? PAD.left + plotW / 2 : PAD.left + (index / (points.length - 1)) * plotW;
+  const yOf: (value: number) => number = (value) => PAD.top + plotH - (value / maxVal) * plotH;
+
+  // Build connected polyline segments across consecutive non-null points.
+  const segments: string[] = [];
+  let current: string[] = [];
+  points.forEach((point, index) => {
+    if (point.value === null) {
+      if (current.length) {
+        segments.push(current.join(" "));
+        current = [];
+      }
+      return;
+    }
+    current.push(`${current.length ? "L" : "M"}${xOf(index).toFixed(1)},${yOf(point.value).toFixed(1)}`);
+  });
+  if (current.length) segments.push(current.join(" "));
+
+  const yTicks: number[] = [0, Math.round(maxVal / 2), maxVal].filter((v, i, arr) => arr.indexOf(v) === i);
+  const firstDay: number | undefined = points[0]?.day;
+  const lastDay: number | undefined = points.at(-1)?.day;
+  const activePoint: DayPoint | undefined = hovered === null ? undefined : points[hovered];
+
   return (
     <figure className={styles.chart} aria-label={label}>
-      <ResponsiveContainer width="100%" height={180}>
-        <LineChart data={points} margin={{ top: 8, right: 16, bottom: 4, left: 0 }} title={label}>
-          <CartesianGrid vertical={false} stroke="var(--line)" />
-          <XAxis
-            dataKey="day"
-            interval="preserveStartEnd"
-            minTickGap={18}
-            padding={{ left: 5, right: 5 }}
-            tick={{ fill: "var(--muted)", fontSize: 11 }}
-            tickLine={false}
-            axisLine={{ stroke: "var(--line)" }}
-            tickFormatter={(day: number) => shortDate.format(day)}
-          />
-          <YAxis
-            allowDecimals={false}
-            width={40}
-            tick={{ fill: "var(--muted)", fontSize: 11 }}
-            tickFormatter={compact}
-            tickLine={false}
-            axisLine={false}
-          />
-          <Tooltip
-            filterNull={false}
-            contentStyle={{ background: "var(--surface)", borderColor: "var(--line)", borderRadius: "var(--r-sm)" }}
-            labelFormatter={(day) => (typeof day === "number" ? longDate.format(day) : String(day ?? ""))}
-            formatter={(value) => (typeof value === "number" ? value.toLocaleString(language) : "—")}
-          />
-          <Line
-            dataKey="value"
-            name={label}
+      <svg
+        viewBox={`0 0 ${CHART_W} ${CHART_H}`}
+        width="100%"
+        height={180}
+        role="img"
+        aria-label={label}
+        style={{ display: "block", overflow: "visible" }}
+        onMouseLeave={() => setHovered(null)}
+      >
+        {yTicks.map((tick) => {
+          const y: number = yOf(tick);
+          return (
+            <g key={tick}>
+              <line x1={PAD.left} x2={CHART_W - PAD.right} y1={y} y2={y} stroke="var(--line)" strokeWidth={1} />
+              <text
+                x={PAD.left - 6}
+                y={y + 4}
+                textAnchor="end"
+                fill="var(--muted)"
+                fontSize={11}
+                style={{ fontVariantNumeric: "tabular-nums" }}
+              >
+                {compact(tick)}
+              </text>
+            </g>
+          );
+        })}
+        {firstDay !== undefined && (
+          <text x={PAD.left} y={CHART_H - 4} textAnchor="start" fill="var(--muted)" fontSize={11}>
+            {shortDate.format(firstDay)}
+          </text>
+        )}
+        {lastDay !== undefined && points.length > 1 && (
+          <text x={CHART_W - PAD.right} y={CHART_H - 4} textAnchor="end" fill="var(--muted)" fontSize={11}>
+            {shortDate.format(lastDay)}
+          </text>
+        )}
+        {segments.map((d, idx) => (
+          <path
+            key={idx}
+            className="post-chart-line"
+            d={d}
+            fill="none"
             stroke="var(--accent)"
             strokeWidth={2}
-            dot={{ r: 3, strokeWidth: 0, fill: "var(--accent)" }}
-            isAnimationActive={false}
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
-        </LineChart>
-      </ResponsiveContainer>
+        ))}
+        {points.map((point, index) => {
+          if (point.value === null) return null;
+          const cx: number = xOf(index);
+          const cy: number = yOf(point.value);
+          return (
+            <g key={point.day} onMouseEnter={() => setHovered(index)}>
+              <circle cx={cx} cy={cy} r={hovered === index ? 4.5 : 3} fill="var(--accent)">
+                <title>
+                  {longDate.format(point.day)}: {point.value.toLocaleString(language)}
+                </title>
+              </circle>
+              <circle cx={cx} cy={cy} r={10} fill="transparent" />
+            </g>
+          );
+        })}
+      </svg>
+      {activePoint && activePoint.value !== null && (
+        <figcaption style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
+          {longDate.format(activePoint.day)} · <b>{activePoint.value.toLocaleString(language)}</b>
+        </figcaption>
+      )}
     </figure>
   );
 }

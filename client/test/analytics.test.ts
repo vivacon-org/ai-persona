@@ -69,7 +69,7 @@ it("starts in overview, shows the metric line in Details, and switches to the em
   expect(mode.getAttribute("aria-checked")).toBe("true");
   expect(await screen.findByRole("heading", { name: "Instagram post" })).toBeTruthy();
   const chart: HTMLElement = await screen.findByRole("figure", { name: "Likes" });
-  await waitFor(() => expect(chart.querySelector(".recharts-line-curve")).toBeTruthy());
+  await waitFor(() => expect(chart.querySelector(".post-chart-line")).toBeTruthy());
   const dateLabel: (day: number) => string = (day) =>
     new Date(at(day)).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   expect(within(chart).getByText(dateLabel(-4))).toBeTruthy();
