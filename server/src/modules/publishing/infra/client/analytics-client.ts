@@ -3,16 +3,16 @@ import type { JsonObject, JsonValue } from "../../../shared/domain/valueobject/j
 import { MetaError } from "../../../shared/infra/client/meta-error";
 import type { MetaClient } from "../../../shared/infra/client/model/meta-client";
 import type {
-  DashboardCounts,
-  DashboardMetric,
-  DashboardPage,
-  DashboardPlatform,
-  DashboardPost,
-} from "../../domain/valueobject/dashboard-post";
+  AnalyticsCounts,
+  AnalyticsMetric,
+  AnalyticsPage,
+  AnalyticsPlatform,
+  AnalyticsPost,
+} from "../../domain/valueobject/analytics-post";
 
 const PAGE_SIZE: string = "20";
 
-export class DashboardFeed {
+export class AnalyticsClient {
   constructor(
     private metaClient: MetaClient,
     private pageId: string,
@@ -20,11 +20,11 @@ export class DashboardFeed {
     private fetcher: typeof fetch = (input, init) => fetch(input, init),
   ) {}
 
-  async page(platform: DashboardPlatform, cursor: string | undefined): Promise<DashboardPage> {
+  async page(platform: AnalyticsPlatform, cursor: string | undefined): Promise<AnalyticsPage> {
     return platform === "youtube" ? this.youtube(cursor) : this.meta(platform, cursor);
   }
 
-  private async meta(platform: "instagram" | "facebook", cursor: string | undefined): Promise<DashboardPage> {
+  private async meta(platform: "instagram" | "facebook", cursor: string | undefined): Promise<AnalyticsPage> {
     const params: Record<string, string> = { limit: PAGE_SIZE, ...(cursor ? { after: cursor } : {}) };
     let result: JsonObject;
     const instagram: boolean = platform === "instagram";
@@ -49,7 +49,7 @@ export class DashboardFeed {
       );
     }
 
-    const posts: DashboardPost[] = [];
+    const posts: AnalyticsPost[] = [];
     for (const item of items(result.data)) {
       const id: string | null = string(item.id);
       if (!id) continue;
@@ -75,7 +75,7 @@ export class DashboardFeed {
     return { posts, next: paging.next ? string(object(paging.cursors).after) : null };
   }
 
-  private async youtube(cursor: string | undefined): Promise<DashboardPage> {
+  private async youtube(cursor: string | undefined): Promise<AnalyticsPage> {
     const { channelId, accessToken }: { channelId: string; accessToken: string } = await this.youtubeAccess();
     const channel: JsonObject = await this.google("channels", { part: "contentDetails", id: channelId }, accessToken);
     const uploads: string | null = string(
@@ -102,7 +102,7 @@ export class DashboardFeed {
       { part: "snippet,statistics", id: ids.join(",") },
       accessToken,
     );
-    const posts: DashboardPost[] = [];
+    const posts: AnalyticsPost[] = [];
     for (const video of items(videos.items)) {
       const id: string | null = string(video.id);
       if (!id) continue;
@@ -161,12 +161,12 @@ function httpsUrl(value: JsonValue | undefined): string | null {
   return url?.protocol === "https:" && !url.username && !url.password ? url.href : null;
 }
 
-function counts(values: Partial<Record<DashboardMetric, JsonValue | undefined>>): DashboardCounts {
-  const result: DashboardCounts = {};
+function counts(values: Partial<Record<AnalyticsMetric, JsonValue | undefined>>): AnalyticsCounts {
+  const result: AnalyticsCounts = {};
   for (const [key, value] of Object.entries(values)) {
     const count: number =
       typeof value === "number" || (typeof value === "string" && /^\d+$/.test(value)) ? Number(value) : Number.NaN;
-    if (Number.isSafeInteger(count) && count >= 0) result[key as DashboardMetric] = count;
+    if (Number.isSafeInteger(count) && count >= 0) result[key as AnalyticsMetric] = count;
   }
   return result;
 }

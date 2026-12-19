@@ -46,7 +46,7 @@ export function StudioTile({
           <div className={classes.grow} />
           <Button
             type="button"
-            variant="danger-quiet"
+            variant="danger"
             disabled={stage === "posted"}
             title={stage === "posted" ? tr(I18N_KEYS.POST_DISCARD_POST_POSTS) : tr(I18N_KEYS.DISCARD_RETURN_TRENDS)}
             onClick={(event) => {

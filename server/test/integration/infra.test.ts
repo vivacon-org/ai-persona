@@ -7,7 +7,7 @@ import { pacificDayStart, RateLimiter } from "../../src/modules/shared/infra/cli
 import { MetaClientImpl } from "../../src/modules/shared/infra/client/meta-client-impl";
 import { MetaTrendFeed, parsePost, type HashtagCache, type TrendFeed } from "../../src/modules/trends";
 import {
-  DashboardSnapshotsRepo,
+  AnalyticsRepo,
   MetaInsights,
   MetricsRepoImpl,
   InstagramPublisher,
@@ -667,7 +667,7 @@ describe("housekeeping: tables that grow are pruned", () => {
 
     // Verify repos preserve publication_id, handle mediaId=null, merge history, and prune only dashboard rows
     const pubRepo: PublicationRepoImpl = new PublicationRepoImpl(beforeCleanup);
-    const dashRepo: DashboardSnapshotsRepo = new DashboardSnapshotsRepo(beforeCleanup);
+    const dashRepo: AnalyticsRepo = new AnalyticsRepo(beforeCleanup);
     const metricsRepo: MetricsRepoImpl = new MetricsRepoImpl(beforeCleanup);
     const savedPub: Publication = {
       id: "pub-3",
@@ -730,7 +730,7 @@ describe("housekeeping: tables that grow are pruned", () => {
       "SELECT source FROM social_post_metrics ORDER BY source, at",
     )) as { source: string }[];
     expect(remaining.some((r) => r.source === "insights_job")).toBe(true);
-    expect(remaining.filter((r) => r.source === "dashboard").length).toBe(1);
+    expect(remaining.filter((r) => r.source === "analytics").length).toBe(1);
   });
 
   it("backfills 0012_studio_idea_slides and round-trips CandidateRepoImpl", async () => {
@@ -918,12 +918,12 @@ describe("housekeeping: tables that grow are pruned", () => {
     expect(metricsPlan).toContain("social_post_metrics_insights");
     expect(metricsPlan).not.toContain("USE TEMP B-TREE FOR ORDER BY");
 
-    // DashboardSnapshotsRepo.prune: partial dashboard index
+    // AnalyticsRepo.prune: partial social_feed index
     const prunePlan: string = await planOf(
-      `DELETE FROM social_post_metrics WHERE source = 'dashboard' AND at < ?`,
+      `DELETE FROM social_post_metrics WHERE source = 'analytics' AND at < ?`,
       1_700_000_000_000,
     );
-    expect(prunePlan).toContain("social_post_metrics_dashboard_at");
+    expect(prunePlan).toContain("social_post_metrics_analytics_at");
 
     // SourceRepoImpl.list: kind/name index covers ORDER BY
     const sourcesPlan: string = await planOf(`SELECT id, kind, name FROM trend_sources ORDER BY kind, name`);

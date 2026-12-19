@@ -1,5 +1,22 @@
 @use "../../../shared/styles/viewport";
 
+.cardPoster {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--surface);
+
+  img,
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+}
+
 .pickgrid {
   display: flex;
   gap: 12px;
@@ -163,6 +180,23 @@ ul.checks {
     }
   }
 
+  .cardPoster {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    background: var(--surface);
+
+    img,
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  }
+
   .pickgrid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -208,6 +242,23 @@ ul.checks {
   .media-thumbnail {
     width: 112px;
     padding: 0;
+  }
+}
+
+.cardPoster {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--surface);
+
+  img,
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
 }
 

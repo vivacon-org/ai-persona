@@ -47,6 +47,13 @@ const app: import("hono").Hono = makeApp(container, {
     fetchTrends(ids).catch((error) => log.error(`Fetch failed: ${error.message}`));
     return { started: true };
   },
+  onAnalyticsRefresh: async (platform) => {
+    container.analyticsService
+      .sync(platform)
+      .then((res) => log.info(`Analytics ${platform}: synced ${res.synced} posts`))
+      .catch((error) => log.error(`Analytics ${platform} sync failed: ${(error as Error).message}`));
+    return { started: true };
+  },
   fetchProgress: () => progress,
 });
 const dist: string = join(import.meta.dirname, "../../../client/dist");
@@ -79,6 +86,11 @@ function startJobs() {
   // Hourly: insights of her posts (1 h, 1 day, 3 days, 7 days after posting), then housekeeping (old posts, discarded images, old logs).
   const hourly: () => Promise<void> = async () => {
     await container.insightsService.collectMetrics(log).catch((error) => log.error(`Insights: ${error.message}`));
+    for (const platform of ["instagram", "facebook", "youtube"] as const) {
+      await container.analyticsService
+        .sync(platform)
+        .catch((error) => log.warn(`Analytics ${platform}: ${(error as Error).message}`));
+    }
     await container.housekeeping().catch((error) => log.error(`Housekeeping: ${error.message}`));
   };
   setTimeout(hourly, 60_000);

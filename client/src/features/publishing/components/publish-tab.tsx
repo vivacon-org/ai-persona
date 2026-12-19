@@ -8,22 +8,24 @@ import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import type { FlowResult } from "@/features/studio";
 import type { MetricsRow, Publication } from "../types";
+import { publicationPreviews } from "@/shared/utils";
 import {
   LinkButton,
   PageHeader,
   Button,
+  Card,
   FilterGroup,
-  ListRow,
+  MediaPoster,
   Badge,
   type FilterOption,
   StatusMessage,
 } from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
-import { DashboardTab } from "@/features/dashboard";
+import { AnalyticsTab } from "@/features/analytics";
 import { PostModal } from "./post-modal";
 import { bestHoursOf } from "../utils/insights";
 import { NewPostPicker } from "./new-post-picker";
-import { Published, PublicationThumbnails } from "./published";
+import { Published } from "./published";
 
 type View = Exclude<PublicationStatus, PublicationStatus.PUBLISHING>;
 const VIEWS: [View, TranslationKey][] = [
@@ -37,7 +39,7 @@ const VIEWS: [View, TranslationKey][] = [
 export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
   const [view, setView]: State<View | null> = useState<View | null>(() => {
     const hash: string = location.hash.slice(1).split("/")[0] ?? "";
-    return hash === "history" || hash === "dashboard" ? PublicationStatus.PUBLISHED : null;
+    return hash === "history" || hash === "analytics" || hash === "dashboard" ? PublicationStatus.PUBLISHED : null;
   });
   const [editing, setEditing]: State<Publication | null> = useState<Publication | null>(null);
   const [picking, setPicking]: State<boolean> = useState(false);
@@ -160,7 +162,13 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
             );
           }}
           socialAccounts={
-            <DashboardTab active={active && view === PublicationStatus.PUBLISHED} notify={notify} embedded />
+            <AnalyticsTab
+              active={active && view === PublicationStatus.PUBLISHED}
+              notify={notify}
+              status={status}
+              go={go}
+              embedded
+            />
           }
         />
       ) : filteredPublications.length === 0 ? (
@@ -178,68 +186,88 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
           )}
         </p>
       ) : (
-        <div className={classes.list}>
-          {filteredPublications.map((publication) => (
-            <ListRow key={publication.id} className={classes.publicationRow} onClick={() => setEditing(publication)}>
-              <PublicationThumbnails ids={publication.resultIds} fileOf={fileOf} />
-              <div className={classes.grow}>
-                <div>
-                  {publication.caption.slice(0, 90) || (
-                    <span className={classes.muted}>{tr(I18N_KEYS.NO_CAPTION_YET)}</span>
+        <div className={classes.grid}>
+          {filteredPublications.map((publication) => {
+            const preview: ReturnType<typeof publicationPreviews>[number] | undefined = publicationPreviews(
+              publication.resultIds,
+              fileOf,
+            )[0];
+            return (
+              <Card key={publication.id} onClick={() => setEditing(publication)}>
+                <div className={classes.cardPoster} aria-hidden="true">
+                  {preview ? (
+                    <MediaPoster item={preview} />
+                  ) : (
+                    <span className={classes.expired}>{tr(I18N_KEYS.NO_PREVIEW)}</span>
                   )}
                 </div>
-                <div className={joinClasses(classes.small, classes.muted)}>
-                  {publication.platforms.join(" + ")} · {publication.resultIds.length} {tr(I18N_KEYS.IMAGE_S)}
-                </div>
-                {publication.status === PublicationStatus.FAILED && (
-                  <div className={joinClasses(classes.small, classes.errorText)}>
-                    {publication.results
-                      .filter((result) => !result.ok)
-                      .map((result) => `${result.platform}: ${result.error}`)
-                      .join("; ")}
+                <div className={classes.cardBody}>
+                  <div className={classes.row}>
+                    <Badge tone={publication.status}>
+                      <span className={classes.statusLabel}>{translateExternalText(publication.status)}</span>
+                      {publication.status === PublicationStatus.SCHEDULED && publication.scheduledAt
+                        ? ` · ${new Date(publication.scheduledAt).toLocaleString(locale())}`
+                        : null}
+                    </Badge>
                   </div>
-                )}
-              </div>
-              <Badge tone={publication.status}>
-                <span className={classes.statusLabel}>{translateExternalText(publication.status)}</span>
-                {publication.status === PublicationStatus.SCHEDULED && publication.scheduledAt
-                  ? new Date(publication.scheduledAt).toLocaleString(locale())
-                  : null}
-              </Badge>
-              {(publication.status === PublicationStatus.DRAFT || publication.status === PublicationStatus.FAILED) && (
-                <Button
-                  type="button"
-                  variant="danger-quiet"
-                  disabled={!!busy}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    if (!confirm(tr(I18N_KEYS.DISCARD_POST_RETURN_IMAGES))) return;
-                    run(
-                      "del-" + publication.id,
-                      async () => {
-                        await api(`/api/publications/${publication.id}`, { method: "DELETE" });
-                        await reloadAll();
-                        notify(tr(I18N_KEYS.RETURNED_IMAGES_TO_STUDIO));
-                      },
-                      (message) => notify(message, "error"),
-                    );
-                  }}
-                >
-                  {tr(I18N_KEYS.DISCARD)}
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="link"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setEditing(publication);
-                }}
-              >
-                {publication.status === PublicationStatus.SCHEDULED ? tr(I18N_KEYS.OPEN_POST) : tr(I18N_KEYS.EDIT_POST)}
-              </Button>
-            </ListRow>
-          ))}
+                  <div>
+                    {publication.caption.slice(0, 90) || (
+                      <span className={classes.muted}>{tr(I18N_KEYS.NO_CAPTION_YET)}</span>
+                    )}
+                  </div>
+                  <div className={joinClasses(classes.small, classes.muted)}>
+                    {publication.platforms.join(" + ")} · {publication.resultIds.length} {tr(I18N_KEYS.IMAGE_S)}
+                  </div>
+                  {publication.status === PublicationStatus.FAILED && (
+                    <div className={joinClasses(classes.small, classes.errorText)}>
+                      {publication.results
+                        .filter((result) => !result.ok)
+                        .map((result) => `${result.platform}: ${result.error}`)
+                        .join("; ")}
+                    </div>
+                  )}
+                  <div className={classes.row}>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setEditing(publication);
+                      }}
+                    >
+                      {publication.status === PublicationStatus.SCHEDULED
+                        ? tr(I18N_KEYS.OPEN_POST)
+                        : tr(I18N_KEYS.EDIT_POST)}
+                    </Button>
+                    <div className={classes.grow} />
+                    {(publication.status === PublicationStatus.DRAFT ||
+                      publication.status === PublicationStatus.FAILED) && (
+                      <Button
+                        type="button"
+                        variant="danger"
+                        disabled={!!busy}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (!confirm(tr(I18N_KEYS.DISCARD_POST_RETURN_IMAGES))) return;
+                          run(
+                            "del-" + publication.id,
+                            async () => {
+                              await api(`/api/publications/${publication.id}`, { method: "DELETE" });
+                              await reloadAll();
+                              notify(tr(I18N_KEYS.RETURNED_IMAGES_TO_STUDIO));
+                            },
+                            (message) => notify(message, "error"),
+                          );
+                        }}
+                      >
+                        {tr(I18N_KEYS.DISCARD)}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </Card>
+            );
+          })}
         </div>
       )}
       {picking && (

@@ -2,7 +2,7 @@ import { lazy, Suspense, useState, type LazyExoticComponent } from "react";
 import { Card, Icon, NativeSelect, StatusMessage } from "@/shared/components";
 import { I18N_KEYS, locale, tr, type TranslationKey } from "@/shared/i18n";
 import type { State } from "@/shared/types";
-import styles from "./dashboard.module.scss";
+import styles from "./analytics.module.scss";
 import type { Metric, MetricReading, Post, Reading } from "./types";
 
 const PostChart: LazyExoticComponent<typeof import("./post-chart").default> = lazy(() => import("./post-chart"));
@@ -17,7 +17,7 @@ const metrics: readonly (readonly [Metric, TranslationKey])[] = [
   ["saved", I18N_KEYS.DASHBOARD_SAVES],
 ];
 
-export function DashboardPost({ post, details }: { post: Post; details: boolean }) {
+export function AnalyticsPost({ post, details }: { post: Post; details: boolean }) {
   const [selected, setSelected]: State<Metric | null> = useState<Metric | null>(null);
   const title: string = post.title.trim() || tr(I18N_KEYS.DASHBOARD_UNTITLED);
 

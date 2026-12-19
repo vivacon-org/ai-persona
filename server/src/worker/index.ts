@@ -108,6 +108,9 @@ async function handleCron(event: { cron: string }, env: CloudflareEnv): Promise<
     await enqueueJobs(env, [
       ...sourceIds.map((id) => ({ sourceId: id })),
       ...insightIds.map((id) => ({ insightPubId: id })),
+      { analyticsPlatform: "instagram" },
+      { analyticsPlatform: "facebook" },
+      { analyticsPlatform: "youtube" },
     ]);
     await appContainer.housekeeping();
     appContainer.log.info(
@@ -139,6 +142,8 @@ async function handleQueue(batch: { messages: { body: QueueJob; ack(): void }[] 
       await appContainer.insightsService.collectOne(job.insightPubId, appContainer.log);
     } else if ("publishId" in job) {
       await appContainer.publishingService.publishOne(job.publishId, appContainer.log);
+    } else if ("analyticsPlatform" in job) {
+      await appContainer.analyticsService.sync(job.analyticsPlatform);
     }
     // Cloudflare built-in Queue message.ack: marks this job done so Cloudflare won't retry it
     message.ack();
@@ -193,6 +198,7 @@ function honoApp(env: CloudflareEnv, origin: string): Promise<CachedApp> {
       appContainer,
       app: makeApp(appContainer, {
         onFetch: (ids) => enqueueFetch(env, ids),
+        onAnalyticsRefresh: async (platform) => enqueueJobs(env, [{ analyticsPlatform: platform }]),
         onRoute: (route) => routeStore.getStore()?.(route),
       }),
     }))

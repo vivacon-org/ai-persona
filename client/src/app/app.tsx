@@ -21,7 +21,11 @@ const tabFromHash: () => Tab = (): Tab => {
   const raw: string = location.hash.slice(1).split("/")[0] ?? ""; // "candidates/<id>" opens one post in Studio
   // Old links: Flow results is part of Studio, History and Dashboard are part of Posts.
   const normalized: string =
-    raw === "results" ? "candidates" : raw === "history" || raw === "dashboard" ? "publish" : raw;
+    raw === "results"
+      ? "candidates"
+      : raw === "history" || raw === "analytics" || raw === "dashboard"
+        ? "publish"
+        : raw;
   return isNavigationTab(normalized) ? normalized : "today";
 };
 

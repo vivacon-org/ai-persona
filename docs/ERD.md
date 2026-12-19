@@ -1,7 +1,7 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0016_rename_studio_idea_assets.sql`.
+> Last synced with migration: `0019_analytics_source.sql`.
 
 Renders natively in VS Code / Antigravity Markdown Preview and GitHub via Mermaid `erDiagram`.
 
@@ -142,6 +142,7 @@ erDiagram
         TEXT publication_id "nullable FK to studio_publications.id"
         TEXT permalink
         TEXT title
+        TEXT thumbnail_url
         INTEGER published_at
         INTEGER first_seen_at
         INTEGER last_seen_at
@@ -151,7 +152,7 @@ erDiagram
         TEXT platform PK
         TEXT post_id PK
         INTEGER bucket PK
-        TEXT source PK "dashboard | insights_job"
+        TEXT source PK "analytics | insights_job"
         INTEGER at
         TEXT publication_id
         INTEGER reach
@@ -203,13 +204,14 @@ erDiagram
 | `studio_publications` | `studio_publications_status_updated` | `(status, updated_at)` | Every-minute cron stale-publishing check |
 | `studio_publication_assets` | `studio_publication_assets_asset` | `(asset_id)` | Reverse lookup from asset/idea to publications |
 | `social_posts` | `social_posts_publication` | `(publication_id) WHERE publication_id IS NOT NULL` | Find social posts created by Studio |
+| `social_posts` | `social_posts_platform_published` | `(platform, published_at DESC, post_id)` | DB-only dashboard feed paging |
 | `social_post_metrics` | `social_post_metrics_publication` | `(publication_id, at) WHERE publication_id IS NOT NULL` | Per-publication metric history |
 | `social_post_metrics` | `social_post_metrics_insights` | `(publication_id, at, post_id) WHERE source = 'insights_job'` | `MetricsRepoImpl.list()` without sort |
-| `social_post_metrics` | `social_post_metrics_dashboard_at` | `(at) WHERE source = 'dashboard'` | `DashboardSnapshotsRepo.prune()` |
+| `social_post_metrics` | `social_post_metrics_analytics_at` | `(at) WHERE source = 'analytics'` | `AnalyticsRepo.prune()` |
 | `logs` | `logs_at` | `(at)` | Log listing & pruning |
 
 ## Retention & Query Rules
 
-- **Pruned hourly (`housekeeping` in `server/src/app/build.ts`):** `logs` (7 d), `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'dashboard'` (90 d), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
+- **Pruned hourly (`housekeeping` in `server/src/app/build.ts`):** `logs` (7 d), `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
 - **Kept indefinitely:** `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`.
 - **Single-query joins & explicit columns:** prefer `JOIN` + explicit column lists over `SELECT *` or N+1 queries.

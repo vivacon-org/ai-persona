@@ -1,8 +1,8 @@
 import {
   buildPublishingModule,
-  DashboardFeed,
-  DashboardService,
-  DashboardSnapshotsRepo,
+  AnalyticsClient,
+  AnalyticsService,
+  AnalyticsRepo,
   PublicationRepoImpl,
   type PublicationRepo,
   type PublishingModule,
@@ -30,13 +30,13 @@ export type Container = ReturnType<typeof buildContainer>;
  * trend_post_snapshots (PostRepoImpl.addSnapshot), trend_posts (TrendFetcher.prune). Kept for good: trend_sources, studio_ideas, studio_idea_assets in use,
  * studio_publications and their insights (social_post_metrics where source = 'insights_job'), settings, hashtag_quota (30 per week at most).
  */
-const RETENTION_DAYS: { logs: number; apiCalls: number; sourceStats: number; dashboardSnapshots: number } = {
+const RETENTION_DAYS: { logs: number; apiCalls: number; sourceStats: number; analytics: number } = {
   logs: DbSink.KEEP_DAYS,
   /** Gemini rate limiter: looks back one (Pacific) day at most. */
   apiCalls: 2,
   /** Follower growth shows 7 days. */
   sourceStats: 8,
-  dashboardSnapshots: 90,
+  analytics: 90,
 };
 
 /** Composition root shared by the Mac and Cloudflare: wires modules together. What differs comes in runtime. */
@@ -113,12 +113,12 @@ export function buildContainer(config: Config, runtime: Runtime) {
   );
 
   const systemStatusService: SystemStatusService = new SystemStatusService(config, shared);
-  const dashboardSnapshotsRepo: DashboardSnapshotsRepo = new DashboardSnapshotsRepo(shared.database);
-  const dashboardService: DashboardService = new DashboardService(
-    new DashboardFeed(shared.metaClient, config.meta.pageId, () => settings.socialOAuthService.youtubeAccess()),
-    dashboardSnapshotsRepo,
+  const analyticsRepo: AnalyticsRepo = new AnalyticsRepo(shared.database);
+  const analyticsService: AnalyticsService = new AnalyticsService(
+    new AnalyticsClient(shared.metaClient, config.meta.pageId, () => settings.socialOAuthService.youtubeAccess()),
+    analyticsRepo,
     shared.clock,
-    RETENTION_DAYS.dashboardSnapshots,
+    RETENTION_DAYS.analytics,
   );
 
   async function healthCheck(): Promise<void> {
@@ -136,7 +136,7 @@ export function buildContainer(config: Config, runtime: Runtime) {
     await settings.logService.prune(ago(RETENTION_DAYS.logs));
     await shared.quotaLimiter.prune(ago(RETENTION_DAYS.apiCalls));
     await trends.trendStatsService.pruneSourceStats(ago(RETENTION_DAYS.sourceStats));
-    await dashboardSnapshotsRepo.prune(ago(RETENTION_DAYS.dashboardSnapshots));
+    await analyticsRepo.prune(ago(RETENTION_DAYS.analytics));
   }
 
   return {
@@ -158,7 +158,7 @@ export function buildContainer(config: Config, runtime: Runtime) {
     postsService: publishing.postsService,
     publishingService: publishing.publishingService,
     insightsService: publishing.insightsService,
-    dashboardService,
+    analyticsService,
     watermark: runtime.watermark?.(shared.log) ?? null,
     healthCheck,
     housekeeping,

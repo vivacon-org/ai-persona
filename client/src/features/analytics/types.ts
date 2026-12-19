@@ -12,4 +12,4 @@ export type Post = {
   counts: Counts;
   history: Reading[];
 };
-export type DashboardPage = { posts: Post[]; next: string | null };
+export type AnalyticsPage = { posts: Post[]; next: string | null };

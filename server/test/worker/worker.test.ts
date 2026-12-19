@@ -284,8 +284,9 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
       "studio_publications_status_updated",
       "studio_publication_assets_asset",
       "social_posts_publication",
+      "social_posts_platform_published",
       "social_post_metrics_insights",
-      "social_post_metrics_dashboard_at",
+      "social_post_metrics_analytics_at",
       "social_post_metrics_publication",
       "trend_sources_kind_name",
     ])
