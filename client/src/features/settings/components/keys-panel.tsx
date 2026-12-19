@@ -12,8 +12,14 @@ import { Badge, Panel, Button } from "@/shared/components";
 export function KeysPanel({
   notify,
   active,
-  children,
-}: Pick<TabProps, "notify" | "refresh" | "active"> & { children?: ReactNode }) {
+  metaLimits,
+  geminiLimits,
+  otherLimits,
+}: Pick<TabProps, "notify" | "refresh" | "active"> & {
+  metaLimits?: ReactNode;
+  geminiLimits?: ReactNode;
+  otherLimits?: ReactNode;
+}) {
   const [keys, setKeys]: State<KeyInfo[]> = useState<KeyInfo[]>([]);
   const [tests, setTests]: State<Record<string, { ok: boolean; message: string } | undefined>> = useState<
     Record<string, { ok: boolean; message: string } | undefined>
@@ -47,13 +53,13 @@ export function KeysPanel({
   ];
   return (
     <Panel id="limits" title={tr(I18N_KEYS.CONNECTIONS_AND_LIMITS)}>
-      {children}
       <p className={joinClasses(classes.muted, classes.small)}>
         {tr(I18N_KEYS.KEYS_INJECTED_WHEN_SERVER)} <code>~/ai-persona/.env</code>{" "}
         {tr(I18N_KEYS.RESTART_SERVER_CLOUDFLARE_RUN)} <code>wrangler secret put NAME</code>.
       </p>
       {groups.map(([group, title]) => {
         const testResult: { ok: boolean; message: string } | undefined = tests[group];
+        const groupLimits: ReactNode = group === "meta" ? metaLimits : geminiLimits;
         return (
           <div key={group} className={classes.keyGroup}>
             <div className={classes.row}>
@@ -69,6 +75,7 @@ export function KeysPanel({
                 {busy === "t" + group ? "Testing…" : tr(I18N_KEYS.TEST)}
               </Button>
             </div>
+            {groupLimits && <div className={classes.limitList}>{groupLimits}</div>}
             {keys
               .filter((keyInfo) => keyInfo.group === group)
               .map((keyInfo) => (
@@ -88,6 +95,7 @@ export function KeysPanel({
           </div>
         );
       })}
+      {otherLimits && <div className={classes.limitList}>{otherLimits}</div>}
     </Panel>
   );
 }

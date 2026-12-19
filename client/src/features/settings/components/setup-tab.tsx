@@ -273,19 +273,39 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
       </Panel>
       <PersonaPanel notify={notify} active={active} />
       <TuningPanel notify={notify} refresh={refresh} active={active} />
-      <KeysPanel notify={notify} refresh={refresh} active={active}>
-        {status ? (
-          <div className={classes.limitList}>
-            {limitItems(status)
-              .filter((item) => item.name !== tr(I18N_KEYS.HASHTAGS))
-              .map((item) => (
-                <LimitRow key={item.name} item={item} detailed />
-              ))}
-          </div>
-        ) : (
-          <StatusMessage tone="loading" />
-        )}
-      </KeysPanel>
+      <KeysPanel
+        notify={notify}
+        refresh={refresh}
+        active={active}
+        metaLimits={
+          status ? (
+            limitItems(status)
+              .filter((item) => item.name.toLowerCase().includes("meta"))
+              .map((item) => <LimitRow key={item.name} item={item} detailed />)
+          ) : (
+            <StatusMessage tone="loading" />
+          )
+        }
+        geminiLimits={
+          status
+            ? limitItems(status)
+                .filter((item) => item.name.toLowerCase().includes("gemini"))
+                .map((item) => <LimitRow key={item.name} item={item} detailed />)
+            : null
+        }
+        otherLimits={
+          status
+            ? limitItems(status)
+                .filter(
+                  (item) =>
+                    item.name !== tr(I18N_KEYS.HASHTAGS) &&
+                    !item.name.toLowerCase().includes("meta") &&
+                    !item.name.toLowerCase().includes("gemini"),
+                )
+                .map((item) => <LimitRow key={item.name} item={item} detailed />)
+            : null
+        }
+      />
       <LogsPanel notify={notify} active={active} />
       <AccountPanel />
     </section>
