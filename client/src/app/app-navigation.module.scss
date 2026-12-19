@@ -194,23 +194,13 @@
 
     .app-dropdown-trigger {
       justify-content: center;
-      gap: 3px;
       padding-inline: 2px;
-      font-size: 11px;
-
-      > svg {
-        width: 14px;
-        height: 14px;
-      }
     }
 
     .app-dropdown-value,
-    .app-dropdown-chevron {
-      display: none;
-    }
-
+    .app-dropdown-chevron,
     .app-dropdown-compact {
-      display: inline;
+      display: none;
     }
 
     .nav-items > button {

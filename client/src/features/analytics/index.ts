@@ -1,1 +1,1 @@
-export { AnalyticsTab } from "./analytics-tab";
+export { AnalyticsTab } from "./components/analytics-tab";

@@ -1,6 +1,6 @@
 # AI Persona architecture
 
-The browser uses the standalone React client (`client/`) and Hono API (`server/`) locally and on Cloudflare. Google Flow stays a manual step between prompt generation and media upload.
+The browser uses the standalone React client (`client/`) and Hono API (`server/`) locally (Node.js / Solare) and on Cloudflare Workers. Google Flow stays a manual step between prompt generation and media upload for now.
 
 ## Cloudflare deployment
 
@@ -47,8 +47,14 @@ flowchart LR
 | --- | --- |
 | Generate a prompt | `POST /api/candidates/:id/prompt` awaits Gemini and returns the prompt and draft in the same response. The Cloudflare deployment routes Gemini requests through AI Gateway. |
 | Refresh trends | The API or hourly cron enqueues one message per source. A consumer fetches one Meta page, reads existing IDs in one query, and writes posts and trimmed snapshots in one D1 batch. |
-| Publish | The API publishes a draft immediately. The every-minute cron queues due scheduled posts and the consumer publishes them. Both paths claim the post in D1 and save each platform result so retries skip completed platforms. |
-| Dashboard | The API reads one provider page at a time for the connected Instagram account, Facebook Page, or YouTube channel. It stores one reading per post per hour when a page is opened or refreshed. Charts also use available Instagram publishing insights. Hourly housekeeping removes dashboard readings older than 90 days. |
+| Watermark removal | Local Node.js / Solare only (`server/src/modules/watermark/`). Runs custom static scripts (FFmpeg/FFprobe) to clean generated images and videos before publishing. Hidden on Cloudflare (`CF_BUILD=1`). |
+| Publish | The API publishes a draft immediately. The every-minute cron queues due scheduled posts and the consumer publishes them. Both paths claim the post in D1 and save each platform result so retries skip completed platforms. Meta downloads finished media via `/pub/results/*` on both Cloudflare and Node.js. |
+| Analytics | DB-backed feed via `GET /api/analytics/:platform` with background refresh via `POST /api/analytics/:platform/refresh`. Stores hourly readings per post (`social_post_metrics`) and also displays Instagram publishing insights. Hourly housekeeping prunes `source = 'analytics'` readings older than 90 days. |
+
+## Node.js / Solare deployment
+
+- Local development and Solare Node 22 deployments run `server/src/node/node.ts`, serving the built `client/dist/` static assets, the Hono API, background jobs, and `/pub/results/*` (with HTTP `Range` support) for Meta auto-publishing.
+- `scripts/solare-build.mjs` produces the standalone `dist-solare/` bundle with the Watermark tab enabled.
 
 ## Publishing formats
 
@@ -63,16 +69,17 @@ Old drafts infer the format from their media. Explicit Story selection is requir
 
 ## Standalone apps & Clean Architecture rules
 
-`client/` and `server/` are **100% standalone** apps with separate `package.json`, `tsconfig.json`, `vitest.config.ts`, `src/`, and `test/` folders (zero cross-imports between `client/` and `server/`). Enforced by `server/test/architecture.test.ts`:
+`client/` and `server/` are **100% standalone** apps with separate `package.json`, `tsconfig.json`, `vitest.config.ts`, `src/`, and `test/` folders (zero cross-imports between `client/` and `server/`). Enforced by `architecture.test.ts` in both apps:
 
-- **Client (`client/src/`):** Feature-based React + Vite (`app/`, `features/{today,trends,studio,publishing,settings,watermark}/`, `shared/`).
+- **Client (`client/src/`):** Feature-based React + Vite (`app/`, `features/{today,trends,studio,publishing,analytics,settings,watermark}/`, `shared/`).
+  - Each feature organizes code into subfolders (`api/`, `components/`, `styles/`, `types/`, `utils/`) with a barrel `index.ts`.
   - `shared/` never imports `features/` or `app/`.
   - `features/<name>/` never imports `app/` or another feature's internals (only `@/features/<other>` barrels).
   - `features/watermark/` is only loaded via `@watermark-tab` (`stub.tsx` when `CF_BUILD=1`).
 - **Server (`server/src/`):**
   - `app/`: HTTP app (`app.ts`), DI composition root (`build.ts`), runtime contract (`runtime.ts`, `watermark-feature.ts`, `container.ts`)
   - `cli/`: admin & ops CLIs (`init-master-account.ts`, `fetch.ts`, `cf-migrate.ts`, `cf-secrets.ts`, `wrangler.ts`)
-  - `node/` & `worker/`: local Node and Cloudflare Worker entrypoints
+  - `node/` & `worker/`: local Node/Solare and Cloudflare Worker entrypoints
   - `modules/<name>/` (`trends`, `studio`, `publishing`, `settings`, `shared`, `watermark`):
     - `domain/` has no I/O, no `node:*` imports, and never imports `infra/`, `routes.ts`, or outer `server/src/`.
     - Cross-module imports go only through `server/src/modules/<other>/index.ts`, with an acyclic dependency graph.
@@ -90,5 +97,7 @@ The server uses plain TypeScript factory functions instead of a reflection-based
 - **Cloudflare Workers performance:** Zero reflection/graph-resolution overhead on cold starts under the 10 ms free-plan CPU budget.
 - **Modular & isolated:** Each feature module exposes a `module.ts` builder (`buildSharedModule`, `buildSettingsModule`, `buildTrendsModule`, `buildStudioModule`, `buildPublishingModule`), `buildContainer` composes them, routes accept narrow `*RoutesDeps`, and each entrypoint (`node.ts`, `worker/index.ts`) caches one container instance while tests create isolated in-memory containers.
 
+## Related docs
+
 - [Cloudflare deployment](CLOUDFLARE.md)
-- [Local watermark tools](WATERMARK.md)
+- [Database ERD](ERD.md)
