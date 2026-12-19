@@ -1,11 +1,14 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { createServer as createHttpsServer } from "node:https";
 import { join } from "node:path";
 import { makeApp } from "../app/app";
 import { makeContainer } from "../app/container";
 import type { Log } from "../modules/shared/domain/port/logger";
+import { parseEnv } from "../modules/shared/infra/config/config";
 import type { FetchProgress, FetchSummary } from "../modules/trends";
+import { loadTlsConfig, type TlsOptions } from "./tls";
 
 // Local server: API + built web client, bound to this Mac only.
 // Background jobs: fetch due sources (accounts hourly, hashtags every 3 h by default), publish scheduled posts every minute.
@@ -56,15 +59,60 @@ const app: import("hono").Hono = makeApp(container, {
   },
   fetchProgress: () => progress,
 });
-const dist: string = join(import.meta.dirname, "../../../client/dist");
-if (existsSync(dist)) {
+const distCandidates: string[] = [
+  join(import.meta.dirname, "client/dist"),
+  join(import.meta.dirname, "../../../client/dist"),
+];
+const dist: string | undefined = distCandidates.find((candidate) => existsSync(candidate));
+if (dist) {
   app.use("/*", serveStatic({ root: dist }));
   app.get("*", serveStatic({ path: join(dist, "index.html") }));
 }
 
-serve({ fetch: app.fetch, port: container.config.port, hostname: "127.0.0.1" }, () =>
-  log.info(`AI Persona web: http://localhost:${container.config.port}`),
-);
+function readNodeEnv(root: string): Record<string, string | undefined> {
+  let fileEnv: Record<string, string> = {};
+  try {
+    fileEnv = parseEnv(readFileSync(join(root, ".env"), "utf8"));
+  } catch {
+    // No .env file (expected when secrets are injected via runtime environment variables).
+  }
+  const merged: Record<string, string | undefined> = { ...fileEnv };
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value) merged[key] = value;
+  }
+  return merged;
+}
+
+const nodeEnv: Record<string, string | undefined> = readNodeEnv(container.config.root);
+const initEmail: string | undefined = nodeEnv.INIT_ACCOUNT_EMAIL?.trim();
+const initPassword: string | undefined = nodeEnv.INIT_ACCOUNT_PASSWORD?.trim();
+if (initEmail && initPassword && !(await container.authService.email())) {
+  try {
+    await container.authService.setAccount(initEmail, initPassword);
+    log.info(`Initialized master account for ${initEmail.toLowerCase()}`);
+  } catch (error) {
+    log.error(`Failed to initialize master account: ${(error as Error).message}`);
+  }
+}
+
+const host: string = nodeEnv.WEB_HOST?.trim() || "127.0.0.1";
+const tls: TlsOptions | null = await loadTlsConfig(container.config.root, container.config.dataDir, log);
+if (tls) {
+  serve(
+    {
+      fetch: app.fetch,
+      port: container.config.port,
+      hostname: host,
+      createServer: createHttpsServer,
+      serverOptions: { key: tls.key, cert: tls.cert },
+    },
+    () => log.info(`AI Persona web: https://${tls.domain ?? host}:${container.config.port}`),
+  );
+} else {
+  serve({ fetch: app.fetch, port: container.config.port, hostname: host }, () =>
+    log.info(`AI Persona web: http://${host === "0.0.0.0" ? "localhost" : host}:${container.config.port}`),
+  );
+}
 
 // LOCAL_JOBS=off in .env: this server only answers the page (and its buttons). Use it when Cloudflare is the live copy,
 // so the two never both publish a scheduled post, fetch trends or spend Meta/Gemini quota on their own.
