@@ -58,7 +58,21 @@ export default defineConfig(({ mode }) => {
           write: false,
           rollupOptions: { input: globSync("src/**/*.module.scss", { cwd: root }).map((file) => resolve(root, file)) },
         }
-      : { outDir: "dist", emptyOutDir: true },
+      : {
+          outDir: "dist",
+          emptyOutDir: true,
+          rolldownOptions: {
+            output: {
+              manualChunks(id: string): string | undefined {
+                if (!id.includes("node_modules")) return undefined;
+                if (id.includes("/react/") || id.includes("/react-dom/") || id.includes("/scheduler/")) return "react";
+                if (id.includes("i18next")) return "i18n";
+                if (id.includes("@tanstack/react-query")) return "query";
+                return undefined;
+              },
+            },
+          },
+        },
     server: { port: 5173, proxy: { "/api": "http://127.0.0.1:8787", "/media": "http://127.0.0.1:8787" } },
   };
 });

@@ -9,13 +9,15 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api, queryClient } from "@/shared/api";
 import { Login } from "./login";
 import { TodayTab } from "@/features/today";
-import { PublishTab } from "@/features/publishing";
 
 const TrendsTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
   import("@/features/trends").then((m) => ({ default: m.TrendsTab })),
 );
 const CandidatesTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
   import("@/features/studio").then((m) => ({ default: m.CandidatesTab })),
+);
+const PublishTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
+  import("@/features/publishing").then((m) => ({ default: m.PublishTab })),
 );
 const WatermarkTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
   import("@watermark-tab").then((m) => ({ default: m.WatermarkTab })),
@@ -155,7 +157,9 @@ function Shell() {
           </div>
         )}
         <div hidden={activeTab !== "publish"}>
-          <PublishTab {...props("publish")} />
+          <Suspense fallback={<StatusMessage tone="loading" />}>
+            <PublishTab {...props("publish")} />
+          </Suspense>
         </div>
         <div hidden={activeTab !== "setup"}>
           <Suspense fallback={<StatusMessage tone="loading" />}>
