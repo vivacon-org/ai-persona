@@ -19,6 +19,10 @@ export class SystemStatusService {
     return this.clients.quotaLimiter.usedToday(model);
   }
 
+  usedTodayAll(): Promise<Record<string, number>> {
+    return this.clients.quotaLimiter.usedTodayAll();
+  }
+
   summary(): { meta: boolean; metaUsage: number; metaPausedUntil: number | null; gemini: boolean } {
     return {
       meta: this.clients.metaClient.configured,

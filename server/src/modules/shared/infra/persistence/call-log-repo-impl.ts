@@ -9,6 +9,17 @@ export class CallLogRepoImpl implements CallLogRepo {
       (await this.db.get("SELECT COUNT(*) AS n FROM api_calls WHERE model = ? AND at >= ?", model, since))?.n ?? 0,
     );
   }
+  async countAll(since: number): Promise<Record<string, number>> {
+    const rows: import("./model/database").SqlRow[] = await this.db.all(
+      "SELECT model, COUNT(*) AS n FROM api_calls WHERE at >= ? GROUP BY model",
+      since,
+    );
+    const counts: Record<string, number> = {};
+    for (const row of rows) {
+      counts[String(row.model)] = Number(row.n ?? 0);
+    }
+    return counts;
+  }
   async oldestSince(model: string, since: number): Promise<number | null> {
     return (
       ((await this.db.get("SELECT MIN(at) AS t FROM api_calls WHERE model = ? AND at >= ?", model, since))?.t as
