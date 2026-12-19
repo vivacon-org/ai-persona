@@ -154,6 +154,19 @@ export function studioRoutes(app: Hono, container: StudioRoutesDeps) {
     if (!saved.length) throw new DomainError("No image in the upload");
     return ctx.json(saved);
   });
+  app.post("/api/results/upload", async (ctx) => {
+    const type: string = (ctx.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+    const ext: string | undefined = UPLOAD_TYPES[type];
+    if (!ext) throw new DomainError("Send a JPEG, PNG or WEBP image, or an MP4 or MOV video");
+    if (Number(ctx.req.header("content-length")) > MAX_UPLOAD_BYTES)
+      return ctx.json({ error: "The file is over 25 MB" }, 413);
+    const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(await ctx.req.arrayBuffer());
+    if (!bytes.length) throw new DomainError("No file in the upload");
+    const [width = 0, height = 0]: [number, number] = [Number(ctx.req.query("w")), Number(ctx.req.query("h"))];
+    return ctx.json(
+      await container.candidatesService.addDirectResult(bytes, ext, width > 0 && height > 0 ? { width, height } : {}),
+    );
+  });
   app.get("/api/results", async (ctx) => ctx.json(await container.candidatesService.listResults()));
   app.post(`/api/results/:id/:status{${Object.values(ResultStatus).join("|")}}`, async (ctx) => {
     await container.candidatesService.setResult(ctx.req.param("id"), ctx.req.param("status") as ResultStatus);

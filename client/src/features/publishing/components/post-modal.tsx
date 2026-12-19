@@ -3,8 +3,8 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import { translatePostCheck } from "../utils/translate-post-check";
 import type { State, Notify } from "@/shared/types";
-import { MediaThumbnail, Modal, ModalHeader, Working, Button, ButtonLink, NativeSelect } from "@/shared/components";
-import { publicationPreviews, mediaUrl, copy, isVideoFile } from "@/shared/utils";
+import { MediaThumbnail, Modal, ModalHeader, Working, Button, NativeSelect } from "@/shared/components";
+import { publicationPreviews, isVideoFile } from "@/shared/utils";
 import { PublicationFormat, PublicationStatus } from "@/shared/enums";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
@@ -72,10 +72,9 @@ export function PostModal({
   const [tagText, setTagText]: State<string> = useState("");
   const [note, setNote]: State<string> = useState("");
   const [mode, setMode]: State<PublishMode> = useState<PublishMode>(
-    pub.status === PublicationStatus.SCHEDULED ? "schedule" : autoPublish ? "now" : "manual",
+    pub.status === PublicationStatus.SCHEDULED ? "schedule" : "now",
   );
   const [when, setWhen]: State<string> = useState(toLocalInput(pub.scheduledAt ?? Date.now() + 3_600_000));
-  const [permalink, setPermalink]: State<string> = useState("");
   const [busy, run]: readonly [
     string | null,
     (key: string, action: () => Promise<void>, onError: (message: string) => void) => Promise<void>,
@@ -221,45 +220,47 @@ export function PostModal({
           )}
         </div>
         <div className={joinClasses(classes.col, classes.grow)}>
-          <div className={classes.row}>
-            <span className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.FILL_FROM)}</span>
-            <Button
-              disabled={isLocked || !!busy}
-              title={tr(I18N_KEYS.WRITTEN_TOGETHER_FLOW_PROMPT)}
-              onClick={() =>
-                run(
-                  "draft",
-                  async () => {
-                    await save();
-                    applySavedPublication(
-                      await api<Publication>(`/api/publications/${publication.id}/fill/draft`, { method: "POST" }),
-                    );
-                  },
-                  notifyError,
-                )
-              }
-            >
-              {tr(I18N_KEYS.AI_DRAFT)}
-            </Button>
-            <Button
-              disabled={isLocked || !!busy}
-              title={tr(I18N_KEYS.TREND_POST_S_OWN)}
-              onClick={() =>
-                run(
-                  "orig",
-                  async () => {
-                    await save();
-                    applySavedPublication(
-                      await api<Publication>(`/api/publications/${publication.id}/fill/original`, { method: "POST" }),
-                    );
-                  },
-                  notifyError,
-                )
-              }
-            >
-              {tr(I18N_KEYS.ORIGINAL_POST)}
-            </Button>
-          </div>
+          {publication.resultIds.some((id) => Boolean(results.find((result) => result.id === id)?.candidateId)) && (
+            <div className={classes.row}>
+              <span className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.FILL_FROM)}</span>
+              <Button
+                disabled={isLocked || !!busy}
+                title={tr(I18N_KEYS.WRITTEN_TOGETHER_FLOW_PROMPT)}
+                onClick={() =>
+                  run(
+                    "draft",
+                    async () => {
+                      await save();
+                      applySavedPublication(
+                        await api<Publication>(`/api/publications/${publication.id}/fill/draft`, { method: "POST" }),
+                      );
+                    },
+                    notifyError,
+                  )
+                }
+              >
+                {tr(I18N_KEYS.AI_DRAFT)}
+              </Button>
+              <Button
+                disabled={isLocked || !!busy}
+                title={tr(I18N_KEYS.TREND_POST_S_OWN)}
+                onClick={() =>
+                  run(
+                    "orig",
+                    async () => {
+                      await save();
+                      applySavedPublication(
+                        await api<Publication>(`/api/publications/${publication.id}/fill/original`, { method: "POST" }),
+                      );
+                    },
+                    notifyError,
+                  )
+                }
+              >
+                {tr(I18N_KEYS.ORIGINAL_POST)}
+              </Button>
+            </div>
+          )}
           <details>
             <summary className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.NEW_AI_CAPTION_USES)}</summary>
             <div className={classes.row}>
@@ -409,23 +410,16 @@ export function PostModal({
           </div>
           <label>{tr(I18N_KEYS.WHEN)}</label>
           <div className={classes.row}>
-            {(["now", "schedule", "manual"] as PublishMode[]).map((publishMode) => (
-              <label
-                key={publishMode}
-                className={joinClasses(classes.check, publishMode !== "manual" && !autoPublish ? classes.disabled : "")}
-              >
+            {(["now", "schedule"] as PublishMode[]).map((publishMode) => (
+              <label key={publishMode} className={joinClasses(classes.check, !autoPublish ? classes.disabled : "")}>
                 <input
                   type="radio"
                   name="mode"
-                  disabled={isLocked || (publishMode !== "manual" && !autoPublish)}
+                  disabled={isLocked || !autoPublish}
                   checked={mode === publishMode}
                   onChange={() => setMode(publishMode)}
                 />
-                {publishMode === "now"
-                  ? tr(I18N_KEYS.POST_NOW)
-                  : publishMode === "schedule"
-                    ? tr(I18N_KEYS.SCHEDULE)
-                    : tr(I18N_KEYS.MANUAL_I_POST_MYSELF)}
+                {publishMode === "now" ? tr(I18N_KEYS.POST_NOW) : tr(I18N_KEYS.SCHEDULE)}
               </label>
             ))}
             {mode === "schedule" && (
@@ -487,7 +481,7 @@ export function PostModal({
               ))}
             </ul>
           )}
-          {errors.length > 0 && mode !== "manual" && (
+          {errors.length > 0 && (
             <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.ERRORS_BLOCK_AUTO_POSTING)}</p>
           )}
           <label>{tr(I18N_KEYS.PREVIEW)}</label>
@@ -560,63 +554,6 @@ export function PostModal({
           >
             {tr(I18N_KEYS.CANCEL_SCHEDULE_BACK_DRAFT)}
           </Button>
-        ) : mode === "manual" ? (
-          <>
-            <Button onClick={() => copy(fullCaptionText).then(() => notify(tr(I18N_KEYS.CAPTION_COPIED)))}>
-              {tr(I18N_KEYS.COPY_CAPTION)}
-            </Button>
-            {publication.resultIds.map(
-              (resultId, index) =>
-                fileOf(resultId) && (
-                  <ButtonLink
-                    key={resultId}
-
-                    href={mediaUrl(fileOf(resultId)!)}
-                    download={`post-${index + 1}`}
-                  >
-                    {isVideoFile(fileOf(resultId)!) ? tr(I18N_KEYS.VIDEO) : tr(I18N_KEYS.IMAGE)} {index + 1}
-                  </ButtonLink>
-                ),
-            )}
-            <input
-              placeholder={tr(I18N_KEYS.INSTAGRAM_POST_LINK_INSIGHTS)}
-              value={permalink}
-              onChange={(event) => setPermalink(event.target.value)}
-            />
-            <Button
-              disabled={!!busy}
-              onClick={() =>
-                run(
-                  "save",
-                  async () => {
-                    await save();
-                    notify(tr(I18N_KEYS.SAVED));
-                  },
-                  notifyError,
-                )
-              }
-            >
-              {tr(I18N_KEYS.SAVE_DRAFT)}
-            </Button>
-            <Button
-              variant="primary"
-              disabled={!!busy}
-              onClick={() =>
-                run(
-                  "posted",
-                  async () => {
-                    await save();
-                    await api(`/api/publications/${publication.id}/posted`, { json: { permalink } });
-                    notify(tr(I18N_KEYS.MARKED_POSTED_SEE_POSTS));
-                    onClose(true);
-                  },
-                  notifyError,
-                )
-              }
-            >
-              {tr(I18N_KEYS.MARK_AS_POSTED)}
-            </Button>
-          </>
         ) : (
           <>
             <Button

@@ -19,6 +19,7 @@ import {
   StatusMessage,
 } from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
+import { DashboardTab } from "@/features/dashboard";
 import { PostModal } from "./post-modal";
 import { bestHoursOf } from "../utils/insights";
 import { NewPostPicker } from "./new-post-picker";
@@ -34,9 +35,10 @@ const VIEWS: [View, TranslationKey][] = [
 
 /** Posts: every post from draft to published (with insights) in one place. */
 export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
-  const [view, setView]: State<View | null> = useState<View | null>(() =>
-    location.hash.slice(1) === "history" ? PublicationStatus.PUBLISHED : null,
-  );
+  const [view, setView]: State<View | null> = useState<View | null>(() => {
+    const hash: string = location.hash.slice(1).split("/")[0] ?? "";
+    return hash === "history" || hash === "dashboard" ? PublicationStatus.PUBLISHED : null;
+  });
   const [editing, setEditing]: State<Publication | null> = useState<Publication | null>(null);
   const [picking, setPicking]: State<boolean> = useState(false);
   const [busy, run]: readonly [
@@ -114,12 +116,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
           status?.autoPublish ? tr(I18N_KEYS.AUTO_PUBLISHING_IS_ON) : tr(I18N_KEYS.AUTO_PUBLISHING_TURNS_AFTER)
         }
       >
-        <Button
-          variant="primary"
-          disabled={!readyResults.length}
-          title={readyResults.length ? tr(I18N_KEYS.BUILD_POST_GOOD_IMAGES) : tr(I18N_KEYS.NO_GOOD_IMAGES_YET)}
-          onClick={() => setPicking(true)}
-        >
+        <Button variant="primary" title={tr(I18N_KEYS.BUILD_POST_GOOD_IMAGES)} onClick={() => setPicking(true)}>
           {tr(I18N_KEYS.NEW_POST_WITH_PLUS)}
         </Button>
       </PageHeader>
@@ -162,6 +159,9 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
               (message) => notify(message, "error"),
             );
           }}
+          socialAccounts={
+            <DashboardTab active={active && view === PublicationStatus.PUBLISHED} notify={notify} embedded />
+          }
         />
       ) : filteredPublications.length === 0 ? (
         <p className={classes.muted}>
@@ -245,6 +245,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
       {picking && (
         <NewPostPicker
           ready={readyResults}
+          notify={notify}
           onClose={() => setPicking(false)}
           onCreate={(resultIds) =>
             run(

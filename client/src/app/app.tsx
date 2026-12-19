@@ -9,7 +9,6 @@ import { useCallback, useEffect, useState } from "react";
 import { api, queryClient } from "@/shared/api";
 import { Login } from "./login";
 import { TodayTab } from "@/features/today";
-import { DashboardTab } from "@/features/dashboard";
 import { TrendsTab } from "@/features/trends";
 import { CandidatesTab } from "@/features/studio";
 import { WatermarkTab } from "@watermark-tab";
@@ -20,8 +19,9 @@ export type { Counts, Notify, Tab, TabProps, ToastAction };
 
 const tabFromHash: () => Tab = (): Tab => {
   const raw: string = location.hash.slice(1).split("/")[0] ?? ""; // "candidates/<id>" opens one post in Studio
-  // Old links: Flow results is part of Studio, History is part of Posts.
-  const normalized: string = raw === "results" ? "candidates" : raw === "history" ? "publish" : raw;
+  // Old links: Flow results is part of Studio, History and Dashboard are part of Posts.
+  const normalized: string =
+    raw === "results" ? "candidates" : raw === "history" || raw === "dashboard" ? "publish" : raw;
   return isNavigationTab(normalized) ? normalized : "today";
 };
 
@@ -123,9 +123,6 @@ function Shell() {
       <main>
         <div hidden={activeTab !== "today"}>
           <TodayTab {...props("today")} />
-        </div>
-        <div hidden={activeTab !== "dashboard"}>
-          <DashboardTab {...props("dashboard")} />
         </div>
         <div hidden={activeTab !== "trends"}>
           <TrendsTab {...props("trends")} />

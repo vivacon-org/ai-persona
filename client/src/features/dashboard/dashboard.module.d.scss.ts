@@ -2,12 +2,15 @@
 declare const styles: {
   chart: string;
   chartHeading: string;
+  controls: string;
   cover: string;
   coverFallback: string;
   coverMetric: string;
   coverMetrics: string;
   dashboardSwitch: string;
   detailsGrid: string;
+  embeddedTabs: string;
+  embeddedToolbar: string;
   overviewPost: string;
   pagination: string;
   post: string;

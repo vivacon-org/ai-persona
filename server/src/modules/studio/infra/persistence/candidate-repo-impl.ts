@@ -1,35 +1,132 @@
-import type { Database, SqlRow } from "../../../shared/infra/persistence/model/database";
+import type { MediaItem } from "../../../shared/domain/valueobject/media-item";
+import type { Database, SqlRow, SqlValue } from "../../../shared/infra/persistence/model/database";
 import type { Candidate } from "../../domain/entity/candidate";
 import type { CandidateRepo } from "../../domain/port/candidate-repo";
+import type { Brief, PromptKind } from "../../domain/valueobject/brief";
+import type { CandidateStatus } from "../../domain/valueobject/candidate-status";
+import type { Idea } from "../../domain/valueobject/idea";
+import type { PostDraft } from "../../domain/valueobject/post-draft";
+
+const IDEA_JOIN_SELECT: string = `SELECT
+  i.id,
+  i.post_id,
+  i.media_index AS active_media_index,
+  i.status,
+  i.error,
+  i.created_at,
+  s.media_index AS slide_index,
+  s.media_type,
+  s.url,
+  s.thumbnail_url,
+  s.prompt_kind,
+  s.prompt,
+  s.scene_description,
+  s.post_copy_draft,
+  s.generated_at
+FROM studio_ideas i
+LEFT JOIN studio_idea_slides s ON s.idea_id = i.id`;
 
 export class CandidateRepoImpl implements CandidateRepo {
   constructor(private db: Database) {}
   async find(id: string): Promise<Candidate | null> {
-    const row: SqlRow | undefined = await this.db.get("SELECT data FROM candidates WHERE id = ?", id);
-    return row ? toCandidate(row.data as string) : null;
+    const rows: SqlRow[] = await this.db.all(`${IDEA_JOIN_SELECT} WHERE i.id = ? ORDER BY s.media_index`, id);
+    return groupCandidates(rows)[0] ?? null;
   }
   async list(): Promise<Candidate[]> {
-    return (await this.db.all("SELECT data FROM candidates ORDER BY created_at DESC, id")).map((row) =>
-      toCandidate(row.data as string),
-    );
+    const rows: SqlRow[] = await this.db.all(`${IDEA_JOIN_SELECT} ORDER BY i.created_at DESC, i.id, s.media_index`);
+    return groupCandidates(rows);
   }
   async save(candidate: Candidate): Promise<void> {
-    await this.db.run(
-      "INSERT OR REPLACE INTO candidates VALUES (?,?,?,?,?)",
-      candidate.id,
-      candidate.postId,
-      JSON.stringify(candidate),
-      candidate.status,
-      candidate.createdAt,
-    );
+    const media: MediaItem[] = candidate.media ?? [];
+    const ideas: (Idea | null)[] = candidate.ideas ?? [];
+    const statements: { sql: string; params: SqlValue[] }[] = [
+      {
+        sql: `INSERT OR REPLACE INTO studio_ideas (id, post_id, media_index, status, error, created_at)
+          VALUES (?, ?, ?, ?, ?, ?)`,
+        params: [
+          candidate.id,
+          candidate.postId,
+          candidate.mediaIndex,
+          candidate.status,
+          candidate.error ?? null,
+          candidate.createdAt,
+        ],
+      },
+      {
+        sql: "DELETE FROM studio_idea_slides WHERE idea_id = ?",
+        params: [candidate.id],
+      },
+      ...media.map((item, index) => {
+        const idea: Idea | null = ideas[index] ?? null;
+        return {
+          sql: `INSERT INTO studio_idea_slides (
+            idea_id, media_index, media_type, url, thumbnail_url,
+            prompt_kind, prompt, scene_description, post_copy_draft, generated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          params: [
+            candidate.id,
+            index,
+            item.type,
+            item.url,
+            item.thumbnailUrl,
+            idea?.kind ?? null,
+            idea?.prompt ?? null,
+            idea ? JSON.stringify(idea.brief) : null,
+            idea?.draft ? JSON.stringify(idea.draft) : null,
+            idea?.at ?? null,
+          ],
+        };
+      }),
+    ];
+    await this.db.batch(statements);
   }
 }
 
-function toCandidate(data: string): Candidate {
-  const candidate: Candidate = JSON.parse(data) as Candidate;
+function groupCandidates(rows: SqlRow[]): Candidate[] {
+  const byId: Map<string, Candidate> = new Map();
+  for (const row of rows) {
+    const id: string = String(row.id);
+    let candidate: Candidate | undefined = byId.get(id);
+    if (!candidate) {
+      candidate = {
+        id,
+        postId: String(row.post_id),
+        mediaIndex: Number(row.active_media_index ?? 0),
+        media: [],
+        ideas: [],
+        status: row.status as `${CandidateStatus}`,
+        error: (row.error as string | null) ?? null,
+        createdAt: Number(row.created_at),
+      };
+      byId.set(id, candidate);
+    }
+    if (row.slide_index !== null && row.slide_index !== undefined) {
+      candidate.media.push({
+        type: row.media_type === "VIDEO" ? "VIDEO" : "IMAGE",
+        url: (row.url as string | null) ?? null,
+        thumbnailUrl: (row.thumbnail_url as string | null) ?? null,
+      });
+      candidate.ideas.push(toIdea(row));
+    }
+  }
+  return Array.from(byId.values());
+}
+
+function toIdea(slide: SqlRow): Idea | null {
+  if (slide.prompt === null && slide.scene_description === null) return null;
+  const kind: PromptKind | undefined =
+    slide.prompt_kind === "video" ? "video" : slide.prompt_kind === "image" ? "image" : undefined;
+  const brief: Brief = slide.scene_description
+    ? (JSON.parse(String(slide.scene_description)) as Brief)
+    : { pose: "", outfit: "", setting: "", lighting: "", camera: "", mood: "" };
+  const draft: PostDraft | null = slide.post_copy_draft
+    ? (JSON.parse(String(slide.post_copy_draft)) as PostDraft)
+    : null;
   return {
-    ...candidate,
-    media: candidate.media ?? [],
-    ideas: candidate.ideas ?? (candidate.media ?? []).map(() => null),
+    brief,
+    ...(kind ? { kind } : {}),
+    prompt: String(slide.prompt ?? ""),
+    draft,
+    at: Number(slide.generated_at ?? 0),
   };
 }

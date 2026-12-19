@@ -49,6 +49,29 @@
   }
 }
 
+.embeddedToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-block: 16px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.embeddedTabs {
+  padding: 2px;
+  border-bottom: 0;
+}
+
+.controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
 .toolbar,
 .pagination {
   display: flex;

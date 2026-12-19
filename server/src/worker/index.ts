@@ -228,7 +228,7 @@ async function hasDueOrStalePublications(env: CloudflareEnv): Promise<boolean> {
   const staleBefore: number = now - 15 * 60_000;
   // Cloudflare built-in D1 SQL client (`d1_databases[].binding: "DB"` in wrangler.jsonc)
   const row: { id: string } | null = await env.DB.prepare(
-    "SELECT id FROM publications WHERE (status = 'scheduled' AND json_extract(data, '$.scheduledAt') <= ?) OR (status = 'publishing' AND json_extract(data, '$.updatedAt') < ?) LIMIT 1",
+    "SELECT id FROM studio_publications WHERE (status = 'scheduled' AND scheduled_at <= ?) OR (status = 'publishing' AND updated_at < ?) LIMIT 1",
   )
     .bind(now, staleBefore)
     .first<{ id: string }>();

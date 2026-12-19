@@ -7,14 +7,19 @@ import { pacificDayStart, RateLimiter } from "../../src/modules/shared/infra/cli
 import { MetaClientImpl } from "../../src/modules/shared/infra/client/meta-client-impl";
 import { MetaTrendFeed, parsePost, type HashtagCache, type TrendFeed } from "../../src/modules/trends";
 import {
+  DashboardSnapshotsRepo,
   MetaInsights,
+  MetricsRepoImpl,
   InstagramPublisher,
   FacebookPublisher,
+  PublicationRepoImpl,
   type InsightsFeed,
+  type Publication,
   type Publisher,
 } from "../../src/modules/publishing";
 import { PublicationFormat } from "../../src/modules/publishing";
 import { parseName } from "../../src/modules/settings";
+import { CandidateRepoImpl, type Candidate } from "../../src/modules/studio";
 import type { CallLogRepo } from "../../src/modules/shared/domain/port/call-log-repo";
 import { CallLogRepoImpl } from "../../src/modules/shared/infra/persistence/call-log-repo-impl.ts";
 import type { Database } from "../../src/modules/shared/infra/persistence/model/database";
@@ -25,7 +30,13 @@ import {
   type PostRepo,
   type SourceStatsRepo,
 } from "../../src/modules/trends";
-import { loadMigrations, openNodeSql } from "../../src/modules/shared/infra/persistence/sqlite-provider";
+import { DatabaseSync } from "node:sqlite";
+import {
+  loadMigrations,
+  migrate,
+  openNodeSql,
+  SqliteProvider,
+} from "../../src/modules/shared/infra/persistence/sqlite-provider";
 import { perHour } from "../../src/modules/trends";
 import type { Post, Snapshot } from "../../src/modules/trends";
 import { QuotaExhausted } from "../../src/modules/shared/domain/valueobject/quota-exhausted";
@@ -511,14 +522,12 @@ describe("snapshots: only what the ranking needs is kept", () => {
   });
 
   it("migration 0007 trims old databases the same way", async () => {
-    const database: Database = await openNodeSql(":memory:");
+    const migrations: string[] = loadMigrations();
+    const database: Database = new SqliteProvider(new DatabaseSync(":memory:"));
+    await migrate(database, migrations.slice(0, 6));
     for (const m of [0, 60, 120, 130, 140])
       await database.run("INSERT INTO snapshots VALUES (?,?,?,?)", "p", m * MIN, m, 0);
-    for (const stmt of loadMigrations()[6]!
-      .split(";")
-      .map((s) => s.trim())
-      .filter(Boolean))
-      await database.exec(stmt);
+    await migrate(database, migrations.slice(0, 7));
     expect((await database.all("SELECT at FROM snapshots ORDER BY at")).map((r) => Number(r.at) / MIN)).toEqual([
       60, 120, 130, 140,
     ]);
@@ -543,7 +552,7 @@ describe("housekeeping: tables that grow are pruned", () => {
     await stats.add("account:b", now - 40 * DAY, 50); // only old readings: the newest stays
     await stats.add("account:b", now - 30 * DAY, 60);
     await stats.prune(now - 8 * DAY);
-    const left: string[] = (await db.all("SELECT source_id, at FROM source_stats ORDER BY source_id, at")).map(
+    const left: string[] = (await db.all("SELECT source_id, at FROM trend_source_stats ORDER BY source_id, at")).map(
       (r) => `${r.source_id}@${(now - Number(r.at)) / DAY}`,
     );
     expect(left).toEqual(["account:a@9", "account:a@2", "account:a@0", "account:b@30"]);
@@ -553,5 +562,390 @@ describe("housekeeping: tables that grow are pruned", () => {
       before: 998,
       beforeAt: now - 2 * DAY,
     });
+  });
+
+  it("backfills 0011_db_cleanup and keeps social_posts / social_post_metrics consistent", async () => {
+    const migrations: string[] = loadMigrations();
+    const beforeCleanup: Database = new SqliteProvider(new DatabaseSync(":memory:"));
+    await migrate(beforeCleanup, migrations.slice(0, 10));
+    const t0: number = 1_700_000_000_000;
+    const pubJson: string = JSON.stringify({
+      id: "pub-1",
+      resultIds: ["r1"],
+      caption: "Studio post",
+      hashtags: [],
+      altText: "",
+      locationId: null,
+      collaborators: [],
+      platforms: ["instagram"],
+      mode: "schedule",
+      scheduledAt: t0 + 60_000,
+      status: "published",
+      results: [{ platform: "instagram", ok: true, id: "ig-media-1", permalink: "https://ig/p/1" }],
+      publishedAt: t0,
+      createdAt: t0 - 10_000,
+      updatedAt: t0 + 5_000,
+    });
+    await beforeCleanup.run("INSERT INTO publications VALUES (?, ?, ?, ?)", "pub-1", pubJson, "published", t0 - 10_000);
+    await beforeCleanup.run(
+      "INSERT INTO hashtags (name, ig_id, created_at, used_at) VALUES (?,?,?,?)",
+      "cat",
+      "123",
+      t0,
+      t0,
+    );
+    await beforeCleanup.run(
+      "INSERT INTO post_metrics VALUES (?,?,?,?,?,?,?,?,?,?)",
+      "pub-1",
+      t0 + 3_600_000,
+      "ig-media-1",
+      500,
+      40,
+      5,
+      10,
+      2,
+      800,
+      null,
+    );
+    await beforeCleanup.run(
+      "INSERT INTO post_metrics VALUES (?,?,?,?,?,?,?,?,?,?)",
+      "pub-2",
+      t0 + 3_600_000,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "missing link",
+    );
+    await beforeCleanup.run(
+      "INSERT INTO post_dashboard_snapshots VALUES (?,?,?,?,?)",
+      "instagram",
+      "ig-media-1",
+      Math.floor((t0 + 7_200_000) / 3_600_000),
+      t0 + 7_200_000,
+      JSON.stringify({ likes: 55, comments: 8 }),
+    );
+    await beforeCleanup.run(
+      "INSERT INTO post_dashboard_snapshots VALUES (?,?,?,?,?)",
+      "instagram",
+      "native-9",
+      Math.floor((t0 + 7_200_000) / 3_600_000),
+      t0 + 7_200_000,
+      JSON.stringify({ likes: 12 }),
+    );
+
+    await migrate(beforeCleanup, migrations.slice(0, 11));
+
+    const pubRow: { scheduled_at: number; updated_at: number } | undefined = (await beforeCleanup.get(
+      "SELECT scheduled_at, updated_at FROM studio_publications WHERE id = 'pub-1'",
+    )) as { scheduled_at: number; updated_at: number } | undefined;
+    expect(pubRow).toEqual({ scheduled_at: t0 + 60_000, updated_at: t0 + 5_000 });
+
+    const tagRow: { platform: string; name: string } | undefined = (await beforeCleanup.get(
+      "SELECT platform, name FROM hashtag_quota WHERE name = 'cat'",
+    )) as { platform: string; name: string } | undefined;
+    expect(tagRow).toEqual({ platform: "instagram", name: "cat" });
+
+    const socialRows: { platform: string; post_id: string; publication_id: string | null }[] = (await beforeCleanup.all(
+      "SELECT platform, post_id, publication_id FROM social_posts ORDER BY post_id",
+    )) as { platform: string; post_id: string; publication_id: string | null }[];
+    expect(socialRows).toEqual([
+      { platform: "instagram", post_id: "ig-media-1", publication_id: "pub-1" },
+      { platform: "instagram", post_id: "native-9", publication_id: null },
+    ]);
+
+    const idx: { name: string } | undefined = (await beforeCleanup.get(
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'api_calls_at'",
+    )) as { name: string } | undefined;
+    expect(idx?.name).toBe("api_calls_at");
+
+    // Advance to latest schema before exercising live repositories
+    await migrate(beforeCleanup, migrations);
+
+    // Verify repos preserve publication_id, handle mediaId=null, merge history, and prune only dashboard rows
+    const pubRepo: PublicationRepoImpl = new PublicationRepoImpl(beforeCleanup);
+    const dashRepo: DashboardSnapshotsRepo = new DashboardSnapshotsRepo(beforeCleanup);
+    const metricsRepo: MetricsRepoImpl = new MetricsRepoImpl(beforeCleanup);
+    const savedPub: Publication = {
+      id: "pub-3",
+      resultIds: ["r3"],
+      caption: "New studio post",
+      hashtags: [],
+      altText: "",
+      locationId: null,
+      collaborators: [],
+      platforms: ["instagram"],
+      mode: "schedule",
+      scheduledAt: t0 + 120_000,
+      status: "published",
+      results: [{ platform: "instagram", ok: true, id: "ig-media-3", permalink: "https://ig/p/3" }],
+      publishedAt: t0 + 10_000,
+      createdAt: t0,
+      updatedAt: t0 + 10_000,
+    };
+    await pubRepo.save(savedPub);
+    await dashRepo.record(
+      "instagram",
+      [
+        {
+          id: "ig-media-3",
+          title: "New studio post",
+          publishedAt: t0 + 10_000,
+          url: "https://ig/p/3",
+          thumbnail: null,
+          counts: { likes: 99 },
+        },
+      ],
+      t0 + 10_800_000,
+    );
+    const linkRow: { publication_id: string | null } | undefined = (await beforeCleanup.get(
+      "SELECT publication_id FROM social_posts WHERE platform = 'instagram' AND post_id = 'ig-media-3'",
+    )) as { publication_id: string | null } | undefined;
+    expect(linkRow?.publication_id).toBe("pub-3");
+
+    const loadedMetrics: { publicationId: string; mediaId: string | null; error: string | null }[] = (
+      await metricsRepo.list()
+    ).map((m) => ({
+      publicationId: m.publicationId,
+      mediaId: m.mediaId,
+      error: m.error,
+    }));
+    expect(loadedMetrics).toEqual([
+      { publicationId: "pub-1", mediaId: "ig-media-1", error: null },
+      { publicationId: "pub-2", mediaId: null, error: "missing link" },
+    ]);
+
+    const history: Map<string, { at: number; counts: { likes?: number; reach?: number } }[]> = await dashRepo.history(
+      "instagram",
+      ["ig-media-1"],
+      t0,
+    );
+    expect(history.get("ig-media-1")?.length).toBe(2);
+
+    await dashRepo.prune(t0 + 10_000_000);
+    const remaining: { source: string }[] = (await beforeCleanup.all(
+      "SELECT source FROM social_post_metrics ORDER BY source, at",
+    )) as { source: string }[];
+    expect(remaining.some((r) => r.source === "insights_job")).toBe(true);
+    expect(remaining.filter((r) => r.source === "dashboard").length).toBe(1);
+  });
+
+  it("backfills 0012_studio_idea_slides and round-trips CandidateRepoImpl", async () => {
+    const migrations: string[] = loadMigrations();
+    const db: Database = new SqliteProvider(new DatabaseSync(":memory:"));
+    await migrate(db, migrations.slice(0, 11));
+    const t0: number = 1_700_000_000_000;
+    const legacyCandidate: Candidate = {
+      id: "idea-1",
+      postId: "post-1",
+      mediaIndex: 1,
+      media: [
+        { type: "IMAGE", url: "https://ig/1.jpg", thumbnailUrl: "https://ig/1-t.jpg" },
+        { type: "VIDEO", url: null, thumbnailUrl: "https://ig/2-t.jpg" },
+      ],
+      ideas: [
+        {
+          kind: "image",
+          brief: {
+            pose: "smiling",
+            outfit: "linen dress",
+            setting: "cafe",
+            lighting: "morning",
+            camera: "chest up",
+            mood: "warm",
+          },
+          prompt: "Candid morning cafe photo",
+          draft: { caption: "Coffee time", hashtags: ["coffee"], altText: "Woman at cafe" },
+          at: t0 + 1000,
+        },
+        null,
+      ],
+      status: "prompted",
+      error: "retry later",
+      createdAt: t0,
+    };
+    await db.run(
+      "INSERT INTO studio_ideas VALUES (?,?,?,?,?)",
+      legacyCandidate.id,
+      legacyCandidate.postId,
+      JSON.stringify(legacyCandidate),
+      legacyCandidate.status,
+      legacyCandidate.createdAt,
+    );
+
+    await migrate(db, migrations.slice(0, 12));
+
+    const slides: {
+      media_index: number;
+      prompt_kind: string | null;
+      scene_description: string | null;
+      post_copy_draft: string | null;
+    }[] = (await db.all(
+      "SELECT media_index, prompt_kind, scene_description, post_copy_draft FROM studio_idea_slides WHERE idea_id = 'idea-1' ORDER BY media_index",
+    )) as {
+      media_index: number;
+      prompt_kind: string | null;
+      scene_description: string | null;
+      post_copy_draft: string | null;
+    }[];
+    expect(slides).toHaveLength(2);
+    expect(slides[0]?.prompt_kind).toBe("image");
+    expect(slides[0]?.scene_description).toContain("linen dress");
+    expect(slides[0]?.post_copy_draft).toContain("Coffee time");
+    expect(slides[1]).toEqual({
+      media_index: 1,
+      prompt_kind: null,
+      scene_description: null,
+      post_copy_draft: null,
+    });
+
+    const repo: CandidateRepoImpl = new CandidateRepoImpl(db);
+    expect(await repo.find("idea-1")).toEqual(legacyCandidate);
+    expect(await repo.list()).toEqual([legacyCandidate]);
+
+    // Update to shrink slides and verify stale slide row is removed
+    const shrunk: Candidate = {
+      ...legacyCandidate,
+      mediaIndex: 0,
+      media: [legacyCandidate.media[0]!],
+      ideas: [legacyCandidate.ideas[0]!],
+      error: null,
+    };
+    await repo.save(shrunk);
+    expect(await repo.find("idea-1")).toEqual(shrunk);
+    expect(
+      ((await db.get("SELECT COUNT(*) AS n FROM studio_idea_slides WHERE idea_id = 'idea-1'")) as { n: number }).n,
+    ).toBe(1);
+  });
+
+  it("backfills 0015_normalize_studio_publications (carousel order, targets, social_posts link, remove)", async () => {
+    const migrations: string[] = loadMigrations();
+    const db: Database = new SqliteProvider(new DatabaseSync(":memory:"));
+    await migrate(db, migrations.slice(0, 14));
+    const t0: number = 1_700_000_000_000;
+    const carousel: Publication = {
+      id: "pub-carousel",
+      resultIds: ["asset-b", "asset-a", "asset-c"],
+      caption: "Summer carousel",
+      hashtags: ["summer", "ootd"],
+      altText: "Three outfits",
+      locationId: "loc-1",
+      collaborators: ["friend1"],
+      platforms: ["facebook", "instagram"],
+      mode: "schedule",
+      format: PublicationFormat.CAROUSEL,
+      scheduledAt: t0 + 60_000,
+      status: "published",
+      results: [
+        { platform: "facebook", ok: false, error: "Page token expired" },
+        { platform: "instagram", ok: true, id: "ig-car-1", permalink: "https://ig/p/car1" },
+      ],
+      publishedAt: t0 + 120_000,
+      createdAt: t0,
+      updatedAt: t0 + 120_000,
+    };
+    await db.run(
+      "INSERT INTO studio_publications (id, data, status, created_at, scheduled_at, updated_at) VALUES (?,?,?,?,?,?)",
+      carousel.id,
+      JSON.stringify(carousel),
+      carousel.status,
+      carousel.createdAt,
+      carousel.scheduledAt,
+      carousel.updatedAt,
+    );
+
+    await migrate(db, migrations);
+
+    const cols: { name: string }[] = (await db.all("PRAGMA table_info(studio_publications)")) as { name: string }[];
+    expect(cols.some((c) => c.name === "data")).toBe(false);
+    expect(cols.some((c) => c.name === "platform_extra")).toBe(true);
+
+    const repo: PublicationRepoImpl = new PublicationRepoImpl(db);
+    expect(await repo.find("pub-carousel")).toEqual(carousel);
+    expect(await repo.list()).toEqual([carousel]);
+
+    const updated: Publication = { ...carousel, status: "failed", updatedAt: t0 + 200_000 };
+    expect(await repo.saveIfUnchanged(carousel, updated)).toBe(true);
+    expect(await repo.saveIfUnchanged(carousel, updated)).toBe(false);
+
+    await repo.remove("pub-carousel");
+    expect(await repo.find("pub-carousel")).toBeNull();
+    expect(
+      (
+        (await db.get("SELECT COUNT(*) AS n FROM studio_publication_assets WHERE publication_id = 'pub-carousel'")) as {
+          n: number;
+        }
+      ).n,
+    ).toBe(0);
+    expect(
+      (
+        (await db.get(
+          "SELECT COUNT(*) AS n FROM studio_publication_targets WHERE publication_id = 'pub-carousel'",
+        )) as { n: number }
+      ).n,
+    ).toBe(0);
+  });
+
+  it("uses targeted indexes on hot queries and joins (EXPLAIN QUERY PLAN)", async () => {
+    const db: Database = await openNodeSql(":memory:");
+    const planOf: (sql: string, ...params: (string | number)[]) => Promise<string> = async (sql, ...params) =>
+      ((await db.all(`EXPLAIN QUERY PLAN ${sql}`, ...params)) as { detail: string }[])
+        .map((row) => row.detail)
+        .join(" | ");
+
+    // CandidateRepoImpl.find: PK lookup + slide PK prefix lookup (no full table scan)
+    const findIdeaPlan: string = await planOf(
+      `SELECT i.id, s.media_index FROM studio_ideas i LEFT JOIN studio_idea_slides s ON s.idea_id = i.id WHERE i.id = ? ORDER BY s.media_index`,
+      "idea-1",
+    );
+    expect(findIdeaPlan).toContain("sqlite_autoindex_studio_ideas_1");
+    expect(findIdeaPlan).toContain("sqlite_autoindex_studio_idea_slides_1");
+
+    // CandidateRepoImpl.list: created_at index + slide PK prefix lookup
+    const listIdeasPlan: string = await planOf(
+      `SELECT i.id, s.media_index FROM studio_ideas i LEFT JOIN studio_idea_slides s ON s.idea_id = i.id ORDER BY i.created_at DESC, i.id, s.media_index`,
+    );
+    expect(listIdeasPlan).toContain("studio_ideas_created_at");
+    expect(listIdeasPlan).toContain("sqlite_autoindex_studio_idea_slides_1");
+
+    // MetricsRepoImpl.list: partial index covers filter and sort order
+    const metricsPlan: string = await planOf(
+      `SELECT publication_id, at, post_id FROM social_post_metrics WHERE source = 'insights_job' ORDER BY publication_id, at, post_id`,
+    );
+    expect(metricsPlan).toContain("social_post_metrics_insights");
+    expect(metricsPlan).not.toContain("USE TEMP B-TREE FOR ORDER BY");
+
+    // DashboardSnapshotsRepo.prune: partial dashboard index
+    const prunePlan: string = await planOf(
+      `DELETE FROM social_post_metrics WHERE source = 'dashboard' AND at < ?`,
+      1_700_000_000_000,
+    );
+    expect(prunePlan).toContain("social_post_metrics_dashboard_at");
+
+    // SourceRepoImpl.list: kind/name index covers ORDER BY
+    const sourcesPlan: string = await planOf(`SELECT id, kind, name FROM trend_sources ORDER BY kind, name`);
+    expect(sourcesPlan).toContain("trend_sources_kind_name");
+    expect(sourcesPlan).not.toContain("USE TEMP B-TREE FOR ORDER BY");
+
+    // PublicationRepoImpl.find: PK lookup + asset/target PK prefix lookups
+    const findPubPlan: string = await planOf(
+      `SELECT p.id, a.asset_id, t.platform FROM studio_publications p
+       LEFT JOIN studio_publication_assets a ON a.publication_id = p.id
+       LEFT JOIN studio_publication_targets t ON t.publication_id = p.id
+       WHERE p.id = ? ORDER BY a.position, t.platform`,
+      "pub-1",
+    );
+    expect(findPubPlan).toContain("sqlite_autoindex_studio_publications_1");
+    expect(findPubPlan).toContain("sqlite_autoindex_studio_publication_assets_1");
+    expect(findPubPlan).toContain("sqlite_autoindex_studio_publication_targets_1");
+
+    // api_calls countAll(since) uses a covering index; prune(before) seeks via api_calls_at
+    const callsPlan: string = await planOf(`SELECT model, COUNT(*) FROM api_calls WHERE at >= ? GROUP BY model`, 0);
+    expect(callsPlan).toContain("COVERING INDEX");
+    const pruneCallsPlan: string = await planOf(`DELETE FROM api_calls WHERE at < ?`, 0);
+    expect(pruneCallsPlan).toContain("api_calls_at");
   });
 });

@@ -4,10 +4,16 @@ import type { FlowResult } from "../../domain/entity/flow-result";
 import type { ResultRepo } from "../../domain/port/result-repo";
 import type { ResultStatus } from "../../domain/valueobject/result-status";
 
+const ASSET_COLUMNS: string =
+  "id, candidate_id, file, status, created_at, media_index, width, height, bytes, status_at";
+
 export class ResultRepoImpl implements ResultRepo {
   constructor(private db: Database) {}
   async find(id: string): Promise<FlowResult | null> {
-    const row: SqlRow | undefined = await this.db.get("SELECT * FROM results WHERE id = ?", id);
+    const row: SqlRow | undefined = await this.db.get(
+      `SELECT ${ASSET_COLUMNS} FROM studio_idea_assets WHERE id = ?`,
+      id,
+    );
     return row ? toResult(row) : null;
   }
   async findMany(ids: string[]): Promise<Map<string, FlowResult>> {
@@ -16,7 +22,7 @@ export class ResultRepoImpl implements ResultRepo {
     for (let i: number = 0; i < unique.length; i += 900) {
       const chunk: string[] = unique.slice(i, i + 900);
       const rows: SqlRow[] = await this.db.all(
-        `SELECT * FROM results WHERE id IN (${placeholders(chunk.length)})`,
+        `SELECT ${ASSET_COLUMNS} FROM studio_idea_assets WHERE id IN (${placeholders(chunk.length)})`,
         ...chunk,
       );
       for (const row of rows) out.set(row.id as string, toResult(row));
@@ -24,11 +30,13 @@ export class ResultRepoImpl implements ResultRepo {
     return out;
   }
   async list(): Promise<FlowResult[]> {
-    return (await this.db.all("SELECT * FROM results ORDER BY created_at DESC, id")).map(toResult);
+    return (await this.db.all(`SELECT ${ASSET_COLUMNS} FROM studio_idea_assets ORDER BY created_at DESC, id`)).map(
+      toResult,
+    );
   }
   async save(result: FlowResult): Promise<void> {
     await this.db.run(
-      `INSERT OR REPLACE INTO results (id, candidate_id, file, status, created_at, media_index, width, height, bytes, status_at)
+      `INSERT OR REPLACE INTO studio_idea_assets (id, candidate_id, file, status, created_at, media_index, width, height, bytes, status_at)
       VALUES (?,?,?,?,?,?,?,?,?,?)`,
       result.id,
       result.candidateId,
@@ -43,13 +51,13 @@ export class ResultRepoImpl implements ResultRepo {
     );
   }
   async remove(id: string): Promise<void> {
-    await this.db.run("DELETE FROM results WHERE id = ?", id);
+    await this.db.run("DELETE FROM studio_idea_assets WHERE id = ?", id);
   }
   async removeMany(ids: string[]): Promise<void> {
     const unique: string[] = [...new Set(ids)].filter(Boolean);
     for (let i: number = 0; i < unique.length; i += 900) {
       const chunk: string[] = unique.slice(i, i + 900);
-      await this.db.run(`DELETE FROM results WHERE id IN (${placeholders(chunk.length)})`, ...chunk);
+      await this.db.run(`DELETE FROM studio_idea_assets WHERE id IN (${placeholders(chunk.length)})`, ...chunk);
     }
   }
 }

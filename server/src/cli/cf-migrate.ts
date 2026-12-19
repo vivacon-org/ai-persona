@@ -57,7 +57,9 @@ try {
 }
 
 // 2. Flow images.
-const keys: string[] = (db.prepare("SELECT file FROM results").all() as { file: string }[]).map((row) => row.file);
+const keys: string[] = (db.prepare("SELECT file FROM studio_idea_assets").all() as { file: string }[]).map(
+  (row) => row.file,
+);
 let copied: number = 0;
 const missing: string[] = [];
 for (const key of keys) {
