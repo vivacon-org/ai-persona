@@ -1,9 +1,9 @@
 @echo off
 setlocal
-REM Runs the AI Persona web server on Windows at login (Task Scheduler if elevated,
-REM otherwise per-user Startup folder + hidden background process - no admin needed).
-REM   scripts\install-server.bat           install or update
-REM   scripts\install-server.bat --remove  uninstall
+REM Builds the client, stops any existing server on WEB_PORT, and runs the AI Persona
+REM web server attached to this terminal (live logs, press Ctrl+C to stop).
+REM   scripts\install-server.bat           build and run in foreground
+REM   scripts\install-server.bat --remove  stop server and remove any login auto-start entry
 
 set "TASK_NAME=AIPersonaServer"
 if "%WEB_PORT%"=="" set "WEB_PORT=8787"
@@ -11,7 +11,6 @@ for %%I in ("%~dp0..") do set "ROOT=%%~fI"
 set "CLIENT_DIR=%ROOT%\client"
 set "SERVER_DIR=%ROOT%\server"
 set "LOGS_DIR=%SERVER_DIR%\logs"
-set "LAUNCHER=%ROOT%\scripts\run-server.cmd"
 set "STARTUP_DIR=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 set "STARTUP_VBS=%STARTUP_DIR%\%TASK_NAME%.vbs"
 
@@ -43,25 +42,12 @@ popd
 
 REM Stop any existing server on WEB_PORT.
 schtasks /End /TN "%TASK_NAME%" >nul 2>&1
-for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":%WEB_PORT% " ^| findstr LISTENING') do taskkill /PID %%a /T /F >nul 2>&1
-
-REM Try Task Scheduler first (succeeds when elevated); otherwise use per-user Startup folder.
-schtasks /Create /TN "%TASK_NAME%" /SC ONLOGON /RL LIMITED /F /TR "\"%LAUNCHER%\"" >nul 2>&1
-if errorlevel 1 goto :nonadmin
-
-if exist "%STARTUP_VBS%" del /F /Q "%STARTUP_VBS%" >nul 2>&1
-schtasks /Run /TN "%TASK_NAME%" >nul || exit /b 1
-echo Running via Task Scheduler: http://localhost:%WEB_PORT%
-echo Log: %LOGS_DIR%\web.log
-exit /b 0
-
-:nonadmin
-REM Non-admin fallback: hidden VBS launcher in user Startup folder + start immediately.
-> "%STARTUP_VBS%" (
-  echo Set sh = CreateObject("WScript.Shell"^)
-  echo sh.Run """%LAUNCHER%""", 0, False
+for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":%WEB_PORT% " ^| findstr LISTENING') do (
+  echo Stopping existing process on port %WEB_PORT% (PID %%a^)...
+  taskkill /PID %%a /T /F >nul 2>&1
 )
-wscript.exe "%STARTUP_VBS%"
-echo Running in background (Startup folder): http://localhost:%WEB_PORT%
-echo Log: %LOGS_DIR%\web.log
-exit /b 0
+
+REM Run attached to this terminal so logs stream live and Ctrl+C stops the server.
+echo Running: http://localhost:%WEB_PORT% (press Ctrl+C to stop)
+cd /d "%SERVER_DIR%"
+call "%SERVER_DIR%\node_modules\.bin\tsx.cmd" src\node\node.ts
