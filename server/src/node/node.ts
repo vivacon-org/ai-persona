@@ -7,6 +7,8 @@ import { makeApp } from "../app/app";
 import { makeContainer } from "../app/container";
 import type { Log } from "../modules/shared/domain/port/logger";
 import { parseEnv } from "../modules/shared/infra/config/config";
+import { contentType } from "../modules/shared/infra/storage/cloud-media-store";
+import { LocalMediaStore } from "../modules/shared/infra/storage/local-media-store";
 import type { FetchProgress, FetchSummary } from "../modules/trends";
 import { loadTlsConfig, type TlsOptions } from "./tls";
 
@@ -59,6 +61,45 @@ const app: import("hono").Hono = makeApp(container, {
   },
   fetchProgress: () => progress,
 });
+// Public finished media endpoint for auto-publishing (Instagram / Facebook download from /pub/results/<file>).
+// Registered before the SPA catch-all so Meta receives the raw image/video instead of index.html.
+const publicMedia: LocalMediaStore = new LocalMediaStore(
+  join(container.config.dataDir, "media"),
+  container.config.publicMediaBaseUrl,
+);
+app.on(["GET", "HEAD"], "/pub/results/*", async (context) => {
+  const pathname: string = new URL(context.req.url).pathname;
+  let key: string;
+  let bytes: Uint8Array<ArrayBuffer>;
+  try {
+    key = decodeURIComponent(pathname.slice("/pub/".length));
+    bytes = new Uint8Array(await publicMedia.read(key));
+  } catch {
+    return context.body(null, 404);
+  }
+  const headers: Headers = new Headers({
+    "Content-Type": contentType(key),
+    "Cache-Control": "public, max-age=86400",
+    "Accept-Ranges": "bytes",
+    "Content-Length": String(bytes.length),
+  });
+  if (context.req.method === "HEAD") return new Response(null, { headers });
+  const rangeHeader: string | null = context.req.header("Range") ?? null;
+  if (!rangeHeader) return new Response(bytes, { headers });
+  const match: RegExpExecArray | null = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
+  if (!match || (!match[1] && !match[2])) {
+    return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${bytes.length}` } });
+  }
+  const start: number = match[1] ? Number(match[1]) : Math.max(0, bytes.length - Number(match[2]));
+  const end: number = match[1] && match[2] ? Math.min(Number(match[2]), bytes.length - 1) : bytes.length - 1;
+  if (start > end || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)) {
+    return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${bytes.length}` } });
+  }
+  headers.set("Content-Range", `bytes ${start}-${end}/${bytes.length}`);
+  headers.set("Content-Length", String(end - start + 1));
+  return new Response(bytes.subarray(start, end + 1), { status: 206, headers });
+});
+
 const distCandidates: string[] = [
   join(import.meta.dirname, "client/dist"),
   join(import.meta.dirname, "../../../client/dist"),
