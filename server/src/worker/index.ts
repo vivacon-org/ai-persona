@@ -76,13 +76,10 @@ async function handleRequest(
   // Public, no login: only finished Flow results, so Meta can download them when publishing.
   if (url.pathname.startsWith("/pub/results/")) {
     onRoute("/pub/results/:file");
-    return servePublicMedia(request, url.pathname, cloudflareMedia(env, null).media);
+    return servePublicMedia(request, url.pathname, publicMediaStore(env));
   }
   if (url.pathname.startsWith("/pub/")) return new Response("Not found", { status: 404 }); // nothing else is public
-  const [appContainer, app]: [Container, HonoApp] = await Promise.all([
-    container(env, url.origin),
-    honoApp(env, url.origin),
-  ]);
+  const { appContainer, app }: CachedApp = await honoApp(env, url.origin);
   const response: Response = await routeStore.run(onRoute, () => app.fetch(request));
   // Cloudflare built-in ExecutionContext.waitUntil: finish flushing D1 logs after returning the response
   context.waitUntil(appContainer.log.flush?.() ?? Promise.resolve());
@@ -154,10 +151,17 @@ async function handleQueue(batch: { messages: { body: QueueJob; ack(): void }[] 
 // ============================================================================
 
 type HonoApp = ReturnType<typeof makeApp>;
+type CachedApp = { appContainer: Container; app: HonoApp };
 
 let ready: Promise<Container> | null = null;
-let cachedApp: Promise<HonoApp> | null = null;
+let cachedApp: Promise<CachedApp> | null = null;
+let cachedPublicMedia: import("../modules/shared/domain/port/media-store").MediaStore | null = null;
 const routeStore: AsyncLocalStorage<(route: string) => void> = new AsyncLocalStorage();
+
+function publicMediaStore(env: CloudflareEnv): import("../modules/shared/domain/port/media-store").MediaStore {
+  cachedPublicMedia ??= cloudflareMedia(env, null).media;
+  return cachedPublicMedia;
+}
 
 function container(env: CloudflareEnv, origin?: string): Promise<Container> {
   ready ??= (async () => {
@@ -172,7 +176,7 @@ function container(env: CloudflareEnv, origin?: string): Promise<Container> {
       PUBLIC_MEDIA_BASE_URL: base ? base.replace(/\/$/, "") + "/pub" : "",
     });
     // Secrets are injected at runtime (npm run cf:secrets): APP_SECRET, META_ACCESS_TOKEN, GEMINI_API_KEY.
-    const appContainer: Container = buildContainer(config, await cloudflareRuntime(env, config));
+    const appContainer: Container = buildContainer(config, cloudflareRuntime(env, config));
     if (!base) appContainer.log.warn("PUBLIC_BASE_URL is not set: auto-publishing is off until a request arrives");
     await appContainer.tuningService.load();
     return appContainer;
@@ -183,14 +187,15 @@ function container(env: CloudflareEnv, origin?: string): Promise<Container> {
   return ready;
 }
 
-function honoApp(env: CloudflareEnv, origin: string): Promise<HonoApp> {
+function honoApp(env: CloudflareEnv, origin: string): Promise<CachedApp> {
   cachedApp ??= container(env, origin)
-    .then((appContainer) =>
-      makeApp(appContainer, {
+    .then((appContainer) => ({
+      appContainer,
+      app: makeApp(appContainer, {
         onFetch: (ids) => enqueueFetch(env, ids),
         onRoute: (route) => routeStore.getStore()?.(route),
       }),
-    )
+    }))
     .catch((error) => {
       cachedApp = null;
       throw error;

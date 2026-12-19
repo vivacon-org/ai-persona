@@ -84,8 +84,8 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps) {
   // Setup / status
   app.get("/api/status", async (ctx) => {
     const models: string[] = container.config.gemini.textModels;
-    const [geminiUsage, hashtagsThisWeek, counts]: [
-      { model: string; used: number; limit: { rpm: number; rpd: number } | null }[],
+    const [usageByModel, hashtagsThisWeek, counts]: [
+      Record<string, number>,
       number,
       {
         needPrompt: number;
@@ -97,16 +97,17 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps) {
         scheduled: number;
       },
     ] = await Promise.all([
-      Promise.all(
-        models.map(async (model) => ({
-          model,
-          used: await container.systemStatusService.usedToday(model),
-          limit: container.config.gemini.limits[model] ?? null,
-        })),
-      ),
+      container.systemStatusService.usedTodayAll(),
       container.trendStatsService.hashtagsUsedSince(Date.now() - 7 * DAY),
       computeCounts(container),
     ]);
+    const geminiUsage: { model: string; used: number; limit: { rpm: number; rpd: number } | null }[] = models.map(
+      (model) => ({
+        model,
+        used: usageByModel[model] ?? 0,
+        limit: container.config.gemini.limits[model] ?? null,
+      }),
+    );
     return ctx.json({
       ...container.systemStatusService.summary(),
       geminiUsage,

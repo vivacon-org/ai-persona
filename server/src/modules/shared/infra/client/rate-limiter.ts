@@ -3,19 +3,20 @@ import { QuotaExhausted } from "../../domain/valueobject/quota-exhausted";
 import type { QuotaLimiter } from "./model/quota-limiter";
 
 const MINUTE: 60000 = 60_000;
+const PACIFIC_FORMATTER: Intl.DateTimeFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Los_Angeles",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
 
 /** Start of the current day in Pacific time, when Google resets daily quotas. */
 export function pacificDayStart(now: number): number {
-  const parts: Intl.DateTimeFormatPart[] = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Los_Angeles",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(now));
+  const parts: Intl.DateTimeFormatPart[] = PACIFIC_FORMATTER.formatToParts(new Date(now));
   const get: (partType: string) => number = (partType: string) =>
     Number(parts.find((part) => part.type === partType)!.value);
   const elapsed: number = ((get("hour") * 60 + get("minute")) * 60 + get("second")) * 1000 + (now % 1000);
@@ -47,6 +48,10 @@ export class RateLimiter implements QuotaLimiter {
 
   async usedToday(model: string): Promise<number> {
     return this.callLogRepo.count(model, pacificDayStart(this.now()));
+  }
+
+  async usedTodayAll(): Promise<Record<string, number>> {
+    return this.callLogRepo.countAll(pacificDayStart(this.now()));
   }
 
   async prune(before: number): Promise<void> {

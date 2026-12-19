@@ -21,10 +21,10 @@ export function cloudflareMedia(
 
 /**
  * The Cloudflare runtime: D1, R2 or KV, logs as JSON lines (Workers Logs), light password hashing (free plan CPU).
- * Tables come from web/migrations, applied by wrangler before the Worker runs (npm run cf:deploy, cf:dev), not here.
+ * Tables come from server/migrations, applied by wrangler before the Worker runs (npm run cf:deploy, cf:dev), not here.
  * The Worker has no video watermark processing backend.
  */
-export async function cloudflareRuntime(env: { DB: D1Database } & MediaBindings, config: Config): Promise<Runtime> {
+export function cloudflareRuntime(env: { DB: D1Database } & MediaBindings, config: Config): Runtime {
   const { media, maxAgeDays }: { media: MediaStore; maxAgeDays: number | null } = cloudflareMedia(
     env,
     config.publicMediaBaseUrl,
