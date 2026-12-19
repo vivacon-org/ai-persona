@@ -3,7 +3,7 @@ import type { ResultStatus } from "../valueobject/result-status";
 /** One image made in Google Flow for a candidate. */
 export type FlowResult = {
   id: string;
-  candidateId: string;
+  candidateId: string | null;
   mediaIndex: number | null; // which image of the post it was made from
   file: string; // relative to the media folder
   width?: number | null; // pixels, measured in the browser at upload

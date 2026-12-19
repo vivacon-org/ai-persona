@@ -237,7 +237,7 @@ export class CandidatesService {
     const file: string = await this.mediaStore.put(`results/${id}.${ext === "jpeg" ? "jpg" : ext}`, bytes);
     const result: FlowResult = {
       id,
-      candidateId: "",
+      candidateId: null,
       mediaIndex: null,
       file,
       status: ResultStatus.GOOD,
@@ -296,7 +296,7 @@ export class CandidatesService {
     }
     await this.resultRepo.save({ ...result, status, statusAt: this.clock.now() });
     if (status === ResultStatus.GOOD) {
-      const candidate: Candidate | null = await this.candidateRepo.find(result.candidateId);
+      const candidate: Candidate | null = result.candidateId ? await this.candidateRepo.find(result.candidateId) : null;
       if (candidate && candidate.status !== CandidateStatus.DONE)
         await this.candidateRepo.save({ ...candidate, status: CandidateStatus.DONE });
     }

@@ -131,7 +131,7 @@ export class PostsService {
     const first: import("../../../studio").FlowResult | null = resultIds[0]
       ? await this.resultRepo.find(resultIds[0])
       : null;
-    const candidate: import("../../../studio").Candidate | null = first
+    const candidate: import("../../../studio").Candidate | null = first?.candidateId
       ? await this.candidateRepo.find(first.candidateId)
       : null;
     if (!first || !candidate) return null;

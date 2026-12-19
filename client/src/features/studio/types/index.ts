@@ -45,7 +45,7 @@ export type Candidate = {
 
 export type FlowResult = {
   id: string;
-  candidateId: string;
+  candidateId: string | null;
   mediaIndex: number | null;
   file: string;
   width?: number | null;
