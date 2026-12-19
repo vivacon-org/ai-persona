@@ -1,8 +1,8 @@
-# Cloudflare deployment
+# Cloudflare & Solare deployment
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the component map and architecture rules. Run Cloudflare commands inside `server/` (and full pre-deploy checks from the repo root with `node scripts/cf-check.mjs`).
 
-## Main app
+## Cloudflare Workers
 
 1. Provision a D1 database, a KV namespace or R2 bucket, and the `ai-persona-fetch` queue matching `server/wrangler.jsonc`.
 2. Set `PUBLIC_BASE_URL` to the app's HTTPS origin and set the Meta account and Page IDs in `server/wrangler.jsonc`.
@@ -16,25 +16,27 @@ The configured KV media store accepts up to 25 MB per item and cleans up older e
 For local verification, run `node scripts/cf-check.mjs` from the repo root or `cd server && npm run cf:dev`.
 Install the Git hook with `node scripts/install-git-hooks.mjs` to run the same CI checks before each commit with staged changes.
 
+CI/CD runs automatically via `.github/workflows/ci-cd-cloudflare.yml`.
+
 ## Watermark tab on Cloudflare
 
-Cloudflare hides the **General** tab (`FEATURE_WATERMARK_GENERAL_TAB=false`). **Custom** displays the local-server requirement because the current script launches local FFmpeg; running it in the cloud would require a separate compute backend such as Cloudflare Containers.
+Cloudflare builds with `CF_BUILD=1` and hides the Watermark tab (`FEATURE_WATERMARK_GENERAL_TAB=false`) because the watermark scripts launch local FFmpeg/FFprobe. Running watermark removal in the cloud requires either a Node.js host (such as Solare below) or a separate compute backend such as Cloudflare Containers.
 
-## Link YouTube and TikTok accounts
+## Solare (Node.js 22 with watermark)
 
-### Use a refresh token
+For deployments that need the Watermark tab and local FFmpeg/FFprobe:
 
-1. Enable **YouTube Data API v3** in Google Cloud. For YouTube account management, obtain a refresh token with the `https://www.googleapis.com/auth/youtube` scope. In **Google Auth Platform → Data Access**, add that scope. Use your own OAuth client in Google OAuth Playground, authorize the scope, and exchange the authorization code for a fresh token. For TikTok, obtain a v2 user refresh token with `user.info.basic` from an authorization completed with your TikTok app. [YouTube OAuth scopes](https://developers.google.com/youtube/data/guides/authentication#api-scopes) · [Google OAuth Playground](https://developers.google.com/oauthplayground/) · [TikTok user tokens](https://developers.tiktok.com/docs/en/oauth-get-a-user-access-token)
-2. Set the matching client ID or key, client secret, and `YOUTUBE_REFRESH_TOKEN` or `TIKTOK_REFRESH_TOKEN` from [the environment template](../.env.example). Restart the local server after updating `.env`, or set these as Worker secrets for Cloudflare. A configured refresh token selects token mode for that provider.
-3. In **Settings → Social accounts**, click **Verify token**. AI Persona exchanges the token on the server and displays the channel or profile name. When TikTok rotates the refresh token, AI Persona stores the replacement encrypted in its database. Use separate TikTok grants for local and Cloudflare databases because rotation invalidates the previous token. [TikTok refresh tokens](https://developers.tiktok.com/docs/en/oauth-refresh-a-user-access-token)
+1. Run `node scripts/solare-build.mjs` from the repo root to produce the standalone `dist-solare/` bundle (client + server with watermark enabled).
+2. Configure `.env` with `APP_SECRET`, `PUBLIC_BASE_URL` (HTTPS origin so Meta can reach `/pub/results/*`), and provider keys.
+3. CI/CD runs via `.github/workflows/ci-cd-solare.yml`.
 
-To remove a token-based connection, remove its refresh token from `.env` and restart the local server, or delete the Worker secret with `wrangler secret delete NAME`. Then use **Remove link** in Settings.
+## Provider keys & limits
 
-### Use provider sign-in
+API keys and rate limits for **Meta** and **Google Gemini** are configured directly in **Settings → Connections** (or via `.env` / Worker secrets).
 
-1. In Google Cloud, enable **YouTube Data API v3** and create a **Web application** OAuth client. Register `https://your-app.example/api/connections/youtube/callback` as an authorized redirect URI. Add the Google account as a test user if your consent screen is in Testing. For local Google sign-in, you can register `http://localhost:8787/api/connections/youtube/callback`. [Google OAuth setup](https://developers.google.com/identity/protocols/oauth2/web-server)
-2. In TikTok for Developers, add **Login Kit** for Web, enable `user.info.basic`, and register `https://your-app.example/api/connections/tiktok/callback`. TikTok requires an HTTPS callback. Use the app's HTTPS origin for this flow. [TikTok Login Kit for Web](https://developers.tiktok.com/docs/en/login-kit-web)
-3. Set the client ID or key and client secret from [the environment template](../.env.example). Set `YOUTUBE_REDIRECT_URI` or `TIKTOK_REDIRECT_URI` to the exact callback URL you registered. Restart the local server after editing `.env`. For an existing Cloudflare deployment that includes account linking, upload the settings from the project directory with `cd server` followed by `npm run cf:secrets`.
-4. Sign in to AI Persona at the callback's origin. Open **Settings → Social accounts**, choose **Connect**, and authorize the channel or account. Settings shows the account name returned by the provider.
+Optional YouTube and TikTok analytics sync credentials are configured via environment variables / Worker secrets (see [`.env.example`](../.env.example)):
 
-The app links one account per provider. Built-in Google sign-in requests YouTube account management access. TikTok sign-in requests basic profile access. **Remove link** deletes the stored link and credentials from AI Persona. You can also revoke the app's access in the provider's account settings.
+- **YouTube:** `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and `YOUTUBE_REFRESH_TOKEN` (`https://www.googleapis.com/auth/youtube` scope).
+- **TikTok:** `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, and `TIKTOK_REFRESH_TOKEN` (`user.info.basic` scope). When TikTok rotates the refresh token, AI Persona stores the replacement encrypted in its database; use separate TikTok grants for local and Cloudflare databases.
+
+To remove a token-based credential, remove it from `.env` and restart the server, or delete the Worker secret with `wrangler secret delete NAME`.

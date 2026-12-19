@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { dailyPoints } from "@/features/analytics/post-chart";
+import { dailyPoints } from "@/features/analytics/components/post-chart";
 
 afterEach(() => {
   cleanup();

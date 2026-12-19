@@ -7,8 +7,8 @@ import type { State, TabProps } from "@/shared/types";
 import sharedClasses from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { AnalyticsPost } from "./analytics-post";
-import styles from "./analytics.module.scss";
-import type { AnalyticsPage, Platform } from "./types";
+import styles from "../styles/analytics.module.scss";
+import type { AnalyticsPage, Platform } from "../types";
 
 const platforms: readonly (readonly [Platform, TranslationKey])[] = [
   ["instagram", I18N_KEYS.INSTAGRAM],
