@@ -46,7 +46,7 @@ export class CandidateRepoImpl implements CandidateRepo {
         params: [
           candidate.id,
           candidate.postId,
-          candidate.mediaIndex,
+          candidate.mediaIndex ?? 0,
           candidate.status,
           candidate.error ?? null,
           candidate.createdAt,
