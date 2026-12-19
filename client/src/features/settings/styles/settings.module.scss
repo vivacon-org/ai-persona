@@ -48,6 +48,35 @@ details {
 }
 
 /* API keys */
+.provider-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  margin-top: 2px;
+}
+.provider-limits {
+  padding-right: 24px;
+  border-right: 1px solid var(--line);
+}
+.provider-keys {
+  padding-left: 24px;
+}
+@media (max-width: 780px) {
+  .provider-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .provider-limits {
+    padding-right: 0;
+    padding-bottom: 16px;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .provider-keys {
+    padding-left: 0;
+  }
+}
 .key-group {
   padding: 14px 0;
   border-top: 1px solid var(--line);

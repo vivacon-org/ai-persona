@@ -75,16 +75,11 @@ export function KeysPanel({
                     {busy === "t" + group ? "Testing…" : tr(I18N_KEYS.TEST)}
                   </Button>
                 </div>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))",
-                    gap: 20,
-                    alignItems: "start",
-                  }}
-                >
-                  {groupLimits && <div className={classes.limitList}>{groupLimits}</div>}
-                  <div className={classes.col} style={{ gap: 6 }}>
+                <div className={classes.providerSplit}>
+                  {groupLimits && (
+                    <div className={joinClasses(classes.limitList, classes.providerLimits)}>{groupLimits}</div>
+                  )}
+                  <div className={joinClasses(classes.col, classes.providerKeys)} style={{ gap: 6 }}>
                     {keys
                       .filter((keyInfo) => keyInfo.group === group)
                       .map((keyInfo) => (

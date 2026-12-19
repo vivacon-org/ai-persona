@@ -20,6 +20,12 @@ declare const styles: {
   okText: string;
   "persona-text": string;
   personaText: string;
+  "provider-keys": string;
+  "provider-limits": string;
+  "provider-split": string;
+  providerKeys: string;
+  providerLimits: string;
+  providerSplit: string;
   "sources-table": string;
   sourcesTable: string;
   "table-scroll": string;
