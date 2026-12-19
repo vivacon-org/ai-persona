@@ -27,8 +27,8 @@ export type Container = ReturnType<typeof buildContainer>;
 
 /**
  * How long rows are kept (housekeeping, hourly on both runtimes). Every table that grows is listed here or trimmed on write:
- * snapshots (PostRepoImpl.addSnapshot), trend posts (TrendFetcher.prune). Kept for good: sources, candidates, results in use,
- * publications and their insights (post_metrics), settings, hashtags (30 per week at most).
+ * trend_post_snapshots (PostRepoImpl.addSnapshot), trend_posts (TrendFetcher.prune). Kept for good: trend_sources, studio_ideas, studio_idea_assets in use,
+ * studio_publications and their insights (social_post_metrics where source = 'insights_job'), settings, hashtag_quota (30 per week at most).
  */
 const RETENTION_DAYS: { logs: number; apiCalls: number; sourceStats: number; dashboardSnapshots: number } = {
   logs: DbSink.KEEP_DAYS,

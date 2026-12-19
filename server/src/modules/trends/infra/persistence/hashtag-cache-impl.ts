@@ -7,34 +7,39 @@ export class HashtagCacheImpl implements HashtagCache {
   constructor(private db: Database) {}
   async id(name: string): Promise<string | null> {
     return (
-      ((await this.db.get("SELECT ig_id FROM hashtags WHERE name = ?", name))?.ig_id as string | undefined) ?? null
+      ((await this.db.get("SELECT external_id FROM hashtag_quota WHERE platform = 'instagram' AND name = ?", name))
+        ?.external_id as string | undefined) ?? null
     );
   }
   async usedSince(since: number): Promise<number> {
     return Number(
-      (await this.db.get("SELECT COUNT(*) AS n FROM hashtags WHERE MAX(created_at, COALESCE(used_at, 0)) >= ?", since))
-        ?.n ?? 0,
+      (
+        await this.db.get(
+          "SELECT COUNT(*) AS n FROM hashtag_quota WHERE platform = 'instagram' AND MAX(created_at, COALESCE(used_at, 0)) >= ?",
+          since,
+        )
+      )?.n ?? 0,
     );
   }
   async window(since: number, week: number): Promise<{ name: string; lastUsedAt: number; freeAt: number }[]> {
     return (
       await this.db.all(
-        `SELECT name, MAX(created_at, COALESCE(used_at, 0)) AS last FROM hashtags
-      WHERE MAX(created_at, COALESCE(used_at, 0)) >= ? ORDER BY last, name`,
+        `SELECT name, MAX(created_at, COALESCE(used_at, 0)) AS last FROM hashtag_quota
+      WHERE platform = 'instagram' AND MAX(created_at, COALESCE(used_at, 0)) >= ? ORDER BY last, name`,
         since,
       )
     ).map((row) => ({ name: row.name as string, lastUsedAt: row.last as number, freeAt: (row.last as number) + week }));
   }
-  async save(name: string, igId: string, at: number): Promise<void> {
+  async save(name: string, externalId: string, at: number): Promise<void> {
     await this.db.run(
-      "INSERT OR REPLACE INTO hashtags (name, ig_id, created_at, used_at) VALUES (?,?,?,?)",
+      "INSERT OR REPLACE INTO hashtag_quota (platform, name, external_id, created_at, used_at) VALUES ('instagram',?,?,?,?)",
       name,
-      igId,
+      externalId,
       at,
       at,
     );
   }
   async markUsed(name: string, at: number): Promise<void> {
-    await this.db.run("UPDATE hashtags SET used_at = ? WHERE name = ?", at, name);
+    await this.db.run("UPDATE hashtag_quota SET used_at = ? WHERE platform = 'instagram' AND name = ?", at, name);
   }
 }

@@ -223,6 +223,33 @@ export class CandidatesService {
     if (post && post.status === "picked") await this.postRepo.save({ ...post, status: "new" });
   }
 
+  /** Saves an image or video uploaded directly from Posts (no Studio idea required). */
+  async addDirectResult(
+    bytes: Uint8Array,
+    ext: string,
+    size: { width?: number; height?: number } = {},
+  ): Promise<FlowResult> {
+    if (!["png", "jpg", "jpeg", "webp", "mp4", "mov"].includes(ext))
+      throw new DomainError("Use PNG, JPG or WEBP images, or MP4 or MOV videos");
+    if (bytes.length > MAX_UPLOAD_BYTES)
+      throw new DomainError(`The file is ${(bytes.length / 1024 / 1024).toFixed(1)} MB: 25 MB at most`);
+    const id: `${string}-${string}-${string}-${string}-${string}` = newId();
+    const file: string = await this.mediaStore.put(`results/${id}.${ext === "jpeg" ? "jpg" : ext}`, bytes);
+    const result: FlowResult = {
+      id,
+      candidateId: "",
+      mediaIndex: null,
+      file,
+      status: ResultStatus.GOOD,
+      createdAt: this.clock.now(),
+      width: size.width ?? null,
+      height: size.height ?? null,
+      bytes: bytes.length,
+    };
+    await this.resultRepo.save(result);
+    return result;
+  }
+
   /** Saves an image made in Flow. */
   async addResult(
     candidateId: string,

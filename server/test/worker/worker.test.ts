@@ -252,26 +252,42 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     const tables: string[] = rows.filter((r) => r.type === "table").map((r) => r.name);
     const indexes: string[] = rows.filter((r) => r.type === "index").map((r) => r.name);
     for (const t of [
-      "sources",
-      "posts",
-      "snapshots",
-      "candidates",
-      "results",
-      "publications",
-      "post_metrics",
-      "post_dashboard_snapshots",
+      "trend_sources",
+      "trend_source_stats",
+      "trend_posts",
+      "trend_post_snapshots",
+      "studio_ideas",
+      "studio_idea_slides",
+      "studio_idea_assets",
+      "studio_publications",
+      "studio_publication_assets",
+      "studio_publication_targets",
+      "hashtag_quota",
+      "social_posts",
+      "social_post_metrics",
+      "api_calls",
       "settings",
       "logs",
     ])
       expect(tables).toContain(t);
     for (const idx of [
-      "posts_first_seen",
-      "posts_status_source",
-      "posts_posted_at",
-      "source_stats_at",
-      "candidates_created_at",
-      "results_created_at",
-      "publications_created_at",
+      "api_calls_at",
+      "trend_posts_first_seen",
+      "trend_posts_status_source",
+      "trend_posts_posted_at",
+      "trend_source_stats_at",
+      "studio_ideas_created_at",
+      "studio_idea_slides_prompt_kind",
+      "studio_idea_assets_created_at",
+      "studio_publications_created_at",
+      "studio_publications_status_scheduled",
+      "studio_publications_status_updated",
+      "studio_publication_assets_asset",
+      "social_posts_publication",
+      "social_post_metrics_insights",
+      "social_post_metrics_dashboard_at",
+      "social_post_metrics_publication",
+      "trend_sources_kind_name",
     ])
       expect(indexes).toContain(idx);
   });
@@ -459,17 +475,21 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     }> = (messageId: string) =>
       worker.queue("ai-persona-fetch", [{ id: messageId, timestamp: new Date(), attempts: 1, body: { sourceId: id } }]);
     expect((await queuePage("batch-first")).explicitAcks).toContain("batch-first");
-    expect((await db.prepare("SELECT COUNT(*) AS count FROM posts WHERE source_id = ?").bind(id).first())?.count).toBe(
-      2,
-    );
-    await db.prepare("UPDATE posts SET status = 'skipped' WHERE id = ?").bind("batch-photo-1").run();
-    expect((await queuePage("batch-repeat")).explicitAcks).toContain("batch-repeat");
-    expect((await db.prepare("SELECT status FROM posts WHERE id = ?").bind("batch-photo-1").first())?.status).toBe(
-      "skipped",
-    );
     expect(
-      (await db.prepare("SELECT COUNT(*) AS count FROM snapshots WHERE post_id = ?").bind("batch-photo-1").first())
-        ?.count,
+      (await db.prepare("SELECT COUNT(*) AS count FROM trend_posts WHERE source_id = ?").bind(id).first())?.count,
+    ).toBe(2);
+    await db.prepare("UPDATE trend_posts SET status = 'skipped' WHERE id = ?").bind("batch-photo-1").run();
+    expect((await queuePage("batch-repeat")).explicitAcks).toContain("batch-repeat");
+    expect(
+      (await db.prepare("SELECT status FROM trend_posts WHERE id = ?").bind("batch-photo-1").first())?.status,
+    ).toBe("skipped");
+    expect(
+      (
+        await db
+          .prepare("SELECT COUNT(*) AS count FROM trend_post_snapshots WHERE post_id = ?")
+          .bind("batch-photo-1")
+          .first()
+      )?.count,
     ).toBeGreaterThan(0);
   });
 });

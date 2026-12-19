@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import classes from "../styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, locale, tr } from "@/shared/i18n";
@@ -15,6 +16,7 @@ export function Published({
   busy,
   onCollect,
   onDiscard,
+  socialAccounts,
 }: {
   list: Publication[];
   fileOf: (id: string) => string | undefined;
@@ -23,6 +25,7 @@ export function Published({
   busy: string | null;
   onCollect: () => void;
   onDiscard: (publication: Publication) => void;
+  socialAccounts?: ReactNode;
 }) {
   const measured: { publication: Publication; metric: MetricsRow | undefined }[] = list
     .map((publication) => ({ publication, metric: latest(publication.id) }))
@@ -38,15 +41,17 @@ export function Published({
     : 0;
   return (
     <>
-      <div className={classes.row}>
-        <span className={joinClasses(classes.small, classes.muted, classes.grow)}>
-          {tr(I18N_KEYS.INSIGHTS_READ_1_H)}
-          {metrics.length} {tr(I18N_KEYS.READINGS_SO_FAR)}
-        </span>
-        <Button disabled={!!busy} title={tr(I18N_KEYS.READS_POSTS_DUE_NOW)} onClick={onCollect}>
-          {busy === "collect" ? "Reading…" : tr(I18N_KEYS.READ_INSIGHTS_NOW)}
-        </Button>
-      </div>
+      {list.length > 0 && (
+        <div className={classes.row}>
+          <span className={joinClasses(classes.small, classes.muted, classes.grow)}>
+            {tr(I18N_KEYS.INSIGHTS_READ_1_H)}
+            {metrics.length} {tr(I18N_KEYS.READINGS_SO_FAR)}
+          </span>
+          <Button disabled={!!busy} title={tr(I18N_KEYS.READS_POSTS_DUE_NOW)} onClick={onCollect}>
+            {busy === "collect" ? "Reading…" : tr(I18N_KEYS.READ_INSIGHTS_NOW)}
+          </Button>
+        </div>
+      )}
       {measured.length >= 2 && (
         <Surface>
           <h2>{tr(I18N_KEYS.WHAT_WORKED)}</h2>
@@ -73,7 +78,7 @@ export function Published({
         </Surface>
       )}
       {list.length === 0 ? (
-        <p className={classes.muted}>{tr(I18N_KEYS.NOTHING_POSTED_YET)}</p>
+        !socialAccounts && <p className={classes.muted}>{tr(I18N_KEYS.NOTHING_POSTED_YET)}</p>
       ) : (
         <div className={classes.list}>
           {list.map((publication) => {
@@ -145,6 +150,7 @@ export function Published({
           })}
         </div>
       )}
+      {socialAccounts}
     </>
   );
 }

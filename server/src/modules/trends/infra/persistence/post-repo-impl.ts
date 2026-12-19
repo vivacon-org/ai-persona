@@ -10,10 +10,10 @@ import { RATE_GAP_MS } from "../../domain/service/scoring";
 const UPDATE_POST_FIELDS: "ON CONFLICT(id) DO UPDATE SET\n  username=excluded.username, permalink=excluded.permalink, media_type=excluded.media_type, product_type=excluded.product_type,\n  caption=excluded.caption, likes=excluded.likes, comments=excluded.comments, last_seen_at=excluded.last_seen_at," = `ON CONFLICT(id) DO UPDATE SET
   username=excluded.username, permalink=excluded.permalink, media_type=excluded.media_type, product_type=excluded.product_type,
   caption=excluded.caption, likes=excluded.likes, comments=excluded.comments, last_seen_at=excluded.last_seen_at,`;
-const INSERT_SNAPSHOT: "INSERT OR REPLACE INTO snapshots VALUES (?,?,?,?)" =
-  "INSERT OR REPLACE INTO snapshots VALUES (?,?,?,?)";
-const TRIM_SNAPSHOTS: "DELETE FROM snapshots WHERE post_id = ? AND at < (SELECT MAX(at) FROM snapshots WHERE post_id = ?\n  AND at <= (SELECT MAX(at) FROM snapshots WHERE post_id = ?) - ?)" = `DELETE FROM snapshots WHERE post_id = ? AND at < (SELECT MAX(at) FROM snapshots WHERE post_id = ?
-  AND at <= (SELECT MAX(at) FROM snapshots WHERE post_id = ?) - ?)`;
+const INSERT_SNAPSHOT: "INSERT OR REPLACE INTO trend_post_snapshots VALUES (?,?,?,?)" =
+  "INSERT OR REPLACE INTO trend_post_snapshots VALUES (?,?,?,?)";
+const TRIM_SNAPSHOTS: "DELETE FROM trend_post_snapshots WHERE post_id = ? AND at < (SELECT MAX(at) FROM trend_post_snapshots WHERE post_id = ?\n  AND at <= (SELECT MAX(at) FROM trend_post_snapshots WHERE post_id = ?) - ?)" = `DELETE FROM trend_post_snapshots WHERE post_id = ? AND at < (SELECT MAX(at) FROM trend_post_snapshots WHERE post_id = ?
+  AND at <= (SELECT MAX(at) FROM trend_post_snapshots WHERE post_id = ?) - ?)`;
 const FETCHED_POST_COLUMNS: string = [
   "id",
   "sourceId",
@@ -32,15 +32,15 @@ const FETCHED_POST_COLUMNS: string = [
 ]
   .map((field) => `json_extract(value, '$.${field}')`)
   .join(", ");
-const WRITE_FETCHED_POSTS: string = `INSERT INTO posts SELECT ${FETCHED_POST_COLUMNS} FROM json_each(?) WHERE true
-  ${UPDATE_POST_FIELDS} media=CASE WHEN excluded.media = '[]' THEN posts.media ELSE excluded.media END
-  WHERE excluded.last_seen_at >= posts.last_seen_at`;
-const WRITE_FETCHED_SNAPSHOTS: "INSERT OR REPLACE INTO snapshots\n  SELECT json_extract(value, '$.id'), json_extract(value, '$.lastSeenAt'), json_extract(value, '$.likes'), json_extract(value, '$.comments')\n  FROM json_each(?)" = `INSERT OR REPLACE INTO snapshots
+const WRITE_FETCHED_POSTS: string = `INSERT INTO trend_posts SELECT ${FETCHED_POST_COLUMNS} FROM json_each(?) WHERE true
+  ${UPDATE_POST_FIELDS} media=CASE WHEN excluded.media = '[]' THEN trend_posts.media ELSE excluded.media END
+  WHERE excluded.last_seen_at >= trend_posts.last_seen_at`;
+const WRITE_FETCHED_SNAPSHOTS: "INSERT OR REPLACE INTO trend_post_snapshots\n  SELECT json_extract(value, '$.id'), json_extract(value, '$.lastSeenAt'), json_extract(value, '$.likes'), json_extract(value, '$.comments')\n  FROM json_each(?)" = `INSERT OR REPLACE INTO trend_post_snapshots
   SELECT json_extract(value, '$.id'), json_extract(value, '$.lastSeenAt'), json_extract(value, '$.likes'), json_extract(value, '$.comments')
   FROM json_each(?)`;
-const TRIM_FETCHED_SNAPSHOTS: "DELETE FROM snapshots WHERE post_id IN (SELECT value FROM json_each(?))\n  AND at < (SELECT MAX(older.at) FROM snapshots older WHERE older.post_id = snapshots.post_id\n    AND older.at <= (SELECT MAX(newest.at) FROM snapshots newest WHERE newest.post_id = snapshots.post_id) - ?)" = `DELETE FROM snapshots WHERE post_id IN (SELECT value FROM json_each(?))
-  AND at < (SELECT MAX(older.at) FROM snapshots older WHERE older.post_id = snapshots.post_id
-    AND older.at <= (SELECT MAX(newest.at) FROM snapshots newest WHERE newest.post_id = snapshots.post_id) - ?)`;
+const TRIM_FETCHED_SNAPSHOTS: "DELETE FROM trend_post_snapshots WHERE post_id IN (SELECT value FROM json_each(?))\n  AND at < (SELECT MAX(older.at) FROM trend_post_snapshots older WHERE older.post_id = trend_post_snapshots.post_id\n    AND older.at <= (SELECT MAX(newest.at) FROM trend_post_snapshots newest WHERE newest.post_id = trend_post_snapshots.post_id) - ?)" = `DELETE FROM trend_post_snapshots WHERE post_id IN (SELECT value FROM json_each(?))
+  AND at < (SELECT MAX(older.at) FROM trend_post_snapshots older WHERE older.post_id = trend_post_snapshots.post_id
+    AND older.at <= (SELECT MAX(newest.at) FROM trend_post_snapshots newest WHERE newest.post_id = trend_post_snapshots.post_id) - ?)`;
 
 function postParams(post: Post): SqlValue[] {
   return [
@@ -61,10 +61,13 @@ function postParams(post: Post): SqlValue[] {
   ];
 }
 
+const POST_COLUMNS: string =
+  "id, source_id, username, permalink, media_type, product_type, caption, posted_at, media, likes, comments, first_seen_at, last_seen_at, status";
+
 export class PostRepoImpl implements PostRepo {
   constructor(private db: Database) {}
   async find(id: string): Promise<Post | null> {
-    const row: SqlRow | undefined = await this.db.get("SELECT * FROM posts WHERE id = ?", id);
+    const row: SqlRow | undefined = await this.db.get(`SELECT ${POST_COLUMNS} FROM trend_posts WHERE id = ?`, id);
     return row ? toPost(row) : null;
   }
   async findMany(ids: string[]): Promise<Map<string, Post>> {
@@ -73,7 +76,7 @@ export class PostRepoImpl implements PostRepo {
     for (let i: number = 0; i < unique.length; i += 900) {
       const chunk: string[] = unique.slice(i, i + 900);
       const rows: SqlRow[] = await this.db.all(
-        `SELECT * FROM posts WHERE id IN (${placeholders(chunk.length)})`,
+        `SELECT ${POST_COLUMNS} FROM trend_posts WHERE id IN (${placeholders(chunk.length)})`,
         ...chunk,
       );
       for (const row of rows) out.set(row.id as string, toPost(row));
@@ -81,11 +84,13 @@ export class PostRepoImpl implements PostRepo {
     return out;
   }
   async listSince(since: number): Promise<Post[]> {
-    return (await this.db.all("SELECT * FROM posts WHERE first_seen_at >= ? ORDER BY id", since)).map(toPost);
+    return (
+      await this.db.all(`SELECT ${POST_COLUMNS} FROM trend_posts WHERE first_seen_at >= ? ORDER BY id`, since)
+    ).map(toPost);
   }
   private saveStmt(post: Post): { sql: string; params: SqlValue[] } {
     return {
-      sql: `INSERT INTO posts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ${UPDATE_POST_FIELDS} media=excluded.media, status=excluded.status`,
+      sql: `INSERT INTO trend_posts VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ${UPDATE_POST_FIELDS} media=excluded.media, status=excluded.status`,
       params: postParams(post),
     };
   }
@@ -101,7 +106,7 @@ export class PostRepoImpl implements PostRepo {
     const ids: string[] = [...new Set(posts.map((post) => post.id))];
     const idsJson: string = JSON.stringify(ids);
     const existing: SqlRow | undefined = await this.db.get(
-      "SELECT COUNT(*) AS count FROM posts WHERE id IN (SELECT value FROM json_each(?))",
+      "SELECT COUNT(*) AS count FROM trend_posts WHERE id IN (SELECT value FROM json_each(?))",
       idsJson,
     );
     const pageJson: string = JSON.stringify(posts);
@@ -127,7 +132,7 @@ export class PostRepoImpl implements PostRepo {
   async snapshotsSince(since: number): Promise<Map<string, Snapshot[]>> {
     const out: Map<string, Snapshot[]> = new Map<string, Snapshot[]>();
     const rows: SqlRow[] = await this.db.all(
-      "SELECT s.* FROM snapshots s JOIN posts p ON p.id = s.post_id WHERE p.first_seen_at >= ? ORDER BY s.post_id, s.at",
+      "SELECT s.post_id, s.at, s.likes, s.comments FROM trend_post_snapshots s JOIN trend_posts p ON p.id = s.post_id WHERE p.first_seen_at >= ? ORDER BY s.post_id, s.at",
       since,
     );
     for (const row of rows) {
@@ -144,13 +149,16 @@ export class PostRepoImpl implements PostRepo {
     return out;
   }
   async prune(olderThan: number): Promise<number> {
-    const where: "(posted_at < ? AND status != 'picked') OR (status = 'new' AND source_id NOT IN (SELECT id FROM sources))" = `(posted_at < ? AND status != 'picked') OR (status = 'new' AND source_id NOT IN (SELECT id FROM sources))`;
+    const where: "(posted_at < ? AND status != 'picked') OR (status = 'new' AND source_id NOT IN (SELECT id FROM trend_sources))" = `(posted_at < ? AND status != 'picked') OR (status = 'new' AND source_id NOT IN (SELECT id FROM trend_sources))`;
     const count: number = Number(
-      (await this.db.get(`SELECT COUNT(*) AS n FROM posts WHERE ${where}`, olderThan))?.n ?? 0,
+      (await this.db.get(`SELECT COUNT(*) AS n FROM trend_posts WHERE ${where}`, olderThan))?.n ?? 0,
     );
     if (count) {
-      await this.db.run(`DELETE FROM snapshots WHERE post_id IN (SELECT id FROM posts WHERE ${where})`, olderThan);
-      await this.db.run(`DELETE FROM posts WHERE ${where}`, olderThan);
+      await this.db.run(
+        `DELETE FROM trend_post_snapshots WHERE post_id IN (SELECT id FROM trend_posts WHERE ${where})`,
+        olderThan,
+      );
+      await this.db.run(`DELETE FROM trend_posts WHERE ${where}`, olderThan);
     }
     return count;
   }
@@ -160,10 +168,13 @@ export class PostRepoImpl implements PostRepo {
       : "status = 'new'";
     const args: string[] = sourceId ? [sourceId] : [];
     const count: number = Number(
-      (await this.db.get(`SELECT COUNT(*) AS n FROM posts WHERE ${where}`, ...args))?.n ?? 0,
+      (await this.db.get(`SELECT COUNT(*) AS n FROM trend_posts WHERE ${where}`, ...args))?.n ?? 0,
     );
-    await this.db.run(`DELETE FROM snapshots WHERE post_id IN (SELECT id FROM posts WHERE ${where})`, ...args);
-    await this.db.run(`DELETE FROM posts WHERE ${where}`, ...args);
+    await this.db.run(
+      `DELETE FROM trend_post_snapshots WHERE post_id IN (SELECT id FROM trend_posts WHERE ${where})`,
+      ...args,
+    );
+    await this.db.run(`DELETE FROM trend_posts WHERE ${where}`, ...args);
     return count;
   }
 }

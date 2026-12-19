@@ -255,4 +255,23 @@ describe("upload Flow videos (25 MB at most)", () => {
     });
     expect(bad.status).toBe(400);
   });
+
+  it("uploads media directly for Posts without a Studio idea (status=good)", async () => {
+    const res: Response = await send("/api/results/upload?w=800&h=1000", {
+      method: "POST",
+      body: mp4,
+      headers: { "Content-Type": "video/mp4" },
+    });
+    expect(res.status).toBe(200);
+    const saved: FlowResult = (await res.json()) as FlowResult;
+    expect(saved).toMatchObject({ candidateId: "", mediaIndex: null, status: "good", width: 800, height: 1000 });
+    expect(saved.file).toBe(`results/${saved.id}.mp4`);
+
+    const bad: Response = await send("/api/results/upload", {
+      method: "POST",
+      body: mp4,
+      headers: { "Content-Type": "video/webm" },
+    });
+    expect(bad.status).toBe(400);
+  });
 });
