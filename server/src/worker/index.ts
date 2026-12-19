@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { makeApp } from "../app/app";
 import { buildContainer, type Container } from "../app/build";
 import { configFrom } from "../modules/shared/infra/config/config";
@@ -16,6 +17,10 @@ import { servePublicMedia } from "./public-media";
 // Free plan: 10 ms CPU per call, 50 outside requests per call. Each source is its own queue message, so a fetch never adds up.
 
 let ready: Promise<Container> | null = null;
+type HonoApp = ReturnType<typeof makeApp>;
+let cachedApp: Promise<HonoApp> | null = null;
+const routeStore: AsyncLocalStorage<(route: string) => void> = new AsyncLocalStorage();
+
 function container(env: Env, origin?: string): Promise<Container> {
   ready ??= (async () => {
     const vars: Record<string, string> = Object.fromEntries(
@@ -37,6 +42,21 @@ function container(env: Env, origin?: string): Promise<Container> {
     throw error;
   });
   return ready;
+}
+
+function honoApp(env: Env, origin: string): Promise<HonoApp> {
+  cachedApp ??= container(env, origin)
+    .then((appContainer) =>
+      makeApp(appContainer, {
+        onFetch: (ids) => enqueueFetch(env, ids),
+        onRoute: (route) => routeStore.getStore()?.(route),
+      }),
+    )
+    .catch((error) => {
+      cachedApp = null;
+      throw error;
+    });
+  return cachedApp;
 }
 
 async function enqueueJobs(env: Env, jobs: QueueJob[]) {
@@ -134,15 +154,30 @@ async function handle(
     return servePublicMedia(request, url.pathname, cloudflareMedia(env, null).media);
   }
   if (url.pathname.startsWith("/pub/")) return new Response("Not found", { status: 404 }); // nothing else is public
-  const appContainer: Container = await container(env, url.origin);
-  const response: Response = await makeApp(appContainer, { onFetch: (ids) => enqueueFetch(env, ids), onRoute }).fetch(
-    request,
-  );
+  const [appContainer, app]: [Container, HonoApp] = await Promise.all([
+    container(env, url.origin),
+    honoApp(env, url.origin),
+  ]);
+  const response: Response = await routeStore.run(onRoute, () => app.fetch(request));
   context.waitUntil(appContainer.log.flush?.() ?? Promise.resolve()); // log lines still being written to D1
   return response;
 }
 
+async function hasDueOrStalePublications(env: Env): Promise<boolean> {
+  const now: number = Date.now();
+  const staleBefore: number = now - 15 * 60_000;
+  const row: { id: string } | null = await env.DB.prepare(
+    "SELECT id FROM publications WHERE (status = 'scheduled' AND json_extract(data, '$.scheduledAt') <= ?) OR (status = 'publishing' AND json_extract(data, '$.updatedAt') < ?) LIMIT 1",
+  )
+    .bind(now, staleBefore)
+    .first<{ id: string }>();
+  return Boolean(row);
+}
+
 async function runCron(event: { cron: string }, env: Env): Promise<boolean> {
+  if (event.cron === "* * * * *" && !(await hasDueOrStalePublications(env))) {
+    return false;
+  }
   const appContainer: Container = await container(env);
   try {
     if (event.cron === "* * * * *") {
