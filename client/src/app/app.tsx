@@ -71,6 +71,7 @@ export function App() {
 
 function Shell() {
   const [tab, setTab]: State<Tab> = useState<Tab>(tabFromHash);
+  const [visited, setVisited]: State<Set<Tab>> = useState<Set<Tab>>(() => new Set([tab]));
   const [toast, setToast]: State<{ message: string; kind: "ok" | "error"; action?: ToastAction } | null> = useState<{
     message: string;
     kind: "ok" | "error";
@@ -117,7 +118,12 @@ function Shell() {
     !status?.features || Boolean(status.features.watermarkGeneralTab || status.features.watermarkCustomAvailable);
   const activeTab: Tab = !watermarkAvailable && tab === "watermark" ? "today" : tab;
 
-  // Tabs stay mounted (hidden when not shown), so they keep scroll position, loaded pages and typed text.
+  useEffect(() => {
+    setVisited((current) => (current.has(activeTab) ? current : new Set(current).add(activeTab)));
+  }, [activeTab]);
+
+  // Tabs mount on first visit (so lazy chunks only load when needed), then stay mounted
+  // (hidden when not shown) to keep scroll position, loaded pages, and typed text.
   const props: (tabId: Tab) => TabProps = (tabId: Tab) => ({
     notify,
     go,
@@ -139,33 +145,41 @@ function Shell() {
         <div hidden={activeTab !== "today"}>
           <TodayTab {...props("today")} />
         </div>
-        <div hidden={activeTab !== "trends"}>
-          <Suspense fallback={<StatusMessage tone="loading" />}>
-            <TrendsTab {...props("trends")} />
-          </Suspense>
-        </div>
-        <div hidden={activeTab !== "candidates"}>
-          <Suspense fallback={<StatusMessage tone="loading" />}>
-            <CandidatesTab {...props("candidates")} />
-          </Suspense>
-        </div>
-        {watermarkAvailable && (
+        {visited.has("trends") && (
+          <div hidden={activeTab !== "trends"}>
+            <Suspense fallback={<StatusMessage tone="loading" />}>
+              <TrendsTab {...props("trends")} />
+            </Suspense>
+          </div>
+        )}
+        {visited.has("candidates") && (
+          <div hidden={activeTab !== "candidates"}>
+            <Suspense fallback={<StatusMessage tone="loading" />}>
+              <CandidatesTab {...props("candidates")} />
+            </Suspense>
+          </div>
+        )}
+        {watermarkAvailable && visited.has("watermark") && (
           <div hidden={activeTab !== "watermark"}>
             <Suspense fallback={<StatusMessage tone="loading" />}>
               <WatermarkTab {...props("watermark")} />
             </Suspense>
           </div>
         )}
-        <div hidden={activeTab !== "publish"}>
-          <Suspense fallback={<StatusMessage tone="loading" />}>
-            <PublishTab {...props("publish")} />
-          </Suspense>
-        </div>
-        <div hidden={activeTab !== "setup"}>
-          <Suspense fallback={<StatusMessage tone="loading" />}>
-            <SetupTab {...props("setup")} />
-          </Suspense>
-        </div>
+        {visited.has("publish") && (
+          <div hidden={activeTab !== "publish"}>
+            <Suspense fallback={<StatusMessage tone="loading" />}>
+              <PublishTab {...props("publish")} />
+            </Suspense>
+          </div>
+        )}
+        {visited.has("setup") && (
+          <div hidden={activeTab !== "setup"}>
+            <Suspense fallback={<StatusMessage tone="loading" />}>
+              <SetupTab {...props("setup")} />
+            </Suspense>
+          </div>
+        )}
       </main>
       {toast && (
         <div className={joinClasses(classes.toast, classes[toast.kind])} role="status" aria-live="polite">
