@@ -23,7 +23,28 @@ if (partial.length) {
   process.exit(1);
 }
 
-console.log("Running the local CI checks before committing.");
-const result = spawnSync(process.execPath, ["scripts/cf-check.mjs"], { cwd: root, stdio: "inherit" });
-if (result.error) console.error(result.error.message);
-process.exitCode = result.status ?? 1;
+const hasClient = staged.some((path) => path.startsWith("client/"));
+const hasServer = staged.some((path) => path.startsWith("server/"));
+
+if (!hasClient && !hasServer) process.exit(0);
+
+const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
+const run = (cwd, args) => {
+  const result = spawnSync(npmCmd, args, { cwd, stdio: "inherit", shell: process.platform === "win32" });
+  if (result.error) console.error(result.error.message);
+  if ((result.status ?? 1) !== 0) process.exit(result.status ?? 1);
+};
+
+// Fast pre-commit gate: lint, format, and typecheck for staged apps only.
+// Full unit/integration/watermark/worker suites run via `node scripts/cf-check.mjs` and CI.
+console.log("Running fast pre-commit checks (lint, format, typecheck).");
+if (hasClient) {
+  run(resolve(root, "client"), ["run", "lint"]);
+  run(resolve(root, "client"), ["run", "format:check"]);
+  run(resolve(root, "client"), ["run", "typecheck"]);
+}
+if (hasServer) {
+  run(resolve(root, "server"), ["run", "lint"]);
+  run(resolve(root, "server"), ["run", "format:check"]);
+  run(resolve(root, "server"), ["run", "typecheck"]);
+}
