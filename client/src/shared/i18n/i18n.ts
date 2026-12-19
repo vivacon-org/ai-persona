@@ -2,7 +2,6 @@ import * as I18N_KEYS from "./keys";
 import i18next, { type i18n as I18nInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 import english from "./en-us.json";
-import vietnamese from "./vi.json";
 import type { TranslationKey } from "./keys";
 
 export type Language = "en-US" | "vi";
@@ -18,12 +17,14 @@ function readLanguage(): Language {
   }
 }
 
+const initialLanguage: Language = readLanguage();
+
 export const i18n: I18nInstance = i18next.createInstance();
 void i18n.use(initReactI18next).init({
-  resources: { "en-US": { translation: english }, vi: { translation: vietnamese } },
+  resources: { "en-US": { translation: english } },
   supportedLngs: ["en-US", "vi"],
   fallbackLng: "en-US",
-  lng: readLanguage(),
+  lng: "en-US",
   initAsync: false,
   keySeparator: false,
   nsSeparator: false,
@@ -56,6 +57,10 @@ setDocumentLanguage();
 i18n.on("languageChanged", setDocumentLanguage);
 
 export async function changeLanguage(language: Language): Promise<void> {
+  if (language === "vi" && !i18n.hasResourceBundle("vi", "translation")) {
+    const { default: vietnamese }: { default: Record<string, string> } = await import("./vi.json");
+    i18n.addResourceBundle("vi", "translation", vietnamese, true, true);
+  }
   await i18n.changeLanguage(language);
   try {
     if (typeof window !== "undefined") window.localStorage.setItem(languagePreferenceKey, language);
@@ -63,3 +68,5 @@ export async function changeLanguage(language: Language): Promise<void> {
     // The active language still works if browser storage is disabled.
   }
 }
+
+if (initialLanguage === "vi") void changeLanguage("vi");

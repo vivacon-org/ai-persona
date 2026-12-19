@@ -59,7 +59,7 @@ it("switches languages from the collapsed sidebar and saves the preference", asy
   expect(screen.getByRole("option", { name: "English (US)", selected: true })).toBeTruthy();
   await user.click(screen.getByRole("option", { name: "Tiếng Việt" }));
 
-  const theme: HTMLElement = screen.getByRole("combobox", { name: "Chủ đề" });
+  const theme: HTMLElement = await screen.findByRole("combobox", { name: "Chủ đề" });
   await user.click(theme);
   const themeOptions: HTMLElement[] = within(screen.getByRole("listbox", { name: "Chủ đề" })).getAllByRole("option");
   expect(themeOptions.map((option) => option.textContent)).toEqual(["Mặc định", "Sáng", "Tối"]);

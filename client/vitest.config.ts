@@ -10,6 +10,7 @@ export default defineConfig({
     },
   },
   test: {
+    isolate: false,
     css: { include: /\.module\.scss$/, modules: { classNameStrategy: "scoped" } },
     root: import.meta.dirname,
     include: ["test/**/*.test.ts"],

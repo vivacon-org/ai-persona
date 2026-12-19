@@ -40,6 +40,6 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - `node scripts/install-git-hooks.mjs` — install the local hook. It runs both apps' `precommit` scripts. Use `yarn format .` from the app directory to fix Prettier findings.
 - `cd client && npm run dev | build | typecheck | test` — client dev server, build into `client/dist/`, types, unit tests
 - `cd server && npm run dev | start | typecheck | test | test:worker | run cf:dev` — server dev/start on `http://localhost:8787`, tests, Cloudflare simulator
-- `scripts/install-server.sh` (macOS) / `scripts/install-server.bat` (Windows) — install/restart local background server (kills existing process on `WEB_PORT` / `8787` first)
+- `scripts/install-server.sh` (macOS) / `scripts/install-server.bat` (Windows) — build client, stop existing listener on `WEB_PORT` (`8787`), and run server in foreground with live logs (`Ctrl+C` to stop)
 
 After a code change, rebuild `client/` (`npm run build`) and restart `server/`.
