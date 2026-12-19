@@ -26,7 +26,6 @@ import { PersonaPanel } from "./persona-panel";
 import { GrowthCell } from "./growth-cell";
 import { AccountPanel } from "./account-panel";
 import { LogsPanel } from "./logs-panel";
-import { SocialConnectionsPanel } from "./social-connections-panel";
 
 export function SetupTab({ notify, status, active, refresh }: TabProps) {
   const [name, setName]: State<string> = useState("");
@@ -274,9 +273,7 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
       </Panel>
       <PersonaPanel notify={notify} active={active} />
       <TuningPanel notify={notify} refresh={refresh} active={active} />
-      <KeysPanel notify={notify} refresh={refresh} active={active} />
-      <SocialConnectionsPanel notify={notify} active={active} />
-      <Panel id="limits" title={tr(I18N_KEYS.CONNECTIONS_AND_LIMITS)}>
+      <KeysPanel notify={notify} refresh={refresh} active={active}>
         {status ? (
           <div className={classes.limitList}>
             {limitItems(status)
@@ -288,7 +285,7 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
         ) : (
           <StatusMessage tone="loading" />
         )}
-      </Panel>
+      </KeysPanel>
       <LogsPanel notify={notify} active={active} />
       <AccountPanel />
     </section>

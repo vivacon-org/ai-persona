@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import classes from "../styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
@@ -8,7 +9,11 @@ import { useBusy } from "@/shared/hooks";
 import { Badge, Panel, Button } from "@/shared/components";
 
 /** API keys are injected at runtime (.env / wrangler secrets): shown read-only, last 4 characters only. */
-export function KeysPanel({ notify, active }: Pick<TabProps, "notify" | "refresh" | "active">) {
+export function KeysPanel({
+  notify,
+  active,
+  children,
+}: Pick<TabProps, "notify" | "refresh" | "active"> & { children?: ReactNode }) {
   const [keys, setKeys]: State<KeyInfo[]> = useState<KeyInfo[]>([]);
   const [tests, setTests]: State<Record<string, { ok: boolean; message: string } | undefined>> = useState<
     Record<string, { ok: boolean; message: string } | undefined>
@@ -23,9 +28,7 @@ export function KeysPanel({ notify, active }: Pick<TabProps, "notify" | "refresh
         .then(setKeys)
         .catch((error) => notify(error.message, "error"));
   }, [active]);
-  const test: (group: "meta" | "gemini" | "antigravity") => Promise<void> = (
-    group: "meta" | "gemini" | "antigravity",
-  ) =>
+  const test: (group: "meta" | "gemini") => Promise<void> = (group: "meta" | "gemini") =>
     run(
       "t" + group,
       async () => {
@@ -38,16 +41,13 @@ export function KeysPanel({ notify, active }: Pick<TabProps, "notify" | "refresh
       },
       (message) => notify(message, "error"),
     );
-  const allGroups: ["meta" | "gemini" | "antigravity", string][] = [
+  const groups: ["meta" | "gemini", string][] = [
     ["meta", tr(I18N_KEYS.META_INSTAGRAM_FACEBOOK)],
     ["gemini", tr(I18N_KEYS.GOOGLE_GEMINI)],
-    ["antigravity", tr(I18N_KEYS.ANTIGRAVITY_WATERMARK_REMOVAL)],
   ];
-  const groups: ["meta" | "gemini" | "antigravity", string][] = allGroups.filter(
-    ([group]) => group !== "antigravity" || keys.some((keyInfo) => keyInfo.group === "antigravity"),
-  );
   return (
-    <Panel id="keys" title={tr(I18N_KEYS.API_KEYS)}>
+    <Panel id="limits" title={tr(I18N_KEYS.CONNECTIONS_AND_LIMITS)}>
+      {children}
       <p className={joinClasses(classes.muted, classes.small)}>
         {tr(I18N_KEYS.KEYS_INJECTED_WHEN_SERVER)} <code>~/ai-persona/.env</code>{" "}
         {tr(I18N_KEYS.RESTART_SERVER_CLOUDFLARE_RUN)} <code>wrangler secret put NAME</code>.
