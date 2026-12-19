@@ -17,7 +17,7 @@ Built with a standalone React + Vite client (`client/`) and Hono API (`server/`)
 Copy `.env.example` to `.env` at the project root, set `APP_SECRET`, and add credentials for the integrations you use.
 
 ```sh
-cd script && .\install-server
+cd scripts && .\install-server
 ```
 
 The app runs at `http://localhost:8787`.
