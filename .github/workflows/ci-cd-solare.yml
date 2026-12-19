@@ -1,0 +1,208 @@
+# Solare Node CI/CD
+#
+# Switch active auto-deploy provider in GitHub UI (no YAML edit needed):
+#   Settings -> Secrets and variables -> Actions -> Variables -> DEPLOY_PROVIDER
+#   Values: solare | cloudflare | both | none
+#
+# You can also trigger this workflow manually anytime via Actions -> CI/CD - Solare -> Run workflow.
+#
+# No .env file is ever uploaded or written to the Solare VM.
+# Configure app secrets as runtime environment variables in the Solare Panel (Startup tab).
+#
+# Required repository secrets:
+#   - SOLARE_SFTP_HOST
+#   - SOLARE_SFTP_PORT  (optional, defaults to 2022)
+#   - SOLARE_SFTP_USER
+#   - SOLARE_SFTP_PASS
+#   - SOLARE_SERVER_ID
+#   - SOLARE_API_KEY
+#
+# Optional repository variables:
+#   - SOLARE_APP_URL    (e.g. https://celine-studio.duckdns.org:27101 or your Cloudflare-proxied URL)
+#   - SOLARE_PANEL_URL  (defaults to https://we.solare.cc)
+name: CI/CD - Solare
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check-solare:
+    name: Solare checks (${{ matrix.os }})
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      vars.DEPLOY_PROVIDER == 'solare' ||
+      vars.DEPLOY_PROVIDER == 'both'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+      - name: Check client lint and formatting
+        working-directory: client
+        run: |
+          npm run lint
+          npm run format:check
+      - name: Check server lint and formatting
+        working-directory: server
+        run: |
+          npm run lint
+          npm run format:check
+      - name: Typecheck client (TypeScript)
+        working-directory: client
+        run: npm run typecheck
+      - name: Run client unit tests
+        working-directory: client
+        run: npm test
+      - name: Typecheck server (TypeScript)
+        working-directory: server
+        run: npm run typecheck
+      - name: Run server unit and architecture tests
+        working-directory: server
+        run: npm test
+
+  # Reports the exact "check" status name required by main branch protection when Solare is active.
+  check:
+    name: check
+    needs: check-solare
+    if: >-
+      always() &&
+      (github.event_name == 'workflow_dispatch' ||
+       vars.DEPLOY_PROVIDER == 'solare' ||
+       vars.DEPLOY_PROVIDER == 'both')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify Solare checks passed
+        if: needs.check-solare.result != 'success'
+        run: exit 1
+
+  deploy-solare:
+    name: Deploy to Solare VM
+    needs: check
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+       github.ref == 'refs/heads/main' &&
+       (vars.DEPLOY_PROVIDER == 'solare' || vars.DEPLOY_PROVIDER == 'both'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'solare-production' || 'solare-preview' }}
+      url: ${{ vars.SOLARE_APP_URL }}
+    concurrency:
+      group: deploy-solare-production
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Verify this commit is still latest on branch
+        id: latest
+        run: |
+          head=$(git ls-remote origin "${GITHUB_REF}" | cut -f1)
+          echo "This run: $GITHUB_SHA"
+          echo "Remote now: $head"
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::${GITHUB_REF} moved on to ${head:0:7}; skipping older commit (${GITHUB_SHA:0:7})."
+          fi
+      - name: Set up Node.js 22
+        if: steps.latest.outputs.deploy == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+      - name: Install client dependencies
+        if: steps.latest.outputs.deploy == 'true'
+        working-directory: client
+        run: npm ci
+      - name: Install server dependencies
+        if: steps.latest.outputs.deploy == 'true'
+        working-directory: server
+        run: npm ci
+      - name: Build Solare bundle (includes watermark module)
+        if: steps.latest.outputs.deploy == 'true'
+        run: node scripts/solare-build.mjs
+      - name: Upload Solare bundle via SFTP (no .env file)
+        if: steps.latest.outputs.deploy == 'true'
+        env:
+          SFTP_HOST: ${{ secrets.SOLARE_SFTP_HOST }}
+          SFTP_PORT: ${{ secrets.SOLARE_SFTP_PORT }}
+          SFTP_USER: ${{ secrets.SOLARE_SFTP_USER }}
+          SFTP_PASS: ${{ secrets.SOLARE_SFTP_PASS }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          timeout 120 lftp -u "$SFTP_USER","$SFTP_PASS" -p "${SFTP_PORT:-2022}" "sftp://$SFTP_HOST" << 'EOF'
+          set cmd:fail-exit yes
+          set net:timeout 20
+          set net:max-retries 3
+          set net:reconnect-interval-base 5
+          set sftp:auto-confirm yes
+          set sftp:connect-program "ssh -a -x -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15"
+          put dist-solare/index.js -o /index.js
+          put dist-solare/watermark-local.js -o /watermark-local.js
+          put dist-solare/package.json -o /package.json
+          put dist-solare/package-lock.json -o /package-lock.json
+          mirror -R --delete --verbose dist-solare/client /client
+          mirror -R --delete --verbose dist-solare/migrations /migrations
+          mirror -R --delete --verbose dist-solare/server /server
+          bye
+          EOF
+      - name: Restart Solare container
+        if: steps.latest.outputs.deploy == 'true'
+        env:
+          SOLARE_PANEL_URL: ${{ vars.SOLARE_PANEL_URL || 'https://we.solare.cc' }}
+          SOLARE_SERVER_ID: ${{ secrets.SOLARE_SERVER_ID }}
+          SOLARE_API_KEY: ${{ secrets.SOLARE_API_KEY }}
+        run: |
+          curl -fsS -X POST "${SOLARE_PANEL_URL}/api/client/servers/${SOLARE_SERVER_ID}/power" \
+            -H "Authorization: Bearer ${SOLARE_API_KEY}" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json" \
+            -d '{"signal": "restart"}'
+      - name: Verify Solare /api/health
+        if: steps.latest.outputs.deploy == 'true' && vars.SOLARE_APP_URL != ''
+        env:
+          SOLARE_APP_URL: ${{ vars.SOLARE_APP_URL }}
+        run: |
+          for i in $(seq 1 12); do
+            if body=$(curl -fsS "${SOLARE_APP_URL}/api/health" 2>/dev/null); then
+              echo "$body"
+              echo "Solare live: ${GITHUB_SHA:0:7}"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Solare app did not respond on ${SOLARE_APP_URL}/api/health within 60s"
+          exit 1

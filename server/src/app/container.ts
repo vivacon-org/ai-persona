@@ -1,6 +1,7 @@
 import type { Log } from "../modules/shared/domain/port/logger";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { Config } from "../modules/shared/domain/valueobject/config";
 import { loadConfig } from "../modules/shared/infra/config/config-node";
 import { LocalMediaStore } from "../modules/shared/infra/storage/local-media-store";
@@ -13,31 +14,38 @@ import type { Runtime, WatermarkFeature } from "./runtime";
 
 export type { Container };
 
-/** Loads the local watermark plugin without pulling its Node runner into the Worker. */
-async function loadLocalWatermark(config: Config): Promise<NonNullable<Runtime["watermark"]>> {
-  const modulePath: "../modules/watermark/infra/local" = "../modules/watermark/infra/local";
-  const watermarkModule: {
-    createLocalWatermarkFeature: (
-      dataDir: string,
-      apiKey: string,
-      generalEnabled: boolean,
-      log: Log,
-    ) => WatermarkFeature;
-  } = (await import(/* @vite-ignore */ modulePath)) as {
-    createLocalWatermarkFeature: (
-      dataDir: string,
-      apiKey: string,
-      generalEnabled: boolean,
-      log: Log,
-    ) => WatermarkFeature;
-  };
-  return (log) =>
-    watermarkModule.createLocalWatermarkFeature(
-      config.dataDir,
-      config.antigravity.apiKey || config.gemini.apiKey,
-      config.features.watermarkGeneralTab,
-      log,
-    );
+/** Loads the local watermark plugin (source module in dev, bundled watermark-local.js on Solare) without pulling it into the Worker. */
+async function loadLocalWatermark(config: Config): Promise<((log: Log) => WatermarkFeature) | null> {
+  try {
+    const bundledPath: string = join(import.meta.dirname, "watermark-local.js");
+    const moduleSpecifier: string = existsSync(bundledPath)
+      ? pathToFileURL(bundledPath).href
+      : "../modules/watermark/infra/local";
+    const watermarkModule: {
+      createLocalWatermarkFeature: (
+        dataDir: string,
+        apiKey: string,
+        generalEnabled: boolean,
+        log: Log,
+      ) => WatermarkFeature;
+    } = (await import(/* @vite-ignore */ moduleSpecifier)) as {
+      createLocalWatermarkFeature: (
+        dataDir: string,
+        apiKey: string,
+        generalEnabled: boolean,
+        log: Log,
+      ) => WatermarkFeature;
+    };
+    return (log) =>
+      watermarkModule.createLocalWatermarkFeature(
+        config.dataDir,
+        config.antigravity.apiKey || config.gemini.apiKey,
+        config.features.watermarkGeneralTab,
+        log,
+      );
+  } catch {
+    return null;
+  }
 }
 
 /** The local runtime: SQLite file, media folder, logs to the console and ~/ai-persona/logs/app-<day>.log. */

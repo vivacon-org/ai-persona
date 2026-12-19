@@ -1,0 +1,156 @@
+# Cloudflare CI/CD
+#
+# Switch active auto-deploy provider in GitHub UI (no YAML edit needed):
+#   Settings -> Secrets and variables -> Actions -> Variables -> DEPLOY_PROVIDER
+#   Values: cloudflare | solare | both | none
+#
+# You can also trigger this workflow manually anytime via Actions -> CI/CD - Cloudflare -> Run workflow.
+#
+# Required repository secrets:
+#   - CLOUDFLARE_API_TOKEN  (Workers Scripts, D1, Workers KV, Queues: edit; Account: read)
+#   - CLOUDFLARE_ACCOUNT_ID
+# App secrets (APP_SECRET, GEMINI_API_KEY, META_ACCESS_TOKEN, etc.) stay inside Cloudflare.
+name: CI/CD - Cloudflare
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+  # Cloudflare Workers cannot run the local watermark removal runner.
+  FEATURE_WATERMARK_GENERAL_TAB: "false"
+
+jobs:
+  check-cloudflare:
+    name: Cloudflare checks (${{ matrix.os }})
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      vars.DEPLOY_PROVIDER == '' ||
+      vars.DEPLOY_PROVIDER == 'cloudflare' ||
+      vars.DEPLOY_PROVIDER == 'both'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+      - name: Install client dependencies
+        working-directory: client
+        run: npm ci
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+      - name: Run Cloudflare checks (lint, format, types, tests, dry-run)
+        run: node scripts/cf-check.mjs
+
+  # Reports the exact "check" status name required by main branch protection when Cloudflare is active.
+  check:
+    name: check
+    needs: check-cloudflare
+    if: >-
+      always() &&
+      (github.event_name == 'workflow_dispatch' ||
+       vars.DEPLOY_PROVIDER == '' ||
+       vars.DEPLOY_PROVIDER == 'cloudflare' ||
+       vars.DEPLOY_PROVIDER == 'both')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify Cloudflare checks passed
+        if: needs.check-cloudflare.result != 'success'
+        run: exit 1
+
+  deploy-cloudflare:
+    name: Deploy to Cloudflare Workers
+    needs: check
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' &&
+       github.ref == 'refs/heads/main' &&
+       (vars.DEPLOY_PROVIDER == '' || vars.DEPLOY_PROVIDER == 'cloudflare' || vars.DEPLOY_PROVIDER == 'both'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: cloudflare-production
+      url: ${{ vars.CLOUDFLARE_APP_URL || 'https://ai-persona.celinestudio.workers.dev' }}
+    concurrency:
+      group: deploy-cloudflare-production
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Verify this commit is still latest on main
+        id: latest
+        run: |
+          head=$(git ls-remote origin refs/heads/main | cut -f1)
+          echo "This run: $GITHUB_SHA"
+          echo "main now: $head"
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main has moved on to ${head:0:7}; skipping older commit (${GITHUB_SHA:0:7})."
+          fi
+      - name: Set up Node.js 24
+        if: steps.latest.outputs.deploy == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+      - name: Install client dependencies
+        if: steps.latest.outputs.deploy == 'true'
+        working-directory: client
+        run: npm ci
+      - name: Install server dependencies
+        if: steps.latest.outputs.deploy == 'true'
+        working-directory: server
+        run: npm ci
+      - name: Clean previous build artifacts
+        if: steps.latest.outputs.deploy == 'true'
+        run: rm -rf client/dist server/.wrangler
+      - name: Build client, apply D1 migrations, and deploy Worker
+        if: steps.latest.outputs.deploy == 'true'
+        working-directory: server
+        run: npm run cf:deploy -- --var "BUILD_COMMIT:$GITHUB_SHA" --tag "${GITHUB_SHA:0:7}" --message "$(git log -1 --format=%s | cut -c1-100)"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Verify live Cloudflare health and commit
+        if: steps.latest.outputs.deploy == 'true'
+        env:
+          APP_URL: ${{ vars.CLOUDFLARE_APP_URL || 'https://ai-persona.celinestudio.workers.dev' }}
+        run: |
+          for i in $(seq 1 12); do
+            body=$(curl -fsS "${APP_URL}/api/health" || true)
+            echo "$body"
+            if echo "$body" | grep -q "\"commit\":\"$GITHUB_SHA\""; then
+              echo "Cloudflare live: ${GITHUB_SHA:0:7}"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Cloudflare app does not report commit $GITHUB_SHA"
+          exit 1

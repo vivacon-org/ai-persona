@@ -14,7 +14,10 @@ import {
 
 const SCRIPTS_PATH: "server/src/modules/watermark/scripts" = "server/src/modules/watermark/scripts";
 
-export const DEFAULT_REPO_ROOT: string = resolve(import.meta.dirname, "../../../../..");
+const BUNDLED_REPO_ROOT: string = import.meta.dirname;
+export const DEFAULT_REPO_ROOT: string = existsSync(join(BUNDLED_REPO_ROOT, SCRIPTS_PATH))
+  ? BUNDLED_REPO_ROOT
+  : resolve(import.meta.dirname, "../../../../..");
 
 export function getScriptsDir(repoRoot = DEFAULT_REPO_ROOT): string {
   return join(repoRoot, SCRIPTS_PATH);
