@@ -17,6 +17,7 @@
     "cf:deploy": "node ../scripts/cf-build.mjs && wrangler d1 migrations apply ai-persona --config wrangler.jsonc --remote && wrangler deploy --config wrangler.jsonc",
     "cf:secrets": "tsx src/cli/cf-secrets.ts",
     "cf:migrate": "tsx src/cli/cf-migrate.ts",
+    "cf:types": "wrangler types --config wrangler.jsonc --include-runtime=false",
     "cf:logs": "wrangler tail --config wrangler.jsonc --format pretty",
     "watermark:check": "tsx src/modules/watermark/infra/setup.ts --check",
     "format": "prettier --write",
@@ -31,6 +32,7 @@
     "hono": "^5.0.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@types/ffmpeg-static": "^3.0.3",
     "@types/node": "^26.6.11",
     "miniflare": "^5.20261207.1",

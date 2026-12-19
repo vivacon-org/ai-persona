@@ -1,20 +1,13 @@
+import type { D1Database } from "@cloudflare/workers-types";
 import type { MediaStore } from "../modules/shared/domain/port/media-store";
 import type { Config } from "../modules/shared/domain/valueobject/config";
 import { CloudflareD1Provider } from "../modules/shared/infra/persistence/cloudflare-d1-provider.ts";
-import type { D1Database } from "../modules/shared/infra/persistence/model/d1-database";
 import { KV_MAX_AGE_DAYS, KvMediaStore } from "../modules/shared/infra/storage/kv-media-store";
-import type { KVNamespace } from "../modules/shared/infra/storage/model/kv-namespace";
 import { R2MediaStore } from "../modules/shared/infra/storage/r2-media-store";
-import type { R2Bucket } from "../modules/shared/infra/storage/model/r2-bucket";
 import { ConsoleSink } from "../modules/shared/infra/logging/console-sink";
 import { PASSWORD_ROUNDS } from "../modules/shared/infra/config/secrets";
 import type { Runtime } from "../app/runtime";
-
-/** The image store bindings: wrangler.jsonc has one of them, R2 (MEDIA) or KV (MEDIA_KV). */
-export type MediaBindings = {
-  MEDIA?: R2Bucket;
-  MEDIA_KV?: KVNamespace;
-};
+import type { MediaBindings } from "./bindings/cloudflare-env";
 
 /** The image store the Worker was deployed with, and how many days images live in it (null: kept). */
 export function cloudflareMedia(

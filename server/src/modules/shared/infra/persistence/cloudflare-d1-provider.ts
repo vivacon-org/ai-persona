@@ -1,19 +1,18 @@
+import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import type { Database, SqlRow, SqlValue } from "./model/database";
-import type { D1Database } from "./model/d1-database";
-import type { D1Statement } from "./model/d1-statement";
 
 /** Cloudflare D1: same SQL as local. */
 export class CloudflareD1Provider implements Database {
   constructor(private db: D1Database) {}
-  private stmt(sql: string, params: SqlValue[]): D1Statement {
-    const statement: { bind(...values: SqlValue[]): D1Statement } & D1Statement = this.db.prepare(sql);
+  private stmt(sql: string, params: SqlValue[]): D1PreparedStatement {
+    const statement: D1PreparedStatement = this.db.prepare(sql);
     return params.length ? statement.bind(...params) : statement;
   }
   async all(sql: string, ...params: SqlValue[]): Promise<SqlRow[]> {
-    return (await this.stmt(sql, params).all()).results;
+    return (await this.stmt(sql, params).all<SqlRow>()).results;
   }
   async get(sql: string, ...params: SqlValue[]): Promise<SqlRow | undefined> {
-    return (await this.stmt(sql, params).first()) ?? undefined;
+    return (await this.stmt(sql, params).first<SqlRow>()) ?? undefined;
   }
   async run(sql: string, ...params: SqlValue[]): Promise<void> {
     await this.stmt(sql, params).run();
