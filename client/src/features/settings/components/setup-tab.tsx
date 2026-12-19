@@ -272,7 +272,22 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
         )}
       </Panel>
       <PersonaPanel notify={notify} active={active} />
-      <TuningPanel notify={notify} refresh={refresh} active={active} />
+      <TuningPanel notify={notify} refresh={refresh} active={active}>
+        {status && (
+          <div className={classes.limitList} style={{ marginBottom: 14 }}>
+            {limitItems(status)
+              .filter(
+                (item) =>
+                  item.name !== tr(I18N_KEYS.HASHTAGS) &&
+                  !item.name.toLowerCase().includes("meta") &&
+                  !item.name.toLowerCase().includes("gemini"),
+              )
+              .map((item) => (
+                <LimitRow key={item.name} item={item} detailed />
+              ))}
+          </div>
+        )}
+      </TuningPanel>
       <KeysPanel
         notify={notify}
         refresh={refresh}
@@ -290,18 +305,6 @@ export function SetupTab({ notify, status, active, refresh }: TabProps) {
           status
             ? limitItems(status)
                 .filter((item) => item.name.toLowerCase().includes("gemini"))
-                .map((item) => <LimitRow key={item.name} item={item} detailed />)
-            : null
-        }
-        otherLimits={
-          status
-            ? limitItems(status)
-                .filter(
-                  (item) =>
-                    item.name !== tr(I18N_KEYS.HASHTAGS) &&
-                    !item.name.toLowerCase().includes("meta") &&
-                    !item.name.toLowerCase().includes("gemini"),
-                )
                 .map((item) => <LimitRow key={item.name} item={item} detailed />)
             : null
         }
