@@ -6,7 +6,7 @@ import type { State, KeyInfo, TabProps } from "@/shared/types";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import { useBusy } from "@/shared/hooks";
-import { Badge, Panel, Button } from "@/shared/components";
+import { Badge, Panel, Button, Surface } from "@/shared/components";
 
 /** API keys are injected at runtime (.env / wrangler secrets): shown read-only, last 4 characters only. */
 export function KeysPanel({
@@ -14,11 +14,9 @@ export function KeysPanel({
   active,
   metaLimits,
   geminiLimits,
-  otherLimits,
 }: Pick<TabProps, "notify" | "refresh" | "active"> & {
   metaLimits?: ReactNode;
   geminiLimits?: ReactNode;
-  otherLimits?: ReactNode;
 }) {
   const [keys, setKeys]: State<KeyInfo[]> = useState<KeyInfo[]>([]);
   const [tests, setTests]: State<Record<string, { ok: boolean; message: string } | undefined>> = useState<
@@ -57,45 +55,52 @@ export function KeysPanel({
         {tr(I18N_KEYS.KEYS_INJECTED_WHEN_SERVER)} <code>~/ai-persona/.env</code>{" "}
         {tr(I18N_KEYS.RESTART_SERVER_CLOUDFLARE_RUN)} <code>wrangler secret put NAME</code>.
       </p>
-      {groups.map(([group, title]) => {
-        const testResult: { ok: boolean; message: string } | undefined = tests[group];
-        const groupLimits: ReactNode = group === "meta" ? metaLimits : geminiLimits;
-        return (
-          <div key={group} className={classes.keyGroup}>
-            <div className={classes.row}>
-              <h3>{title}</h3>
-              <span className={classes.grow} />
-              {testResult && (
-                <span className={joinClasses(classes.small, testResult.ok ? classes.okText : classes.errorText)}>
-                  {testResult.ok ? "✓ " : "✕ "}
-                  {testResult.message}
-                </span>
-              )}
-              <Button disabled={!!busy} onClick={() => test(group)}>
-                {busy === "t" + group ? "Testing…" : tr(I18N_KEYS.TEST)}
-              </Button>
-            </div>
-            {groupLimits && <div className={classes.limitList}>{groupLimits}</div>}
-            {keys
-              .filter((keyInfo) => keyInfo.group === group)
-              .map((keyInfo) => (
-                <div key={keyInfo.name} className={classes.keyRow}>
-                  <div className={classes.keyLabel}>
-                    <b>{translateExternalText(keyInfo.label)}</b>
-                    <Badge tone={keyInfo.set ? "published" : "failed"} status>
-                      {keyInfo.set ? tr(I18N_KEYS.SET) : tr(I18N_KEYS.NOT_SET)}
-                    </Badge>
-                  </div>
-                  <div className={classes.keyLabel}>
-                    <code className={classes.small}>{keyInfo.name}</code>
-                    {keyInfo.hint && <span className={joinClasses(classes.small, classes.muted)}>{keyInfo.hint}</span>}
-                  </div>
+      <div className={classes.col} style={{ gap: 14, marginTop: 12 }}>
+        {groups.map(([group, title]) => {
+          const testResult: { ok: boolean; message: string } | undefined = tests[group];
+          const groupLimits: ReactNode = group === "meta" ? metaLimits : geminiLimits;
+          return (
+            <Surface key={group} style={{ padding: 16 }}>
+              <div className={classes.col} style={{ gap: 12 }}>
+                <div className={classes.row}>
+                  <h3 style={{ margin: 0 }}>{title}</h3>
+                  <span className={classes.grow} />
+                  {testResult && (
+                    <span className={joinClasses(classes.small, testResult.ok ? classes.okText : classes.errorText)}>
+                      {testResult.ok ? "✓ " : "✕ "}
+                      {testResult.message}
+                    </span>
+                  )}
+                  <Button disabled={!!busy} onClick={() => test(group)}>
+                    {busy === "t" + group ? "Testing…" : tr(I18N_KEYS.TEST)}
+                  </Button>
                 </div>
-              ))}
-          </div>
-        );
-      })}
-      {otherLimits && <div className={classes.limitList}>{otherLimits}</div>}
+                {groupLimits && <div className={classes.limitList}>{groupLimits}</div>}
+                <div className={classes.col} style={{ gap: 6 }}>
+                  {keys
+                    .filter((keyInfo) => keyInfo.group === group)
+                    .map((keyInfo) => (
+                      <div key={keyInfo.name} className={classes.keyRow}>
+                        <div className={classes.keyLabel}>
+                          <b>{translateExternalText(keyInfo.label)}</b>
+                          <Badge tone={keyInfo.set ? "published" : "failed"} status>
+                            {keyInfo.set ? tr(I18N_KEYS.SET) : tr(I18N_KEYS.NOT_SET)}
+                          </Badge>
+                        </div>
+                        <div className={classes.keyLabel}>
+                          <code className={classes.small}>{keyInfo.name}</code>
+                          {keyInfo.hint && (
+                            <span className={joinClasses(classes.small, classes.muted)}>{keyInfo.hint}</span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            </Surface>
+          );
+        })}
+      </div>
     </Panel>
   );
 }

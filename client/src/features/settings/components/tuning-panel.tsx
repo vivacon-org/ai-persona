@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import classes from "../styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
@@ -21,7 +22,12 @@ export type Tuning = {
 };
 
 /** Models, limits and fetch timing. Saved in the database, used at once. Only valid values can be picked. */
-export function TuningPanel({ notify, refresh, active }: Pick<TabProps, "notify" | "refresh" | "active">) {
+export function TuningPanel({
+  notify,
+  refresh,
+  active,
+  children,
+}: Pick<TabProps, "notify" | "refresh" | "active"> & { children?: ReactNode }) {
   const [data, setData]: State<{ modelsReadable: boolean; items: Tuning[] } | null> = useState<{
     modelsReadable: boolean;
     items: Tuning[];
@@ -59,6 +65,7 @@ export function TuningPanel({ notify, refresh, active }: Pick<TabProps, "notify"
   ];
   return (
     <Panel id="tuning" title={tr(I18N_KEYS.APP_SETTINGS)}>
+      {children}
       <p className={joinClasses(classes.muted, classes.small)}>
         {tr(I18N_KEYS.SAVED_APP_USED_ONCE)} <code>.env</code> {tr(I18N_KEYS.ONLY_HOLDS_SECRETS)}
       </p>
