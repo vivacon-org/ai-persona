@@ -36,7 +36,8 @@ export class CleanupService {
     const used: Set<string> = new Set(publications.flatMap((publication) => publication.resultIds));
     const goneResults: import("../../index").FlowResult[] = all.filter(
       (result) =>
-        (result.status === ResultStatus.DISCARDED || goneIdeas.has(result.candidateId)) &&
+        (result.status === ResultStatus.DISCARDED ||
+          (result.candidateId !== null && goneIdeas.has(result.candidateId))) &&
         !used.has(result.id) &&
         (result.statusAt ?? result.createdAt) <= before,
     );

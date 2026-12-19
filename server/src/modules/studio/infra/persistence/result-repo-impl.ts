@@ -64,7 +64,7 @@ export class ResultRepoImpl implements ResultRepo {
 
 const toResult: (row: SqlRow) => FlowResult = (row: SqlRow): FlowResult => ({
   id: row.id as string,
-  candidateId: row.candidate_id as string,
+  candidateId: (row.candidate_id as string | null) ?? null,
   mediaIndex: (row.media_index as number | null) ?? null,
   file: row.file as string,
   status: row.status as `${ResultStatus}`,

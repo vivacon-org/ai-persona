@@ -1,7 +1,7 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0019_analytics_source.sql`.
+> Last synced with migration: `0020_nullable_asset_candidate_id.sql`.
 
 Renders natively in VS Code / Antigravity Markdown Preview and GitHub via Mermaid `erDiagram`.
 
@@ -92,7 +92,7 @@ erDiagram
 
     studio_idea_assets {
         TEXT id PK
-        TEXT candidate_id
+        TEXT candidate_id "nullable FK to studio_ideas.id"
         TEXT file
         TEXT status
         INTEGER created_at

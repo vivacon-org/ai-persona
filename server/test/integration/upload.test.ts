@@ -264,7 +264,7 @@ describe("upload Flow videos (25 MB at most)", () => {
     });
     expect(res.status).toBe(200);
     const saved: FlowResult = (await res.json()) as FlowResult;
-    expect(saved).toMatchObject({ candidateId: "", mediaIndex: null, status: "good", width: 800, height: 1000 });
+    expect(saved).toMatchObject({ candidateId: null, mediaIndex: null, status: "good", width: 800, height: 1000 });
     expect(saved.file).toBe(`results/${saved.id}.mp4`);
 
     const bad: Response = await send("/api/results/upload", {

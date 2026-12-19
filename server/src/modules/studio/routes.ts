@@ -24,9 +24,14 @@ export async function computeCounts(container: { candidatesService: CandidatesSe
     container.candidatesService.listResults(),
     container.postsService.list(),
   ]);
-  const hasResults: Set<string> = new Set(results.map((result) => result.candidateId));
+  const hasResults: Set<string> = new Set(
+    results.map((result) => result.candidateId).filter((id): id is string => Boolean(id)),
+  );
   const hasGood: Set<string> = new Set(
-    results.filter((result) => result.status === "good").map((result) => result.candidateId),
+    results
+      .filter((result) => result.status === "good")
+      .map((result) => result.candidateId)
+      .filter((id): id is string => Boolean(id)),
   );
   const used: Set<string> = new Set(
     publications
