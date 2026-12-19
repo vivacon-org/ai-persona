@@ -1,3 +1,5 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { useContext, type ReactNode } from "react";
 import type { MediaSelection, PreviewMedia } from "@/shared/types";
@@ -8,6 +10,7 @@ export function MediaThumbnail({
   items,
   index,
   action,
+  fixedSize = false,
   className = "",
   children,
 }: MediaSelection & {
@@ -20,7 +23,7 @@ export function MediaThumbnail({
   return (
     <button
       type="button"
-      className={`img-button media-thumbnail ${className}`}
+      className={joinClasses(classes.imgButton, classes.mediaThumbnail, className)}
       aria-label={tr(I18N_KEYS.PREVIEW_VALUE1, { value1: item.label })}
       aria-haspopup="dialog"
       onKeyDown={(event) => {
@@ -28,7 +31,7 @@ export function MediaThumbnail({
       }}
       onClick={(event) => {
         event.stopPropagation();
-        open({ items, index, ...(action ? { action } : {}) });
+        open({ items, index, fixedSize, ...(action ? { action } : {}) });
       }}
     >
       {children ?? <MediaPoster key={item.url ?? item.thumbnailUrl} item={item} />}

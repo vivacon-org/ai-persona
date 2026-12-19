@@ -1,0 +1,28 @@
+.drop {
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  padding: 26px;
+  text-align: center;
+  color: var(--muted);
+  cursor: pointer;
+  background: var(--surface-2);
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+
+  &:where(:not([aria-disabled="true"])):hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  &.over {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  &[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.55;
+  }
+}

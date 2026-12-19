@@ -1,0 +1,49 @@
+import type { D1Database, Fetcher, KVNamespace, Queue, R2Bucket } from "@cloudflare/workers-types";
+
+/**
+ * Mapping between `server/wrangler.jsonc` bindings and their official `@cloudflare/workers-types` types.
+ *
+ * There is no implementation for any of these bindings in this repo:
+ * Cloudflare's runtime reads `wrangler.jsonc` (+ deployed secrets) and builds the `env` object
+ * passed into `fetch`, `scheduled`, and `queue` in `../index.ts`.
+ *
+ * Run `npm run cf:types` after editing `server/wrangler.jsonc` to refresh `server/worker-configuration.d.ts`.
+ */
+
+/** Job payloads sent through the `FETCH_QUEUE` Cloudflare Queue (one job per message). */
+export type QueueJob = { sourceId: string } | { insightPubId: string } | { publishId: string };
+
+/**
+ * Built-in Cloudflare storage bindings configured in `wrangler.jsonc` (one of the two):
+ *   - R2 (`r2_buckets[].binding: "MEDIA"`)
+ *   - KV (`kv_namespaces[].binding: "MEDIA_KV"`)
+ */
+export type MediaBindings = {
+  MEDIA?: Pick<R2Bucket, "get" | "put" | "delete">;
+  MEDIA_KV?: Pick<KVNamespace, "get" | "put" | "delete">;
+};
+
+/**
+ * Full `env` object injected by Cloudflare's runtime from `server/wrangler.jsonc` + secrets.
+ * String `vars` come directly from the Wrangler-generated `Env` (`server/worker-configuration.d.ts`);
+ * runtime bindings are explicitly typed from `@cloudflare/workers-types` so they don't collide with `@types/node`.
+ */
+export type CloudflareEnv = Omit<Env, "DB" | "FETCH_QUEUE" | "ASSETS" | "MEDIA" | "MEDIA_KV"> &
+  MediaBindings & {
+    /** Cloudflare built-in D1 SQL client (`d1_databases[].binding: "DB"` in wrangler.jsonc). */
+    DB: D1Database;
+    /** Cloudflare built-in Queue producer (`queues.producers[].binding: "FETCH_QUEUE"` in wrangler.jsonc). */
+    FETCH_QUEUE: Queue<QueueJob>;
+    /**
+     * Cloudflare built-in Static Assets fetcher (`assets.binding: "ASSETS"` in wrangler.jsonc, serves ../client/dist).
+     * Mirrors Cloudflare's `Fetcher["fetch"]`, typed with the global `Request`/`Response` to avoid colliding with `@types/node`.
+     */
+    ASSETS: { fetch: (...args: [request: Request]) => Promise<Response> } & Pick<Fetcher, never>;
+    /** Secrets deployed via `npm run cf:secrets` (not listed in `wrangler.jsonc`). */
+    [key: string]:
+      | string
+      | D1Database
+      | Queue<QueueJob>
+      | { fetch(request: Request): Promise<Response> }
+      | MediaBindings[keyof MediaBindings];
+  };

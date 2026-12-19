@@ -1,29 +1,28 @@
-import { I18N_KEYS, changeLanguage, i18n, locale, tr } from "@/shared/i18n";
-import { useId } from "react";
+import { I18N_KEYS, changeLanguage, i18n, locale, tr, type Language, type TranslationKey } from "@/shared/i18n";
 import { useTranslation } from "react-i18next";
-import { Icon } from "@/shared/components";
+import { AppDropdown, type AppDropdownOption } from "@/shared/components";
+
+const LANGUAGE_OPTIONS: Record<Language, { label: TranslationKey; shortCode: string }> = {
+  "en-US": { label: I18N_KEYS.ENGLISH_US, shortCode: "US" },
+  vi: { label: I18N_KEYS.TIENG_VIET, shortCode: "VN" },
+};
+const LANGUAGES: Language[] = Object.keys(LANGUAGE_OPTIONS) as Language[];
 
 export function LanguageSelect() {
   useTranslation(undefined, { i18n });
-  const field: string = useId();
+  const options: AppDropdownOption<Language>[] = LANGUAGES.map((language) => ({
+    value: language,
+    label: tr(LANGUAGE_OPTIONS[language].label),
+    compactLabel: LANGUAGE_OPTIONS[language].shortCode,
+    lang: language,
+  }));
   return (
-    <label className="nav-language" htmlFor={field}>
-      <span className="nav-language-caption">
-        <Icon name="globe" size={16} />
-        {tr(I18N_KEYS.LANGUAGE)}
-      </span>
-      <select
-        id={field}
-        value={locale()}
-        onChange={(event) => void changeLanguage(event.target.value === "vi" ? "vi" : "en-US")}
-      >
-        <option value="en-US" lang="en-US">
-          {tr(I18N_KEYS.ENGLISH_US)}
-        </option>
-        <option value="vi" lang="vi">
-          {tr(I18N_KEYS.TIENG_VIET)}
-        </option>
-      </select>
-    </label>
+    <AppDropdown
+      icon="globe"
+      label={tr(I18N_KEYS.LANGUAGE)}
+      options={options}
+      value={locale()}
+      onChange={changeLanguage}
+    />
   );
 }

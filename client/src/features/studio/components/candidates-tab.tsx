@@ -1,8 +1,10 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, tr } from "@/shared/i18n";
+import { PageHeader, ButtonLink, FilterGroup, type FilterOption, Button, StatusMessage } from "@/shared/components";
 import { FLOW_URL } from "../utils/flow-url";
 import { useStudio } from "../api/use-studio";
 import type { State, TabProps } from "@/shared/types";
-import "@/features/studio/styles/studio.scss";
 import { CandidateStatus } from "@/shared/enums";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
@@ -61,6 +63,20 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
     targetStage === "all"
       ? openEntries.filter((entry) => entry.stage !== Stage.POSTED).length
       : openEntries.filter((entry) => entry.stage === targetStage).length;
+  const filters: FilterOption<Stage | "all">[] = STAGES.map(([stage, label]) => ({
+    value: stage,
+    label: tr(label),
+    count: countByStage(stage),
+    ...(stage === "all" ? {} : { className: classes.statusLabel }),
+  }));
+  const postedCount: number = countByStage(Stage.POSTED);
+  if (postedCount > 0)
+    filters.push({
+      value: Stage.POSTED,
+      label: tr(I18N_KEYS.IN_A_POST),
+      count: postedCount,
+      className: classes.statusLabel,
+    });
   const visibleCandidates: { candidate: CandidateView; stage: Stage }[] = openEntries.filter((entry) =>
     filter === "all" ? entry.stage !== Stage.POSTED : entry.stage === filter,
   );
@@ -82,48 +98,22 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
 
   return (
     <section>
-      <header className="bar">
-        <h1>{tr(I18N_KEYS.STUDIO)}</h1>
-        <span className="muted">{tr(I18N_KEYS.CLICK_POST_IDEA_1)}</span>
-        <div className="grow" />
-        <a className="button" href={FLOW_URL} target="_blank" rel="noreferrer">
+      <PageHeader title={tr(I18N_KEYS.STUDIO)} description={tr(I18N_KEYS.CLICK_POST_IDEA_1)}>
+        <ButtonLink href={FLOW_URL} target="_blank" rel="noreferrer">
           {tr(I18N_KEYS.OPEN_GOOGLE_FLOW)}
-        </a>
-      </header>
-      <div className="chips filters" role="tablist">
-        {STAGES.map(([stageKey, label]) => (
-          <button
-            key={stageKey}
-            type="button"
-            role="tab"
-            aria-selected={filter === stageKey}
-            className={"chip action" + (filter === stageKey ? " " + "on" : "")}
-            onClick={() => setFilter(stageKey)}
-          >
-            {stageKey === "all" ? tr(label) : <span className="status-label">{tr(label)}</span>}{" "}
-            <b>{countByStage(stageKey)}</b>
-          </button>
-        ))}
-        {countByStage(Stage.POSTED) > 0 && (
-          <button
-            type="button"
-            className={"chip action status-label" + (filter === Stage.POSTED ? " " + "on" : "")}
-            onClick={() => setFilter(Stage.POSTED)}
-          >
-            {tr(I18N_KEYS.IN_A_POST)} <b>{countByStage(Stage.POSTED)}</b>
-          </button>
-        )}
-      </div>
+        </ButtonLink>
+      </PageHeader>
+      <FilterGroup label={tr(I18N_KEYS.STUDIO)} options={filters} value={filter} onChange={setFilter} />
       {!items ? (
-        <p className="muted status-label">{tr(I18N_KEYS.LOADING_ELLIPSIS)}</p>
+        <StatusMessage tone="loading" />
       ) : visibleCandidates.length === 0 ? (
-        <p className="muted">
+        <p className={classes.muted}>
           {filter === "all" ? (
             <>
               {tr(I18N_KEYS.NOTHING_HERE)}{" "}
-              <button className="link" onClick={() => go("trends")}>
+              <Button variant="link" onClick={() => go("trends")}>
                 {tr(I18N_KEYS.PICK_POST_TRENDS)}
-              </button>
+              </Button>
               .
             </>
           ) : (
@@ -131,7 +121,7 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
           )}
         </p>
       ) : (
-        <div className="grid studio-grid">
+        <div className={joinClasses(classes.grid, classes.studioGrid)}>
           {visibleCandidates.map(({ candidate, stage }) => (
             <StudioTile
               key={candidate.id}

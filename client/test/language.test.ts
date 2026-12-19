@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { I18N_KEYS, changeLanguage, languagePreferenceKey, tr } from "@/shared/i18n";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -23,7 +23,7 @@ it("ships complete English and Vietnamese catalogs", () => {
   expect(Object.values(vietnamese).every((value) => value.trim().length > 0)).toBe(true);
 });
 
-it("switches the sidebar and active tab and saves the selected language", async () => {
+it("switches languages from the collapsed sidebar and saves the preference", async () => {
   const fetcher: typeof fetch = vi.fn(async (path) => {
     if (path === "/api/auth/status") return Response.json({ needsSetup: false, loggedIn: true });
     if (path === "/api/status") {
@@ -45,24 +45,37 @@ it("switches the sidebar and active tab and saves the selected language", async 
   render(createElement(QueryClientProvider, { client: queryClient }, createElement(App)));
 
   const language: HTMLElement = await screen.findByRole("combobox", { name: "Language" });
-  const icon: SVGElement | null = language.parentElement?.querySelector("svg") ?? null;
+  const icon: SVGElement | null = language.querySelector("svg");
   expect(screen.getByRole("heading", { name: "Today" })).toBeTruthy();
-  expect(Array.from((language as HTMLSelectElement).options, (option) => option.value)).toEqual(["en-US", "vi"]);
   expect(icon?.getAttribute("aria-hidden")).toBe("true");
+  const toggle: HTMLElement = screen.getByRole("button", { name: "Collapse sidebar" });
+  await user.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(language.querySelector(".app-dropdown-compact")?.textContent).toBe("US");
   screen.getByRole("button", { name: "Settings" }).focus();
   await user.tab();
   expect(document.activeElement).toBe(language);
-  await user.selectOptions(language, "vi");
+  await user.click(language);
+  expect(screen.getByRole("option", { name: "English (US)", selected: true })).toBeTruthy();
+  await user.click(screen.getByRole("option", { name: "Tiếng Việt" }));
 
+  const theme: HTMLElement = screen.getByRole("combobox", { name: "Chủ đề" });
+  await user.click(theme);
+  const themeOptions: HTMLElement[] = within(screen.getByRole("listbox", { name: "Chủ đề" })).getAllByRole("option");
+  expect(themeOptions.map((option) => option.textContent)).toEqual(["Mặc định", "Sáng", "Tối"]);
   expect(await screen.findByRole("combobox", { name: "Ngôn ngữ" })).toBe(language);
   expect(screen.getByRole("heading", { name: "Hôm nay" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Cài đặt" })).toBeTruthy();
-  expect(language.parentElement?.querySelector("svg")).toBe(icon);
+  expect(language.querySelector("svg")).toBe(icon);
+  expect(language.querySelector(".app-dropdown-compact")?.textContent).toBe("VN");
   expect(document.documentElement.lang).toBe("vi");
   expect(window.localStorage.getItem(languagePreferenceKey)).toBe("vi");
   expect(tr(I18N_KEYS.ADDED_VALUE1_TO_LIST, { value1: "example.png" })).toBe("Đã thêm example.png vào danh sách");
 
-  await user.selectOptions(language, "en-US");
+  await user.click(language);
+  expect(screen.queryByRole("listbox", { name: "Chủ đề" })).toBeNull();
+  await user.click(screen.getByRole("option", { name: "English (US)" }));
   await waitFor(() => expect(screen.getByRole("heading", { name: "Today" })).toBeTruthy());
+  expect(screen.getByRole("combobox", { name: "Theme" })).toBe(theme);
   expect(window.localStorage.getItem(languagePreferenceKey)).toBe("en-US");
 });

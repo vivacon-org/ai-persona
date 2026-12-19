@@ -1,0 +1,19 @@
+.notification-badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: var(--notification-size, 20px);
+  height: var(--notification-size, 20px);
+  padding-inline: 0.4em;
+  border-radius: 999px;
+  background: var(--notification-badge-bg);
+  color: var(--color-white);
+  font-size: var(--notification-font-size, 11px);
+  font-weight: 700;
+  white-space: nowrap;
+
+  &.inactive {
+    background: var(--surface-3);
+    color: var(--muted);
+  }
+}

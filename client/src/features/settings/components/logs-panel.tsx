@@ -1,6 +1,8 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
-import { Panel } from "@/shared/components";
+import { Badge, Panel, StatusMessage, TableScroll, Button } from "@/shared/components";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 
@@ -35,28 +37,28 @@ export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active"
       title={tr(I18N_KEYS.LOGS)}
       extra={
         <>
-          <button className={all ? "" : "primary"} onClick={() => setAll(false)}>
+          <Button className={all ? "" : classes.primary} onClick={() => setAll(false)}>
             {tr(I18N_KEYS.PROBLEMS)}
-          </button>
-          <button className={all ? "primary" : ""} onClick={() => setAll(true)}>
+          </Button>
+          <Button className={all ? classes.primary : ""} onClick={() => setAll(true)}>
             {tr(I18N_KEYS.EVERYTHING)}
-          </button>
-          <button onClick={() => load()}>{tr(I18N_KEYS.REFRESH)}</button>
+          </Button>
+          <Button onClick={() => load()}>{tr(I18N_KEYS.REFRESH)}</Button>
         </>
       }
     >
-      <p className="muted small">{tr(I18N_KEYS.LAST_7_DAYS_MAC)}</p>
+      <p className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.LAST_7_DAYS_MAC)}</p>
       {rows === null ? (
-        <p className="muted status-label">{tr(I18N_KEYS.LOADING_ELLIPSIS)}</p>
+        <StatusMessage tone="loading" />
       ) : rows.length === 0 ? (
-        <p className="muted">{all ? tr(I18N_KEYS.NOTHING_LOGGED_YET) : tr(I18N_KEYS.NO_PROBLEMS_LAST_7)}</p>
+        <StatusMessage>{all ? tr(I18N_KEYS.NOTHING_LOGGED_YET) : tr(I18N_KEYS.NO_PROBLEMS_LAST_7)}</StatusMessage>
       ) : (
-        <div className="log-list">
-          <table className="small">
+        <TableScroll label={tr(I18N_KEYS.LOGS)} className={classes.logList}>
+          <table className={classes.small}>
             <tbody>
               {rows.map((row, index) => (
                 <tr key={index}>
-                  <td className="muted nowrap">
+                  <td className={joinClasses(classes.muted, classes.nowrap)}>
                     {new Date(row.at).toLocaleString(locale(), {
                       day: "numeric",
                       month: "short",
@@ -65,14 +67,16 @@ export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active"
                     })}
                   </td>
                   <td>
-                    <span className={"badge status-label " + BADGE[row.level]}>{translateExternalText(row.level)}</span>
+                    <Badge tone={BADGE[row.level]} status>
+                      {translateExternalText(row.level)}
+                    </Badge>
                   </td>
-                  <td className="log-msg">{row.msg}</td>
+                  <td className={classes.logMsg}>{row.msg}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
+        </TableScroll>
       )}
     </Panel>
   );

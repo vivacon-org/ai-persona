@@ -1,14 +1,17 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import type { LimitItem } from "@/shared/types";
+import { ProgressBar } from "./progress-bar";
 
 export function LimitRow({ item, detailed }: { item: LimitItem; detailed?: boolean }) {
-  const dot: "" | "off" | "on" = item.level === "bad" ? "off" : item.enabled === false ? "" : "on";
+  const dot: string = item.level === "bad" ? classes.off : item.enabled === false ? "" : classes.on;
   return (
-    <div className={"limit-row " + item.level}>
-      <div className="row small">
-        <i className={"dot " + dot} />
+    <div className={joinClasses(classes.limitRow, classes[item.level])}>
+      <div className={joinClasses(classes.row, classes.small)}>
+        <i className={joinClasses(classes.dot, dot)} />
         <b>{item.name}</b>
-        <span className="muted status-label">{item.state}</span>
-        <span className="grow" />
+        <span className={joinClasses(classes.muted, classes.statusLabel)}>{item.state}</span>
+        <span className={classes.grow} />
         {item.max !== undefined && (
           <span>
             {item.used}
@@ -18,19 +21,11 @@ export function LimitRow({ item, detailed }: { item: LimitItem; detailed?: boole
         )}
       </div>
       {item.max !== undefined && (
-        <div className={"meter " + (item.level === "ok" ? "" : item.level)}>
-          <div
-            className="bar-track"
-            role="progressbar"
-            aria-valuenow={item.used}
-            aria-valuemax={item.max}
-            aria-label={item.name}
-          >
-            <div className="bar-fill" style={{ width: Math.min(100, ((item.used ?? 0) / item.max) * 100) + "%" }} />
-          </div>
+        <div className={joinClasses(classes.meter, item.level !== "ok" && classes[item.level])}>
+          <ProgressBar label={item.name} value={item.used ?? null} max={item.max} />
         </div>
       )}
-      {detailed && item.note && <div className="small muted">{item.note}</div>}
+      {detailed && item.note && <div className={joinClasses(classes.small, classes.muted)}>{item.note}</div>}
     </div>
   );
 }

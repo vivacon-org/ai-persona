@@ -1,3 +1,5 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, MediaSelection, PreviewMedia } from "@/shared/types";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -22,7 +24,7 @@ export function MediaPopup({ selection, onClose }: { selection: MediaSelection; 
   return (
     <dialog
       ref={dialog}
-      className="media-popup"
+      className={joinClasses(classes.mediaPopup, selection.fixedSize ? classes.fixedFrame : "")}
       aria-label={tr(I18N_KEYS.MEDIA_PREVIEW)}
       onCancel={(event) => {
         event.preventDefault();
@@ -40,9 +42,9 @@ export function MediaPopup({ selection, onClose }: { selection: MediaSelection; 
         }
       }}
     >
-      <div className="media-popup-content">
-        <header className="bar">
-          <span className="grow" aria-live="polite">
+      <div className={classes.mediaPopupContent}>
+        <header className={classes.bar}>
+          <span className={classes.grow} aria-live="polite">
             {item.label}
             {items.length > 1 && " " + tr(I18N_KEYS.VALUE1_OF_VALUE2, { value1: index + 1, value2: items.length })}
           </span>
@@ -61,11 +63,11 @@ export function MediaPopup({ selection, onClose }: { selection: MediaSelection; 
             ×
           </button>
         </header>
-        <div className="media-popup-stage">
+        <div className={classes.mediaPopupStage}>
           {items.length > 1 && (
             <button
               type="button"
-              className="media-popup-prev"
+              className={classes.mediaPopupPrev}
               onClick={() => move(-1)}
               aria-label={tr(I18N_KEYS.PREVIOUS_MEDIA)}
             >
@@ -76,7 +78,7 @@ export function MediaPopup({ selection, onClose }: { selection: MediaSelection; 
           {items.length > 1 && (
             <button
               type="button"
-              className="media-popup-next"
+              className={classes.mediaPopupNext}
               onClick={() => move(1)}
               aria-label={tr(I18N_KEYS.NEXT_MEDIA)}
             >

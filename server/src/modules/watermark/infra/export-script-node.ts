@@ -6,7 +6,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { safeRm, whichBin } from "./acp";
+import { safeRm, whichBin } from "./bin";
 import { DEFAULT_REPO_ROOT, registerExportedWatermarkScript } from "./custom-scripts-node";
 import { checkCustomWatermarkScript } from "./custom-runner-node";
 import type { WatermarkMediaKind } from "../domain/types";
@@ -683,20 +683,9 @@ async function renderCleanMedia(inputPath, outputPath, meta, box, tempDir) {
   if (profile.mode === "ai-repair" && profile.repairScript?.code) {
     return {
       extraImports: `import { copyFileSync, linkSync, unlinkSync } from "node:fs";\nimport { inflateSync } from "node:zlib";`,
-      code: `const EMBEDDED_REPAIR_PY = ${JSON.stringify(profile.repairScript.code)};
+      code: `const EMBEDDED_REPAIR_MJS = ${JSON.stringify(profile.repairScript.code)};
 const EMBEDDED_SOURCE_EXT = ${JSON.stringify(profile.repairScript.sourceExt)};
 const EMBEDDED_CANDIDATE_NAME = ${JSON.stringify(profile.repairScript.candidateName)};
-
-async function findPythonBin() {
-  const candidates = process.platform === "win32" ? ["python", "python3", "py"] : ["python3", "python"];
-  for (const bin of candidates) {
-    try {
-      const r = await runCommand(bin, ["--version"], { timeoutMs: 5_000 });
-      if (r.code === 0) return bin;
-    } catch {}
-  }
-  return null;
-}
 
 function moveFileSafe(src, dst) {
   try {
@@ -709,7 +698,7 @@ function moveFileSafe(src, dst) {
   }
 }
 
-/** AI-authored Python repair engine (with scaled FFmpeg delogo fallback for other resolutions or formats). */
+/** AI-authored Node.js repair engine (with scaled FFmpeg delogo fallback for other resolutions or formats). */
 async function renderCleanMedia(inputPath, outputPath, meta, box, tempDir) {
   const ext = extname(outputPath).toLowerCase() || (meta.isImage ? ".png" : ".mp4");
   const inExt = extname(inputPath).toLowerCase() || (meta.isImage ? ".png" : ".mp4");
@@ -718,22 +707,19 @@ async function renderCleanMedia(inputPath, outputPath, meta, box, tempDir) {
   const sameFormat = inExt === EMBEDDED_SOURCE_EXT;
 
   if (sameResolution && sameFormat) {
-    const pythonBin = await findPythonBin();
-    if (pythonBin) {
-      const stagedSource = joinPath(tempDir, "source" + EMBEDDED_SOURCE_EXT);
-      const repairPath = joinPath(tempDir, "repair.py");
-      try { linkSync(inputPath, stagedSource); } catch { copyFileSync(inputPath, stagedSource); }
-      writeFileSync(repairPath, EMBEDDED_REPAIR_PY, "utf8");
-      const pyRes = await runCommand(pythonBin, [repairPath], { timeoutMs: 600_000, cwd: tempDir });
-      const produced = joinPath(tempDir, EMBEDDED_CANDIDATE_NAME);
-      if (pyRes.code === 0 && existsSync(produced) && statSync(produced).size > 0) {
-        moveFileSafe(produced, outputPath);
-        return;
-      }
+    const stagedSource = joinPath(tempDir, "source" + EMBEDDED_SOURCE_EXT);
+    const repairPath = joinPath(tempDir, "repair.mjs");
+    try { linkSync(inputPath, stagedSource); } catch { copyFileSync(inputPath, stagedSource); }
+    writeFileSync(repairPath, EMBEDDED_REPAIR_MJS, "utf8");
+    const nodeRes = await runCommand(process.execPath, [repairPath], { timeoutMs: 600_000, cwd: tempDir });
+    const produced = joinPath(tempDir, EMBEDDED_CANDIDATE_NAME);
+    if (nodeRes.code === 0 && existsSync(produced) && statSync(produced).size > 0) {
+      moveFileSafe(produced, outputPath);
+      return;
     }
   }
 
-  // Fallback for different resolutions/formats or if Python repair did not emit candidate.
+  // Fallback for different resolutions/formats or if Node repair did not emit candidate.
   const pad = Math.max(2, PROFILE.removalPadPx ?? 2);
   const dx = Math.max(1, Math.min(meta.width - 3, box.x - pad));
   const dy = Math.max(1, Math.min(meta.height - 3, box.y - pad));
@@ -925,8 +911,10 @@ function emitResult(opts, payload, code) {
 }
 
 function runCommand(bin, args, { captureBinary = false, timeoutMs = 120_000, cwd = undefined } = {}) {
+  const resolvedBin =
+    bin === "ffmpeg" ? (process.env.FFMPEG_PATH || "ffmpeg") : bin === "ffprobe" ? (process.env.FFPROBE_PATH || "ffprobe") : bin;
   return new Promise((resolvePromise, rejectPromise) => {
-    const child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, ...(cwd ? { cwd } : {}) });
+    const child = spawn(resolvedBin, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, ...(cwd ? { cwd } : {}) });
     activeChildren.add(child);
     const outChunks = [];
     const errChunks = [];
@@ -1347,7 +1335,14 @@ async function runGeneratedScriptSelfTest(options: {
     {
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, TMPDIR: options.workDir, TMP: options.workDir, TEMP: options.workDir },
+      env: {
+        ...process.env,
+        TMPDIR: options.workDir,
+        TMP: options.workDir,
+        TEMP: options.workDir,
+        ...(whichBin("ffmpeg") ? { FFMPEG_PATH: whichBin("ffmpeg")! } : {}),
+        ...(whichBin("ffprobe") ? { FFPROBE_PATH: whichBin("ffprobe")! } : {}),
+      },
     },
   );
   let stdout: string = "";

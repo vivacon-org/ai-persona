@@ -1,6 +1,6 @@
 import type { LocalWatermarkRunnerOptions } from "./model/local-watermark-runner-options";
 import { canStartWatermarkItem, WatermarkItemStatus } from "../domain/types";
-import { spawnSync, type ChildProcess } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -8,14 +8,11 @@ import {
   closeSync,
   readFileSync,
   readSync,
-  readdirSync,
   renameSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
 import { extname, join, resolve } from "node:path";
-import { createInterface } from "node:readline";
 import { DomainError } from "../../shared/domain/valueobject/domain-error";
 import { quietLog, type Log } from "../../shared/domain/port/logger";
 import type {
@@ -41,23 +38,10 @@ import {
 } from "./custom-scripts-node";
 import * as customRunner from "./custom-runner-node";
 import * as exportScript from "./export-script-node";
-import { classifyWatermarkMedia, VIDEO_EXTENSIONS, IMAGE_EXTENSIONS, WATERMARK_MIME } from "../domain/service";
-import {
-  buildAcpEnv,
-  extractLoginUrl,
-  findAgyExecutable,
-  findPythonExecutable,
-  randomId,
-  readAntigravityModels,
-  readAntigravityQuota,
-  runAntigravityRemoval,
-  safeRm,
-  sanitizeLogLine,
-  spawnBin,
-  spawnBinSync,
-  whichBin,
-  type AntigravityRemovalResult,
-} from "./acp";
+import { classifyWatermarkMedia, WATERMARK_MIME } from "../domain/service";
+import { randomId, safeRm, sanitizeLogLine, whichBin } from "./bin";
+import { runGeminiApiRemoval } from "./gemini-removal";
+import type { AntigravityRemovalResult } from "./model/antigravity-removal-result";
 import type { ProbeMeta } from "./model/probe-meta";
 import type { QueueEntry } from "./model/queue-entry";
 
@@ -177,74 +161,6 @@ function buildThumbnail(
   return sourcePath;
 }
 
-function buildVideoContactSheet(videoPath: string, outPath: string, durationSec: number | null): void {
-  const ffmpeg: string | null = whichBin("ffmpeg");
-  if (!ffmpeg) throw new Error("ffmpeg was not found on PATH.");
-  const duration: number = durationSec && durationSec > 0.2 ? durationSec : 5;
-  const fpsFilter: number = Math.max(0.1, 6 / duration);
-  const videoFilter: string = `fps=${fpsFilter.toFixed(4)},scale=420:-2:force_original_aspect_ratio=decrease,pad=420:ceil(ih/2)*2:(ow-iw)/2:0:black,tile=3x2`;
-  const result: import("node:child_process").SpawnSyncReturns<string> = spawnSync(
-    ffmpeg,
-    ["-nostdin", "-v", "error", "-y", "-i", videoPath, "-vf", videoFilter, "-frames:v", "1", "-q:v", "4", outPath],
-    { encoding: "utf8", timeout: 60_000, windowsHide: true },
-  );
-  if (result.status !== 0 || !existsSync(outPath) || statSync(outPath).size === 0) {
-    const fallbackResult: import("node:child_process").SpawnSyncReturns<string> = spawnSync(
-      ffmpeg,
-      [
-        "-nostdin",
-        "-v",
-        "error",
-        "-y",
-        "-i",
-        videoPath,
-        "-vf",
-        "scale=960:-2:force_original_aspect_ratio=decrease",
-        "-frames:v",
-        "1",
-        "-q:v",
-        "4",
-        outPath,
-      ],
-      { encoding: "utf8", timeout: 30_000, windowsHide: true },
-    );
-    if (fallbackResult.status !== 0 || !existsSync(outPath) || statSync(outPath).size === 0) {
-      throw new Error("FFmpeg could not extract preview frames from the video.");
-    }
-  }
-}
-
-function prepareImageReference(imagePath: string, outPath: string): { path: string; mime: string } {
-  const ext: string = extname(imagePath).toLowerCase();
-  const size: number = statSync(imagePath).size;
-  if (size <= 4 * 1024 * 1024 && (ext === ".jpg" || ext === ".jpeg" || ext === ".png" || ext === ".webp")) {
-    return { path: imagePath, mime: WATERMARK_MIME[ext] ?? "image/jpeg" };
-  }
-  const ffmpeg: string | null = whichBin("ffmpeg");
-  if (!ffmpeg) return { path: imagePath, mime: WATERMARK_MIME[ext] ?? "image/jpeg" };
-  const result: import("node:child_process").SpawnSyncReturns<string> = spawnSync(
-    ffmpeg,
-    [
-      "-nostdin",
-      "-v",
-      "error",
-      "-y",
-      "-i",
-      imagePath,
-      "-vf",
-      "scale='min(1600,iw)':'min(1600,ih)':force_original_aspect_ratio=decrease",
-      "-q:v",
-      "3",
-      outPath,
-    ],
-    { encoding: "utf8", timeout: 30_000, windowsHide: true },
-  );
-  if (result.status === 0 && existsSync(outPath) && statSync(outPath).size > 0) {
-    return { path: outPath, mime: "image/jpeg" };
-  }
-  return { path: imagePath, mime: WATERMARK_MIME[ext] ?? "image/jpeg" };
-}
-
 function extFromContentType(contentType: string): string | null {
   const base: string = (contentType.split(";")[0] ?? "").trim().toLowerCase();
   const map: Record<string, string> = {
@@ -280,35 +196,6 @@ function filenameFromUrl(url: string, fallbackExt: string): string {
   }
 }
 
-function findYtDlpCommand(): { cmd: string; prefix: string[] } | null {
-  if (process.env.YTDLP_PATH && existsSync(process.env.YTDLP_PATH)) {
-    return { cmd: process.env.YTDLP_PATH, prefix: [] };
-  }
-  const bin: string | null = whichBin("yt-dlp");
-  if (bin) return { cmd: bin, prefix: [] };
-  if (process.platform === "win32") {
-    const home: string = homedir();
-    const candidates: string[] = [
-      join(home, "AppData", "Local", "Microsoft", "WinGet", "Links", "yt-dlp.exe"),
-      join(home, "AppData", "Roaming", "Python", "Python312", "Scripts", "yt-dlp.exe"),
-      "C:\\Python312\\Scripts\\yt-dlp.exe",
-    ];
-    for (const candidate of candidates) {
-      if (existsSync(candidate)) return { cmd: candidate, prefix: [] };
-    }
-  }
-  const pythonExe: string | null = findPythonExecutable();
-  if (pythonExe) {
-    const check: import("node:child_process").SpawnSyncReturns<string> = spawnSync(
-      pythonExe,
-      ["-m", "yt_dlp", "--version"],
-      { encoding: "utf8", timeout: 5_000, windowsHide: true },
-    );
-    if (check.status === 0) return { cmd: pythonExe, prefix: ["-m", "yt_dlp"] };
-  }
-  return null;
-}
-
 function extractOgMediaUrl(html: string, baseUrl: string): string | null {
   const patterns: RegExp[] = [
     /<meta[^>]+property=["']og:video(?::secure_url|:url)?["'][^>]+content=["']([^"']+)["']/i,
@@ -334,7 +221,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
   private readonly outputsDir: string;
   private readonly workDir: string;
   private readonly modeFile: string;
-  private authMode: AntigravityAuthMode = "oauth";
+  private authMode: AntigravityAuthMode = "api-key";
 
   private items: QueueEntry[] = [];
   private batchRunning: boolean = false;
@@ -345,17 +232,6 @@ export class LocalWatermarkRunner implements WatermarkRunner {
 
   private accountCache: { data: AntigravityAccountStatus; at: number } | null = null;
   private accountRefresh: Promise<AntigravityAccountStatus> | null = null;
-  private authPending: "authenticate" | "sign-out" | null = null;
-  private authUrl: string | null = null;
-  private authNeedsCode: boolean = false;
-  private authError: string | null = null;
-  private authSession: {
-    proc: ChildProcess;
-    timer: ReturnType<typeof setTimeout>;
-    done: Promise<void>;
-    cleanup: () => void;
-    cancelled: boolean;
-  } | null = null;
 
   constructor(
     dataDir: string,
@@ -467,24 +343,14 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     if (this.batchRunning) {
       throw new DomainError("Stop the active watermark job before switching auth mode.", "conflict");
     }
-    if (this.authPending) {
-      throw new DomainError("Wait for the current Antigravity sign-in change to finish.", "conflict");
-    }
     this.authMode = mode;
-    this.authError = null;
     this.saveAuthMode(mode);
     this.accountCache = null;
     return this.accountStatus(true);
   }
 
   private decorateAccount(base: AntigravityAccountStatus): AntigravityAccountStatus {
-    return {
-      ...base,
-      ...(this.authPending ? { authPending: this.authPending } : {}),
-      ...(this.authUrl ? { authUrl: this.authUrl } : {}),
-      ...(this.authNeedsCode ? { authNeedsCode: true } : {}),
-      ...(this.authError ? { authError: this.authError } : {}),
-    };
+    return base;
   }
 
   async accountStatus(forceRefresh = false): Promise<AntigravityAccountStatus> {
@@ -504,254 +370,39 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     return this.decorateAccount(fresh);
   }
 
-  private async probeAccount(mode: AntigravityAuthMode): Promise<AntigravityAccountStatus> {
+  private async probeAccount(_mode: AntigravityAuthMode): Promise<AntigravityAccountStatus> {
     const apiKeySet: boolean = Boolean(this.apiKey.trim());
-    if (mode === "api-key" && !apiKeySet) {
+    if (!apiKeySet) {
       return {
         supported: true,
-        authMode: mode,
-        apiKeySet,
+        authMode: "api-key",
+        apiKeySet: false,
         authenticated: false,
         available: false,
         models: [],
-        blocked: "ANTIGRAVITY_API_KEY is not set in .env. Add it and restart the server, or switch to OAuth.",
+        blocked: "GEMINI_API_KEY / ANTIGRAVITY_API_KEY is not set in .env. Add it and restart the server.",
       };
     }
-    const exe: string | null = findAgyExecutable();
-    if (!exe) {
-      return {
-        supported: true,
-        authMode: mode,
-        apiKeySet,
-        authenticated: false,
-        available: false,
-        models: [],
-        blocked: "Antigravity CLI (agy) was not found on PATH.",
-      };
-    }
-    let models: AntigravityAccountStatus["models"] = [];
-    let blocked: string = "";
-    try {
-      models = await readAntigravityModels(mode, this.apiKey);
-      if (!models.length) blocked = "Antigravity did not report any models for this account.";
-    } catch (err) {
-      blocked = err instanceof Error ? err.message : String(err);
-    }
-    const available: boolean = models.length > 0;
-    const quota:
-      { groups?: import("../domain/types").AntigravityQuotaGroup[]; error?: string; updatedAt: number } | undefined =
-      mode === "oauth" ? readAntigravityQuota() : undefined;
-    const authenticated: boolean = mode === "api-key" ? available : available || Boolean(quota?.groups?.length);
     return {
       supported: true,
-      authMode: mode,
-      apiKeySet,
-      authenticated,
-      available,
-      models,
-      ...(blocked ? { blocked } : {}),
-      ...(quota ? { quota } : {}),
+      authMode: "api-key",
+      apiKeySet: true,
+      authenticated: true,
+      available: true,
+      models: [
+        { id: "gemini-3.5-flash", name: "Gemini 3.5 Flash", default: true, efforts: [] },
+        { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash Lite", default: false, efforts: [] },
+        { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", default: false, efforts: [] },
+      ],
     };
-  }
-
-  private cancelAuthSession() {
-    const session: {
-      proc: ChildProcess;
-      timer: ReturnType<typeof setTimeout>;
-      done: Promise<void>;
-      cleanup: () => void;
-      cancelled: boolean;
-    } | null = this.authSession;
-    if (!session) return;
-    session.cancelled = true;
-    clearTimeout(session.timer);
-    try {
-      session.proc.stdin?.end();
-    } catch {}
-    if (session.proc.exitCode === null && session.proc.signalCode === null) {
-      try {
-        session.proc.kill();
-      } catch {}
-    }
-    this.authSession = null;
-    this.authPending = null;
-    this.authUrl = null;
-    this.authNeedsCode = false;
   }
 
   async changeAuth(
     action: "authenticate" | "sign-out" | "cancel" | "submit-code",
-    code?: string,
+    _code?: string,
   ): Promise<AntigravityAccountStatus> {
-    if (action === "cancel") {
-      this.cancelAuthSession();
-      this.authError = null;
-      return this.accountStatus(false);
-    }
-    if (action === "submit-code") {
-      const session: {
-        proc: ChildProcess;
-        timer: ReturnType<typeof setTimeout>;
-        done: Promise<void>;
-        cleanup: () => void;
-        cancelled: boolean;
-      } | null = this.authSession;
-      if (!session || !session.proc.stdin || session.proc.stdin.destroyed) {
-        throw new DomainError("No active Google sign-in session. Click Sign in with Google first.", "invalid");
-      }
-      const trimmed: string = (code ?? "").trim();
-      if (!trimmed) throw new DomainError("Paste the authorization code or callback URL from Google.", "invalid");
-      this.authNeedsCode = false;
-      this.authError = null;
-      session.proc.stdin.write(trimmed + "\n");
-      session.proc.stdin.end();
-      await Promise.race([
-        session.done,
-        new Promise<void>((_, reject) =>
-          setTimeout(() => reject(new Error("Timed out waiting for Antigravity to verify the code.")), 45_000),
-        ),
-      ]).catch((err) => {
-        this.authError = err instanceof Error ? err.message : String(err);
-        this.cancelAuthSession();
-      });
-      this.accountCache = null;
-      return this.accountStatus(true);
-    }
-    if (this.authMode !== "oauth") {
-      throw new DomainError("Switch to OAuth mode to sign in or sign out of your Google account.", "invalid");
-    }
-    if (this.batchRunning) {
-      throw new DomainError("Stop the active watermark job before changing Antigravity sign-in.", "conflict");
-    }
-    const exe: string | null = findAgyExecutable();
-    if (!exe) throw new DomainError("Antigravity CLI (agy) was not found on PATH.", "unavailable");
-
-    if (action === "sign-out") {
-      this.cancelAuthSession();
-      this.authPending = "sign-out";
-      this.authError = null;
-      const envSetup: import("./model/acp-env-setup").AcpEnvSetup = buildAcpEnv("oauth", "");
-      try {
-        const res: import("node:child_process").SpawnSyncReturns<string> = spawnBinSync(exe, ["logout"], {
-          env: envSetup.env,
-          encoding: "utf8",
-          timeout: 30_000,
-          windowsHide: true,
-        });
-        if (res.status !== 0) {
-          const detail: string = sanitizeLogLine((res.stderr || res.stdout || "").trim()).slice(0, 200);
-          this.authError = detail || "Antigravity sign-out failed.";
-        }
-      } finally {
-        envSetup.cleanup();
-        this.authPending = null;
-        this.accountCache = null;
-      }
-      return this.accountStatus(true);
-    }
-
-    if (this.authSession) {
-      return this.accountStatus(false);
-    }
-    this.authPending = "authenticate";
-    this.authUrl = null;
-    this.authNeedsCode = false;
-    this.authError = null;
-
-    const envSetup: import("./model/acp-env-setup").AcpEnvSetup = buildAcpEnv("oauth", "");
-    let proc: ChildProcess;
-    try {
-      proc = spawnBin(exe, ["login", "--no-browser"], {
-        env: envSetup.env,
-        stdio: ["pipe", "pipe", "pipe"],
-        windowsHide: true,
-      });
-    } catch (err) {
-      envSetup.cleanup();
-      this.authPending = null;
-      throw new DomainError(`Could not start Antigravity login: ${(err as Error).message}`, "unavailable");
-    }
-
-    let resolveUrlReady!: () => void;
-    const urlReady: Promise<void> = new Promise<void>((resolveReady) => {
-      resolveUrlReady = resolveReady;
-    });
-    const outputTail: string[] = [];
-
-    const session: {
-      proc: ChildProcess;
-      timer: NodeJS.Timeout;
-      done: Promise<void>;
-      cleanup: () => void;
-      cancelled: boolean;
-    } = {
-      proc,
-      timer: setTimeout(() => {
-        if (!session.cancelled) {
-          this.authError = "Google sign-in timed out after 5 minutes. Click Sign in with Google to try again.";
-          this.cancelAuthSession();
-        }
-      }, 300_000),
-      done: Promise.resolve(),
-      cleanup: envSetup.cleanup,
-      cancelled: false,
-    };
-
-    const onLine: (line: string) => void = (line: string) => {
-      const clean: string = sanitizeLogLine(line).trim();
-      if (clean) {
-        outputTail.push(clean);
-        if (outputTail.length > 10) outputTail.shift();
-      }
-      const url: string | null = extractLoginUrl(line);
-      if (url && !this.authUrl) {
-        this.authUrl = url;
-        this.authNeedsCode = true;
-        resolveUrlReady();
-      }
-    };
-    createInterface({ input: proc.stdout! }).on("line", onLine);
-    createInterface({ input: proc.stderr! }).on("line", onLine);
-
-    session.done = new Promise<void>((resolveDone) => {
-      proc.on("error", (err) => {
-        clearTimeout(session.timer);
-        if (!session.cancelled) this.authError = err.message;
-        envSetup.cleanup();
-        if (this.authSession === session) {
-          this.authSession = null;
-          this.authPending = null;
-          this.authUrl = null;
-          this.authNeedsCode = false;
-        }
-        resolveUrlReady();
-        resolveDone();
-      });
-      proc.on("exit", (codeExit) => {
-        clearTimeout(session.timer);
-        if (!session.cancelled && codeExit !== 0) {
-          const msg: string = outputTail
-            .filter((line) => !/^W\d{4}\s/.test(line) && !/^https:\/\/accounts\.google\.com/.test(line))
-            .slice(-2)
-            .join(" ");
-          this.authError = msg || "Antigravity sign-in failed. Check the pasted authorization code and try again.";
-        }
-        envSetup.cleanup();
-        if (this.authSession === session) {
-          this.authSession = null;
-          this.authPending = null;
-          this.authUrl = null;
-          this.authNeedsCode = false;
-        }
-        this.accountCache = null;
-        resolveUrlReady();
-        resolveDone();
-      });
-    });
-
-    this.authSession = session;
-    await Promise.race([urlReady, new Promise<void>((resolveWait) => setTimeout(resolveWait, 8_000))]);
-    return this.accountStatus(false);
+    if (action === "cancel") return this.accountStatus(false);
+    throw new DomainError("General watermark removal uses GEMINI_API_KEY directly (OAuth CLI is disabled).", "invalid");
   }
 
   private toView(entry: QueueEntry): WatermarkItemView {
@@ -926,27 +577,6 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         return this.stageDownloaded(id, folder, name, buffer, url);
       }
 
-      const ytdlp: { cmd: string; prefix: string[] } | null = findYtDlpCommand();
-      if (ytdlp) {
-        await response.body?.cancel().catch(() => {});
-        const downloaded: string = await this.downloadWithYtDlp(ytdlp, url, folder);
-        const info: { kind: WatermarkMediaKind; ext: string; mime: string } | null = classifyWatermarkMedia(downloaded);
-        if (!info) throw new DomainError("Downloaded media format is not supported.", "invalid");
-        const meta: ProbeMeta = probeMedia(downloaded);
-        const size: number = statSync(downloaded).size;
-        const entry: QueueEntry = this.createEntry(id, folder, downloaded, {
-          name: downloaded.replace(/\\/g, "/").split("/").pop() ?? "video.mp4",
-          kind: info.kind,
-          mime: info.mime,
-          bytes: size,
-          width: meta.width,
-          height: meta.height,
-          durationSec: meta.durationSec,
-          sourceUrl: url,
-        });
-        return this.toView(entry);
-      }
-
       if (contentType.toLowerCase().includes("text/html")) {
         const html: string = (await response.text()).slice(0, 250_000);
         const mediaUrl: string | null = extractOgMediaUrl(html, response.url || url);
@@ -968,7 +598,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         }
       }
       throw new DomainError(
-        "This URL is a web page (e.g. YouTube/Facebook). Install yt-dlp so the local server can download it: npm run watermark:setup",
+        "This URL is a web page without a direct media link. Please upload the video or image file directly.",
         "invalid",
       );
     } catch (err) {
@@ -1002,66 +632,6 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       sourceUrl,
     });
     return this.toView(entry);
-  }
-
-  private downloadWithYtDlp(ytdlp: { cmd: string; prefix: string[] }, url: string, folder: string): Promise<string> {
-    return new Promise((resolveDownload, rejectDownload) => {
-      const ffmpeg: string | null = whichBin("ffmpeg");
-      const args: string[] = [
-        ...ytdlp.prefix,
-        "--no-playlist",
-        "--no-warnings",
-        "--max-filesize",
-        "500M",
-        "-f",
-        "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b",
-        "--merge-output-format",
-        "mp4",
-        ...(ffmpeg ? ["--ffmpeg-location", resolve(ffmpeg, "..")] : []),
-        "-o",
-        join(folder, "%(title).80B.%(ext)s"),
-        "--",
-        url,
-      ];
-      const proc: ChildProcess = spawnBin(ytdlp.cmd, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-      let stderr: string = "";
-      proc.stderr?.on("data", (chunk) => {
-        stderr += String(chunk);
-      });
-      const timer: NodeJS.Timeout = setTimeout(() => {
-        try {
-          proc.kill("SIGKILL");
-        } catch {}
-        rejectDownload(new DomainError("Downloading from URL timed out.", "invalid"));
-      }, 180_000);
-      proc.on("error", (error) => {
-        clearTimeout(timer);
-        rejectDownload(new DomainError(`yt-dlp failed: ${error.message}`, "invalid"));
-      });
-      proc.on("exit", (code) => {
-        clearTimeout(timer);
-        if (code !== 0) {
-          const msg: string = stderr
-            .split(/\r?\n/)
-            .map((line) => line.trim())
-            .filter(Boolean)
-            .slice(-2)
-            .join(" ");
-          return rejectDownload(new DomainError(msg || "yt-dlp could not download this URL.", "invalid"));
-        }
-        const files: string[] = readdirSync(folder)
-          .filter((file) => {
-            if (file === "thumb.jpg") return false;
-            const fileExt: string = extname(file).toLowerCase();
-            return VIDEO_EXTENSIONS.has(fileExt) || IMAGE_EXTENSIONS.has(fileExt);
-          })
-          .map((file) => join(folder, file))
-          .sort((firstPath, secondPath) => statSync(secondPath).size - statSync(firstPath).size);
-        if (!files[0])
-          return rejectDownload(new DomainError("yt-dlp did not produce a supported video or image file.", "invalid"));
-        resolveDownload(files[0]);
-      });
-    });
   }
 
   async removeItem(itemId: string): Promise<void> {
@@ -1474,57 +1044,44 @@ export class LocalWatermarkRunner implements WatermarkRunner {
 
   private async runGeneralRepair(
     entry: QueueEntry,
-    runFolder: string,
+    _runFolder: string,
     outPath: string,
     signal: AbortSignal,
     onOutputReady: () => void,
   ): Promise<AntigravityRemovalResult | void> {
-    let refs: { path: string; mime: string }[] = [];
-    if (entry.media.kind === "video") {
-      this.setPhase(entry, "Extracting video preview frames");
-      entry.logs.push("PHASE Extracting video preview frames for Antigravity");
-      const sheet: string = join(runFolder, "source-overview.jpg");
-      buildVideoContactSheet(entry.sourcePath, sheet, entry.media.durationSec);
-      refs = [{ path: sheet, mime: "image/jpeg" }];
-    } else {
-      this.setPhase(entry, "Preparing image for Antigravity");
-      entry.logs.push("PHASE Preparing image for Antigravity");
-      refs = [prepareImageReference(entry.sourcePath, join(runFolder, "source-preview.jpg"))];
-    }
-
     const frameSize: { width: number; height: number } | null =
       entry.media.width && entry.media.height ? { width: entry.media.width, height: entry.media.height } : null;
-    return runAntigravityRemoval({
+    const validateOutput: (candidatePath: string) => boolean = (candidatePath) => {
+      try {
+        const probed: ProbeMeta = probeMedia(candidatePath);
+        if (!frameSize) return true;
+        return probed.width === frameSize.width && probed.height === frameSize.height;
+      } catch {
+        return false;
+      }
+    };
+    const onLog: (line: string) => void = (line) => {
+      entry.logs.push(line);
+      const progressMatch: RegExpExecArray | null = /^PROGRESS\s+(\d+)\s+(.+)$/.exec(line);
+      const nextProgress: number = progressMatch ? Math.min(98, Number(progressMatch[1])) : 0;
+      if (progressMatch?.[2] && nextProgress >= (entry.progress ?? 0)) {
+        entry.progress = nextProgress;
+        this.setPhase(entry, progressMatch[2]);
+      }
+    };
+
+    return runGeminiApiRemoval({
       sourcePath: entry.sourcePath,
       kind: entry.media.kind,
       outputPath: outPath,
-      authMode: this.authMode,
       apiKey: this.apiKey,
       model: entry.model!,
-      effort: entry.effort,
-      referenceImages: refs,
       frameSize,
       signal,
       onPhase: (phase) => this.setPhase(entry, phase),
       onOutputReady,
-      onLog: (line) => {
-        entry.logs.push(line);
-        const progressMatch: RegExpExecArray | null = /^PROGRESS\s+(\d+)\s+(.+)$/.exec(line);
-        const nextProgress: number = progressMatch ? Math.min(98, Number(progressMatch[1])) : 0;
-        if (progressMatch?.[2] && nextProgress >= (entry.progress ?? 0)) {
-          entry.progress = nextProgress;
-          this.setPhase(entry, progressMatch[2]);
-        }
-      },
-      validateOutput: (candidatePath) => {
-        try {
-          const probed: ProbeMeta = probeMedia(candidatePath);
-          if (!frameSize) return true;
-          return probed.width === frameSize.width && probed.height === frameSize.height;
-        } catch {
-          return false;
-        }
-      },
+      onLog,
+      validateOutput,
     });
   }
 

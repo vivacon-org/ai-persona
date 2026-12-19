@@ -4,7 +4,7 @@ import type { ScriptCheckResult } from "./model/script-check-result";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { sanitizeLogLine } from "./acp";
+import { sanitizeLogLine, whichBin } from "./bin";
 import { parseCustomWatermarkStep, watermarkScriptVersions } from "../domain/custom-scripts";
 import {
   DEFAULT_REPO_ROOT,
@@ -12,6 +12,19 @@ import {
   listCustomWatermarkScripts,
   resolveScriptAbsolutePath,
 } from "./custom-scripts-node";
+
+function scriptEnv(workDir: string): NodeJS.ProcessEnv {
+  const ffmpeg: string | null = process.env.FFMPEG_PATH || whichBin("ffmpeg");
+  const ffprobe: string | null = process.env.FFPROBE_PATH || whichBin("ffprobe");
+  return {
+    ...process.env,
+    TMPDIR: workDir,
+    TMP: workDir,
+    TEMP: workDir,
+    ...(ffmpeg ? { FFMPEG_PATH: ffmpeg } : {}),
+    ...(ffprobe ? { FFPROBE_PATH: ffprobe } : {}),
+  };
+}
 
 function stopScript(child: ChildProcess) {
   if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
@@ -54,7 +67,7 @@ export async function checkCustomWatermarkScript(options: {
     detached: process.platform !== "win32",
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, TMPDIR: options.workDir, TMP: options.workDir, TEMP: options.workDir },
+    env: scriptEnv(options.workDir),
   });
 
   let timedOut: boolean = false;
@@ -224,7 +237,7 @@ export async function runCustomWatermarkScript(options: {
       detached: process.platform !== "win32",
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, TMPDIR: options.workDir, TMP: options.workDir, TEMP: options.workDir },
+      env: scriptEnv(options.workDir),
     },
   );
   const abort: () => void = () => stopScript(child);

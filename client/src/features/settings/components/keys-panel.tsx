@@ -1,9 +1,11 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import type { State, KeyInfo, TabProps } from "@/shared/types";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import { useBusy } from "@/shared/hooks";
-import { Panel } from "@/shared/components";
+import { Badge, Panel, Button } from "@/shared/components";
 
 /** API keys are injected at runtime (.env / wrangler secrets): shown read-only, last 4 characters only. */
 export function KeysPanel({ notify, active }: Pick<TabProps, "notify" | "refresh" | "active">) {
@@ -46,40 +48,40 @@ export function KeysPanel({ notify, active }: Pick<TabProps, "notify" | "refresh
   );
   return (
     <Panel id="keys" title={tr(I18N_KEYS.API_KEYS)}>
-      <p className="muted small">
+      <p className={joinClasses(classes.muted, classes.small)}>
         {tr(I18N_KEYS.KEYS_INJECTED_WHEN_SERVER)} <code>~/ai-persona/.env</code>{" "}
         {tr(I18N_KEYS.RESTART_SERVER_CLOUDFLARE_RUN)} <code>wrangler secret put NAME</code>.
       </p>
       {groups.map(([group, title]) => {
         const testResult: { ok: boolean; message: string } | undefined = tests[group];
         return (
-          <div key={group} className="key-group">
-            <div className="row">
+          <div key={group} className={classes.keyGroup}>
+            <div className={classes.row}>
               <h3>{title}</h3>
-              <span className="grow" />
+              <span className={classes.grow} />
               {testResult && (
-                <span className={"small " + (testResult.ok ? "ok-text" : "error-text")}>
+                <span className={joinClasses(classes.small, testResult.ok ? classes.okText : classes.errorText)}>
                   {testResult.ok ? "✓ " : "✕ "}
                   {testResult.message}
                 </span>
               )}
-              <button disabled={!!busy} onClick={() => test(group)}>
+              <Button disabled={!!busy} onClick={() => test(group)}>
                 {busy === "t" + group ? "Testing…" : tr(I18N_KEYS.TEST)}
-              </button>
+              </Button>
             </div>
             {keys
               .filter((keyInfo) => keyInfo.group === group)
               .map((keyInfo) => (
-                <div key={keyInfo.name} className="key-row">
-                  <div className="key-label">
+                <div key={keyInfo.name} className={classes.keyRow}>
+                  <div className={classes.keyLabel}>
                     <b>{translateExternalText(keyInfo.label)}</b>
-                    <span className={"badge status-label " + (keyInfo.set ? "published" : "failed")}>
+                    <Badge tone={keyInfo.set ? "published" : "failed"} status>
                       {keyInfo.set ? tr(I18N_KEYS.SET) : tr(I18N_KEYS.NOT_SET)}
-                    </span>
+                    </Badge>
                   </div>
-                  <div className="key-label">
-                    <code className="small">{keyInfo.name}</code>
-                    {keyInfo.hint && <span className="small muted">{keyInfo.hint}</span>}
+                  <div className={classes.keyLabel}>
+                    <code className={classes.small}>{keyInfo.name}</code>
+                    {keyInfo.hint && <span className={joinClasses(classes.small, classes.muted)}>{keyInfo.hint}</span>}
                   </div>
                 </div>
               ))}

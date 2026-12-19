@@ -1,0 +1,26 @@
+$tablet-min: 768px;
+$desktop-min: 1200px;
+
+@mixin mobile {
+  @media (width < $tablet-min) {
+    @content;
+  }
+}
+
+@mixin tablet {
+  @media ($tablet-min <= width < $desktop-min) {
+    @content;
+  }
+}
+
+@mixin desktop {
+  @media (width >= $desktop-min) {
+    @content;
+  }
+}
+
+@mixin tablet-up {
+  @media (width >= $tablet-min) {
+    @content;
+  }
+}

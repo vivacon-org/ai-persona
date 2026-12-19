@@ -1,3 +1,6 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
+import { Surface, ButtonLink, Button, Badge, Spinner } from "@/shared/components";
 import { type TranslationKey, I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
 import type { State } from "@/shared/types";
 import { useState } from "react";
@@ -101,21 +104,23 @@ export function AntigravityBar({
   };
 
   return (
-    <section className="panel wm-account" aria-label={tr(I18N_KEYS.ANTIGRAVITY_CONNECTION)}>
-      <div className="row" style={{ gap: 10 }}>
+    <Surface as="section" className={classes.wmAccount} aria-label={tr(I18N_KEYS.ANTIGRAVITY_CONNECTION)}>
+      <div className={classes.row} style={{ gap: 10 }}>
         <h2 style={{ margin: 0 }}>{tr(I18N_KEYS.ANTIGRAVITY)}</h2>
-        <span className={"badge status-label " + badgeClass}>{badgeText}</span>
+        <Badge tone={badgeClass} status>
+          {badgeText}
+        </Badge>
         {account?.available && (
-          <span className="small muted">
+          <span className={joinClasses(classes.small, classes.muted)}>
             {tr(account.models.length === 1 ? I18N_KEYS.VALUE1_MODEL : I18N_KEYS.VALUE1_MODELS, {
               value1: account.models.length,
             })}
           </span>
         )}
-        <span className="grow" />
+        <span className={classes.grow} />
 
         <fieldset
-          className="wm-auth-methods"
+          className={classes.wmAuthMethods}
           aria-label={tr(I18N_KEYS.ANTIGRAVITY_AUTHENTICATION_METHOD)}
           disabled={busy || pending || account?.supported === false}
         >
@@ -133,54 +138,54 @@ export function AntigravityBar({
           ))}
         </fieldset>
 
-        <button type="button" onClick={onRefresh} disabled={busy || pending}>
+        <Button type="button" onClick={onRefresh} disabled={busy || pending}>
           {tr(I18N_KEYS.REFRESH_MODELS)}
-        </button>
+        </Button>
         {isOAuth ? (
           pendingAuth ? (
-            <button type="button" onClick={onCancelAuth} disabled={authBusy}>
+            <Button type="button" onClick={onCancelAuth} disabled={authBusy}>
               {tr(I18N_KEYS.CANCEL_SIGN_IN)}
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
               type="button"
-              className={authenticated ? "" : "primary"}
+              className={authenticated ? "" : classes.primary}
               onClick={onAuth}
               disabled={busy || pending || !account || !account.supported}
             >
               {authenticated ? tr(I18N_KEYS.SIGN_OUT) : tr(I18N_KEYS.SIGN_IN_WITH_GOOGLE)}
-            </button>
+            </Button>
           )
         ) : (
-          <button type="button" onClick={onOpenSettings}>
+          <Button type="button" onClick={onOpenSettings}>
             {tr(I18N_KEYS.API_KEYS)}
-          </button>
+          </Button>
         )}
       </div>
 
       {isOAuth && pendingAuth && (
-        <div className="wm-auth-box">
+        <div className={classes.wmAuthBox}>
           {account?.authUrl ? (
             <>
-              <div className="row" style={{ gap: 8 }}>
-                <span className="small">
+              <div className={classes.row} style={{ gap: 8 }}>
+                <span className={classes.small}>
                   <b>{tr(I18N_KEYS.STEP_1)}</b> {tr(I18N_KEYS.SIGN_GOOGLE_ACCOUNT_NEW)}
                 </span>
-                <a className="button primary" href={account.authUrl} target="_blank" rel="noopener noreferrer">
+                <ButtonLink primary href={account.authUrl} target="_blank" rel="noopener noreferrer">
                   {tr(I18N_KEYS.OPEN_GOOGLE_SIGN_IN)}
-                </a>
-                <button type="button" onClick={() => void copyAuthUrl()}>
+                </ButtonLink>
+                <Button type="button" onClick={() => void copyAuthUrl()}>
                   {tr(I18N_KEYS.COPY_LINK)}
-                </button>
+                </Button>
               </div>
-              <form className="col" style={{ gap: 6 }} onSubmit={(event) => void submit(event)}>
+              <form className={classes.col} style={{ gap: 6 }} onSubmit={(event) => void submit(event)}>
                 <label htmlFor="wm-oauth-code" style={{ marginTop: 2 }}>
                   <b>{tr(I18N_KEYS.STEP_2)}</b> {tr(I18N_KEYS.PASTE_AUTHORIZATION_CODE_FULL)}
                 </label>
-                <div className="row" style={{ flexWrap: "nowrap" }}>
+                <div className={classes.row} style={{ flexWrap: "nowrap" }}>
                   <input
                     id="wm-oauth-code"
-                    className="grow"
+                    className={classes.grow}
                     type="text"
                     value={code}
                     onChange={(event) => setCode(event.target.value)}
@@ -189,21 +194,21 @@ export function AntigravityBar({
                     autoComplete="off"
                     spellCheck={false}
                   />
-                  <button type="submit" className="primary" disabled={authBusy || !code.trim()}>
+                  <Button type="submit" variant="primary" disabled={authBusy || !code.trim()}>
                     {authBusy ? (
                       <>
-                        <span className="spinner" /> {tr(I18N_KEYS.VERIFYING)}
+                        <Spinner /> {tr(I18N_KEYS.VERIFYING)}
                       </>
                     ) : (
                       tr(I18N_KEYS.COMPLETE_SIGN_IN)
                     )}
-                  </button>
+                  </Button>
                 </div>
               </form>
             </>
           ) : (
-            <div className="row small muted" style={{ gap: 8 }}>
-              <span className="spinner" />
+            <div className={joinClasses(classes.row, classes.small, classes.muted)} style={{ gap: 8 }}>
+              <Spinner />
               <span>{tr(I18N_KEYS.PREPARING_GOOGLE_SIGN_LINK)}</span>
             </div>
           )}
@@ -211,11 +216,11 @@ export function AntigravityBar({
       )}
 
       {groups.length > 0 && (
-        <div className="wm-quota-row">
+        <div className={classes.wmQuotaRow}>
           {groups.map((group) => (
-            <div key={group.name} className="wm-quota-group">
-              <span className="small muted">{quotaLabel(group.name, GROUP_LABELS)}</span>
-              <div className="row" style={{ gap: 6 }}>
+            <div key={group.name} className={classes.wmQuotaGroup}>
+              <span className={joinClasses(classes.small, classes.muted)}>{quotaLabel(group.name, GROUP_LABELS)}</span>
+              <div className={classes.row} style={{ gap: 6 }}>
                 {group.windows.map((quotaWindow) => {
                   const hasRemaining: boolean =
                     typeof quotaWindow.remaining === "number" && Number.isFinite(quotaWindow.remaining);
@@ -227,10 +232,10 @@ export function AntigravityBar({
                         })
                       : translateExternalText(quotaWindow.name);
                   return (
-                    <span key={quotaWindow.name} className="badge light" title={tooltip}>
+                    <Badge key={quotaWindow.name} tone="light" title={tooltip}>
                       {quotaLabel(quotaWindow.name, WIN_LABELS)}:{" "}
                       <b>{hasRemaining ? pct.format(quotaWindow.remaining! / 100) : "–"}</b>
-                    </span>
+                    </Badge>
                   );
                 })}
               </div>
@@ -240,15 +245,15 @@ export function AntigravityBar({
       )}
 
       {account?.authError && (
-        <p className="error" style={{ margin: "6px 0 0" }}>
+        <p className={classes.error} style={{ margin: "6px 0 0" }}>
           {translateExternalText(account.authError)}
         </p>
       )}
       {!pending && account?.blocked && (
-        <p className="small warn-text" style={{ margin: "6px 0 0" }}>
+        <p className={joinClasses(classes.small, classes.warnText)} style={{ margin: "6px 0 0" }}>
           {translateExternalText(account.blocked)}
         </p>
       )}
-    </section>
+    </Surface>
   );
 }

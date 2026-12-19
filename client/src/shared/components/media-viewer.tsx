@@ -1,3 +1,5 @@
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { MediaThumbnail } from "./media-thumbnail";
 import { postPreviews } from "@/shared/utils";
@@ -15,27 +17,27 @@ export function MediaViewer({
   onIndex: (index: number) => void;
 }) {
   const item: MediaItem | undefined = media[index];
-  if (!item) return <div className="media empty">{tr(I18N_KEYS.NO_PREVIEW)}</div>;
+  if (!item) return <div className={joinClasses(classes.media, classes.empty)}>{tr(I18N_KEYS.NO_PREVIEW)}</div>;
   return (
-    <div className="media">
-      <MediaThumbnail items={postPreviews(media, permalink)} index={index} />
+    <div className={classes.media}>
+      <MediaThumbnail items={postPreviews(media, permalink)} index={index} fixedSize />
       {media.length > 1 && (
         <>
           <button
-            className="nav prev"
+            className={joinClasses(classes.nav, classes.prev)}
             aria-label={tr(I18N_KEYS.PREVIOUS_MEDIA_ON_CARD)}
             onClick={() => onIndex((index - 1 + media.length) % media.length)}
           >
             ‹
           </button>
           <button
-            className="nav next"
+            className={joinClasses(classes.nav, classes.next)}
             aria-label={tr(I18N_KEYS.NEXT_MEDIA_ON_CARD)}
             onClick={() => onIndex((index + 1) % media.length)}
           >
             ›
           </button>
-          <div className="counter">
+          <div className={classes.counter}>
             {index + 1}/{media.length}
           </div>
         </>

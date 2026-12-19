@@ -1,5 +1,7 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, locale, tr } from "@/shared/i18n";
-import { MediaThumbnail } from "@/shared/components";
+import { Badge, MediaThumbnail, Surface, ListRow, Button } from "@/shared/components";
 import { publicationPreviews, compact } from "@/shared/utils";
 import { fullCaption } from "../utils/full-caption";
 import { type MetricsRow, type Publication, type PlatformResult } from "../types";
@@ -36,23 +38,23 @@ export function Published({
     : 0;
   return (
     <>
-      <div className="row">
-        <span className="small muted grow">
+      <div className={classes.row}>
+        <span className={joinClasses(classes.small, classes.muted, classes.grow)}>
           {tr(I18N_KEYS.INSIGHTS_READ_1_H)}
           {metrics.length} {tr(I18N_KEYS.READINGS_SO_FAR)}
         </span>
-        <button disabled={!!busy} title={tr(I18N_KEYS.READS_POSTS_DUE_NOW)} onClick={onCollect}>
+        <Button disabled={!!busy} title={tr(I18N_KEYS.READS_POSTS_DUE_NOW)} onClick={onCollect}>
           {busy === "collect" ? "Reading…" : tr(I18N_KEYS.READ_INSIGHTS_NOW)}
-        </button>
+        </Button>
       </div>
       {measured.length >= 2 && (
-        <div className="panel">
+        <Surface>
           <h2>{tr(I18N_KEYS.WHAT_WORKED)}</h2>
-          <p className="small">
+          <p className={classes.small}>
             {tr(I18N_KEYS.AVERAGE_REACH)} <b>{compact(Math.round(avgReach))}</b> {tr(I18N_KEYS.OVER)} {measured.length}{" "}
             {tr(I18N_KEYS.POSTS_BEST_POSTS)}
           </p>
-          <ol className="small">
+          <ol className={classes.small}>
             {topPosts.map(({ publication, metric }) => (
               <li key={publication.id}>
                 {compact(metric!.reach!)} {tr(I18N_KEYS.REACH_WITH_SEPARATOR)}{" "}
@@ -65,29 +67,33 @@ export function Published({
               </li>
             ))}
           </ol>
-          {measured.length < 8 && <p className="small muted">{tr(I18N_KEYS.FEW_POSTS_YET_TREAT)}</p>}
-        </div>
+          {measured.length < 8 && (
+            <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.FEW_POSTS_YET_TREAT)}</p>
+          )}
+        </Surface>
       )}
       {list.length === 0 ? (
-        <p className="muted">{tr(I18N_KEYS.NOTHING_POSTED_YET)}</p>
+        <p className={classes.muted}>{tr(I18N_KEYS.NOTHING_POSTED_YET)}</p>
       ) : (
-        <div className="list">
+        <div className={classes.list}>
           {list.map((publication) => {
             const metric: MetricsRow | undefined = latest(publication.id);
             const instagramResult: PlatformResult | undefined = publication.results.find(
               (result) => result.platform === "instagram",
             );
             return (
-              <div key={publication.id} className="list-row static">
+              <ListRow key={publication.id} className={joinClasses(classes.publicationRow, classes.static)}>
                 <PublicationThumbnails ids={publication.resultIds} fileOf={fileOf} />
-                <div className="grow">
-                  <div className="small muted">
+                <div className={classes.grow}>
+                  <div className={joinClasses(classes.small, classes.muted)}>
                     {publication.publishedAt && new Date(publication.publishedAt).toLocaleString(locale())} ·{" "}
                     {publication.mode === "manual" ? tr(I18N_KEYS.POSTED_BY_HAND) : tr(I18N_KEYS.AUTO)}
                   </div>
-                  <pre className="preview small">{fullCaption(publication).slice(0, 300)}</pre>
+                  <pre className={joinClasses(classes.preview, classes.small)}>
+                    {fullCaption(publication).slice(0, 300)}
+                  </pre>
                   {metric && !metric.error ? (
-                    <div className="row small stats">
+                    <div className={joinClasses(classes.row, classes.small, classes.stats)}>
                       {NUMS.map(
                         ([metricKey, label]) =>
                           metric[metricKey] !== null && (
@@ -96,26 +102,25 @@ export function Published({
                             </span>
                           ),
                       )}
-                      <span className="muted">
+                      <span className={classes.muted}>
                         {tr(I18N_KEYS.READ)} {new Date(metric.at).toLocaleString(locale())}
                       </span>
                     </div>
                   ) : metric?.error ? (
-                    <div className="small error-text">
+                    <div className={joinClasses(classes.small, classes.errorText)}>
                       {tr(I18N_KEYS.INSIGHTS)} {metric.error}
                     </div>
                   ) : publication.platforms.includes("instagram") &&
                     !instagramResult?.id &&
                     !instagramResult?.permalink ? (
-                    <div className="small muted">{tr(I18N_KEYS.NO_INSIGHTS_INSTAGRAM_LINK)}</div>
+                    <div className={joinClasses(classes.small, classes.muted)}>
+                      {tr(I18N_KEYS.NO_INSIGHTS_INSTAGRAM_LINK)}
+                    </div>
                   ) : null}
                 </div>
-                <div className="col">
+                <div className={classes.col}>
                   {publication.results.map((result) => (
-                    <span
-                      key={result.platform}
-                      className={"badge status-label " + (result.ok ? "published" : "failed")}
-                    >
+                    <Badge key={result.platform} tone={result.ok ? "published" : "failed"} status>
                       {result.permalink ? (
                         <a href={result.permalink} target="_blank" rel="noreferrer">
                           {result.platform} ↗
@@ -123,19 +128,19 @@ export function Published({
                       ) : (
                         result.platform
                       )}
-                    </span>
+                    </Badge>
                   ))}
-                  <button
+                  <Button
                     type="button"
-                    className="danger quiet"
+                    variant="danger-quiet"
                     disabled={!!busy}
                     title={tr(I18N_KEYS.REMOVE_PUBLISHED_RETURN_IMAGES)}
                     onClick={() => onDiscard(publication)}
                   >
                     {tr(I18N_KEYS.DISCARD)}
-                  </button>
+                  </Button>
                 </div>
-              </div>
+              </ListRow>
             );
           })}
         </div>
@@ -154,7 +159,7 @@ export function PublicationThumbnails({ ids, fileOf }: { ids: string[]; fileOf: 
     id: string;
   }[] = publicationPreviews(ids, fileOf);
   return (
-    <div className="mini">
+    <div className={classes.mini}>
       {media.slice(0, 4).map(({ id }, index) => (
         <MediaThumbnail key={id} items={media} index={index} />
       ))}

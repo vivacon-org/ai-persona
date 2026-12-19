@@ -1,6 +1,6 @@
+import { PageHeader, Surface, TabList } from "@/shared/components";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
-import "@/features/watermark/styles/watermark.scss";
 import { useId, useState } from "react";
 import type { WatermarkMode } from "../types";
 import { WatermarkWorkspace } from "./watermark-workspace";
@@ -21,40 +21,14 @@ export function WatermarkTab(props: TabProps) {
   const customAvailable: boolean = props.status?.features?.watermarkCustomAvailable === true;
   return (
     <section>
-      <header className="bar">
-        <h1>{tr(I18N_KEYS.WATERMARK_REMOVAL)}</h1>
-      </header>
-      <div className="chips filters" role="tablist" aria-label={tr(I18N_KEYS.WATERMARK_REMOVAL_MODE)}>
-        {visibleTabs.map((tab) => (
-          <button
-            key={tab.id}
-            id={`${id}-${tab.id}-tab`}
-            aria-controls={`${id}-${tab.id}-panel`}
-            type="button"
-            role="tab"
-            className={"chip action" + (mode === tab.id ? " " + "on" : "")}
-            aria-selected={mode === tab.id}
-            tabIndex={mode === tab.id ? 0 : -1}
-            onClick={() => setSelectedMode(tab.id)}
-            onKeyDown={(event) => {
-              if (visibleTabs.length < 2 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-              event.preventDefault();
-              const target: "general" | "custom" =
-                event.key === "Home"
-                  ? "general"
-                  : event.key === "End"
-                    ? "custom"
-                    : tab.id === "general"
-                      ? "custom"
-                      : "general";
-              setSelectedMode(target);
-              document.getElementById(`${id}-${target}-tab`)?.focus();
-            }}
-          >
-            {tr(tab.label)}
-          </button>
-        ))}
-      </div>
+      <PageHeader title={tr(I18N_KEYS.WATERMARK_REMOVAL)} />
+      <TabList
+        id={id}
+        label={tr(I18N_KEYS.WATERMARK_REMOVAL_MODE)}
+        options={visibleTabs.map((tab) => ({ value: tab.id, label: tr(tab.label) }))}
+        value={mode}
+        onChange={setSelectedMode}
+      />
       {visibleTabs.map((tab) => (
         <div
           key={tab.id}
@@ -66,7 +40,7 @@ export function WatermarkTab(props: TabProps) {
           {tab.id === "general" || customAvailable ? (
             <WatermarkWorkspace {...props} mode={tab.id} active={props.active && mode === tab.id} />
           ) : (
-            props.status && <p className="panel">{tr(I18N_KEYS.CUSTOM_VIDEO_WATERMARK_REMOVAL)}</p>
+            props.status && <Surface as="p">{tr(I18N_KEYS.CUSTOM_VIDEO_WATERMARK_REMOVAL)}</Surface>
           )}
         </div>
       ))}

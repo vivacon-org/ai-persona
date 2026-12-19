@@ -1,3 +1,6 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
+import { Button } from "@/shared/components";
 import { type TranslationKey, I18N_KEYS, tr } from "@/shared/i18n";
 import { Stage } from "../utils/stage";
 
@@ -32,11 +35,12 @@ export function Steps({
     [3, tr(I18N_KEYS.POST)],
   ];
   return (
-    <ol className="steps" role={onStep ? "tablist" : undefined}>
+    <ol className={classes.steps} role={onStep ? "tablist" : undefined}>
       {labels.map(([stepNumber, label]) => {
-        const className: string =
-          (isStepDone(stepNumber) ? "done" : stepOf(stage) === stepNumber ? "now" : "") +
-          (current === stepNumber ? " current" : "");
+        const className: string = joinClasses(
+          isStepDone(stepNumber) ? classes.done : stepOf(stage) === stepNumber ? classes.now : "",
+          current === stepNumber ? classes.current : "",
+        );
         const content: import("react").JSX.Element = (
           <>
             {isStepDone(stepNumber) ? "✓" : stepNumber} {label}
@@ -45,14 +49,14 @@ export function Steps({
         return (
           <li key={stepNumber} className={className}>
             {onStep ? (
-              <button
+              <Button
                 type="button"
                 role="tab"
                 aria-selected={current === stepNumber}
                 onClick={() => onStep(stepNumber)}
               >
                 {content}
-              </button>
+              </Button>
             ) : (
               content
             )}

@@ -1,9 +1,11 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import { useBusy } from "@/shared/hooks";
-import { Panel } from "@/shared/components";
+import { Panel, Badge, Button } from "@/shared/components";
 
 /** Her profile: name, look, style, voice, rules. Gemini reads it for every prompt and caption. */
 export function PersonaPanel({ notify, active }: Pick<TabProps, "notify" | "active">) {
@@ -60,14 +62,14 @@ export function PersonaPanel({ notify, active }: Pick<TabProps, "notify" | "acti
       keepExtra
       extra={
         <>
-          {dirty && <span className="small error-text">{tr(I18N_KEYS.NOT_SAVED)}</span>}
-          {saved?.name && <span className="badge published">{saved.name}</span>}
+          {dirty && <span className={joinClasses(classes.small, classes.errorText)}>{tr(I18N_KEYS.NOT_SAVED)}</span>}
+          {saved?.name && <Badge tone="published">{saved.name}</Badge>}
         </>
       }
     >
-      <p className="muted small">{tr(I18N_KEYS.HER_NAME_LOOK_STYLE)}</p>
+      <p className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.HER_NAME_LOOK_STYLE)}</p>
       <textarea
-        className="persona-text"
+        className={classes.personaText}
         rows={14}
         spellCheck={false}
         value={text}
@@ -80,21 +82,21 @@ export function PersonaPanel({ notify, active }: Pick<TabProps, "notify" | "acti
           }
         }}
       />
-      <div className="row">
-        <span className="small muted">
+      <div className={classes.row}>
+        <span className={joinClasses(classes.small, classes.muted)}>
           {text.length.toLocaleString(locale())} {tr(I18N_KEYS.NUMBER_20_000_CHARACTERS)}
           {dirty ? " " + tr(I18N_KEYS.NOT_SAVED_WITH_SEPARATOR) : ""}
         </span>
-        <span className="grow" />
-        <button type="button" disabled={!text} onClick={download}>
+        <span className={classes.grow} />
+        <Button type="button" disabled={!text} onClick={download}>
           {tr(I18N_KEYS.DOWNLOAD_MD)}
-        </button>
-        <button type="button" disabled={!dirty || !!busy} onClick={() => setText(saved!.text)}>
+        </Button>
+        <Button type="button" disabled={!dirty || !!busy} onClick={() => setText(saved!.text)}>
           {tr(I18N_KEYS.UNDO_CHANGES)}
-        </button>
-        <button className="primary" disabled={!dirty || !!busy} onClick={save}>
+        </Button>
+        <Button variant="primary" disabled={!dirty || !!busy} onClick={save}>
           {busy ? tr(I18N_KEYS.SAVING) : tr(I18N_KEYS.SAVE)}
-        </button>
+        </Button>
       </div>
     </Panel>
   );

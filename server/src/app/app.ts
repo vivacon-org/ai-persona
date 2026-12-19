@@ -8,7 +8,9 @@ import type { Container } from "./build";
 import { AuthError } from "../modules/settings/domain/valueobject/auth-error";
 import { authRoutes } from "../modules/settings/auth-routes";
 import { postRoutes } from "../modules/publishing/routes";
+import { dashboardRoutes } from "../modules/publishing/dashboard-routes";
 import { settingsRoutes } from "../modules/settings/routes";
+import { socialRoutes } from "../modules/settings/social-routes";
 import { studioRoutes } from "../modules/studio/routes";
 import { trendRoutes } from "../modules/trends/routes";
 
@@ -60,6 +62,7 @@ export function makeApp(container: Container, options: AppOptions = {}) {
     });
   });
   authRoutes(app, container); // its guard protects everything registered after it
+  socialRoutes(app, container);
   // Settings and the Meta pause may have been changed by another copy of the app (Cloudflare runs several).
   app.use("/api/*", async (_context, next) => {
     await Promise.all([container.tuningService.refresh(), container.metaClient.sync()]);
@@ -69,6 +72,7 @@ export function makeApp(container: Container, options: AppOptions = {}) {
   trendRoutes(app, container, options);
   studioRoutes(app, container);
   postRoutes(app, container);
+  dashboardRoutes(app, container.dashboardService);
   container.watermark?.mount(app);
   app.all("/api/*", (context) => context.json({ error: "Not found" }, 404));
   return app;

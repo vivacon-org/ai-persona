@@ -1,12 +1,15 @@
-import { I18N_KEYS, i18n, tr, translateExternalText } from "@/shared/i18n";
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
+import { i18n, tr, translateExternalText } from "@/shared/i18n";
 import type { State, AuthStatus, Status, Counts, Notify, Tab, TabProps, ToastAction } from "@/shared/types";
 import { useTranslation } from "react-i18next";
-import { LanguageSelect } from "./language-select";
-import { MediaPopupProvider, Icon } from "@/shared/components";
+import { AppNavigation, isNavigationTab } from "./app-navigation";
+import { MediaPopupProvider, Button } from "@/shared/components";
 import { useCallback, useEffect, useState } from "react";
 import { api, queryClient } from "@/shared/api";
 import { Login } from "./login";
 import { TodayTab } from "@/features/today";
+import { DashboardTab } from "@/features/dashboard";
 import { TrendsTab } from "@/features/trends";
 import { CandidatesTab } from "@/features/studio";
 import { WatermarkTab } from "@watermark-tab";
@@ -15,33 +18,14 @@ import { SetupTab } from "@/features/settings";
 
 export type { Counts, Notify, Tab, TabProps, ToastAction };
 
-type NavigationTab = readonly [Tab, I18N_KEYS.TranslationKey];
-const TABS: readonly NavigationTab[] = [
-  ["today", I18N_KEYS.TODAY],
-  ["trends", I18N_KEYS.TRENDS],
-  ["candidates", I18N_KEYS.STUDIO],
-  ["watermark", I18N_KEYS.WATERMARK],
-  ["publish", I18N_KEYS.POSTS],
-  ["setup", I18N_KEYS.SETTINGS],
-] as const;
-/** The daily workflow in the main menu; Settings sits at the bottom of the menu. */
-const MAIN_TABS: NavigationTab[] = TABS.filter(([id]) => id !== "setup");
-const isTab: (value: string) => value is Tab = (value: string): value is Tab => TABS.some(([id]) => id === value);
 const tabFromHash: () => Tab = (): Tab => {
   const raw: string = location.hash.slice(1).split("/")[0] ?? ""; // "candidates/<id>" opens one post in Studio
   // Old links: Flow results is part of Studio, History is part of Posts.
   const normalized: string = raw === "results" ? "candidates" : raw === "history" ? "publish" : raw;
-  return isTab(normalized) ? normalized : "today";
+  return isNavigationTab(normalized) ? normalized : "today";
 };
 
 const loadStatus: () => Promise<Status & { counts: Counts }> = () => api<Status & { counts: Counts }>("/api/status");
-
-const badgeOf: (tab: Tab, counts: Counts | null) => number = (tab: Tab, counts: Counts | null): number => {
-  if (!counts) return 0;
-  if (tab === "candidates") return counts.needPrompt + counts.needImages + counts.toReview;
-  if (tab === "publish") return counts.drafts + counts.failed;
-  return 0;
-};
 
 /** Shows the login page until the server says we are logged in. */
 export function App() {
@@ -116,83 +100,32 @@ function Shell() {
 
   const watermarkAvailable: boolean =
     !status?.features || Boolean(status.features.watermarkGeneralTab || status.features.watermarkCustomAvailable);
-  const visibleTabs: NavigationTab[] = watermarkAvailable ? MAIN_TABS : MAIN_TABS.filter(([id]) => id !== "watermark");
   const activeTab: Tab = !watermarkAvailable && tab === "watermark" ? "today" : tab;
 
   // Tabs stay mounted (hidden when not shown), so they keep scroll position, loaded pages and typed text.
-  const props: (tabId: Tab) => {
-    notify: Notify;
-    go: (nextTab: Tab) => void;
-    status: Status | null;
-    counts: Counts | null;
-    refresh: () => void;
-    active: boolean;
-  } = (tabId: Tab) => ({ notify, go, status, counts, refresh, active: activeTab === tabId });
+  const props: (tabId: Tab) => TabProps = (tabId: Tab) => ({
+    notify,
+    go,
+    status,
+    counts,
+    refresh,
+    active: activeTab === tabId,
+  });
   return (
-    <div className="app">
-      <nav aria-label={tr(I18N_KEYS.WORKFLOW)}>
-        <div className="brand">
-          <img className="logo" src="/favicon.svg" alt="" />
-          <div>
-            <b>{tr(I18N_KEYS.AI_PERSONA)}</b>
-            <span>@melitaceline.mt</span>
-          </div>
-        </div>
-        {visibleTabs.map(([id, label]) => {
-          const badgeCount: number = badgeOf(id, counts);
-          return (
-            <button
-              key={id}
-              className={activeTab === id ? "active" : ""}
-              aria-current={activeTab === id ? "page" : undefined}
-              onClick={() => go(id)}
-            >
-              <Icon name={id} />
-              <span className="label">{tr(label)}</span>
-              {badgeCount > 0 && (
-                <span className="count" aria-label={tr(I18N_KEYS.VALUE1_WAITING, { value1: badgeCount })}>
-                  {badgeCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
-        <div className="nav-spacer" />
-        <button
-          type="button"
-          className="nav-foot"
-          aria-label={tr(I18N_KEYS.CONNECTIONS_OPEN_SETTINGS)}
-          title={tr(I18N_KEYS.OPEN_SETTINGS)}
-          onClick={() => go("setup")}
-        >
-          <span>
-            <i className={"dot " + (status ? (status.meta && !status.metaPausedUntil ? "on" : "off") : "")} />
-            {tr(I18N_KEYS.META)}
-            {status?.metaPausedUntil ? " " + tr(I18N_KEYS.PAUSED_UPPERCASE) : ""}
-          </span>
-          <span>
-            <i className={"dot " + (status ? (status.gemini ? "on" : "off") : "")} />
-            {tr(I18N_KEYS.GEMINI)}
-          </span>
-          <span>
-            <i className={"dot " + (status?.autoPublish ? "on" : "")} />
-            {tr(I18N_KEYS.AUTO_PUBLISH)}{" "}
-            {status?.autoPublish ? tr(I18N_KEYS.ON_UPPERCASE) : tr(I18N_KEYS.OFF_UPPERCASE)}
-          </span>
-        </button>
-        <button
-          className={"settings" + (activeTab === "setup" ? " " + "active" : "")}
-          aria-current={activeTab === "setup" ? "page" : undefined}
-          onClick={() => go("setup")}
-        >
-          <Icon name="setup" />
-          <span className="label">{tr(I18N_KEYS.SETTINGS)}</span>
-        </button>
-        <LanguageSelect />
-      </nav>
+    <div className={classes.app}>
+      <AppNavigation
+        activeTab={activeTab}
+        go={go}
+        status={status}
+        counts={counts}
+        watermarkAvailable={watermarkAvailable}
+      />
       <main>
         <div hidden={activeTab !== "today"}>
           <TodayTab {...props("today")} />
+        </div>
+        <div hidden={activeTab !== "dashboard"}>
+          <DashboardTab {...props("dashboard")} />
         </div>
         <div hidden={activeTab !== "trends"}>
           <TrendsTab {...props("trends")} />
@@ -213,18 +146,18 @@ function Shell() {
         </div>
       </main>
       {toast && (
-        <div className={"toast " + toast.kind} role="status" aria-live="polite">
+        <div className={joinClasses(classes.toast, classes[toast.kind])} role="status" aria-live="polite">
           <span>{translateExternalText(toast.message)}</span>
           {toast.action && (
-            <button
-              className="toast-action"
+            <Button
+              className={classes.toastAction}
               onClick={() => {
                 toast.action!.run();
                 setToast(null);
               }}
             >
               {tr(toast.action.label)}
-            </button>
+            </Button>
           )}
         </div>
       )}

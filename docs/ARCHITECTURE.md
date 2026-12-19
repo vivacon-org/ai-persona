@@ -48,6 +48,7 @@ flowchart LR
 | Generate a prompt | `POST /api/candidates/:id/prompt` awaits Gemini and returns the prompt and draft in the same response. The Cloudflare deployment routes Gemini requests through AI Gateway. |
 | Refresh trends | The API or hourly cron enqueues one message per source. A consumer fetches one Meta page, reads existing IDs in one query, and writes posts and trimmed snapshots in one D1 batch. |
 | Publish | The API publishes a draft immediately. The every-minute cron queues due scheduled posts and the consumer publishes them. Both paths claim the post in D1 and save each platform result so retries skip completed platforms. |
+| Dashboard | The API reads one provider page at a time for the connected Instagram account, Facebook Page, or YouTube channel. It stores one reading per post per hour when a page is opened or refreshed. Charts also use available Instagram publishing insights. Hourly housekeeping removes dashboard readings older than 90 days. |
 
 ## Publishing formats
 
@@ -78,6 +79,16 @@ Old drafts infer the format from their media. Explicit Story selection is requir
     - Pure infra DTOs/models live in `infra/**/model/` subfolders; one class/interface/enum per file across all of `server/src/`.
     - `modules/watermark/` is local-only and never imported by `worker/`, deployed modules, `shared/`, `app/build.ts`, or `app/app.ts`.
 - **TypeScript strictness:** Both `client/` and `server/` enforce `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `noImplicitReturns`, `noUnusedLocals`, `noUnusedParameters`, and zero `any`.
+
+## Manual DI Container (No DI Library)
+
+The server uses plain TypeScript factory functions instead of a reflection-based DI library (such as InversifyJS or TSyringe):
+
+- **Works with pure TypeScript interfaces:** Interfaces are erased at compile time; reflection DI cannot auto-wire them without string/symbol tokens or `abstract class`es. Manual wiring binds ports (`Database`, `MediaStore`, `MetaClient`, `GeminiClient`, `*Repo`) directly with zero tokens.
+- **Compile-time safety:** Missing or mismatched dependencies fail in `tsc --noEmit` rather than at runtime.
+- **Pure `domain/` layer:** Domain services have zero framework/decorator imports (`@injectable`, `reflect-metadata`).
+- **Cloudflare Workers performance:** Zero reflection/graph-resolution overhead on cold starts under the 10 ms free-plan CPU budget.
+- **Modular & isolated:** Each feature module exposes a `module.ts` builder (`buildSharedModule`, `buildSettingsModule`, `buildTrendsModule`, `buildStudioModule`, `buildPublishingModule`), `buildContainer` composes them, routes accept narrow `*RoutesDeps`, and each entrypoint (`node.ts`, `worker/index.ts`) caches one container instance while tests create isolated in-memory containers.
 
 - [Cloudflare deployment](CLOUDFLARE.md)
 - [Local watermark tools](WATERMARK.md)

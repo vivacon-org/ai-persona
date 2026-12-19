@@ -5,6 +5,7 @@ import { prepareUpload } from "@/shared/utils";
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  document.documentElement.style.removeProperty("--color-white");
 });
 
 it("loads metadata from a generated blob URL and revokes it afterward", async () => {
@@ -34,4 +35,27 @@ it("does not attach a non-blob URL to the video element", async () => {
   expect(await prepareUpload(file)).toEqual({ file, width: 0, height: 0 });
   expect(setSource).not.toHaveBeenCalled();
   expect(revokeObjectURL).toHaveBeenCalledWith(url);
+});
+
+it("fills transparent image areas with the shared white matte before drawing the image", async () => {
+  document.documentElement.style.setProperty("--color-white", "#fff");
+  vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue({ width: 2, height: 3, close: vi.fn() }));
+  const drawImage: ReturnType<typeof vi.fn<() => void>> = vi.fn();
+  const context: Pick<CanvasRenderingContext2D, "fillStyle" | "fillRect" | "drawImage"> = {
+    fillStyle: "",
+    fillRect: vi.fn(),
+    drawImage,
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((callback) => {
+    callback(new Blob(["jpeg"], { type: "image/jpeg" }));
+  });
+  const file: File = new File(["png"], "sample.png", { type: "image/png" });
+
+  const result: Awaited<ReturnType<typeof prepareUpload>> = await prepareUpload(file);
+
+  expect(result.file.type).toBe("image/jpeg");
+  expect(context.fillStyle).toBe("#fff");
+  expect(context.fillRect).toHaveBeenCalledWith(0, 0, 2, 3);
+  expect(context.fillRect).toHaveBeenCalledBefore(drawImage);
 });

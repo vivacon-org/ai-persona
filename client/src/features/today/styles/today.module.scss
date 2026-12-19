@@ -1,0 +1,131 @@
+@use "../../../shared/styles/viewport";
+
+.today {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+  margin-bottom: 8px;
+  .panel {
+    margin-bottom: 0;
+  }
+}
+@include viewport.tablet {
+  .today {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@include viewport.mobile {
+  .today {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+ul.todo {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  button.link {
+    display: flex;
+    width: 100%;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 500;
+    text-align: start;
+    text-decoration: none;
+    white-space: normal;
+    &:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+  }
+  b {
+    color: var(--accent);
+    min-width: 18px;
+  }
+}
+.hot-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+  gap: 14px;
+}
+.hot-card {
+  padding: 0 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+  text-align: left;
+  overflow: hidden;
+  white-space: normal;
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--r-lg);
+  min-height: 0;
+  box-shadow: var(--shadow-sm);
+  transition:
+    transform 0.2s var(--ease),
+    box-shadow 0.2s;
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+    background: var(--surface);
+  }
+  img,
+  .expired {
+    width: 100%;
+    aspect-ratio: 4/5;
+    object-fit: cover;
+    border-radius: 0;
+  }
+  .badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: var(--media-label-overlay);
+    color: var(--color-white);
+    backdrop-filter: blur(6px);
+  }
+  .small {
+    padding: 0 10px;
+  }
+  .media-thumbnail,
+  img,
+  video,
+  .expired {
+    width: 100%;
+    aspect-ratio: 4/5;
+    object-fit: cover;
+    border-radius: 0;
+  }
+  .badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: var(--media-label-overlay);
+    color: var(--color-white);
+    backdrop-filter: blur(6px);
+    pointer-events: none;
+  }
+}
+.big {
+  .media-poster {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+.big {
+  img,
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}

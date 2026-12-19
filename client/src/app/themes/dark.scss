@@ -1,0 +1,49 @@
+@mixin dark-palette {
+  color-scheme: dark;
+  --bg: #151514;
+  --surface: #1e1e1d;
+  --surface-2: #282827;
+  --surface-3: #343433;
+  --text: #f0efed;
+  --muted: #c3c2bf;
+  --faint: #a5a4a1;
+  --line: #363635;
+  --line-strong: #5b5b59;
+  --surface-border: #424241;
+
+  --accent: #f0efed;
+  --accent-hover: #d9d8d5;
+  --accent-contrast: #222221;
+  --accent-soft: #333332;
+  --focus: #aeadaa;
+
+  --ok: #4ade80;
+  --ok-soft: rgba(74, 222, 128, 0.12);
+  --warn: #fb923c;
+  --warn-soft: rgba(251, 146, 60, 0.14);
+  --bad: #f87171;
+  --bad-soft: rgba(248, 113, 113, 0.13);
+  --info: #7aa7ff;
+  --info-soft: rgba(122, 167, 255, 0.13);
+  --gold: #facc15;
+  --gold-soft: rgba(250, 204, 21, 0.14);
+  --highlight: #ff7aa6;
+  --highlight-soft: rgba(240, 69, 127, 0.14);
+  --status-contrast: #151514;
+
+  --shadow-rgb: 10 10 9;
+  --shadow-sm: 0 3px 8px rgb(var(--shadow-rgb) / 0.38);
+  --shadow: 0 8px 24px rgb(var(--shadow-rgb) / 0.48);
+  --shadow-lg: 0 30px 80px rgb(var(--shadow-rgb) / 0.7);
+  --shadow-nav: 6px 0 14px -8px rgb(var(--shadow-rgb) / 0.72);
+}
+
+:root[data-theme="dark"] {
+  @include dark-palette;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    @include dark-palette;
+  }
+}

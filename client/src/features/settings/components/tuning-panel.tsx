@@ -1,9 +1,11 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import { useBusy } from "@/shared/hooks";
-import { Panel } from "@/shared/components";
+import { Panel, NativeSelect } from "@/shared/components";
 
 export type Tuning = {
   key: string;
@@ -57,23 +59,25 @@ export function TuningPanel({ notify, refresh, active }: Pick<TabProps, "notify"
   ];
   return (
     <Panel id="tuning" title={tr(I18N_KEYS.APP_SETTINGS)}>
-      <p className="muted small">
+      <p className={joinClasses(classes.muted, classes.small)}>
         {tr(I18N_KEYS.SAVED_APP_USED_ONCE)} <code>.env</code> {tr(I18N_KEYS.ONLY_HOLDS_SECRETS)}
       </p>
-      {data && !data.modelsReadable && <p className="small error-text">{tr(I18N_KEYS.COULD_NOT_READ_GEMINI)}</p>}
+      {data && !data.modelsReadable && (
+        <p className={joinClasses(classes.small, classes.errorText)}>{tr(I18N_KEYS.COULD_NOT_READ_GEMINI)}</p>
+      )}
       {data &&
         groups.map(([group, title]) => (
-          <div key={group} className="key-group">
+          <div key={group} className={classes.keyGroup}>
             <h3>{title}</h3>
-            <div className={"tune-grid " + group}>
+            <div className={joinClasses(classes.tuneGrid, classes[group])}>
               {data.items
                 .filter((tuning) => tuning.group === group)
                 .map((tuning) => (
-                  <label key={tuning.key} className="tune">
-                    <span className="tune-label">
+                  <label key={tuning.key} className={classes.tune}>
+                    <span className={classes.tuneLabel}>
                       {translateExternalText(tuning.label)}
                       {tuning.value !== tuning.default && (
-                        <span className="small muted">
+                        <span className={joinClasses(classes.small, classes.muted)}>
                           {" "}
                           {tr(I18N_KEYS.DEFAULT)}{" "}
                           {tuning.choices?.find((choice) => choice.value === tuning.default)?.label ??
@@ -94,19 +98,19 @@ export function TuningPanel({ notify, refresh, active }: Pick<TabProps, "notify"
                         onKeyDown={(event) => event.key === "Enter" && (event.target as HTMLInputElement).blur()}
                       />
                     ) : (
-                      <select
+                      <NativeSelect
                         value={tuning.value}
                         disabled={busy === tuning.key || (tuning.kind === "model" && !data.modelsReadable)}
-                        onChange={(event) => save(tuning, event.target.value)}
-                      >
-                        {tuning.choices!.map((choice) => (
-                          <option key={choice.value} value={choice.value}>
-                            {translateExternalText(choice.label)}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(value) => save(tuning, value)}
+                        options={(tuning.choices ?? []).map((choice) => ({
+                          value: choice.value,
+                          label: translateExternalText(choice.label),
+                        }))}
+                      />
                     )}
-                    <span className="small muted">{translateExternalText(tuning.help)}</span>
+                    <span className={joinClasses(classes.small, classes.muted)}>
+                      {translateExternalText(tuning.help)}
+                    </span>
                   </label>
                 ))}
             </div>

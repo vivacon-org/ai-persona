@@ -1,13 +1,23 @@
+import classes from "../styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
 import { usePosts } from "../api/use-posts";
 import type { State, TabProps } from "@/shared/types";
-import "@/features/publishing/styles/publishing.scss";
 import { PublicationStatus, ResultStatus } from "@/shared/enums";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import type { FlowResult } from "@/features/studio";
 import type { MetricsRow, Publication } from "../types";
-import { LinkButton } from "@/shared/components";
+import {
+  LinkButton,
+  PageHeader,
+  Button,
+  FilterGroup,
+  ListRow,
+  Badge,
+  type FilterOption,
+  StatusMessage,
+} from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
 import { PostModal } from "./post-modal";
 import { bestHoursOf } from "../utils/insights";
@@ -83,44 +93,39 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
     );
   const latest: (publicationId: string) => MetricsRow | undefined = (publicationId: string) =>
     metrics.filter((metric) => metric.publicationId === publicationId).at(-1);
+  const filters: FilterOption<View>[] = VIEWS.map(([value, label]) => {
+    const count: number = countByView(value);
+    return {
+      value,
+      label: tr(label),
+      count,
+      className:
+        value === PublicationStatus.FAILED && count
+          ? joinClasses(classes.statusLabel, classes.alert)
+          : classes.statusLabel,
+    };
+  });
 
   return (
     <section>
-      <header className="bar">
-        <h1>{tr(I18N_KEYS.POSTS)}</h1>
-        <span className="muted">
-          {status?.autoPublish ? tr(I18N_KEYS.AUTO_PUBLISHING_IS_ON) : tr(I18N_KEYS.AUTO_PUBLISHING_TURNS_AFTER)}
-        </span>
-        <div className="grow" />
-        <button
-          className="primary"
+      <PageHeader
+        title={tr(I18N_KEYS.POSTS)}
+        description={
+          status?.autoPublish ? tr(I18N_KEYS.AUTO_PUBLISHING_IS_ON) : tr(I18N_KEYS.AUTO_PUBLISHING_TURNS_AFTER)
+        }
+      >
+        <Button
+          variant="primary"
           disabled={!readyResults.length}
           title={readyResults.length ? tr(I18N_KEYS.BUILD_POST_GOOD_IMAGES) : tr(I18N_KEYS.NO_GOOD_IMAGES_YET)}
           onClick={() => setPicking(true)}
         >
           {tr(I18N_KEYS.NEW_POST_WITH_PLUS)}
-        </button>
-      </header>
-      <div className="chips filters" role="tablist">
-        {VIEWS.map(([viewKey, label]) => (
-          <button
-            key={viewKey}
-            type="button"
-            role="tab"
-            aria-selected={view === viewKey}
-            className={
-              "chip action status-label" +
-              (view === viewKey ? " " + "on" : "") +
-              (viewKey === PublicationStatus.FAILED && countByView(viewKey) ? " alert" : "")
-            }
-            onClick={() => setView(viewKey)}
-          >
-            {tr(label)} <b>{countByView(viewKey)}</b>
-          </button>
-        ))}
-      </div>
+        </Button>
+      </PageHeader>
+      <FilterGroup label={tr(I18N_KEYS.POSTS)} options={filters} value={view} onChange={setView} />
       {!publications ? (
-        <p className="muted status-label">{tr(I18N_KEYS.LOADING_ELLIPSIS)}</p>
+        <StatusMessage tone="loading" />
       ) : view === PublicationStatus.PUBLISHED ? (
         <Published
           list={filteredPublications}
@@ -159,7 +164,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
           }}
         />
       ) : filteredPublications.length === 0 ? (
-        <p className="muted">
+        <p className={classes.muted}>
           {view === PublicationStatus.DRAFT ? (
             <>
               {tr(I18N_KEYS.NO_DRAFTS_START_ONE)}{" "}
@@ -173,19 +178,21 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
           )}
         </p>
       ) : (
-        <div className="list">
+        <div className={classes.list}>
           {filteredPublications.map((publication) => (
-            <div key={publication.id} className="list-row" onClick={() => setEditing(publication)}>
+            <ListRow key={publication.id} className={classes.publicationRow} onClick={() => setEditing(publication)}>
               <PublicationThumbnails ids={publication.resultIds} fileOf={fileOf} />
-              <div className="grow">
+              <div className={classes.grow}>
                 <div>
-                  {publication.caption.slice(0, 90) || <span className="muted">{tr(I18N_KEYS.NO_CAPTION_YET)}</span>}
+                  {publication.caption.slice(0, 90) || (
+                    <span className={classes.muted}>{tr(I18N_KEYS.NO_CAPTION_YET)}</span>
+                  )}
                 </div>
-                <div className="small muted">
+                <div className={joinClasses(classes.small, classes.muted)}>
                   {publication.platforms.join(" + ")} · {publication.resultIds.length} {tr(I18N_KEYS.IMAGE_S)}
                 </div>
                 {publication.status === PublicationStatus.FAILED && (
-                  <div className="small error-text">
+                  <div className={joinClasses(classes.small, classes.errorText)}>
                     {publication.results
                       .filter((result) => !result.ok)
                       .map((result) => `${result.platform}: ${result.error}`)
@@ -193,16 +200,16 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
                   </div>
                 )}
               </div>
-              <span className={"badge " + publication.status}>
-                <span className="status-label">{translateExternalText(publication.status)}</span>
+              <Badge tone={publication.status}>
+                <span className={classes.statusLabel}>{translateExternalText(publication.status)}</span>
                 {publication.status === PublicationStatus.SCHEDULED && publication.scheduledAt
                   ? new Date(publication.scheduledAt).toLocaleString(locale())
                   : null}
-              </span>
+              </Badge>
               {(publication.status === PublicationStatus.DRAFT || publication.status === PublicationStatus.FAILED) && (
-                <button
+                <Button
                   type="button"
-                  className="danger quiet"
+                  variant="danger-quiet"
                   disabled={!!busy}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -219,19 +226,19 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
                   }}
                 >
                   {tr(I18N_KEYS.DISCARD)}
-                </button>
+                </Button>
               )}
-              <button
+              <Button
                 type="button"
-                className="link"
+                variant="link"
                 onClick={(event) => {
                   event.stopPropagation();
                   setEditing(publication);
                 }}
               >
                 {publication.status === PublicationStatus.SCHEDULED ? tr(I18N_KEYS.OPEN_POST) : tr(I18N_KEYS.EDIT_POST)}
-              </button>
-            </div>
+              </Button>
+            </ListRow>
           ))}
         </div>
       )}

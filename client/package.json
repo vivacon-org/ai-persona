@@ -11,7 +11,9 @@
     "format": "prettier --write",
     "format:check": "prettier --check .",
     "i18n:keys": "node scripts/generate-i18n-keys.mjs",
-    "lint": "npm run i18n:keys -- --check && node scripts/lint.mjs",
+    "classes": "vite build --mode classes",
+    "classes:check": "vite build --mode classes-check",
+    "lint": "npm run i18n:keys -- --check && npm run classes:check && node scripts/lint.mjs",
     "precommit": "npm run lint && npm run format:check && npm run typecheck && npm test"
   },
   "dependencies": {
@@ -19,7 +21,9 @@
     "i18next": "^27.2.12",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-i18next": "^18.0.3"
+    "react-i18next": "^18.0.3",
+    "react-is": "^19.3.1",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",

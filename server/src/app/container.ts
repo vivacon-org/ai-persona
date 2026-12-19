@@ -34,7 +34,7 @@ async function loadLocalWatermark(config: Config): Promise<NonNullable<Runtime["
   return (log) =>
     watermarkModule.createLocalWatermarkFeature(
       config.dataDir,
-      config.antigravity.apiKey,
+      config.antigravity.apiKey || config.gemini.apiKey,
       config.features.watermarkGeneralTab,
       log,
     );

@@ -1,8 +1,10 @@
+import classes from "../styles/classes";
+import { SelectField, Button, StatusMessage } from "@/shared/components";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import { uploadOneFile } from "../api/upload-file";
 import type { State, TabProps } from "@/shared/types";
 import { canStartWatermarkItem } from "../types";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/shared/api";
 import type {
   WatermarkItemView,
@@ -32,8 +34,6 @@ import { useAntigravity } from "../hooks/use-antigravity";
 export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mode: WatermarkMode }) {
   const isCustom: boolean = mode === "custom";
   const endpoint: "/api/watermark/custom" | "/api/watermark" = isCustom ? "/api/watermark/custom" : "/api/watermark";
-  const scriptField: string = useId();
-  const versionField: string = useId();
   const [scriptId, setScriptId]: State<string> = useState<string>(CUSTOM_WATERMARK_SCRIPTS[0]?.id ?? "");
   const [selectedVersion, setSelectedVersion]: State<number | null> = useState<number | null>(null);
   const [status, setStatus]: State<WatermarkStatusView | null> = useState<WatermarkStatusView | null>(null);
@@ -42,7 +42,6 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
   const [allLogs, setAllLogs]: State<string[]> = useState<string[]>([]);
   const [uploadPct, setUploadPct]: State<number | null> = useState<number | null>(null);
   const [uploadLabel, setUploadLabel]: State<string | null> = useState<string | null>(null);
-  const [fetchingUrl, setFetchingUrl]: State<boolean> = useState(false);
   const [starting, setStarting]: State<boolean> = useState(false);
   const [previewItem, setPreviewItem]: State<WatermarkItemView | null> = useState<WatermarkItemView | null>(null);
   const [showManageScripts, setShowManageScripts]: State<boolean> = useState(false);
@@ -184,8 +183,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
   } = useAntigravity(active && !isCustom, running, notify);
   const pendingItems: WatermarkItemView[] = items.filter((item) => canStartWatermarkItem(item.status));
   const pendingCount: number = pendingItems.length;
-  const busyAdd: boolean =
-    uploadPct !== null || fetchingUrl || Boolean(status?.uploading) || Boolean(status?.fetchingUrl);
+  const busyAdd: boolean = uploadPct !== null || Boolean(status?.uploading);
 
   const handleUploadFiles: (files: File[]) => Promise<void> = async (files: File[]) => {
     if (!files.length) return;
@@ -218,22 +216,6 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
       notify(added === 1 ? tr(I18N_KEYS.MEDIA_ADDED_TO_LIST) : tr(I18N_KEYS.ADDED_ITEMS_LIST, { value1: added }));
       if (!selectedRef.current && lastId) selectItem(lastId);
       await loadStatus(selectedRef.current ?? lastId);
-    }
-  };
-
-  const handleFetchUrl: (url: string) => Promise<boolean> = async (url: string): Promise<boolean> => {
-    setFetchingUrl(true);
-    try {
-      const item: WatermarkItemView = await api<WatermarkItemView>(`${endpoint}/url`, { json: { url } });
-      notify(tr(I18N_KEYS.ADDED_VALUE1_TO_LIST, { value1: item.media.name }));
-      if (!selectedRef.current) selectItem(item.id);
-      await loadStatus(selectedRef.current ?? item.id);
-      return true;
-    } catch (error) {
-      notify((error as Error).message, "error");
-      return false;
-    } finally {
-      setFetchingUrl(false);
     }
   };
 
@@ -355,16 +337,16 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
   return (
     <div>
       {apiError && (
-        <p className="error" style={{ marginBottom: 16 }}>
+        <StatusMessage tone="error" style={{ marginBottom: 16 }}>
           {translateExternalText(apiError)}
-        </p>
+        </StatusMessage>
       )}
       {status && !status.supported && (
-        <p className="error" style={{ marginBottom: 16 }}>
+        <StatusMessage tone="error" style={{ marginBottom: 16 }}>
           {status.reason == null
             ? tr(I18N_KEYS.WATERMARK_REMOVAL_REQUIRES_LOCAL)
             : translateExternalText(status.reason)}
-        </p>
+        </StatusMessage>
       )}
       {!isCustom && (
         <AntigravityBar
@@ -382,86 +364,71 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
         />
       )}
       {pausedOtherItem?.pendingScriptMatch && (
-        <div className="wm-script-prompt" role="status" aria-live="polite" style={{ marginBottom: 14 }}>
-          <div className="row" style={{ gap: 8 }}>
-            <b className="ok-text">
+        <div className={classes.wmScriptPrompt} role="status" aria-live="polite" style={{ marginBottom: 14 }}>
+          <div className={classes.row} style={{ gap: 8 }}>
+            <b className={classes.okText}>
               {tr(I18N_KEYS.STATIC_SCRIPT_AVAILABLE_PARENTHESIS)}
               {pausedOtherItem.pendingScriptMatch.scriptName}
               {tr(I18N_KEYS.FOR_AFTER_PARENTHESIS)} {pausedOtherItem.media.name}
             </b>
-            <span className="grow" />
-            <button type="button" onClick={() => handleSelectItem(pausedOtherItem.id)}>
+            <span className={classes.grow} />
+            <Button type="button" onClick={() => handleSelectItem(pausedOtherItem.id)}>
               {tr(I18N_KEYS.VIEW_ITEM)}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="wm-btn-ok"
+              className={classes.wmBtnOk}
               disabled={decidingItemId === pausedOtherItem.id}
               onClick={() => void handleScriptDecision(pausedOtherItem.id, "use-script")}
             >
               {tr(I18N_KEYS.YES_USE_STATIC_SCRIPT)}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               disabled={decidingItemId === pausedOtherItem.id}
               onClick={() => void handleScriptDecision(pausedOtherItem.id, "continue-ai")}
             >
               {tr(I18N_KEYS.NO_CONTINUE_AI)}
-            </button>
+            </Button>
           </div>
         </div>
       )}
-      <div className="wm-workspace">
-        <div className="wm-left-col">
+      <div className={classes.wmWorkspace}>
+        <div className={classes.wmLeftCol}>
           <WatermarkSetup
             media={{
               disabled: busyAdd || status?.supported === false,
               uploadLabel,
               uploadPct,
-              fetchingUrl: fetchingUrl || Boolean(status?.fetchingUrl),
               onUploadFiles: (files) => void handleUploadFiles(files),
-              onFetchUrl: handleFetchUrl,
             }}
             processorFields={
               isCustom ? (
-                <div className="wm-script-row">
-                  <div className="wm-script-type">
-                    <label htmlFor={scriptField}>{tr(I18N_KEYS.WATERMARK_TYPE)}</label>
-                    <select
-                      id={scriptField}
-                      value={selectedScript?.id ?? ""}
-                      disabled={running}
-                      onChange={(event) => {
-                        setScriptId(event.target.value);
-                        setSelectedVersion(null);
-                      }}
-                    >
-                      {scripts.map((script) => (
-                        <option key={script.id} value={script.id}>
-                          {script.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor={versionField}>{tr(I18N_KEYS.VERSION)}</label>
-                    <select
-                      id={versionField}
-                      value={scriptVersion ?? ""}
-                      disabled={running || !versions.length}
-                      onChange={(event) => setSelectedVersion(Number(event.target.value))}
-                    >
-                      {versions.map(({ version }, index) => (
-                        <option key={version} value={version}>
-                          v{version}
-                          {index === 0 ? " " + tr(I18N_KEYS.LATEST) : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <button type="button" onClick={() => setShowManageScripts(true)}>
+                <div className={classes.wmScriptRow}>
+                  <SelectField
+                    fieldClassName={classes.wmScriptType}
+                    label={tr(I18N_KEYS.WATERMARK_TYPE)}
+                    value={selectedScript?.id ?? ""}
+                    disabled={running}
+                    onChange={(id) => {
+                      setScriptId(id);
+                      setSelectedVersion(null);
+                    }}
+                    options={scripts.map((script) => ({ value: script.id, label: script.name }))}
+                  />
+                  <SelectField<number | "">
+                    label={tr(I18N_KEYS.VERSION)}
+                    value={scriptVersion ?? ""}
+                    disabled={running || !versions.length}
+                    onChange={(version) => setSelectedVersion(version === "" ? null : version)}
+                    options={versions.map(({ version }, index) => ({
+                      value: version,
+                      label: `v${version}${index === 0 ? ` ${tr(I18N_KEYS.LATEST)}` : ""}`,
+                    }))}
+                  />
+                  <Button type="button" onClick={() => setShowManageScripts(true)}>
                     {tr(I18N_KEYS.MANAGE)}
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <AntigravityFields

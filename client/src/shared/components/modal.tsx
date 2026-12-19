@@ -1,31 +1,49 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import classes from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
+import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 
 export function Modal({
   title,
   onClose,
   children,
   wide,
+  className,
+  style,
+  dismissible = true,
+  onEscape = onClose,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  className?: string;
+  style?: CSSProperties;
+  dismissible?: boolean;
+  onEscape?: () => void;
 }) {
-  const box: import("react").RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
-  const closeRef: import("react").RefObject<() => void> = useRef(onClose);
-  closeRef.current = onClose; // the latest handler, without re-running the effect (that would steal focus)
+  const box: RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
+  const escapeRef: RefObject<() => void> = useRef(onEscape);
+  escapeRef.current = () => {
+    if (dismissible) onEscape();
+  };
   useEffect(() => {
     const previousFocus: HTMLElement | null = document.activeElement as HTMLElement | null;
-    box.current
-      ?.querySelector<HTMLElement>("textarea:not(:disabled), input:not(:disabled), button:not(.close)")
-      ?.focus();
+    const firstAction: HTMLElement | null =
+      box.current?.querySelector<HTMLElement>(
+        "textarea:not(:disabled), input:not(:disabled), button:not(.close):not(:disabled)",
+      ) ??
+      box.current?.querySelector<HTMLElement>(`button.${classes.close}:not(:disabled)`) ??
+      null;
+    (firstAction ?? box.current)?.focus();
     // Only the dialog on top reacts (a dialog can open another one, e.g. the compare view).
     const isTopModal: () => boolean = () => {
-      const modals: NodeListOf<Element> = document.querySelectorAll(".modal");
-      return modals[modals.length - 1] === box.current;
+      const modals: Element[] = Array.from(document.querySelectorAll(`.${classes.modal}`)).filter(
+        (modal) => !modal.closest("[hidden]"),
+      );
+      return modals.at(-1) === box.current && !document.querySelector("dialog[open]");
     };
     const handleKeyDown: (event: KeyboardEvent) => false | void = (event: KeyboardEvent) =>
-      event.key === "Escape" && isTopModal() && closeRef.current();
+      event.key === "Escape" && isTopModal() && escapeRef.current();
     addEventListener("keydown", handleKeyDown);
     return () => {
       removeEventListener("keydown", handleKeyDown);
@@ -33,13 +51,15 @@ export function Modal({
     };
   }, []);
   return (
-    <div className="modal-bg" onClick={() => closeRef.current()}>
+    <div className={classes.modalBg} onClick={() => dismissible && onClose()}>
       <div
         ref={box}
-        className={"modal" + (wide ? " wide" : "")}
+        className={joinClasses(classes.modal, wide ? classes.wide : "", className)}
+        style={style}
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
         {children}
