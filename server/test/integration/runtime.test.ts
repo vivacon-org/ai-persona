@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { KVNamespace, R2Bucket, R2Object } from "@cloudflare/workers-types";
 import { describe, expect, it } from "vitest";
 import type { Log } from "../../src/modules/shared/domain/port/logger";
 import type { MediaStore } from "../../src/modules/shared/domain/port/media-store";
@@ -284,19 +285,17 @@ describe("stale images (KV: images live a few days)", () => {
 
 describe("Cloudflare image stores", () => {
   /** A KV namespace in memory, with the calls the Worker makes. */
-  const memoryKv: () => {
-    data: Map<string, Uint8Array<ArrayBufferLike>>;
-    get(key: string): Promise<ArrayBuffer | null>;
-    put(key: string, value: ArrayBuffer | Uint8Array): Promise<void>;
-    delete(key: string): Promise<void>;
-  } = () => {
+  const memoryKv: () => { data: Map<string, Uint8Array<ArrayBufferLike>> } & Pick<
+    KVNamespace,
+    "get" | "put" | "delete"
+  > = () => {
     const data: Map<string, Uint8Array<ArrayBufferLike>> = new Map<string, Uint8Array>();
     return {
       data,
-      async get(key: string) {
+      get: (async (key: string) => {
         const v: Uint8Array<ArrayBufferLike> | undefined = data.get(key);
         return v ? (v.slice().buffer as ArrayBuffer) : null;
-      },
+      }) as KVNamespace["get"],
       async put(key: string, value: ArrayBuffer | Uint8Array) {
         data.set(key, new Uint8Array(value));
       },
@@ -307,12 +306,8 @@ describe("Cloudflare image stores", () => {
   };
 
   it("KV stores, reads and deletes images; public links only for Flow results", async () => {
-    const kv: {
-      data: Map<string, Uint8Array<ArrayBufferLike>>;
-      get(key: string): Promise<ArrayBuffer | null>;
-      put(key: string, value: ArrayBuffer | Uint8Array): Promise<void>;
-      delete(key: string): Promise<void>;
-    } = memoryKv();
+    const kv: { data: Map<string, Uint8Array<ArrayBufferLike>> } & Pick<KVNamespace, "get" | "put" | "delete"> =
+      memoryKv();
     const store: MediaStore = new KvMediaStore(kv, "https://app.test/pub/");
     expect(await store.put("results/a.jpg", new Uint8Array([1, 2, 3]))).toBe("results/a.jpg");
     expect([...(await store.read("results/a.jpg"))]).toEqual([1, 2, 3]);
@@ -329,9 +324,9 @@ describe("Cloudflare image stores", () => {
   });
 
   it("the Worker uses the store wrangler.jsonc gives it: R2 keeps images, KV keeps them KV_MAX_AGE_DAYS", () => {
-    const r2: { get: () => Promise<null>; put: () => Promise<undefined>; delete: () => Promise<undefined> } = {
+    const r2: Pick<R2Bucket, "get" | "put" | "delete"> = {
       get: async () => null,
-      put: async () => undefined,
+      put: async () => ({}) as R2Object,
       delete: async () => undefined,
     };
     expect(cloudflareMedia({ MEDIA: r2 }, null)).toMatchObject({ media: expect.any(R2MediaStore), maxAgeDays: null });

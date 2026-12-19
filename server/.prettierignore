@@ -5,4 +5,5 @@ logs/
 coverage/
 package-lock.json
 yarn.lock
+worker-configuration.d.ts
 src/modules/watermark/scripts/**/*.mjs

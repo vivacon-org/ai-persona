@@ -1,3 +1,4 @@
+import type { ExecutionContext } from "@cloudflare/workers-types";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { makeApp } from "../app/app";
 import { buildContainer, type Container } from "../app/build";
@@ -6,109 +7,29 @@ import type { Log } from "../modules/shared/domain/port/logger";
 import type { LogData } from "../modules/shared/domain/valueobject/log-level";
 import { AppLogger } from "../modules/shared/infra/logging/app-logger";
 import { ConsoleSink } from "../modules/shared/infra/logging/console-sink";
-import type { Ctx } from "./ctx";
-import type { Env } from "./env";
-import type { QueueJob } from "./queue-job";
+import type { CloudflareEnv, QueueJob } from "./bindings/cloudflare-env";
 import { cloudflareMedia, cloudflareRuntime } from "./runtime";
 import { servePublicMedia } from "./public-media";
 
-// Cloudflare Worker: same API and web client as local; only the runtime (worker/runtime.ts) differs.
-// Cron "0 * * * *": one queue message per due source, insights, housekeeping. Cron "* * * * *": publish scheduled posts.
-// Free plan: 10 ms CPU per call, 50 outside requests per call. Each source is its own queue message, so a fetch never adds up.
+// Cloudflare Worker entry point: same API and web client as local; only the runtime (worker/runtime.ts) differs.
+// Cloudflare invokes the 3 handlers exported below:
+//   - fetch:     HTTP requests to /api/*, /media/*, /pub/* (static assets are served directly from env.ASSETS)
+//   - scheduled: Cron "0 * * * *" (queue due sources, insights, housekeeping) and "* * * * *" (publish scheduled posts)
+//   - queue:     One job per message (trend fetch, insight collection, or scheduled publish)
+// Target the Free plan budget (10 ms CPU / 50 subrequests per call): each source is its own queue message
+// so trend fetches never add up, and the every-minute cron fast-paths via a single D1 lookup before DI setup.
 
-let ready: Promise<Container> | null = null;
-type HonoApp = ReturnType<typeof makeApp>;
-let cachedApp: Promise<HonoApp> | null = null;
-const routeStore: AsyncLocalStorage<(route: string) => void> = new AsyncLocalStorage();
+// ============================================================================
+// External entry points (called by Cloudflare runtime)
+// ============================================================================
 
-function container(env: Env, origin?: string): Promise<Container> {
-  ready ??= (async () => {
-    const vars: Record<string, string> = Object.fromEntries(
-      Object.entries(env).filter(([, value]) => typeof value === "string"),
-    ) as Record<string, string>;
-    // Set PUBLIC_BASE_URL: a cron can start the Worker before any request, and then there is no origin to use.
-    const base: string = vars.PUBLIC_BASE_URL || origin || "";
-    const config: import("../modules/shared/domain/valueobject/config").Config = configFrom({
-      ...vars,
-      PUBLIC_MEDIA_BASE_URL: base ? base.replace(/\/$/, "") + "/pub" : "",
-    });
-    // Secrets are injected at runtime (npm run cf:secrets): APP_SECRET, META_ACCESS_TOKEN, GEMINI_API_KEY.
-    const appContainer: Container = buildContainer(config, await cloudflareRuntime(env, config));
-    if (!base) appContainer.log.warn("PUBLIC_BASE_URL is not set: auto-publishing is off until a request arrives");
-    await appContainer.tuningService.load();
-    return appContainer;
-  })().catch((error) => {
-    ready = null;
-    throw error;
-  });
-  return ready;
-}
-
-function honoApp(env: Env, origin: string): Promise<HonoApp> {
-  cachedApp ??= container(env, origin)
-    .then((appContainer) =>
-      makeApp(appContainer, {
-        onFetch: (ids) => enqueueFetch(env, ids),
-        onRoute: (route) => routeStore.getStore()?.(route),
-      }),
-    )
-    .catch((error) => {
-      cachedApp = null;
-      throw error;
-    });
-  return cachedApp;
-}
-
-async function enqueueJobs(env: Env, jobs: QueueJob[]) {
-  for (let i: number = 0; i < jobs.length; i += 100) {
-    await env.FETCH_QUEUE.sendBatch(jobs.slice(i, i + 100).map((body) => ({ body })));
-  }
-  return { queued: jobs.length };
-}
-
-async function enqueueFetch(env: Env, ids: string[]) {
-  return enqueueJobs(
-    env,
-    ids.map((id) => ({ sourceId: id })),
-  );
-}
-
-// Timing: one JSON line per request, cron run and queue message, to Workers Logs only (console). Never to D1: that would be a
-// write per request. Workers Logs keeps each invocation's CPU time next to these lines, so CPU can be grouped by route.
-// ms is wall time (Workers' clock moves only while waiting for I/O); cold = the first call this Worker copy serves, which
-// also builds the container.
-const trace: Log = new AppLogger([new ConsoleSink(true)]);
-let warm: boolean = false;
-async function timed<T>(
-  kind: string,
-  info: LogData,
-  run: () => Promise<T>,
-  shouldLog: (result: T) => boolean = () => true,
-): Promise<T> {
-  const cold: boolean = !warm;
-  warm = true;
-  const startedAt: number = Date.now();
-  let failed: boolean = false;
-  let logged: boolean = false;
-  try {
-    const result: Awaited<T> = await run();
-    if (shouldLog(result)) {
-      logged = true;
-      trace.info("timing", { kind, ...info, ms: Date.now() - startedAt, cold });
-    }
-    return result;
-  } catch (error) {
-    failed = true;
-    throw error;
-  } finally {
-    if (failed && !logged) trace.info("timing", { kind, ...info, ms: Date.now() - startedAt, cold, failed: true });
-  }
-}
-
+// The method names `fetch`, `scheduled`, and `queue` are fixed by Cloudflare's ES Modules Worker contract.
+// `env` and `context` are created and passed by Cloudflare's runtime from `wrangler.jsonc` + deployed secrets.
 export default {
-  async fetch(request: Request, env: Env, context: Ctx): Promise<Response> {
+  async fetch(request: Request, env: CloudflareEnv, context: ExecutionContext): Promise<Response> {
     const url: URL = new URL(request.url);
     if (!url.pathname.startsWith("/api/") && !url.pathname.startsWith("/media/") && !url.pathname.startsWith("/pub/"))
+      // Cloudflare built-in Static Assets fetcher (`assets.binding: "ASSETS"` in wrangler.jsonc)
       return env.ASSETS.fetch(request);
     const info: LogData = {
       method: request.method,
@@ -119,7 +40,7 @@ export default {
       "request",
       info,
       async () => {
-        const response: Response = await handle(request, url, env, context, (route) => (info.route = route));
+        const response: Response = await handleRequest(request, url, env, context, (route) => (info.route = route));
         info.status = response.status;
         return response;
       },
@@ -127,25 +48,29 @@ export default {
     );
   },
 
-  async scheduled(event: { cron: string }, env: Env) {
+  async scheduled(event: { cron: string }, env: CloudflareEnv) {
     await timed(
       "cron",
       { cron: event.cron },
-      () => runCron(event, env),
+      () => handleCron(event, env),
       (active) => active,
     );
   },
 
-  async queue(batch: { messages: { body: QueueJob; ack(): void }[] }, env: Env) {
-    await timed("queue", { messages: batch.messages.length }, () => runQueue(batch, env));
+  async queue(batch: { messages: { body: QueueJob; ack(): void }[] }, env: CloudflareEnv) {
+    await timed("queue", { messages: batch.messages.length }, () => handleQueue(batch, env));
   },
 };
 
-async function handle(
+// ============================================================================
+// Entry point handlers (internal, called by export default above)
+// ============================================================================
+
+async function handleRequest(
   request: Request,
   url: URL,
-  env: Env,
-  context: Ctx,
+  env: CloudflareEnv,
+  context: ExecutionContext,
   onRoute: (route: string) => void,
 ): Promise<Response> {
   // Public, no login: only finished Flow results, so Meta can download them when publishing.
@@ -159,22 +84,12 @@ async function handle(
     honoApp(env, url.origin),
   ]);
   const response: Response = await routeStore.run(onRoute, () => app.fetch(request));
-  context.waitUntil(appContainer.log.flush?.() ?? Promise.resolve()); // log lines still being written to D1
+  // Cloudflare built-in ExecutionContext.waitUntil: finish flushing D1 logs after returning the response
+  context.waitUntil(appContainer.log.flush?.() ?? Promise.resolve());
   return response;
 }
 
-async function hasDueOrStalePublications(env: Env): Promise<boolean> {
-  const now: number = Date.now();
-  const staleBefore: number = now - 15 * 60_000;
-  const row: { id: string } | null = await env.DB.prepare(
-    "SELECT id FROM publications WHERE (status = 'scheduled' AND json_extract(data, '$.scheduledAt') <= ?) OR (status = 'publishing' AND json_extract(data, '$.updatedAt') < ?) LIMIT 1",
-  )
-    .bind(now, staleBefore)
-    .first<{ id: string }>();
-  return Boolean(row);
-}
-
-async function runCron(event: { cron: string }, env: Env): Promise<boolean> {
+async function handleCron(event: { cron: string }, env: CloudflareEnv): Promise<boolean> {
   if (event.cron === "* * * * *" && !(await hasDueOrStalePublications(env))) {
     return false;
   }
@@ -210,7 +125,7 @@ async function runCron(event: { cron: string }, env: Env): Promise<boolean> {
   }
 }
 
-async function runQueue(batch: { messages: { body: QueueJob; ack(): void }[] }, env: Env) {
+async function handleQueue(batch: { messages: { body: QueueJob; ack(): void }[] }, env: CloudflareEnv) {
   const appContainer: Container = await container(env);
   await appContainer.tuningService.refresh();
   for (const message of batch.messages) {
@@ -228,7 +143,122 @@ async function runQueue(batch: { messages: { body: QueueJob; ack(): void }[] }, 
     } else if ("publishId" in job) {
       await appContainer.publishingService.publishOne(job.publishId, appContainer.log);
     }
+    // Cloudflare built-in Queue message.ack: marks this job done so Cloudflare won't retry it
     message.ack();
   }
   await appContainer.log.flush?.();
+}
+
+// ============================================================================
+// Supportive functions (DI container, app cache, queue, cron check, timing)
+// ============================================================================
+
+type HonoApp = ReturnType<typeof makeApp>;
+
+let ready: Promise<Container> | null = null;
+let cachedApp: Promise<HonoApp> | null = null;
+const routeStore: AsyncLocalStorage<(route: string) => void> = new AsyncLocalStorage();
+
+function container(env: CloudflareEnv, origin?: string): Promise<Container> {
+  ready ??= (async () => {
+    const vars: Record<string, string> = Object.fromEntries(
+      Object.entries(env).filter(([, value]) => typeof value === "string"),
+    ) as Record<string, string>;
+    // Set PUBLIC_BASE_URL: a cron can start the Worker before any request, and then there is no origin to use.
+    const base: string = vars.PUBLIC_BASE_URL || origin || "";
+
+    const config: import("../modules/shared/domain/valueobject/config").Config = configFrom({
+      ...vars,
+      PUBLIC_MEDIA_BASE_URL: base ? base.replace(/\/$/, "") + "/pub" : "",
+    });
+    // Secrets are injected at runtime (npm run cf:secrets): APP_SECRET, META_ACCESS_TOKEN, GEMINI_API_KEY.
+    const appContainer: Container = buildContainer(config, await cloudflareRuntime(env, config));
+    if (!base) appContainer.log.warn("PUBLIC_BASE_URL is not set: auto-publishing is off until a request arrives");
+    await appContainer.tuningService.load();
+    return appContainer;
+  })().catch((error) => {
+    ready = null;
+    throw error;
+  });
+  return ready;
+}
+
+function honoApp(env: CloudflareEnv, origin: string): Promise<HonoApp> {
+  cachedApp ??= container(env, origin)
+    .then((appContainer) =>
+      makeApp(appContainer, {
+        onFetch: (ids) => enqueueFetch(env, ids),
+        onRoute: (route) => routeStore.getStore()?.(route),
+      }),
+    )
+    .catch((error) => {
+      cachedApp = null;
+      throw error;
+    });
+  return cachedApp;
+}
+
+async function enqueueJobs(env: CloudflareEnv, jobs: QueueJob[]) {
+  for (let i: number = 0; i < jobs.length; i += 100) {
+    // Cloudflare built-in Queue producer (`queues.producers[].binding: "FETCH_QUEUE"` in wrangler.jsonc)
+    await env.FETCH_QUEUE.sendBatch(jobs.slice(i, i + 100).map((body) => ({ body })));
+  }
+  return { queued: jobs.length };
+}
+
+async function enqueueFetch(env: CloudflareEnv, ids: string[]) {
+  return enqueueJobs(
+    env,
+    ids.map((id) => ({ sourceId: id })),
+  );
+}
+
+/**
+ * Quickly check do we have the schedule to do publishing, if not avoid create DI container
+ * (This use case is in scheduler)
+ * @param env
+ */
+async function hasDueOrStalePublications(env: CloudflareEnv): Promise<boolean> {
+  const now: number = Date.now();
+  const staleBefore: number = now - 15 * 60_000;
+  // Cloudflare built-in D1 SQL client (`d1_databases[].binding: "DB"` in wrangler.jsonc)
+  const row: { id: string } | null = await env.DB.prepare(
+    "SELECT id FROM publications WHERE (status = 'scheduled' AND json_extract(data, '$.scheduledAt') <= ?) OR (status = 'publishing' AND json_extract(data, '$.updatedAt') < ?) LIMIT 1",
+  )
+    .bind(now, staleBefore)
+    .first<{ id: string }>();
+  return Boolean(row);
+}
+
+// Timing: one JSON line per request, cron run and queue message, to Workers Logs only (console). Never to D1: that would be a
+// write per request. Workers Logs keeps each invocation's CPU time next to these lines, so CPU can be grouped by route.
+// ms is wall time (Workers' clock moves only while waiting for I/O); cold = the first call this Worker copy serves, which
+// also builds the container.
+const trace: Log = new AppLogger([new ConsoleSink(true)]);
+let warm: boolean = false;
+
+async function timed<T>(
+  kind: string,
+  info: LogData,
+  run: () => Promise<T>,
+  shouldLog: (result: T) => boolean = () => true,
+): Promise<T> {
+  const cold: boolean = !warm;
+  warm = true;
+  const startedAt: number = Date.now();
+  let failed: boolean = false;
+  let logged: boolean = false;
+  try {
+    const result: Awaited<T> = await run();
+    if (shouldLog(result)) {
+      logged = true;
+      trace.info("timing", { kind, ...info, ms: Date.now() - startedAt, cold });
+    }
+    return result;
+  } catch (error) {
+    failed = true;
+    throw error;
+  } finally {
+    if (failed && !logged) trace.info("timing", { kind, ...info, ms: Date.now() - startedAt, cold, failed: true });
+  }
 }
