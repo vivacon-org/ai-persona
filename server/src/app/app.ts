@@ -33,7 +33,7 @@ export type AppOptions = {
     platform: import("@/modules/publishing/domain/valueobject/analytics-post").AnalyticsPlatform,
   ) => Promise<{ queued: number } | { started: boolean }>;
   /** Told the matched route pattern of each request (e.g. /api/candidates/:id/results), for request timing logs. */
-  onRoute?: (route: string) => void;
+  onRoute?: (route: string, request?: Request) => void;
 };
 
 /** JSON API used by the web client. The same app runs on Node and on Cloudflare Workers. Routes live in routes/, one file per screen. */
@@ -53,14 +53,14 @@ export function makeApp(container: Container, options: AppOptions = {}) {
     }),
   );
   if (options.onRoute) {
-    const notifyRoute: (route: string) => void = options.onRoute;
+    const notifyRoute: (route: string, request?: Request) => void = options.onRoute;
     app.use("*", async (context, next) => {
       await next();
       // The endpoint, not a middleware ("/api/*", registered with use: method ALL), e.g. /api/publications/:id/check
       const endpoint: import("hono").Hono["routes"][number] | undefined = matchedRoutes(context)
         .filter((route) => route.method !== "ALL")
         .at(-1);
-      notifyRoute(endpoint?.path ?? routePath(context, -1));
+      notifyRoute(endpoint?.path ?? routePath(context, -1), context.req.raw);
     });
   }
   app.onError((error, context) => {

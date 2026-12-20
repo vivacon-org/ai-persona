@@ -1,5 +1,4 @@
 import type { ExecutionContext } from "@cloudflare/workers-types";
-import { AsyncLocalStorage } from "node:async_hooks";
 import { makeApp } from "@/app/app";
 import { buildContainer, type Container } from "@/app/build";
 import { configFrom } from "@/modules/shared/infra/config/config";
@@ -80,7 +79,13 @@ async function handleRequest(
   }
   if (url.pathname.startsWith("/pub/")) return new Response("Not found", { status: 404 }); // nothing else is public
   const { appContainer, app }: CachedApp = await honoApp(env, url.origin);
-  const response: Response = await routeStore.run(onRoute, () => app.fetch(request));
+  routeCallbacks.set(request, onRoute);
+  let response: Response;
+  try {
+    response = await app.fetch(request);
+  } finally {
+    routeCallbacks.delete(request);
+  }
   // Cloudflare built-in ExecutionContext.waitUntil: finish flushing D1 logs after returning the response
   context.waitUntil(appContainer.log.flush?.() ?? Promise.resolve());
   return response;
@@ -165,7 +170,7 @@ type CachedApp = { appContainer: Container; app: HonoApp };
 let ready: Promise<Container> | null = null;
 let cachedApp: Promise<CachedApp> | null = null;
 let cachedPublicMedia: import("@/modules/shared/domain/port/media-store").MediaStore | null = null;
-const routeStore: AsyncLocalStorage<(route: string) => void> = new AsyncLocalStorage();
+const routeCallbacks: WeakMap<Request, (route: string) => void> = new WeakMap();
 
 function publicMediaStore(env: CloudflareEnv): import("@/modules/shared/domain/port/media-store").MediaStore {
   cachedPublicMedia ??= cloudflareMedia(env, null).media;
@@ -187,7 +192,6 @@ function container(env: CloudflareEnv, origin?: string): Promise<Container> {
     // Secrets are injected at runtime (npm run cf:secrets): APP_SECRET, META_ACCESS_TOKEN, GEMINI_API_KEY.
     const appContainer: Container = buildContainer(config, cloudflareRuntime(env, config));
     if (!base) appContainer.log.warn("PUBLIC_BASE_URL is not set: auto-publishing is off until a request arrives");
-    await appContainer.tuningService.load();
     return appContainer;
   })().catch((error) => {
     ready = null;
@@ -203,7 +207,9 @@ function honoApp(env: CloudflareEnv, origin: string): Promise<CachedApp> {
       app: makeApp(appContainer, {
         onFetch: (ids) => enqueueFetch(env, ids),
         onAnalyticsRefresh: async (platform) => enqueueJobs(env, [{ analyticsPlatform: platform }]),
-        onRoute: (route) => routeStore.getStore()?.(route),
+        onRoute: (route, request) => {
+          if (request) routeCallbacks.get(request)?.(route);
+        },
       }),
     }))
     .catch((error) => {
