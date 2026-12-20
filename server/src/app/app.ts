@@ -1,10 +1,17 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { csrf } from "hono/csrf";
+import { HTTPException } from "hono/http-exception";
+import { requestId } from "hono/request-id";
 import { matchedRoutes, routePath } from "hono/route";
+import { secureHeaders } from "hono/secure-headers";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import { MAX_UPLOAD_BYTES } from "@/modules/shared/domain/valueobject/media-item";
 import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
 import { YoutubeError } from "@/modules/shared/infra/client/youtube-error";
 import { MetaError } from "@/modules/shared/infra/client/meta-error";
-import { body } from "@/modules/shared/infra/config/http";
+import { parseBody } from "@/modules/shared/infra/http/request-body";
+import { expectOptionalNonNegInt } from "@/modules/shared/infra/http/request-validators";
 import type { FetchProgress, FetchSummary } from "@/modules/trends";
 import type { Container } from "./build";
 import { computeCounts } from "./pipeline-counts";
@@ -32,6 +39,19 @@ export type AppOptions = {
 /** JSON API used by the web client. The same app runs on Node and on Cloudflare Workers. Routes live in routes/, one file per screen. */
 export function makeApp(container: Container, options: AppOptions = {}) {
   const app: import("hono").Hono = new Hono();
+  app.use("*", secureHeaders());
+  app.use("/api/*", requestId());
+  const csrfMiddleware: import("hono").MiddlewareHandler = csrf();
+  app.use("/api/*", (context, next) =>
+    context.req.header("origin") || context.req.header("sec-fetch-site") ? csrfMiddleware(context, next) : next(),
+  );
+  app.use(
+    "/api/*",
+    bodyLimit({
+      maxSize: MAX_UPLOAD_BYTES,
+      onError: (context) => context.json({ error: "Request body is over 25 MB" }, 413),
+    }),
+  );
   if (options.onRoute) {
     const notifyRoute: (route: string) => void = options.onRoute;
     app.use("*", async (context, next) => {
@@ -44,6 +64,7 @@ export function makeApp(container: Container, options: AppOptions = {}) {
     });
   }
   app.onError((error, context) => {
+    if (error instanceof HTTPException) return error.getResponse();
     if (error instanceof DomainError) {
       const status: 400 | 404 | 409 | 503 = { not_found: 404, invalid: 400, conflict: 409, unavailable: 503 }[
         error.code
@@ -54,10 +75,22 @@ export function makeApp(container: Container, options: AppOptions = {}) {
     if (error instanceof YoutubeError) return context.json({ error: error.message }, 502);
     if (error instanceof MetaError) return context.json({ error: `Meta: ${error.message}` }, 502);
     if (error instanceof AuthError) return context.json({ error: error.message }, error.status);
-    container.log.error(`${context.req.method} ${context.req.path}: ${error.message}`, {
+    const reqId: string | undefined = context.res.headers.get("x-request-id") ?? undefined;
+    container.log.error("Unhandled API exception", {
+      method: context.req.method,
+      path: context.req.path,
+      message: error.message,
+      ...(reqId ? { requestId: reqId } : {}),
       stack: error.stack?.split("\n").slice(0, 4).join(" | "),
     });
-    return context.json({ error: error.message || "Server error" }, 500);
+    return context.json(
+      {
+        error: "Internal server error",
+        code: "INTERNAL_SERVER_ERROR",
+        ...(reqId ? { requestId: reqId } : {}),
+      },
+      500,
+    );
   });
   // No login: for uptime checks. Says that the app and its database answer, and which commit is live (CI deploys
   // check it, so an old build can never pass as the new one).
@@ -79,8 +112,10 @@ export function makeApp(container: Container, options: AppOptions = {}) {
   settingsRoutes(app, container);
   trendRoutes(app, container, options);
   app.post("/api/trends/:id/pick", async (ctx) => {
-    const payload: { mediaIndex?: number } = await body<{ mediaIndex?: number }>(ctx);
-    return ctx.json(await container.candidatesService.pickFromPost(ctx.req.param("id"), payload.mediaIndex ?? 0));
+    const payload: { mediaIndex: number } = await parseBody(ctx, (data) => ({
+      mediaIndex: expectOptionalNonNegInt(data, "mediaIndex") ?? 0,
+    }));
+    return ctx.json(await container.candidatesService.pickFromPost(ctx.req.param("id"), payload.mediaIndex));
   });
   app.get("/api/today", async (ctx) => {
     const [trends, publications, insights]: [

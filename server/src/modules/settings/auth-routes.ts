@@ -2,7 +2,8 @@ import type { Context, Hono, TypedResponse } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { AuthService } from "./domain/port/auth-service";
 import { SESSION_COOKIE, SESSION_DAYS } from "./domain/valueobject/auth-error";
-import { body } from "@/modules/shared/infra/config/http";
+import { jsonBody } from "@/modules/shared/infra/http/request-body";
+import { expectOptionalString } from "@/modules/shared/infra/http/request-validators";
 
 export type AuthRoutesDeps = {
   authService: AuthService;
@@ -26,11 +27,18 @@ export function authRoutes(app: Hono, container: AuthRoutesDeps) {
       loggedIn: await container.authService.check(getCookie(ctx, SESSION_COOKIE)),
     }),
   );
-  app.post("/api/auth/login", async (ctx) => {
-    const payload: { email?: string; password?: string } = await body<{ email?: string; password?: string }>(ctx);
-    login(ctx, await container.authService.login(String(payload.email ?? ""), String(payload.password ?? "")));
-    return ctx.json({ ok: true });
-  });
+  app.post(
+    "/api/auth/login",
+    jsonBody((data) => ({
+      email: expectOptionalString(data, "email"),
+      password: expectOptionalString(data, "password"),
+    })),
+    async (ctx) => {
+      const payload: { email: string; password: string } = ctx.req.valid("json");
+      login(ctx, await container.authService.login(payload.email, payload.password));
+      return ctx.json({ ok: true });
+    },
+  );
   app.post("/api/auth/logout", (ctx) => {
     deleteCookie(ctx, SESSION_COOKIE, { path: "/" });
     return ctx.json({ ok: true });

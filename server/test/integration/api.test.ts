@@ -222,4 +222,44 @@ describe("api", () => {
     expect(Object.keys(posts ?? {}).sort()).toEqual(["insights", "publications", "results"]);
     expect(Object.keys(setup ?? {}).sort()).toEqual(["growth", "hashtags", "sources"]);
   });
+
+  it("validates publishing JSON bodies at runtime and returns 400 on malformed input", async () => {
+    const badSubmit: Response = await app.request("/api/publications/p1/submit", {
+      method: "POST",
+      body: JSON.stringify({ mode: "something-invalid", scheduledAt: "not-a-timestamp" }),
+      headers: { "Content-Type": "application/json" },
+    });
+    expect(badSubmit.status).toBe(400);
+
+    const badTime: Response = await app.request("/api/publications/p1/submit", {
+      method: "POST",
+      body: JSON.stringify({ mode: "schedule", scheduledAt: -5 }),
+      headers: { "Content-Type": "application/json" },
+    });
+    expect(badTime.status).toBe(400);
+
+    const badCreate: Response = await app.request("/api/publications", {
+      method: "POST",
+      body: JSON.stringify({ resultIds: "not-an-array" }),
+      headers: { "Content-Type": "application/json" },
+    });
+    expect(badCreate.status).toBe(400);
+  });
+
+  it("masks unexpected 500 error messages and includes requestId", async () => {
+    const failingContainer: Container = {
+      ...cont,
+      healthCheck: async () => {
+        throw new Error("SQLITE_ERROR: secret_table leaked");
+      },
+    };
+    const failingApp: import("hono").Hono = makeApp(failingContainer);
+    const res: Response = await failingApp.request("/api/health");
+    expect(res.status).toBe(500);
+    const payload: import("@/modules/shared/domain/valueobject/json-value").JsonObject = await readJson(res);
+    expect(payload.error).toBe("Internal server error");
+    expect(payload.code).toBe("INTERNAL_SERVER_ERROR");
+    expect(typeof payload.requestId).toBe("string");
+    expect(JSON.stringify(payload)).not.toContain("secret_table");
+  });
 });
