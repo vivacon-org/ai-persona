@@ -11,6 +11,16 @@ function translateLoginError(message: string): string {
   return retry?.[1] ? tr(I18N_KEYS.TOO_MANY_TRIES_WAIT, { value1: retry[1] }) : translateExternalText(message);
 }
 
+function LegalLinks() {
+  return (
+    <nav className={classes.small} aria-label="Legal" lang="en">
+      <a href="/terms-of-service/">Terms of Service</a>
+      {" · "}
+      <a href="/privacy-policy/">Privacy Policy</a>
+    </nav>
+  );
+}
+
 /** Log in to the one account. There is no sign-up: the account is made on the server (npm run account). */
 export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }) {
   const [email, setEmail]: State<string> = useState("");
@@ -42,6 +52,7 @@ export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }
             <code>npm run account</code>
             {tr(I18N_KEYS.THEN_RELOAD_THIS_PAGE)}
           </p>
+          <LegalLinks />
         </div>
       </div>
     );
@@ -81,6 +92,7 @@ export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }
         <p className={joinClasses(classes.small, classes.muted)}>
           {tr(I18N_KEYS.FORGOT_THE_PASSWORD_RUN)} <code>npm run account</code> {tr(I18N_KEYS.ON_THE_SERVER)}
         </p>
+        <LegalLinks />
       </form>
     </div>
   );

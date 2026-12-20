@@ -245,6 +245,16 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     expect(await (await mf.dispatchFetch("https://app.test/trends")).text()).toMatch(/<div id="root"|<!doctype html/i);
   });
 
+  it.each([
+    ["/terms-of-service/", "Terms of Service"],
+    ["/privacy-policy/", "Privacy Policy"],
+  ])("serves %s without a session", async (path, title) => {
+    const response: import("miniflare").Response = await mf.dispatchFetch(`https://app.test${path}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/html");
+    expect(await response.text()).toContain(`<h1>${title}</h1>`);
+  });
+
   it("the migration files make every table and index on D1", async () => {
     const rows: { type: string; name: string }[] = (
       await db.prepare("SELECT type, name FROM sqlite_master WHERE type IN ('table', 'index') ORDER BY name").all()
