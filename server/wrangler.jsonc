@@ -3,7 +3,7 @@
   "name": "ai-persona",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "minify": true,
   // Smart Placement runs the Worker closer to D1; Cache is enabled by default (no "no_cache" flag).
   "placement": { "mode": "smart" },
   "assets": {
