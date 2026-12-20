@@ -2,6 +2,7 @@ export const META_GRAPH_URL: string = "https://graph.facebook.com/";
 export const META_UPLOAD_URL: string = "https://rupload.facebook.com/video-upload/";
 
 const GOOGLE_API_ORIGIN: string = "https://www.googleapis.com";
+export const YOUTUBE_TOKEN_URL: string = "https://oauth2.googleapis.com/token";
 export const YOUTUBE_API_URL: string = GOOGLE_API_ORIGIN + "/youtube/v3/";
 export const YOUTUBE_REPORTS_URL: string = "https://youtubeanalytics.googleapis.com/v2/reports";
 export const YOUTUBE_WATCH_URL: string = "https://www.youtube.com/watch?v=";

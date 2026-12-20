@@ -41,14 +41,7 @@ export function AnalyticsPost({ post, details }: { post: Post; details: boolean 
             const count: string = value?.toLocaleString(locale()) ?? "\u2014";
             const description: string = `${tr(label)} ${count}`;
             return (
-              <span
-                key={metric}
-                data-metric={metric}
-                className={styles.coverMetric}
-                role="img"
-                aria-label={description}
-                title={description}
-              >
+              <span key={metric} className={styles.coverMetric} role="img" aria-label={description} title={description}>
                 <Icon name={`metric-${metric}`} size={15} />
                 {count}
               </span>
@@ -84,7 +77,7 @@ export function AnalyticsPost({ post, details }: { post: Post; details: boolean 
   }
   const last: MetricReading | undefined = readings.at(-1);
   return (
-    <Card className={styles.post} data-metric={current?.metric}>
+    <Card className={styles.post}>
       <header className={styles.postHeading}>
         <Thumbnail url={post.thumbnail} />
         <div className={styles.postDetails}>
