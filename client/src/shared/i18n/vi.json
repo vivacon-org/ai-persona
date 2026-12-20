@@ -1,5 +1,6 @@
 {
   "Details": "Chi tiết",
+  "Daily PT": "Hằng ngày (PT)",
   "Dashboard": "Bảng điều khiển",
   "Uploads": "Video đã tải lên",
   "No TikTok posts yet.": "Chưa có bài đăng TikTok.",
@@ -25,7 +26,6 @@
   "Account linked.": "Đã liên kết tài khoản.",
   "This sign-in request expired. Start again from Settings.": "Yêu cầu đăng nhập đã hết hạn. Hãy bắt đầu lại từ Cài đặt.",
   "Account access was declined.": "Quyền truy cập tài khoản đã bị từ chối.",
-  "The selected Google account has no YouTube channel.": "Tài khoản Google đã chọn không có kênh YouTube.",
   "Could not link the account. Check the provider configuration and try again.": "Không thể liên kết tài khoản. Hãy kiểm tra cấu hình nhà cung cấp và thử lại.",
   "Configure the provider on the server and register this callback URL.": "Hãy cấu hình nhà cung cấp trên máy chủ và đăng ký URL chuyển hướng này.",
   "TikTok requires an HTTPS callback. Set the HTTPS app URL on the server.": "TikTok yêu cầu URL chuyển hướng HTTPS. Hãy đặt URL HTTPS của ứng dụng trên máy chủ.",
@@ -729,6 +729,7 @@
   "Wrong email or password": "Email hoặc mật khẩu không đúng",
   "Yes, use static script": "Có, dùng tập lệnh",
   "Yes, use {{value1}} script": "Có, dùng tập lệnh {{value1}}",
+  "YouTube access token": "Mã truy cập YouTube",
   "YouTube": "YouTube",
   "active": "đang hoạt động",
   "add, press Enter": "nhập và nhấn Enter để thêm",

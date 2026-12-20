@@ -1,9 +1,13 @@
-import type { JsonValue } from "../../src/modules/shared/domain/valueobject/json-value";
+import type { JsonObject, JsonValue } from "../../src/modules/shared/domain/valueobject/json-value";
 import { describe, expect, it } from "vitest";
 import { parseEnv } from "../../src/modules/shared/infra/config/config";
 import { GeminiClientImpl } from "../../src/modules/shared/infra/client/gemini-client-impl";
 import type { GeminiClient } from "../../src/modules/shared/infra/client/model/gemini-client";
 import { pacificDayStart, RateLimiter } from "../../src/modules/shared/infra/client/rate-limiter";
+import { YoutubeClientImpl } from "../../src/modules/shared/infra/client/youtube-client-impl";
+import type { YoutubeClient } from "../../src/modules/shared/infra/client/model/youtube-client";
+import type { YoutubeVideoMetadata } from "../../src/modules/shared/infra/client/model/youtube-payload";
+import { YoutubeError } from "../../src/modules/shared/infra/client/youtube-error";
 import { MetaClientImpl } from "../../src/modules/shared/infra/client/meta-client-impl";
 import { MetaTrendFeed, parsePost, type HashtagCache, type TrendFeed } from "../../src/modules/trends";
 import {
@@ -718,7 +722,7 @@ describe("housekeeping: tables that grow are pruned", () => {
       { publicationId: "pub-2", mediaId: null, error: "missing link" },
     ]);
 
-    const history: Map<string, { at: number; counts: { likes?: number; reach?: number } }[]> = await dashRepo.history(
+    const history: Awaited<ReturnType<typeof dashRepo.history>> = await dashRepo.history(
       "instagram",
       ["ig-media-1"],
       t0,
@@ -947,5 +951,69 @@ describe("housekeeping: tables that grow are pruned", () => {
     expect(callsPlan).toContain("COVERING INDEX");
     const pruneCallsPlan: string = await planOf(`DELETE FROM api_calls WHERE at < ?`, 0);
     expect(pruneCallsPlan).toContain("api_calls_at");
+  });
+});
+
+describe("YouTube Data API client", () => {
+  it.each([
+    ["SERVICE_DISABLED", "details", "Enable YouTube Data API v3"],
+    ["ACCESS_TOKEN_SCOPE_INSUFFICIENT", "details", "youtube.readonly"],
+    ["quotaExceeded", "errors", "exhausted"],
+    ["rateLimitExceeded", "errors", "Wait before retrying"],
+    ["unrecognized", "errors", "without a recognized reason"],
+  ])("explains %s without forwarding Google's response body", async (reason, field, explanation) => {
+    const error: JsonObject = {
+      message: "private details",
+      [field]: [{ reason }],
+    };
+    const client: YoutubeClient = new YoutubeClientImpl("example", async () =>
+      Response.json({ error }, { status: 403 }),
+    );
+    const check: Promise<string> = client.check();
+    await expect(check).rejects.toThrow("YouTube channels (HTTP 403)");
+    await expect(check).rejects.toThrow(explanation);
+    await expect(check).rejects.not.toThrow("private details");
+  });
+
+  const video: Blob = new Blob(["sample"], { type: "video/mp4" });
+  const metadata: YoutubeVideoMetadata = {
+    snippet: { title: "Sample", description: "Test" },
+    status: { privacyStatus: "private" },
+  };
+
+  it("posts JSON and sends video bytes only to the upload session", async () => {
+    const requests: Request[] = [];
+    const location: string = "https://www.googleapis.com/upload/youtube/v3/videos?upload_id=example";
+    const client: YoutubeClient = new YoutubeClientImpl("example", async (input, init) => {
+      const request: Request = new Request(input, init);
+      requests.push(request);
+      if (request.headers.has("x-upload-content-length")) return new Response(null, { headers: { location } });
+      return Response.json({ id: "result" });
+    });
+    expect(client.configured).toBe(true);
+    await client.post("playlists", { snippet: metadata.snippet }, { part: "snippet" });
+    expect(await client.uploadVideo(video, metadata)).toBe("result");
+    expect(requests.map((request) => request.method)).toEqual(["POST", "POST", "PUT"]);
+    for (const request of requests) {
+      expect(request.headers.get("authorization")).toBe("Bearer example");
+      expect(request.redirect).toBe("manual");
+    }
+    expect(requests[0]?.url).toBe("https://www.googleapis.com/youtube/v3/playlists?part=snippet");
+    expect(await requests[0]?.json()).toEqual({ snippet: metadata.snippet });
+    expect(requests[1]?.url).toContain("/upload/youtube/v3/videos?uploadType=resumable");
+    expect(await requests[1]?.json()).toEqual(metadata);
+    expect(requests[2]?.url).toBe(location);
+    expect(requests[2]?.headers.get("content-type")).toBe("video/mp4");
+    expect(await requests[2]?.text()).toBe("sample");
+  });
+
+  it("rejects an untrusted session URL before forwarding credentials", async () => {
+    let calls: number = 0;
+    const client: YoutubeClient = new YoutubeClientImpl("example", async () => {
+      calls++;
+      return new Response(null, { headers: { location: "https://example.org/upload/youtube/v3/videos" } });
+    });
+    await expect(client.uploadVideo(video, metadata)).rejects.toThrow(YoutubeError);
+    expect(calls).toBe(1);
   });
 });

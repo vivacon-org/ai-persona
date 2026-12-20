@@ -134,8 +134,8 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   localJobs: true,
   buildCommit: null,
   meta: { token: "", igUserId: "", pageId: "", version: "v21.0" },
+  youtube: { token: "" },
   socialOAuth: {
-    youtube: { clientId: "", clientSecret: "", redirectUri: "", refreshToken: "" },
     tiktok: { clientId: "", clientSecret: "", redirectUri: "", refreshToken: "" },
   },
   gemini: { apiKey: "", textModels: ["m"], limits: {} },

@@ -49,7 +49,7 @@ flowchart LR
 | Refresh trends | The API or hourly cron enqueues one message per source. A consumer fetches one Meta page, reads existing IDs in one query, and writes posts and trimmed snapshots in one D1 batch. |
 | Watermark removal | Local Node.js / Solare only (`server/src/modules/watermark/`). Runs custom static scripts (FFmpeg/FFprobe) to clean generated images and videos before publishing. Hidden on Cloudflare (`CF_BUILD=1`). |
 | Publish | The API publishes a draft immediately. The every-minute cron queues due scheduled posts and the consumer publishes them. Both paths claim the post in D1 and save each platform result so retries skip completed platforms. Meta downloads finished media via `/pub/results/*` on both Cloudflare and Node.js. |
-| Analytics | DB-backed feed via `GET /api/analytics/:platform` with background refresh via `POST /api/analytics/:platform/refresh`. Stores hourly readings per post (`social_post_metrics`) and also displays Instagram publishing insights. Hourly housekeeping prunes `source = 'analytics'` readings older than 90 days. |
+| Analytics | Instagram, Facebook, YouTube and TikTok use the same DB-backed feed and refresh routes. YouTube Details requests daily activity for the visible videos via `GET /api/analytics/youtube?daily=1`. Daily reports use Pacific dates. Missing metrics are null. Stores hourly readings per post (`social_post_metrics`) and also displays Instagram publishing insights. Hourly housekeeping prunes `source = 'analytics'` readings older than 90 days. |
 
 ## Node.js / Solare deployment
 

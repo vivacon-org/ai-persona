@@ -34,9 +34,10 @@ For deployments that need the Watermark tab and local FFmpeg/FFprobe:
 
 API keys and rate limits for **Meta** and **Google Gemini** are configured directly in **Settings → Connections** (or via `.env` / Worker secrets).
 
-Optional YouTube and TikTok analytics sync credentials are configured via environment variables / Worker secrets (see [`.env.example`](../.env.example)):
+Optional TikTok account credentials are configured via environment variables or Worker secrets (see [`.env.example`](../.env.example)).
 
-- **YouTube:** `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and `YOUTUBE_REFRESH_TOKEN` (`https://www.googleapis.com/auth/youtube` scope).
-- **TikTok:** `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, and `TIKTOK_REFRESH_TOKEN` (`user.info.basic` scope). When TikTok rotates the refresh token, AI Persona stores the replacement encrypted in its database; use separate TikTok grants for local and Cloudflare databases.
+- **TikTok:** `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, and `TIKTOK_REFRESH_TOKEN` (`user.info.basic` and `video.list` scopes). When TikTok rotates the refresh token, AI Persona stores the replacement encrypted in its database; use separate TikTok grants for local and Cloudflare databases.
+
+For YouTube analytics, enable YouTube Data API v3 and obtain a Google OAuth access token with the https://www.googleapis.com/auth/youtube.readonly scope for the intended channel. Set YOUTUBE_ACCESS_TOKEN in the root .env and restart Node, or run npx wrangler secret put YOUTUBE_ACCESS_TOKEN from server/ for Workers. Use Settings > Connections and limits > YouTube > Test to verify the channel, then refresh YouTube in Dashboard. Hourly sync reads the latest 20 uploads. Replace expired access tokens manually using the same steps. For daily activity in Details, also enable the YouTube Analytics API and grant `https://www.googleapis.com/auth/yt-analytics.readonly`.
 
 To remove a token-based credential, remove it from `.env` and restart the server, or delete the Worker secret with `wrangler secret delete NAME`.

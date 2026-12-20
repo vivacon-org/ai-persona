@@ -1,5 +1,7 @@
 import {
   buildPublishingModule,
+  analyticsPlatforms,
+  type AnalyticsPlatform,
   AnalyticsClient,
   AnalyticsService,
   AnalyticsRepo,
@@ -115,11 +117,22 @@ export function buildContainer(config: Config, runtime: Runtime) {
   const systemStatusService: SystemStatusService = new SystemStatusService(config, shared);
   const analyticsRepo: AnalyticsRepo = new AnalyticsRepo(shared.database);
   const analyticsService: AnalyticsService = new AnalyticsService(
-    new AnalyticsClient(shared.metaClient, config.meta.pageId, () => settings.socialOAuthService.youtubeAccess()),
+    new AnalyticsClient(shared.metaClient, config.meta.pageId, shared.youtubeClient, () =>
+      settings.socialOAuthService.videoAccess(),
+    ),
     analyticsRepo,
     shared.clock,
     RETENTION_DAYS.analytics,
   );
+
+  async function scheduledAnalytics(): Promise<AnalyticsPlatform[]> {
+    const tiktok: boolean = await settings.socialOAuthService.canReadVideos().catch(() => false);
+    return analyticsPlatforms.filter((platform) => {
+      if (platform === "tiktok") return tiktok;
+      if (platform === "youtube") return shared.youtubeClient.configured;
+      return true;
+    });
+  }
 
   async function healthCheck(): Promise<void> {
     await shared.database.get("SELECT 1");
@@ -144,6 +157,7 @@ export function buildContainer(config: Config, runtime: Runtime) {
     config,
     log: shared.log,
     metaClient: shared.metaClient,
+    youtubeClient: shared.youtubeClient,
     authService: settings.authService,
     socialOAuthService: settings.socialOAuthService,
     tuningService: settings.tuningService,
@@ -159,6 +173,7 @@ export function buildContainer(config: Config, runtime: Runtime) {
     publishingService: publishing.publishingService,
     insightsService: publishing.insightsService,
     analyticsService,
+    scheduledAnalytics,
     watermark: runtime.watermark?.(shared.log) ?? null,
     healthCheck,
     housekeeping,

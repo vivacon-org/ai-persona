@@ -13,20 +13,37 @@ function calendarDay(at: number): number {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-export function dailyPoints(readings: MetricReading[], publishedAt: number | null, now: number): DayPoint[] {
+export function dailyPoints(
+  readings: MetricReading[],
+  publishedAt: number | null,
+  now: number,
+  daily = false,
+): DayPoint[] {
+  // YouTube reports use Pacific calendar dates. Their ISO day labels are encoded as UTC midnight.
+  const dayOf: (at: number) => number = daily ? pacificDay : calendarDay;
   const latest: Map<number, MetricReading> = new Map();
-  let firstReading: number = now;
+  const last: number = dayOf(now);
+  let firstReading: number = last;
   for (const reading of readings) {
-    const day: number = calendarDay(reading.at);
+    const day: number = daily ? reading.at : calendarDay(reading.at);
     if ((latest.get(day)?.at ?? -Infinity) <= reading.at) latest.set(day, reading);
-    firstReading = Math.min(firstReading, reading.at);
+    firstReading = Math.min(firstReading, day);
   }
-  const last: number = calendarDay(now);
-  const first: number = Math.min(last, calendarDay(publishedAt ?? firstReading));
+  const first: number = Math.min(last, publishedAt === null ? firstReading : dayOf(publishedAt));
   return Array.from({ length: (last - first) / dayMs + 1 }, (_, index) => {
     const day: number = first + index * dayMs;
     return { day, value: latest.get(day)?.value ?? null };
   });
+}
+
+const pacific: Intl.DateTimeFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Los_Angeles",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+function pacificDay(at: number): number {
+  return Date.parse(pacific.format(at));
 }
 
 const CHART_W: number = 360;
@@ -41,17 +58,21 @@ const PAD: { top: number; right: number; bottom: number; left: number } = {
 /** Lightweight, zero-dependency inline SVG line chart for daily post metrics. */
 export default function PostChart({
   readings,
+  daily,
   publishedAt,
   label,
 }: {
+  daily: boolean;
   readings: MetricReading[];
   publishedAt: number | null;
   label: string;
 }) {
   const [hovered, setHovered]: [number | null, (index: number | null) => void] = useState<number | null>(null);
-  const points: DayPoint[] = dailyPoints(readings, publishedAt, Date.now());
+  const points: DayPoint[] = dailyPoints(readings, publishedAt, Date.now(), daily);
   const language: string = locale();
+  const showYear: boolean = points.length > 365;
   const shortDate: Intl.DateTimeFormat = new Intl.DateTimeFormat(language, {
+    ...(showYear ? { year: "numeric" as const } : {}),
     month: "short",
     day: "numeric",
     timeZone: "UTC",
@@ -135,7 +156,7 @@ export default function PostChart({
             className="post-chart-line"
             d={d}
             fill="none"
-            stroke="var(--accent)"
+            stroke="var(--metric-color, var(--accent))"
             strokeWidth={2}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -147,12 +168,12 @@ export default function PostChart({
           const cy: number = yOf(point.value);
           return (
             <g key={point.day} onMouseEnter={() => setHovered(index)}>
-              <circle cx={cx} cy={cy} r={hovered === index ? 4.5 : 3} fill="var(--accent)">
+              <circle cx={cx} cy={cy} r={hovered === index ? 4.5 : 3} fill="var(--metric-color, var(--accent))">
                 <title>
                   {longDate.format(point.day)}: {point.value.toLocaleString(language)}
                 </title>
               </circle>
-              <circle cx={cx} cy={cy} r={10} fill="transparent" />
+              <circle cx={cx} cy={cy} r={10} fill="var(--color-transparent)" />
             </g>
           );
         })}

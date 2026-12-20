@@ -47,13 +47,13 @@ export class AnalyticsRepo {
           ON CONFLICT (platform, post_id, bucket, source) DO UPDATE SET
             at = excluded.at,
             publication_id = COALESCE(excluded.publication_id, social_post_metrics.publication_id),
-            reach = excluded.reach,
-            likes = excluded.likes,
-            comments = excluded.comments,
-            saved = excluded.saved,
-            shares = excluded.shares,
-            views = excluded.views,
-            reactions = excluded.reactions
+            reach = COALESCE(excluded.reach, social_post_metrics.reach),
+            likes = COALESCE(excluded.likes, social_post_metrics.likes),
+            comments = COALESCE(excluded.comments, social_post_metrics.comments),
+            saved = COALESCE(excluded.saved, social_post_metrics.saved),
+            shares = COALESCE(excluded.shares, social_post_metrics.shares),
+            views = COALESCE(excluded.views, social_post_metrics.views),
+            reactions = COALESCE(excluded.reactions, social_post_metrics.reactions)
           WHERE excluded.at >= social_post_metrics.at`,
           params: [
             platform,
@@ -106,10 +106,9 @@ export class AnalyticsRepo {
 
   async listPage(
     platform: AnalyticsPlatform,
-    since: number,
     limit: number,
     offset: number,
-  ): Promise<{ posts: (AnalyticsPost & { history: AnalyticsReading[] })[]; nextOffset: number | null }> {
+  ): Promise<{ posts: AnalyticsPost[]; nextOffset: number | null }> {
     const rows: SqlRow[] = await this.database.all(
       `SELECT post_id, permalink, title, thumbnail_url, published_at, first_seen_at
        FROM social_posts
@@ -123,26 +122,14 @@ export class AnalyticsRepo {
     const hasMore: boolean = rows.length > limit;
     const slice: SqlRow[] = hasMore ? rows.slice(0, limit) : rows;
     if (!slice.length) return { posts: [], nextOffset: null };
-    const ids: string[] = slice.map((row) => String(row.post_id));
-    const historyMap: Map<string, AnalyticsReading[]> = await this.history(platform, ids, since);
-    const posts: (AnalyticsPost & { history: AnalyticsReading[] })[] = slice.map((row) => {
-      const id: string = String(row.post_id);
-      const byTime: Map<number, AnalyticsCounts> = new Map();
-      for (const reading of historyMap.get(id) ?? []) {
-        byTime.set(reading.at, { ...byTime.get(reading.at), ...reading.counts });
-      }
-      const history: AnalyticsReading[] = Array.from(byTime, ([at, counts]) => ({ at, counts })).sort(
-        (a, b) => a.at - b.at,
-      );
-      const latestCounts: AnalyticsCounts = history.at(-1)?.counts ?? {};
+    const posts: AnalyticsPost[] = slice.map((row) => {
       return {
-        id,
+        id: String(row.post_id),
         title: String(row.title ?? ""),
         publishedAt: (row.published_at as number | null) ?? null,
         url: (row.permalink as string | null) ?? null,
         thumbnail: (row.thumbnail_url as string | null) ?? null,
-        counts: latestCounts,
-        history,
+        counts: {},
       };
     });
     return { posts, nextOffset: hasMore ? offset + limit : null };

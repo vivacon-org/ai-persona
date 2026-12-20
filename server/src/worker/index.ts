@@ -108,9 +108,7 @@ async function handleCron(event: { cron: string }, env: CloudflareEnv): Promise<
     await enqueueJobs(env, [
       ...sourceIds.map((id) => ({ sourceId: id })),
       ...insightIds.map((id) => ({ insightPubId: id })),
-      { analyticsPlatform: "instagram" },
-      { analyticsPlatform: "facebook" },
-      { analyticsPlatform: "youtube" },
+      ...(await appContainer.scheduledAnalytics()).map((analyticsPlatform) => ({ analyticsPlatform })),
     ]);
     await appContainer.housekeeping();
     appContainer.log.info(
@@ -142,7 +140,13 @@ async function handleQueue(batch: { messages: { body: QueueJob; ack(): void }[] 
       await appContainer.insightsService.collectOne(job.insightPubId, appContainer.log);
     } else if ("publishId" in job) {
       await appContainer.publishingService.publishOne(job.publishId, appContainer.log);
-    } else if ("analyticsPlatform" in job) {
+    } else if (
+      "analyticsPlatform" in job &&
+      (job.analyticsPlatform === "instagram" ||
+        job.analyticsPlatform === "facebook" ||
+        job.analyticsPlatform === "tiktok" ||
+        (job.analyticsPlatform === "youtube" && appContainer.youtubeClient.configured))
+    ) {
       await appContainer.analyticsService.sync(job.analyticsPlatform);
     }
     // Cloudflare built-in Queue message.ack: marks this job done so Cloudflare won't retry it

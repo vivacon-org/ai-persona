@@ -1,7 +1,7 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0020_nullable_asset_candidate_id.sql`.
+> Last synced with migration: `0021_remove_youtube_oauth.sql`.
 
 Renders natively in VS Code / Antigravity Markdown Preview and GitHub via Mermaid `erDiagram`.
 

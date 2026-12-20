@@ -5,8 +5,7 @@ export interface AnalyticsRepo {
   history(platform: AnalyticsPlatform, ids: string[], since: number): Promise<Map<string, AnalyticsReading[]>>;
   listPage?(
     platform: AnalyticsPlatform,
-    since: number,
     limit: number,
     offset: number,
-  ): Promise<{ posts: (AnalyticsPost & { history: AnalyticsReading[] })[]; nextOffset: number | null }>;
+  ): Promise<{ posts: AnalyticsPost[]; nextOffset: number | null }>;
 }

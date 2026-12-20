@@ -52,13 +52,8 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
       pageId: readValue("META_PAGE_ID"),
       version: readValue("META_GRAPH_VERSION") || "v21.0",
     },
+    youtube: { token: readValue("YOUTUBE_ACCESS_TOKEN") },
     socialOAuth: {
-      youtube: {
-        clientId: readValue("YOUTUBE_CLIENT_ID"),
-        clientSecret: readValue("YOUTUBE_CLIENT_SECRET"),
-        redirectUri: readValue("YOUTUBE_REDIRECT_URI"),
-        refreshToken: readValue("YOUTUBE_REFRESH_TOKEN"),
-      },
       tiktok: {
         clientId: readValue("TIKTOK_CLIENT_KEY"),
         clientSecret: readValue("TIKTOK_CLIENT_SECRET"),

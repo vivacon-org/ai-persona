@@ -44,8 +44,9 @@
         display name and TikTok’s app-specific account identifier (<code>open_id</code>). It uses these fields to verify
         and identify the connected account. AI Persona stores connection details and encrypts saved OAuth access and
         refresh tokens in its database. It exchanges authorization or refresh credentials with TikTok as needed to
-        verify the connection. AI Persona does not use this connection to publish to TikTok or retrieve private
-        messages, videos, or TikTok analytics.
+        verify the connection. With your <code>video.list</code> permission, AI Persona also retrieves public video
+        titles, links, cover URLs, publication times, and counts of views, likes, comments, and shares. It stores these
+        details and periodically updates the counts for dashboard charts.
       </p>
 
       <h2>Service providers</h2>

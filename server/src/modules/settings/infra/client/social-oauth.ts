@@ -1,10 +1,11 @@
+import { TIKTOK_AUTHORIZE_URL, TIKTOK_PROFILE_URL, TIKTOK_TOKEN_URL } from "../../../shared/infra/client/social-urls";
 import type { Config } from "../../../shared/domain/valueobject/config";
 import { DomainError } from "../../../shared/domain/valueobject/domain-error";
 import type { JsonObject, JsonValue } from "../../../shared/domain/valueobject/json-value";
 import { b64u, randomBytes, Signer, unb64u } from "../../../shared/infra/config/secrets";
 import type { SettingsRepoImpl } from "../persistence/settings-repo-impl";
 
-export type SocialProvider = keyof Config["socialOAuth"];
+export type SocialProvider = "tiktok";
 type Account = { id: string; name: string };
 type StoredConnection = { account: Account | null; clientId: string; grant: string; tokenSource?: string };
 type Grant = {
@@ -24,16 +25,10 @@ export type SocialConnection = {
 };
 
 const providers: Record<SocialProvider, { authorize: string; token: string; scope: string; clientParam: string }> = {
-  youtube: {
-    authorize: "https://accounts.google.com/o/oauth2/v2/auth",
-    token: "https://oauth2.googleapis.com/token",
-    scope: "https://www.googleapis.com/auth/youtube",
-    clientParam: "client_id",
-  },
   tiktok: {
-    authorize: "https://www.tiktok.com/v2/auth/authorize/",
-    token: "https://open.tiktokapis.com/v2/oauth/token/",
-    scope: "user.info.basic",
+    authorize: TIKTOK_AUTHORIZE_URL,
+    token: TIKTOK_TOKEN_URL,
+    scope: "user.info.basic,video.list",
     clientParam: "client_key",
   },
 };
@@ -57,8 +52,7 @@ export class SocialOAuth {
     const url: URL | null = URL.parse(this.config.socialOAuth[provider].redirectUri);
     if (!url || url.pathname !== socialCallbackPath(provider) || url.search || url.hash || url.username || url.password)
       return null;
-    const loopback: boolean = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-    return url.protocol === "https:" || (provider === "youtube" && loopback && url.protocol === "http:") ? url : null;
+    return url.protocol === "https:" ? url : null;
   }
 
   configured(provider: SocialProvider): boolean {
@@ -73,32 +67,30 @@ export class SocialOAuth {
   }
 
   async status(origin: string): Promise<SocialConnection[]> {
-    const names: SocialProvider[] = ["youtube", "tiktok"];
-    return Promise.all(
-      names.map(async (provider): Promise<SocialConnection> => {
-        const record: StoredConnection | null = await this.read(provider);
-        const tokenSource: string | undefined = this.tokenConfigured(provider)
-          ? await this.tokenSource(provider)
-          : undefined;
-        const configuredCallback: URL | null = this.callback(provider);
-        const callbackUrl: string = configuredCallback?.href ?? new URL(socialCallbackPath(provider), origin).href;
-        return {
-          provider,
-          callbackUrl: provider === "tiktok" && !callbackUrl.startsWith("https:") ? null : callbackUrl,
-          configured: this.configured(provider) && configuredCallback?.origin === origin,
-          tokenConfigured: tokenSource !== undefined,
-          canRemove: record !== null && tokenSource === undefined,
-          account:
-            record?.clientId === this.config.socialOAuth[provider].clientId &&
-            (!tokenSource || tokenSource === record.tokenSource)
-              ? record.account
-              : null,
-        };
-      }),
-    );
+    const provider: SocialProvider = "tiktok";
+    const record: StoredConnection | null = await this.read(provider);
+    const tokenSource: string | undefined = this.tokenConfigured(provider)
+      ? await this.tokenSource(provider)
+      : undefined;
+    const configuredCallback: URL | null = this.callback(provider);
+    const callbackUrl: string = configuredCallback?.href ?? new URL(socialCallbackPath(provider), origin).href;
+    return [
+      {
+        provider,
+        callbackUrl: callbackUrl.startsWith("https:") ? callbackUrl : null,
+        configured: this.configured(provider) && configuredCallback?.origin === origin,
+        tokenConfigured: tokenSource !== undefined,
+        canRemove: record !== null && tokenSource === undefined,
+        account:
+          record?.clientId === this.config.socialOAuth[provider].clientId &&
+          (!tokenSource || tokenSource === record.tokenSource)
+            ? record.account
+            : null,
+      },
+    ];
   }
 
-  authorize(provider: SocialProvider, state: string, codeChallenge: string): string {
+  authorize(provider: SocialProvider, state: string): string {
     const { authorize, scope, clientParam }: (typeof providers)[SocialProvider] = providers[provider];
     const url: URL = new URL(authorize);
     const config: Config["socialOAuth"][SocialProvider] = this.config.socialOAuth[provider];
@@ -108,93 +100,77 @@ export class SocialOAuth {
       response_type: "code",
       scope,
       state,
-      ...(provider === "youtube"
-        ? {
-            access_type: "offline",
-            prompt: "select_account consent",
-            code_challenge: codeChallenge,
-            code_challenge_method: "S256",
-          }
-        : { disable_auto_auth: "1" }),
+      disable_auto_auth: "1",
     }).toString();
     return url.href;
   }
 
-  async connect(provider: SocialProvider, code: string, verifier: string): Promise<boolean> {
+  async connect(provider: SocialProvider, code: string): Promise<void> {
     return this.withConnection(provider, async () => {
       const config: Config["socialOAuth"][SocialProvider] = this.config.socialOAuth[provider];
       const grant: Grant = await this.exchange(provider, {
         redirect_uri: config.redirectUri,
         grant_type: "authorization_code",
         code,
-        ...(provider === "youtube" ? { code_verifier: verifier } : {}),
       });
-      const account: Account | null = await this.account(provider, grant.accessToken);
-      if (!account) return false;
+      const account: Account = await this.account(grant.accessToken);
       await this.save(provider, { account, clientId: config.clientId, grant: await this.encrypt(provider, grant) });
-      return true;
     });
   }
 
   async verifyToken(provider: SocialProvider): Promise<void> {
     if (!this.tokenConfigured(provider))
       throw new DomainError("Configure the refresh token on the server first.", "unavailable");
-    await this.withConnection(provider, async () => {
+    await this.access(provider, true);
+  }
+
+  async canReadVideos(): Promise<boolean> {
+    const current: StoredConnection | null = await this.currentConnection("tiktok");
+    if (!current) return false;
+    const grant: Grant = await this.decryptGrant("tiktok", current.grant);
+    return hasVideoScope(grant);
+  }
+
+  async videoAccess(): Promise<string | null> {
+    const grant: Grant | null = await this.access("tiktok", false);
+    if (grant && !hasVideoScope(grant))
+      throw new DomainError("Reconnect TikTok with the video.list permission.", "unavailable");
+    return grant?.accessToken ?? null;
+  }
+
+  private async currentConnection(provider: SocialProvider): Promise<StoredConnection | null> {
+    const stored: StoredConnection | null = await this.read(provider);
+    const source: string | undefined = this.tokenConfigured(provider) ? await this.tokenSource(provider) : undefined;
+    return stored?.clientId === this.config.socialOAuth[provider].clientId && stored?.tokenSource === source
+      ? stored
+      : null;
+  }
+
+  private async access(provider: SocialProvider, verify: boolean): Promise<Grant | null> {
+    return this.withConnection(provider, async () => {
       const config: Config["socialOAuth"][SocialProvider] = this.config.socialOAuth[provider];
-      const tokenSource: string = await this.tokenSource(provider);
-      const stored: StoredConnection | null = await this.read(provider);
-      const current: StoredConnection | null = stored?.tokenSource === tokenSource ? stored : null;
-      const refreshToken: string = current
-        ? (await this.decryptGrant(provider, current.grant)).refreshToken
-        : config.refreshToken;
-      const grant: Grant = await this.exchange(provider, { grant_type: "refresh_token", refresh_token: refreshToken });
+      const current: StoredConnection | null = await this.currentConnection(provider);
+      const saved: Grant | null = current ? await this.decryptGrant(provider, current.grant) : null;
+      if (!verify && saved?.expiresAt && saved.expiresAt > Date.now() + 60000) return saved;
+      if (!saved && !this.tokenConfigured(provider)) return null;
+      const grant: Grant = await this.exchange(provider, {
+        grant_type: "refresh_token",
+        refresh_token: saved?.refreshToken ?? config.refreshToken,
+      });
+      grant.scope ??= saved?.scope ?? null;
       const updated: StoredConnection = {
         account: current?.account ?? null,
         clientId: config.clientId,
         grant: await this.encrypt(provider, grant),
-        tokenSource,
+        ...(this.tokenConfigured(provider) ? { tokenSource: await this.tokenSource(provider) } : {}),
       };
-      // TikTok can invalidate the previous refresh token before the profile request completes.
+      // Persist rotated credentials before making any further requests.
       await this.save(provider, updated);
-      const account: Account | null = await this.account(provider, grant.accessToken);
-      await this.save(provider, { ...updated, account });
-      if (!account) throw new DomainError("The selected Google account has no YouTube channel.", "invalid");
-    });
-  }
-
-  async youtubeAccess(): Promise<{ channelId: string; accessToken: string }> {
-    const provider: "youtube" = "youtube";
-    const source: string | undefined = this.tokenConfigured(provider) ? await this.tokenSource(provider) : undefined;
-    const readConnection: () => Promise<StoredConnection & { account: Account }> = async () => {
-      const record: StoredConnection | null = await this.read(provider);
-      if (
-        !record?.account ||
-        record.clientId !== this.config.socialOAuth.youtube.clientId ||
-        record.tokenSource !== source
-      )
-        throw new DomainError("Connect or verify YouTube in Settings to load channel uploads.", "unavailable");
-      return { ...record, account: record.account };
-    };
-    const stored: StoredConnection & { account: Account } = await readConnection();
-    const grant: Grant = await this.decryptGrant(provider, stored.grant);
-    if ((grant.expiresAt ?? 0) > Date.now() + 30_000)
-      return { channelId: stored.account.id, accessToken: grant.accessToken };
-
-    return this.withConnection(provider, async () => {
-      const current: StoredConnection & { account: Account } = await readConnection();
-      let latest: Grant = await this.decryptGrant(provider, current.grant);
-      if ((latest.expiresAt ?? 0) <= Date.now() + 30_000) {
-        try {
-          latest = await this.exchange(provider, { grant_type: "refresh_token", refresh_token: latest.refreshToken });
-        } catch {
-          throw new DomainError(
-            "YouTube authorization could not be renewed. Verify or reconnect it in Settings.",
-            "unavailable",
-          );
-        }
-        await this.save(provider, { ...current, grant: await this.encrypt(provider, latest) });
+      if (verify || !updated.account) {
+        const account: Account = await this.account(grant.accessToken);
+        await this.save(provider, { ...updated, account });
       }
-      return { channelId: current.account.id, accessToken: latest.accessToken };
+      return grant;
     });
   }
 
@@ -238,8 +214,7 @@ export class SocialOAuth {
       body: new URLSearchParams({ [clientParam]: config.clientId, client_secret: config.clientSecret, ...params }),
     });
     const accessToken: JsonValue | undefined = response.access_token;
-    const refreshToken: JsonValue | undefined =
-      response.refresh_token ?? (provider === "youtube" ? params.refresh_token : undefined);
+    const refreshToken: JsonValue | undefined = response.refresh_token;
     if (typeof accessToken !== "string" || !accessToken || typeof refreshToken !== "string" || !refreshToken)
       throw new Error("Provider omitted OAuth credentials.");
     const now: number = Date.now();
@@ -253,23 +228,9 @@ export class SocialOAuth {
     };
   }
 
-  private async account(provider: SocialProvider, token: string): Promise<Account | null> {
+  private async account(token: string): Promise<Account> {
     const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
-    if (provider === "youtube") {
-      const body: JsonObject = await this.oauthJson(
-        "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
-        { headers },
-      );
-      const channel: JsonObject = object(Array.isArray(body.items) ? body.items[0] : undefined);
-      const title: JsonValue | undefined = object(channel.snippet).title;
-      return typeof channel.id === "string" && channel.id && typeof title === "string" && title
-        ? { id: channel.id, name: title }
-        : null;
-    }
-    const body: JsonObject = await this.oauthJson(
-      "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name",
-      { headers },
-    );
+    const body: JsonObject = await this.oauthJson(TIKTOK_PROFILE_URL, { headers });
     const user: JsonObject = object(object(body.data).user);
     if (
       typeof user.open_id !== "string" ||
@@ -341,6 +302,10 @@ export class SocialOAuth {
       refreshExpiresAt: typeof grant.refreshExpiresAt === "number" ? grant.refreshExpiresAt : null,
     };
   }
+}
+
+function hasVideoScope(grant: Grant): boolean {
+  return grant.scope?.split(/[, ]+/).includes("video.list") ?? false;
 }
 
 function object<Value>(value: Value): JsonObject {

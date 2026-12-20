@@ -25,6 +25,7 @@ export { PublicationRepoImpl } from "./infra/persistence/publication-repo-impl";
 export { MetricsRepoImpl } from "./infra/persistence/metrics-repo-impl";
 export { postRoutes } from "./routes";
 export { buildPublishingModule, type PublishingModule } from "./module";
+export { analyticsPlatforms, type AnalyticsPlatform } from "./domain/valueobject/analytics-post";
 export { AnalyticsService } from "./domain/service/analytics";
 export { AnalyticsClient } from "./infra/client/analytics-client";
 export { AnalyticsRepo } from "./infra/persistence/analytics-repo";

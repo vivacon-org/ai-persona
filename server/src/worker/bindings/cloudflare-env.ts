@@ -15,7 +15,7 @@ export type QueueJob =
   | { sourceId: string }
   | { insightPubId: string }
   | { publishId: string }
-  | { analyticsPlatform: "instagram" | "facebook" | "youtube" };
+  | { analyticsPlatform: import("../../modules/publishing").AnalyticsPlatform };
 
 /**
  * Built-in Cloudflare storage bindings configured in `wrangler.jsonc` (one of the two):
