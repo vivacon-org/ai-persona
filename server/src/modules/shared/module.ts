@@ -5,6 +5,8 @@ import type { MediaStore } from "./domain/port/media-store";
 import type { SettingsRepo } from "./domain/port/settings-repo";
 import type { Config } from "./domain/valueobject/config";
 import { GeminiClientImpl } from "./infra/client/gemini-client-impl";
+import { YoutubeClientImpl } from "./infra/client/youtube-client-impl";
+import type { YoutubeClient } from "./infra/client/model/youtube-client";
 import { MetaClientImpl } from "./infra/client/meta-client-impl";
 import { ModelCatalog } from "./infra/client/model-catalog";
 import type { GeminiClient } from "./infra/client/model/gemini-client";
@@ -24,6 +26,7 @@ export type SharedModule = {
   mediaStore: MediaStore;
   clock: Clock;
   log: Log;
+  youtubeClient: YoutubeClient;
   metaClient: MetaClient;
   geminiClient: GeminiClient;
   quotaLimiter: QuotaLimiter;
@@ -68,6 +71,7 @@ export function buildSharedModule(
     mediaStore,
     clock,
     log,
+    youtubeClient: new YoutubeClientImpl(config.youtube.token),
     metaClient,
     geminiClient,
     quotaLimiter,

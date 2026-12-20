@@ -1,3 +1,4 @@
+import { META_GRAPH_URL, META_UPLOAD_URL } from "./social-urls";
 import { MetaError } from "./meta-error";
 import type { MetaClient } from "./model/meta-client";
 import type { MetaPayload } from "./model/meta-payload";
@@ -55,7 +56,7 @@ export class MetaClientImpl implements MetaClient {
   }
 
   async uploadHostedVideo(videoId: string, mediaUrl: string, pageToken: string): Promise<void> {
-    const url: string = `https://rupload.facebook.com/video-upload/${this.version}/${encodeURIComponent(videoId)}`;
+    const url: string = `${META_UPLOAD_URL}${this.version}/${encodeURIComponent(videoId)}`;
     const response: Response = await this.http(url, {
       method: "POST",
       redirect: "error",
@@ -83,7 +84,7 @@ export class MetaClientImpl implements MetaClient {
         `Meta rate limit almost reached (${this.usage}%). Paused until ${new Date(paused).toLocaleTimeString()}.`,
       );
     const queryString: string = new URLSearchParams(params).toString();
-    const url: string = `https://graph.facebook.com/${this.version}/${path}${method === "GET" && queryString ? "?" + queryString : ""}`;
+    const url: string = `${META_GRAPH_URL}${this.version}/${path}${method === "GET" && queryString ? "?" + queryString : ""}`;
     const response: Response = await this.http(url, {
       method,
       headers: {

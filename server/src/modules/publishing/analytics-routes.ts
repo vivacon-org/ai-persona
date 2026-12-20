@@ -1,9 +1,12 @@
 import type { Hono } from "hono";
 import type { AnalyticsService } from "./domain/service/analytics";
-import type { AnalyticsPlatform } from "./domain/valueobject/analytics-post";
+import { analyticsPlatforms, type AnalyticsPlatform } from "./domain/valueobject/analytics-post";
 
-function parseAnalyticsPlatform(raw: string): AnalyticsPlatform | null {
-  return raw === "instagram" || raw === "facebook" || raw === "youtube" ? raw : null;
+const ANALYTICS_ROUTE: string = "/api/analytics/:platform";
+const REFRESH_ROUTE: string = ANALYTICS_ROUTE + "/refresh";
+
+function parseAnalyticsPlatform(raw: string | undefined): AnalyticsPlatform | null {
+  return analyticsPlatforms.find((platform) => platform === raw) ?? null;
 }
 
 export function analyticsRoutes(
@@ -11,23 +14,20 @@ export function analyticsRoutes(
   analyticsService: AnalyticsService,
   onRefresh?: (platform: AnalyticsPlatform) => Promise<{ queued: number } | { started: boolean }>,
 ): void {
-  app.get("/api/analytics/:platform", async (ctx) => {
+  app.get(ANALYTICS_ROUTE, async (ctx) => {
     ctx.header("Cache-Control", "no-store");
-    const raw: string = ctx.req.param("platform");
-    if (raw === "tiktok") return ctx.json({ posts: [], next: null });
-    const platform: AnalyticsPlatform | null = parseAnalyticsPlatform(raw);
+    const platform: AnalyticsPlatform | null = parseAnalyticsPlatform(ctx.req.param("platform"));
     if (!platform) return ctx.json({ error: "Unknown analytics platform." }, 404);
     const cursor: string | undefined = ctx.req.query("cursor");
     if (cursor && cursor.length > 4096) return ctx.json({ error: "Invalid page cursor." }, 400);
-    return ctx.json(await analyticsService.page(platform, cursor));
+    return ctx.json(await analyticsService.page(platform, cursor, ctx.req.query("daily") === "1"));
   });
 
-  app.post("/api/analytics/:platform/refresh", async (ctx) => {
-    const raw: string = ctx.req.param("platform");
-    if (raw === "tiktok") return ctx.json({ queued: 0, skipped: true });
-    const platform: AnalyticsPlatform | null = parseAnalyticsPlatform(raw);
+  app.post(REFRESH_ROUTE, async (ctx) => {
+    const platform: AnalyticsPlatform | null = parseAnalyticsPlatform(ctx.req.param("platform"));
     if (!platform) return ctx.json({ error: "Unknown analytics platform." }, 404);
-    if (onRefresh) return ctx.json(await onRefresh(platform));
+    // Interactive video refreshes return the actual sync result, including provider errors.
+    if (onRefresh && (platform === "instagram" || platform === "facebook")) return ctx.json(await onRefresh(platform));
     return ctx.json(await analyticsService.sync(platform));
   });
 }

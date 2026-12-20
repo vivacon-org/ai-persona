@@ -12,7 +12,7 @@ import { keyList } from "./domain/service/keys";
 import type { LogService } from "./domain/service/logs";
 import type { SystemStatusService } from "./domain/service/system-status";
 import type { TuningService } from "./domain/service/tuning";
-import { PERSONA_MAX } from "./domain/valueobject/key-info";
+import { type KeyGroup, PERSONA_MAX } from "./domain/valueobject/key-info";
 import { body } from "../shared/infra/config/http";
 
 export type SettingsRoutesDeps = {
@@ -33,8 +33,8 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps) {
   app.get("/api/keys", (ctx) => ctx.json(keyList(container.config)));
   app.post("/api/keys/test/:group", async (ctx) => {
     const rawGroup: string = ctx.req.param("group");
-    const group: "meta" | "gemini" | "antigravity" =
-      rawGroup === "gemini" ? "gemini" : rawGroup === "antigravity" ? "antigravity" : "meta";
+    const group: KeyGroup =
+      rawGroup === "gemini" || rawGroup === "youtube" || rawGroup === "antigravity" ? rawGroup : "meta";
     return ctx.json(await container.systemStatusService.testKeys(group, container.watermark));
   });
 
@@ -50,7 +50,7 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps) {
     return ctx.json({ text: await container.personaRepo.profile(), name: await container.personaRepo.characterName() });
   });
 
-  // App log of the last 7 days (Settings → Logs). Problems only, unless ?level=all.
+  // App log of the last 7 days (Settings â†’ Logs). Problems only, unless ?level=all.
   app.get("/api/logs", async (ctx) => {
     const levels: string[] = ctx.req.query("level") === "all" ? ["info", "warn", "error"] : ["warn", "error"];
     return ctx.json(await container.logService.list(Date.now() - 7 * DAY, levels));

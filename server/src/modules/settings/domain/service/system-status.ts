@@ -36,6 +36,7 @@ export class SystemStatusService {
     return testKeys(
       {
         config: this.config,
+        youtubeClient: this.clients.youtubeClient,
         geminiClient: this.clients.geminiClient,
         metaClient: this.clients.metaClient,
         watermark: watermark ?? null,

@@ -181,7 +181,7 @@ function startJobs() {
   // Hourly: insights of her posts (1 h, 1 day, 3 days, 7 days after posting), then housekeeping (old posts, discarded images, old logs).
   const hourly: () => Promise<void> = async () => {
     await container.insightsService.collectMetrics(log).catch((error) => log.error(`Insights: ${error.message}`));
-    for (const platform of ["instagram", "facebook", "youtube"] as const) {
+    for (const platform of await container.scheduledAnalytics()) {
       await container.analyticsService
         .sync(platform)
         .catch((error) => log.warn(`Analytics ${platform}: ${(error as Error).message}`));

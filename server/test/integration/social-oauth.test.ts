@@ -18,8 +18,8 @@ import { readJson, testConfig } from "../support/helpers";
 
 describe("social account linking", () => {
   const origin: string = "https://persona.example";
-  const providers: SocialProvider[] = ["youtube", "tiktok"];
-  it.each(providers)("links %s only from the initiating session and stores encrypted credentials", async (provider) => {
+  const provider: SocialProvider = "tiktok";
+  it("links TikTok only from the initiating session and stores encrypted credentials", async () => {
     const prefix: string = `${origin}/api/connections`;
     const endpoint: string = `${prefix}/${provider}`;
     const config: Config = testConfig(mkdtempSync(join(tmpdir(), "aip-oauth-")));
@@ -34,13 +34,16 @@ describe("social account linking", () => {
     const settingsRepo: SettingsRepoImpl = new SettingsRepoImpl(runtime.database);
     const fetcher: ReturnType<typeof vi.fn<typeof fetch>> = vi
       .fn<typeof fetch>()
-      .mockResolvedValueOnce(Response.json({ access_token: "provider-access", refresh_token: "provider-refresh" }))
       .mockResolvedValueOnce(
-        Response.json(
-          provider === "youtube"
-            ? { items: [{ id: "account-id", snippet: { title: "Test Channel" } }] }
-            : { data: { user: { open_id: "account-id", display_name: "Test Channel" } } },
-        ),
+        Response.json({
+          access_token: "provider-access",
+          refresh_token: "provider-refresh",
+          scope: "user.info.basic,video.list",
+          expires_in: 3600,
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ data: { user: { open_id: "account-id", display_name: "Test Account" } } }),
       );
     container.socialOAuthService = new SocialOAuth(settingsRepo, config, fetcher);
     await container.authService.setAccount("owner@example.com", "correct horse");
@@ -64,10 +67,8 @@ describe("social account linking", () => {
     const state: string = authorization.searchParams.get("state") ?? "";
     expect(state.length).toBeGreaterThan(30);
     expect(authorization.searchParams.get("redirect_uri")).toBe(`${endpoint}/callback`);
-    expect(authorization.searchParams.get("scope")).toBe(
-      provider === "youtube" ? "https://www.googleapis.com/auth/youtube" : "user.info.basic",
-    );
-    expect(authorization.hostname).toBe(provider === "youtube" ? "accounts.google.com" : "www.tiktok.com");
+    expect(authorization.searchParams.get("scope")).toBe("user.info.basic,video.list");
+    expect(authorization.hostname).toBe("www.tiktok.com");
     const stateCookie: string = started.headers.get("set-cookie")?.split(";")[0] ?? "";
     const headers: Record<string, string> = { cookie: `${session}; ${stateCookie}` };
     const wrongState: Response = await app.request(`${endpoint}/callback?code=test&state=wrong`, { headers });
@@ -76,27 +77,32 @@ describe("social account linking", () => {
     const linked: Response = await app.request(`${endpoint}/callback?code=test&state=${state}`, { headers });
     expect(linked.headers.get("location")).toBe("/?connection=linked#setup");
     const form: URLSearchParams = fetcher.mock.calls[0]?.[1]?.body as URLSearchParams;
-    expect(form.get(provider === "youtube" ? "client_id" : "client_key")).toBe("client");
+    expect(form.get("client_key")).toBe("client");
     expect(form.get("code")).toBe("test");
-    expect(!!form.get("code_verifier")).toBe(provider === "youtube");
+    expect(form.has("code_verifier")).toBe(false);
     expect(fetcher.mock.calls[1]?.[1]?.headers).toEqual({ Authorization: "Bearer provider-access" });
     const stored: string = (await settingsRepo.get(`connection.${provider}`)) ?? "";
+    expect(await container.socialOAuthService.canReadVideos()).toBe(true);
+    expect(await container.socialOAuthService.videoAccess()).toBe("provider-access");
     expect(stored).toContain('"grant":"v1.');
     expect(stored).not.toMatch(/provider-(access|refresh)/);
     const status: SocialConnection[] = await readJson(await app.request(prefix, { headers }));
-    expect(status.find((connection) => connection.provider === provider)).toEqual({
-      provider,
-      callbackUrl: `${endpoint}/callback`,
-      configured: true,
-      tokenConfigured: false,
-      canRemove: true,
-      account: { id: "account-id", name: "Test Channel" },
-    });
+    expect(status).toEqual([
+      {
+        provider,
+        callbackUrl: `${endpoint}/callback`,
+        configured: true,
+        tokenConfigured: false,
+        canRemove: true,
+        account: { id: "account-id", name: "Test Account" },
+      },
+    ]);
+    expect((await app.request(`${prefix}/youtube/start`, { method: "POST", headers })).status).toBe(404);
     expect((await app.request(endpoint, { method: "DELETE", headers })).status).toBe(200);
     expect(await settingsRepo.get(`connection.${provider}`)).toBeNull();
   });
 
-  it.each(providers)("verifies a %s refresh token without a callback URL", async (provider) => {
+  it("verifies a TikTok refresh token without a callback URL", async () => {
     const prefix: string = `${origin}/api/connections`;
     const endpoint: string = `${prefix}/${provider}`;
     const config: Config = testConfig(mkdtempSync(join(tmpdir(), "aip-token-")));
@@ -114,22 +120,18 @@ describe("social account linking", () => {
       .mockResolvedValueOnce(
         Response.json({
           access_token: "provider-access",
-          ...(provider === "tiktok" ? { refresh_token: "rotated-refresh" } : {}),
+          refresh_token: "rotated-refresh",
         }),
       )
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockResolvedValueOnce(
         Response.json({
           access_token: "provider-access-2",
-          ...(provider === "tiktok" ? { refresh_token: "latest-refresh" } : {}),
+          refresh_token: "latest-refresh",
         }),
       )
       .mockResolvedValueOnce(
-        Response.json(
-          provider === "youtube"
-            ? { items: [{ id: "account-id", snippet: { title: "Test Channel" } }] }
-            : { data: { user: { open_id: "account-id", display_name: "Test Channel" } } },
-        ),
+        Response.json({ data: { user: { open_id: "account-id", display_name: "Test Account" } } }),
       );
     container.socialOAuthService = new SocialOAuth(settingsRepo, config, fetcher);
     await container.authService.setAccount("owner@example.com", "correct horse");
@@ -151,14 +153,14 @@ describe("social account linking", () => {
     const retryForm: URLSearchParams = fetcher.mock.calls[2]?.[1]?.body as URLSearchParams;
     expect(firstForm.get("grant_type")).toBe("refresh_token");
     expect(firstForm.get("refresh_token")).toBe("bootstrap");
-    expect(retryForm.get("refresh_token")).toBe(provider === "tiktok" ? "rotated-refresh" : "bootstrap");
+    expect(retryForm.get("refresh_token")).toBe("rotated-refresh");
     expect(retryForm.has("redirect_uri")).toBe(false);
     const status: SocialConnection[] = await readJson(await app.request(prefix, { headers }));
     expect(status.find((connection) => connection.provider === provider)).toMatchObject({
       tokenConfigured: true,
       configured: false,
       canRemove: false,
-      account: { id: "account-id", name: "Test Channel" },
+      account: { id: "account-id", name: "Test Account" },
     });
     const stored: string = (await settingsRepo.get(`connection.${provider}`)) ?? "";
     expect(stored).not.toMatch(/bootstrap|provider-access|rotated-refresh|latest-refresh/);

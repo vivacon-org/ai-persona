@@ -117,10 +117,13 @@ describe("api", () => {
       ["META_ACCESS_TOKEN", false],
       ["META_IG_USER_ID", false],
       ["META_PAGE_ID", false],
+      ["YOUTUBE_ACCESS_TOKEN", false],
       ["GEMINI_API_KEY", false],
       ...(cont.config.features.watermarkGeneralTab ? [["ANTIGRAVITY_API_KEY", false]] : []),
     ];
     expect(list.map((k: { name: string; set: boolean }) => [k.name, k.set])).toEqual(expected);
+    const check: Response = await app.request("/api/keys/test/youtube", { method: "POST" });
+    expect(await check.json()).toMatchObject({ ok: false, message: expect.stringContaining("YOUTUBE_ACCESS_TOKEN") });
     expect(
       (
         await app.request("/api/keys/GEMINI_API_KEY", {

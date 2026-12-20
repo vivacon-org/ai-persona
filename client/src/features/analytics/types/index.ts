@@ -1,6 +1,6 @@
 export type Platform = "instagram" | "facebook" | "youtube" | "tiktok";
 export type Metric = "likes" | "comments" | "reactions" | "shares" | "views" | "reach" | "saved";
-export type Counts = Partial<Record<Metric, number>>;
+export type Counts = Record<Metric, number | null>;
 export type Reading = { at: number; counts: Counts };
 export type MetricReading = { at: number; value: number };
 export type Post = {
@@ -11,5 +11,6 @@ export type Post = {
   thumbnail: string | null;
   counts: Counts;
   history: Reading[];
+  daily: { date: string; counts: Counts }[];
 };
-export type AnalyticsPage = { posts: Post[]; next: string | null };
+export type AnalyticsPage = { posts: Post[]; next: string | null; historyError?: string };

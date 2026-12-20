@@ -10,6 +10,7 @@ import { AnalyticsPost } from "./analytics-post";
 import styles from "../styles/analytics.module.scss";
 import type { AnalyticsPage, Platform } from "../types";
 
+const ANALYTICS_URL: string = "/api/analytics/";
 const platforms: readonly (readonly [Platform, TranslationKey])[] = [
   ["instagram", I18N_KEYS.INSTAGRAM],
   ["facebook", I18N_KEYS.FACEBOOK],
@@ -30,7 +31,7 @@ export function AnalyticsTab({
 }) {
   const [selected, setSelected]: State<Platform> = useState<Platform>("instagram");
   const [details, setDetails]: State<boolean> = useState(false);
-  const [refreshTick, setRefreshTick]: State<number> = useState(0);
+  const [refreshTicks, setRefreshTicks]: State<Partial<Record<Platform, number>>> = useState({});
   const [isRefreshing, setIsRefreshing]: State<boolean> = useState(false);
 
   function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number): void {
@@ -91,11 +92,12 @@ export function AnalyticsTab({
           {platformTabs}
           <div className={styles.controls}>
             {detailsSwitch}
-            {selected !== "tiktok" && (
-              <Button disabled={isRefreshing} onClick={() => setRefreshTick((tick) => tick + 1)}>
-                {tr(isRefreshing ? I18N_KEYS.REFRESHING : I18N_KEYS.REFRESH)}
-              </Button>
-            )}
+            <Button
+              disabled={isRefreshing}
+              onClick={() => setRefreshTicks((ticks) => ({ ...ticks, [selected]: (ticks[selected] ?? 0) + 1 }))}
+            >
+              {tr(isRefreshing ? I18N_KEYS.REFRESHING : I18N_KEYS.REFRESH)}
+            </Button>
           </div>
         </div>
       ) : (
@@ -113,24 +115,17 @@ export function AnalyticsTab({
           tabIndex={0}
           hidden={selected !== platform}
         >
-          {platform === "tiktok" ? (
-            <StatusMessage>
-              {tr(I18N_KEYS.DASHBOARD_TIKTOK_EMPTY)}{" "}
-              {go && <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>}
-            </StatusMessage>
-          ) : (
-            <PlatformPosts
-              platform={platform}
-              active={active && selected === platform}
-              notify={notify}
-              status={status}
-              go={go}
-              details={details}
-              embedded={embedded}
-              refreshTick={selected === platform ? refreshTick : 0}
-              onFetchingChange={selected === platform ? setIsRefreshing : undefined}
-            />
-          )}
+          <PlatformPosts
+            platform={platform}
+            active={active && selected === platform}
+            notify={notify}
+            status={status}
+            go={go}
+            details={details}
+            embedded={embedded}
+            refreshTick={refreshTicks[platform] ?? 0}
+            onFetchingChange={selected === platform ? setIsRefreshing : undefined}
+          />
         </div>
       ))}
     </section>
@@ -148,7 +143,7 @@ function PlatformPosts({
   refreshTick,
   onFetchingChange,
 }: Pick<TabProps, "active" | "notify"> & {
-  platform: Exclude<Platform, "tiktok">;
+  platform: Platform;
   status?: TabProps["status"] | undefined;
   go?: TabProps["go"] | undefined;
   details: boolean;
@@ -158,55 +153,77 @@ function PlatformPosts({
 }) {
   const [pages, setPages]: State<string[]> = useState<string[]>([]);
   const cursor: string | undefined = pages.at(-1);
-  const url: string = `/api/analytics/${platform}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`;
+  const params: URLSearchParams = new URLSearchParams();
+  if (cursor) params.set("cursor", cursor);
+  if (details && platform === "youtube") params.set("daily", "1");
+  const feedUrl: string = ANALYTICS_URL + platform;
+  const refreshUrl: string = feedUrl + "/refresh";
+  const url: string = feedUrl + (params.size ? "?" + params : "");
   const { data, error, isPending, isFetching, refetch }: ReturnType<typeof useApiView<AnalyticsPage>> =
     useApiView<AnalyticsPage>(url, active, notify);
 
   const [syncing, setSyncing]: State<boolean> = useState(false);
   const [syncProgress, setSyncProgress]: State<number> = useState(0);
-  const timersRef: { current: number[] } = useRef<number[]>([]);
+  const [syncError, setSyncError]: State<string> = useState("");
+  const initialSyncRequested: { current: boolean } = useRef(false);
+  const refreshController: { current: AbortController | null } = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    return () => {
-      for (const timer of timersRef.current) clearTimeout(timer);
-      timersRef.current = [];
-    };
-  }, []);
+  useEffect(() => () => refreshController.current?.abort(), []);
 
   useEffect(() => {
     onFetchingChange?.(isFetching || syncing);
   }, [isFetching, syncing, onFetchingChange]);
 
   const triggerRefresh: () => Promise<void> = async () => {
-    for (const timer of timersRef.current) clearTimeout(timer);
-    timersRef.current = [];
+    if (refreshController.current) return;
+    const controller: AbortController = new AbortController();
+    refreshController.current = controller;
+    initialSyncRequested.current = true;
+    setSyncError("");
     setSyncing(true);
     setSyncProgress(15);
     try {
-      await api(`/api/analytics/${platform}/refresh`, { method: "POST" });
-      setSyncProgress(40);
-      await refetch();
-      const first: number = window.setTimeout(() => {
-        setSyncProgress(75);
-        void refetch();
-      }, 2000);
-      const second: number = window.setTimeout(() => {
-        setSyncProgress(100);
-        void refetch();
-        setSyncing(false);
-        setSyncProgress(0);
-      }, 5000);
-      timersRef.current = [first, second];
+      const result: { synced?: number } = await api(refreshUrl, {
+        method: "POST",
+        signal: controller.signal,
+      });
+      const delays: number[] = result.synced === undefined ? [0, 2000, 3000] : [0];
+      for (const [index, delay] of delays.entries()) {
+        if (delay) await new Promise<void>((resolve) => window.setTimeout(resolve, delay));
+        if (controller.signal.aborted) return;
+        setSyncProgress(40 + Math.floor((60 * index) / delays.length));
+        await refetch({ throwOnError: true });
+      }
     } catch (err) {
+      if (!controller.signal.aborted) {
+        const message: string = (err as Error).message;
+        setSyncError(message);
+        notify(message, "error");
+      }
+    } finally {
+      refreshController.current = null;
       setSyncing(false);
       setSyncProgress(0);
-      notify((err as Error).message, "error");
     }
   };
 
   useEffect(() => {
     if (refreshTick > 0) void triggerRefresh();
   }, [refreshTick]);
+
+  useEffect(() => {
+    // GET reads saved posts only. Bootstrap an empty channel once, even with local jobs disabled.
+    if (
+      !active ||
+      ((platform === "instagram" || platform === "facebook") && !status?.meta) ||
+      cursor ||
+      isFetching ||
+      error ||
+      data?.posts.length !== 0
+    )
+      return;
+    if (!initialSyncRequested.current) void triggerRefresh();
+  }, [platform, active, cursor, isFetching, error, data, status?.meta]);
 
   return (
     <>
@@ -226,7 +243,14 @@ function PlatformPosts({
       )}
       {isPending && !error && <StatusMessage tone="loading" />}
       {error && <StatusMessage tone="error">{translateExternalText(error.message)}</StatusMessage>}
-      {data && !data.posts.length && (
+      {data?.historyError && <StatusMessage tone="error">{translateExternalText(data.historyError)}</StatusMessage>}
+      {syncError && !error && (
+        <StatusMessage tone="error">
+          {translateExternalText(syncError)}{" "}
+          {go && <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>}
+        </StatusMessage>
+      )}
+      {data && !data.posts.length && !syncing && !syncError && !error && (
         <StatusMessage>
           {(platform === "instagram" || platform === "facebook") && status && !status.meta ? (
             <>
@@ -235,10 +259,8 @@ function PlatformPosts({
             </>
           ) : (
             <>
-              {tr(I18N_KEYS.DASHBOARD_EMPTY)}{" "}
-              {platform === "youtube" && go && (
-                <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>
-              )}
+              {tr(platform === "tiktok" ? I18N_KEYS.DASHBOARD_TIKTOK_EMPTY : I18N_KEYS.DASHBOARD_EMPTY)}{" "}
+              {go && <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>}
             </>
           )}
         </StatusMessage>

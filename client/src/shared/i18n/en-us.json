@@ -1,5 +1,6 @@
 {
   "Details": "Details",
+  "Daily PT": "Daily PT",
   "Dashboard": "Dashboard",
   "Uploads": "Uploads",
   "No TikTok posts yet.": "No TikTok posts yet.",
@@ -25,7 +26,6 @@
   "Account linked.": "Account linked.",
   "This sign-in request expired. Start again from Settings.": "This sign-in request expired. Start again from Settings.",
   "Account access was declined.": "Account access was declined.",
-  "The selected Google account has no YouTube channel.": "The selected Google account has no YouTube channel.",
   "Could not link the account. Check the provider configuration and try again.": "Could not link the account. Check the provider configuration and try again.",
   "Configure the provider on the server and register this callback URL.": "Configure the provider on the server and register this callback URL.",
   "TikTok requires an HTTPS callback. Set the HTTPS app URL on the server.": "TikTok requires an HTTPS callback. Set the HTTPS app URL on the server.",
@@ -729,6 +729,7 @@
   "Wrong email or password": "Wrong email or password",
   "Yes, use static script": "Yes, use static script",
   "Yes, use {{value1}} script": "Yes, use {{value1}} script",
+  "YouTube access token": "YouTube access token",
   "YouTube": "YouTube",
   "active": "active",
   "add, press Enter": "add, press Enter",

@@ -170,6 +170,7 @@ export const CREATE_POST: TranslationKey = "Create post";
 export const CUSTOM: TranslationKey = "Custom";
 export const CUSTOM_VIDEO_WATERMARK_REMOVAL: TranslationKey =
   "Custom video watermark removal is available on the local web server.";
+export const DAILY_PT: TranslationKey = "Daily PT";
 export const DARK: TranslationKey = "Dark";
 export const DASHBOARD: TranslationKey = "Dashboard";
 export const DASHBOARD_COMMENTS: TranslationKey = "Comments";
@@ -739,7 +740,6 @@ export const SOCIAL_CONNECT: TranslationKey = "Connect";
 export const SOCIAL_LINKED: TranslationKey = "Linked";
 export const SOCIAL_LINK_FAILED: TranslationKey =
   "Could not link the account. Check the provider configuration and try again.";
-export const SOCIAL_NO_YOUTUBE_CHANNEL: TranslationKey = "The selected Google account has no YouTube channel.";
 export const SOCIAL_RECONNECT: TranslationKey = "Reconnect";
 export const SOCIAL_REMOVE_LINK: TranslationKey = "Remove link";
 export const SOCIAL_SIGN_IN_EXPIRED: TranslationKey = "This sign-in request expired. Start again from Settings.";
@@ -925,3 +925,4 @@ export const YET: TranslationKey = "yet.";
 export const YET_UPLOAD_FILES_ADD: TranslationKey = "yet. Upload files or add URLs above.";
 export const YOUR_EDITS_ARE_LOST: TranslationKey = "(your edits are lost)";
 export const YOUTUBE: TranslationKey = "YouTube";
+export const YOUTUBE_ACCESS_TOKEN: TranslationKey = "YouTube access token";

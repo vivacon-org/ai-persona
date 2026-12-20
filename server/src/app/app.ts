@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { matchedRoutes, routePath } from "hono/route";
 import { DomainError } from "../modules/shared/domain/valueobject/domain-error";
 import { QuotaExhausted } from "../modules/shared/domain/valueobject/quota-exhausted";
+import { YoutubeError } from "../modules/shared/infra/client/youtube-error";
 import { MetaError } from "../modules/shared/infra/client/meta-error";
 import type { FetchProgress, FetchSummary } from "../modules/trends";
 import type { Container } from "./build";
@@ -48,6 +49,7 @@ export function makeApp(container: Container, options: AppOptions = {}) {
       return context.json({ error: error.message }, status);
     }
     if (error instanceof QuotaExhausted) return context.json({ error: `AI quota used up: ${error.message}` }, 429);
+    if (error instanceof YoutubeError) return context.json({ error: error.message }, 502);
     if (error instanceof MetaError) return context.json({ error: `Meta: ${error.message}` }, 502);
     if (error instanceof AuthError) return context.json({ error: error.message }, error.status);
     container.log.error(`${context.req.method} ${context.req.path}: ${error.message}`, {

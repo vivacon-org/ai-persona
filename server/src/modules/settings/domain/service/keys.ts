@@ -5,6 +5,7 @@ import { KEY_DEFS, type KeyGroup, type KeyInfo } from "../valueobject/key-info";
 /** API keys are injected at runtime (.env on the Mac, wrangler secrets on Cloudflare). The browser only gets hints. */
 export function keyList(config: Config): KeyInfo[] {
   const values: Record<string, string> = {
+    YOUTUBE_ACCESS_TOKEN: config.youtube.token,
     META_ACCESS_TOKEN: config.meta.token,
     META_IG_USER_ID: config.meta.igUserId,
     META_PAGE_ID: config.meta.pageId,
@@ -27,6 +28,7 @@ export function keyList(config: Config): KeyInfo[] {
 /** A free call that shows whether a key works. Never throws: the message is shown in Settings. */
 export async function testKeys(deps: KeyTestDeps, group: KeyGroup): Promise<{ ok: boolean; message: string }> {
   try {
+    if (group === "youtube") return { ok: true, message: await deps.youtubeClient.check() };
     if (group === "gemini") return { ok: true, message: await deps.geminiClient.check() };
     if (group === "antigravity") {
       if (!deps.watermark?.generalAvailable) return { ok: false, message: "General watermark removal is disabled." };

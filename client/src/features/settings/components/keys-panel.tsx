@@ -5,8 +5,20 @@ import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import type { State, KeyInfo, TabProps } from "@/shared/types";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
-import { useBusy } from "@/shared/hooks";
+import { useApiView, useBusy } from "@/shared/hooks";
 import { Badge, Panel, Button, Surface } from "@/shared/components";
+
+const CONNECTIONS_URL: string = "/api/connections";
+const TIKTOK_VERIFY_URL: string = CONNECTIONS_URL + "/tiktok/verify-token";
+const TIKTOK_START_URL: string = CONNECTIONS_URL + "/tiktok/start";
+const KEYS_URL: string = "/api/keys";
+const KEY_TEST_URL: string = KEYS_URL + "/test/";
+type Connection = {
+  provider: string;
+  configured: boolean;
+  tokenConfigured: boolean;
+  account: { name: string } | null;
+};
 
 /** API keys are injected at runtime (.env / wrangler secrets): shown read-only, last 4 characters only. */
 export function KeysPanel({
@@ -19,6 +31,8 @@ export function KeysPanel({
   geminiLimits?: ReactNode;
 }) {
   const [keys, setKeys]: State<KeyInfo[]> = useState<KeyInfo[]>([]);
+  const connections: ReturnType<typeof useApiView<Connection[]>> = useApiView(CONNECTIONS_URL, active, notify);
+  const tiktok: Connection | undefined = connections.data?.find((connection) => connection.provider === "tiktok");
   const [tests, setTests]: State<Record<string, { ok: boolean; message: string } | undefined>> = useState<
     Record<string, { ok: boolean; message: string } | undefined>
   >({});
@@ -26,27 +40,43 @@ export function KeysPanel({
     string | null,
     (key: string, action: () => Promise<void>, onError: (message: string) => void) => Promise<void>,
   ] = useBusy();
+  const connectTikTok: () => Promise<void> = () =>
+    run(
+      "tiktok",
+      async () => {
+        if (tiktok?.tokenConfigured) {
+          await api(TIKTOK_VERIFY_URL, { method: "POST" });
+          await connections.refetch();
+          notify(tr(I18N_KEYS.SOCIAL_ACCOUNT_LINKED));
+          return;
+        }
+        const result: { url: string } = await api(TIKTOK_START_URL, { method: "POST" });
+        window.location.assign(result.url);
+      },
+      (message) => notify(message, "error"),
+    );
   useEffect(() => {
     if (active)
-      api<KeyInfo[]>("/api/keys")
+      api<KeyInfo[]>(KEYS_URL)
         .then(setKeys)
         .catch((error) => notify(error.message, "error"));
   }, [active]);
-  const test: (group: "meta" | "gemini") => Promise<void> = (group: "meta" | "gemini") =>
+  const test: (group: "meta" | "youtube" | "gemini") => Promise<void> = (group: "meta" | "youtube" | "gemini") =>
     run(
       "t" + group,
       async () => {
         setTests((prev) => ({ ...prev, [group]: undefined }));
         const result: { ok: boolean; message: string } = await api<{ ok: boolean; message: string }>(
-          "/api/keys/test/" + group,
+          KEY_TEST_URL + group,
           { method: "POST" },
         );
         setTests((prev) => ({ ...prev, [group]: result }));
       },
       (message) => notify(message, "error"),
     );
-  const groups: ["meta" | "gemini", string][] = [
+  const groups: ["meta" | "youtube" | "gemini", string][] = [
     ["meta", tr(I18N_KEYS.META_INSTAGRAM_FACEBOOK)],
+    ["youtube", tr(I18N_KEYS.YOUTUBE)],
     ["gemini", tr(I18N_KEYS.GOOGLE_GEMINI)],
   ];
   return (
@@ -58,7 +88,7 @@ export function KeysPanel({
       <div className={classes.col} style={{ gap: 14, marginTop: 12 }}>
         {groups.map(([group, title]) => {
           const testResult: { ok: boolean; message: string } | undefined = tests[group];
-          const groupLimits: ReactNode = group === "meta" ? metaLimits : geminiLimits;
+          const groupLimits: ReactNode = group === "meta" ? metaLimits : group === "gemini" ? geminiLimits : null;
           return (
             <Surface key={group} style={{ padding: 16 }}>
               <div className={classes.col} style={{ gap: 14 }}>
@@ -104,6 +134,28 @@ export function KeysPanel({
             </Surface>
           );
         })}
+        {tiktok && (
+          <Surface style={{ padding: 16 }}>
+            <div className={classes.row}>
+              <h3 style={{ margin: 0 }}>{tr(I18N_KEYS.TIKTOK)}</h3>
+              <span className={classes.grow} />
+              {tiktok.account?.name}
+              {tiktok.tokenConfigured || tiktok.configured ? (
+                <Button disabled={!!busy} onClick={connectTikTok}>
+                  {tr(
+                    tiktok.tokenConfigured
+                      ? I18N_KEYS.SOCIAL_VERIFY_TOKEN
+                      : tiktok.account
+                        ? I18N_KEYS.SOCIAL_RECONNECT
+                        : I18N_KEYS.SOCIAL_CONNECT,
+                  )}
+                </Button>
+              ) : (
+                <code className={classes.small}>TIKTOK_CLIENT_KEY · TIKTOK_CLIENT_SECRET · TIKTOK_REFRESH_TOKEN</code>
+              )}
+            </div>
+          </Surface>
+        )}
       </div>
     </Panel>
   );
