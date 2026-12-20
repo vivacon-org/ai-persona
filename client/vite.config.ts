@@ -62,6 +62,11 @@ export default defineConfig(({ mode }) => {
           outDir: "dist",
           emptyOutDir: true,
           rolldownOptions: {
+            input: [
+              resolve(root, "index.html"),
+              resolve(root, "terms-of-service/index.html"),
+              resolve(root, "privacy-policy/index.html"),
+            ],
             output: {
               manualChunks(id: string): string | undefined {
                 if (!id.includes("node_modules")) return undefined;
