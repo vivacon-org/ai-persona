@@ -5,7 +5,7 @@ import { DAY } from "@/modules/shared/domain/port/clock";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import { pacificDayStart } from "@/modules/shared/infra/client/rate-limiter";
 import type { CandidatesService } from "@/modules/studio";
-import { computeCounts } from "@/app/views";
+import { computeCounts } from "@/app/pipeline-counts";
 import type { SourcesService, TrendStatsService } from "@/modules/trends";
 import type { PersonaRepo } from "./domain/port/persona-repo";
 import { keyList } from "./domain/service/keys";

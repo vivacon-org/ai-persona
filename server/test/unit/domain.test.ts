@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_UPLOAD_BYTES, contentTypeOf, isVideoFile } from "@/modules/shared/domain/valueobject/media-item";
-import { hashtagsIn, normalizeName } from "@/modules/shared/domain/valueobject/instagram-name";
+import { hashtagsIn, normalizeName } from "@/modules/shared/domain/util/instagram-name-utils";
 import { type Post } from "@/modules/trends";
 import type { Publication } from "@/modules/publishing";
 import { checkPost } from "@/modules/publishing";

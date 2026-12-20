@@ -3,8 +3,8 @@ import { PublicationFormat } from "@/modules/publishing/domain/valueobject/publi
 import { PublicationStatus } from "@/modules/publishing/domain/valueobject/publication-status";
 import type { Publication } from "@/modules/publishing/domain/entity/publication";
 import { ResultStatus } from "@/modules/studio";
-import { hashtagsIn, normalizeName } from "@/modules/shared/domain/valueobject/instagram-name";
-import { newId, stripUndefined } from "@/modules/shared/domain/valueobject/utils";
+import { hashtagsIn, normalizeName } from "@/modules/shared/domain/util/instagram-name-utils";
+import { newId, stripUndefined } from "@/modules/shared/domain/util/utils";
 import type { AiWriter, CandidateRepo, ResultRepo } from "@/modules/studio";
 import type { Clock } from "@/modules/shared/domain/port/clock";
 import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";

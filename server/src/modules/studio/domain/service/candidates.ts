@@ -9,7 +9,7 @@ import { promptKindOf } from "@/modules/studio/domain/valueobject/brief";
 import type { AiWriter } from "@/modules/studio/domain/port/ai-writer";
 import type { CandidateRepo } from "@/modules/studio/domain/port/candidate-repo";
 import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
-import { newId } from "@/modules/shared/domain/valueobject/utils";
+import { newId } from "@/modules/shared/domain/util/utils";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
 import { PostStatus, type PostRepo } from "@/modules/trends";
