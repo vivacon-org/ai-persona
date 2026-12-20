@@ -1,5 +1,5 @@
-import type { SettingsRepo } from "../../../shared/domain/port/settings-repo";
-import type { PersonaRepo } from "../../domain/port/persona-repo";
+import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
+import type { PersonaRepo } from "@/modules/settings/domain/port/persona-repo";
 
 export const PERSONA_MAX: 20000 = 20_000;
 

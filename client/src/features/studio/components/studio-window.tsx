@@ -1,4 +1,4 @@
-import classes from "../styles/classes";
+import classes from "@/features/studio/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, Notify, Tab, PreviewMedia, MediaItem } from "@/shared/types";
@@ -15,14 +15,14 @@ import {
 import { ResultStatus } from "@/shared/enums";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
-import type { CandidateView, FlowResult, Idea } from "../types";
+import type { CandidateView, FlowResult, Idea } from "@/features/studio/types";
 import { useBusy } from "@/shared/hooks";
 import { Compare } from "./compare";
 import { DropZone } from "./drop-zone";
 import { ResultButtons } from "./result-buttons";
-import { shapeOk } from "../utils/shape-ok";
-import { type Stage } from "../utils/stage";
-import { FLOW_URL } from "../utils/flow-url";
+import { shapeOk } from "@/features/studio/utils/shape-ok";
+import { type Stage } from "@/features/studio/utils/stage";
+import { FLOW_URL } from "@/features/studio/utils/flow-url";
 import { Steps } from "./steps";
 import type { Step } from "./steps";
 import { stepOf } from "./steps";

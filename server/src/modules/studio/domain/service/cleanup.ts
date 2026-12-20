@@ -1,14 +1,12 @@
-import { CandidateStatus } from "../valueobject/candidate-status";
-import { ResultStatus } from "../valueobject/result-status";
-import { PublicationStatus } from "../../../publishing";
-import type { CandidateRepo } from "../port/candidate-repo";
-import type { Clock } from "../../../shared/domain/port/clock";
-import type { Log } from "../../../shared/domain/port/logger";
-import type { MediaStore } from "../../../shared/domain/port/media-store";
-import type { PublicationRepo } from "../../../publishing";
-import type { ResultRepo } from "../port/result-repo";
-import { quietLog } from "../../../shared/domain/port/logger";
-import { DAY } from "../../../trends";
+import { CandidateStatus } from "@/modules/studio/domain/valueobject/candidate-status";
+import { ResultStatus } from "@/modules/studio/domain/valueobject/result-status";
+import type { CandidateRepo } from "@/modules/studio/domain/port/candidate-repo";
+import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
+import type { Log } from "@/modules/shared/domain/port/logger";
+import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import type { PublicationUsage } from "@/modules/studio/domain/port/publication-usage";
+import type { ResultRepo } from "@/modules/studio/domain/port/result-repo";
+import { quietLog } from "@/modules/shared/domain/port/logger";
 
 /** Deletes Flow images nobody needs any more, so the disk (Mac) or R2 (Cloudflare) does not fill up. */
 export class CleanupService {
@@ -17,7 +15,7 @@ export class CleanupService {
   constructor(
     private resultRepo: ResultRepo,
     private candidateRepo: CandidateRepo,
-    private publicationRepo: PublicationRepo,
+    private publicationUsage: PublicationUsage,
     private mediaStore: MediaStore,
     private clock: Clock,
   ) {}
@@ -25,16 +23,15 @@ export class CleanupService {
   /** Discarded images (or images of a discarded idea) older than KEEP_DAYS, unless a post uses them. */
   async discardedImages(log: Log = quietLog): Promise<number> {
     const before: number = this.clock.now() - CleanupService.KEEP_DAYS * DAY;
-    const [all, ideas, publications]: [
-      import("../../index").FlowResult[],
-      import("../../index").Candidate[],
-      import("../../../publishing").Publication[],
-    ] = await Promise.all([this.resultRepo.list(), this.candidateRepo.list(), this.publicationRepo.list()]);
+    const [all, ideas, used]: [
+      import("@/modules/studio/index").FlowResult[],
+      import("@/modules/studio/index").Candidate[],
+      Set<string>,
+    ] = await Promise.all([this.resultRepo.list(), this.candidateRepo.list(), this.publicationUsage.usedResultIds()]);
     const goneIdeas: Set<string> = new Set(
       ideas.filter((candidate) => candidate.status === CandidateStatus.DISCARDED).map((candidate) => candidate.id),
     );
-    const used: Set<string> = new Set(publications.flatMap((publication) => publication.resultIds));
-    const goneResults: import("../../index").FlowResult[] = all.filter(
+    const goneResults: import("@/modules/studio/index").FlowResult[] = all.filter(
       (result) =>
         (result.status === ResultStatus.DISCARDED ||
           (result.candidateId !== null && goneIdeas.has(result.candidateId))) &&
@@ -56,14 +53,11 @@ export class CleanupService {
    */
   async staleImages(maxAgeDays: number, log: Log = quietLog): Promise<number> {
     const before: number = this.clock.now() - maxAgeDays * DAY;
-    const [all, publications]: [import("../../index").FlowResult[], import("../../../publishing").Publication[]] =
-      await Promise.all([this.resultRepo.list(), this.publicationRepo.list()]);
-    const waiting: Set<string> = new Set(
-      publications
-        .filter((publication) => publication.status !== PublicationStatus.PUBLISHED)
-        .flatMap((publication) => publication.resultIds),
-    );
-    const stale: import("../../index").FlowResult[] = all.filter(
+    const [all, waiting]: [import("@/modules/studio/index").FlowResult[], Set<string>] = await Promise.all([
+      this.resultRepo.list(),
+      this.publicationUsage.pendingResultIds(),
+    ]);
+    const stale: import("@/modules/studio/index").FlowResult[] = all.filter(
       (result) => result.createdAt <= before && !waiting.has(result.id),
     );
     if (stale.length) {

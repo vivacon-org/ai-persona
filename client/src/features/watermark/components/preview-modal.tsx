@@ -1,10 +1,10 @@
-import classes from "../styles/classes";
+import classes from "@/features/watermark/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State } from "@/shared/types";
 import { ButtonLink, ComparisonGrid, Modal, ModalHeader, Button } from "@/shared/components";
 import { useEffect, useRef, useState } from "react";
-import type { WatermarkItemView } from "../types";
+import type { WatermarkItemView } from "@/features/watermark/types";
 
 function clock(seconds: number): string {
   const wholeSeconds: number = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;

@@ -1,81 +1,19 @@
 import type { Hono } from "hono";
-import type { PostsService } from "../publishing";
-import { MAX_UPLOAD_BYTES, UPLOAD_TYPES, contentTypeOf } from "../shared/domain/valueobject/media-item";
-import { DomainError } from "../shared/domain/valueobject/domain-error";
-import { body } from "../shared/infra/config/http";
+import { MAX_UPLOAD_BYTES, UPLOAD_TYPES, contentTypeOf } from "@/modules/shared/domain/valueobject/media-item";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import { body } from "@/modules/shared/infra/config/http";
 import type { FlowResult } from "./domain/entity/flow-result";
 import type { CandidatesService } from "./domain/service/candidates";
 import { ResultStatus } from "./domain/valueobject/result-status";
 
-type CandidateView = Awaited<ReturnType<CandidatesService["list"]>>[number];
-
 export type StudioRoutesDeps = {
   candidatesService: CandidatesService;
-  postsService: PostsService;
 };
-
-export async function computeCounts(container: { candidatesService: CandidatesService; postsService: PostsService }) {
-  const [candidates, results, publications]: [
-    CandidateView[],
-    FlowResult[],
-    Awaited<ReturnType<PostsService["list"]>>,
-  ] = await Promise.all([
-    container.candidatesService.list(),
-    container.candidatesService.listResults(),
-    container.postsService.list(),
-  ]);
-  const hasResults: Set<string> = new Set(
-    results.map((result) => result.candidateId).filter((id): id is string => Boolean(id)),
-  );
-  const hasGood: Set<string> = new Set(
-    results
-      .filter((result) => result.status === "good")
-      .map((result) => result.candidateId)
-      .filter((id): id is string => Boolean(id)),
-  );
-  const used: Set<string> = new Set(
-    publications
-      .filter((publication) => publication.status !== "draft" && publication.status !== "failed")
-      .flatMap((publication) => publication.resultIds),
-  );
-  const inDraft: Set<string> = new Set(
-    publications
-      .filter((publication) => publication.status === "draft" || publication.status === "failed")
-      .flatMap((publication) => publication.resultIds),
-  );
-  const inPost: Set<string> = new Set([...used, ...inDraft]);
-  let needPrompt: number = 0,
-    needImages: number = 0,
-    toReview: number = 0;
-  for (const candidate of candidates) {
-    if (candidate.results.some((result) => inPost.has(result.id))) continue;
-    if (!candidate.ideas.some(Boolean)) needPrompt++;
-    else if (!hasResults.has(candidate.id)) needImages++;
-    else if (!hasGood.has(candidate.id)) toReview++;
-  }
-  return {
-    needPrompt,
-    needImages,
-    toReview,
-    ready: results.filter((result) => result.status === "good" && !inPost.has(result.id)).length,
-    drafts: publications.filter((publication) => publication.status === "draft").length,
-    failed: publications.filter((publication) => publication.status === "failed").length,
-    scheduled: publications.filter((publication) => publication.status === "scheduled").length,
-  };
-}
 
 /** Studio: post ideas, prompts, Flow image uploads and review, and the media files. */
 export function studioRoutes(app: Hono, container: StudioRoutesDeps) {
   // Candidates and Flow results
   app.get("/api/candidates", async (ctx) => ctx.json(await container.candidatesService.list()));
-  app.get("/api/studio", async (ctx) => {
-    const [candidates, publications]: [CandidateView[], Awaited<ReturnType<PostsService["list"]>>] = await Promise.all([
-      container.candidatesService.list(),
-      container.postsService.list(),
-    ]);
-    return ctx.json({ candidates, publications });
-  });
-  app.get("/api/counts", async (ctx) => ctx.json(await computeCounts(container)));
   app.post("/api/candidates/:id/frames", async (ctx) => {
     const type: string = (ctx.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
     const ext: string | undefined = UPLOAD_TYPES[type];

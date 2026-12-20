@@ -1,8 +1,8 @@
 import type { Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import type { Log } from "../shared/domain/port/logger";
-import { DomainError } from "../shared/domain/valueobject/domain-error";
-import { b64u, randomBytes, Signer } from "../shared/infra/config/secrets";
+import type { Log } from "@/modules/shared/domain/port/logger";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import { b64u, randomBytes, Signer } from "@/modules/shared/infra/config/secrets";
 import { SESSION_COOKIE } from "./domain/valueobject/auth-error";
 import { type SocialOAuth, type SocialProvider, socialCallbackPath } from "./infra/client/social-oauth";
 

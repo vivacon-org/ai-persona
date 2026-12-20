@@ -1,5 +1,5 @@
 import { I18N_KEYS, tr } from "@/shared/i18n";
-import type { WatermarkItemView } from "../types";
+import type { WatermarkItemView } from "@/features/watermark/types";
 
 export function uploadOneFile(endpoint: string, file: File, onPct: (pct: number) => void): Promise<WatermarkItemView> {
   return new Promise((resolve, reject) => {

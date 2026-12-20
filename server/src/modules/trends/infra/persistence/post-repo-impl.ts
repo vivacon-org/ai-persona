@@ -1,11 +1,11 @@
-import type { MediaItem, MediaType } from "../../../shared/domain/valueobject/media-item";
-import type { Database, SqlRow, SqlValue } from "../../../shared/infra/persistence/model/database";
-import { placeholders } from "../../../shared/infra/persistence/sql-helpers";
-import type { Post } from "../../domain/entity/post";
-import type { PostRepo } from "../../domain/port/post-repo";
-import type { PostStatus } from "../../domain/valueobject/post-status";
-import type { Snapshot } from "../../domain/valueobject/snapshot";
-import { RATE_GAP_MS } from "../../domain/service/scoring";
+import type { MediaItem, MediaType } from "@/modules/shared/domain/valueobject/media-item";
+import type { Database, SqlRow, SqlValue } from "@/modules/shared/infra/persistence/model/database";
+import { placeholders } from "@/modules/shared/infra/persistence/sql-helpers";
+import type { Post } from "@/modules/trends/domain/entity/post";
+import type { PostRepo } from "@/modules/trends/domain/port/post-repo";
+import type { PostStatus } from "@/modules/trends/domain/valueobject/post-status";
+import type { Snapshot } from "@/modules/trends/domain/valueobject/snapshot";
+import { RATE_GAP_MS } from "@/modules/trends/domain/service/scoring";
 
 const UPDATE_POST_FIELDS: "ON CONFLICT(id) DO UPDATE SET\n  username=excluded.username, permalink=excluded.permalink, media_type=excluded.media_type, product_type=excluded.product_type,\n  caption=excluded.caption, likes=excluded.likes, comments=excluded.comments, last_seen_at=excluded.last_seen_at," = `ON CONFLICT(id) DO UPDATE SET
   username=excluded.username, permalink=excluded.permalink, media_type=excluded.media_type, product_type=excluded.product_type,

@@ -1,4 +1,4 @@
-import classes from "../styles/classes";
+import classes from "@/features/watermark/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { Surface, Button, Spinner } from "@/shared/components";
 import { I18N_KEYS, tr } from "@/shared/i18n";

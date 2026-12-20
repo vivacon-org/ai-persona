@@ -1,6 +1,6 @@
-import type { MediaItem } from "../../../shared/domain/valueobject/media-item";
-import type { CandidateStatus } from "../valueobject/candidate-status";
-import type { Idea } from "../valueobject/idea";
+import type { MediaItem } from "@/modules/shared/domain/valueobject/media-item";
+import type { CandidateStatus } from "@/modules/studio/domain/valueobject/candidate-status";
+import type { Idea } from "@/modules/studio/domain/valueobject/idea";
 
 /** A picked post on its way to a Flow image. Images stay on Instagram: we keep only their links. */
 export type Candidate = {

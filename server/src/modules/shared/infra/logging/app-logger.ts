@@ -1,5 +1,5 @@
-import type { Logger } from "../../domain/port/logger";
-import type { LogData, LogLevel } from "../../domain/valueobject/log-level";
+import type { Logger } from "@/modules/shared/domain/port/logger";
+import type { LogData, LogLevel } from "@/modules/shared/domain/valueobject/log-level";
 import type { LogEntry } from "./model/log-entry";
 import type { LogSink } from "./model/log-sink";
 

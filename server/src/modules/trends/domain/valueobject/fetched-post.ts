@@ -1,5 +1,5 @@
-import type { MediaItem } from "../../../shared/domain/valueobject/media-item";
-import type { Post } from "../entity/post";
+import type { MediaItem } from "@/modules/shared/domain/valueobject/media-item";
+import type { Post } from "@/modules/trends/domain/entity/post";
 
 /** A post as Meta returns it, before we track it. */
 export type FetchedPost = {

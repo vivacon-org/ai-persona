@@ -1,4 +1,4 @@
-import classes from "../styles/classes";
+import classes from "@/features/watermark/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, PreviewMedia } from "@/shared/types";
@@ -13,9 +13,9 @@ import {
   type BadgeTone,
   Spinner,
 } from "@/shared/components";
-import { WatermarkItemStatus } from "../types";
+import { WatermarkItemStatus } from "@/features/watermark/types";
 import { useId, useState } from "react";
-import type { WatermarkItemView } from "../types";
+import type { WatermarkItemView } from "@/features/watermark/types";
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

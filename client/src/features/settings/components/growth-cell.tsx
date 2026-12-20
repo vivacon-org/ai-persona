@@ -1,7 +1,7 @@
-import classes from "../styles/classes";
+import classes from "@/features/settings/styles/classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { compact } from "@/shared/utils";
-import type { Growth } from "../types";
+import type { Growth } from "@/features/settings/types";
 
 /** Followers now and the change over about a week (saved at each fetch, no extra API call). */
 export function GrowthCell({ g }: { g?: Growth }) {

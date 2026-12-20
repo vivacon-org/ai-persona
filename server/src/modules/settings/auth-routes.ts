@@ -2,7 +2,7 @@ import type { Context, Hono, TypedResponse } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { AuthService } from "./domain/port/auth-service";
 import { SESSION_COOKIE, SESSION_DAYS } from "./domain/valueobject/auth-error";
-import { body } from "../shared/infra/config/http";
+import { body } from "@/modules/shared/infra/config/http";
 
 export type AuthRoutesDeps = {
   authService: AuthService;

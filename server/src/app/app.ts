@@ -1,19 +1,21 @@
 import { Hono } from "hono";
 import { matchedRoutes, routePath } from "hono/route";
-import { DomainError } from "../modules/shared/domain/valueobject/domain-error";
-import { QuotaExhausted } from "../modules/shared/domain/valueobject/quota-exhausted";
-import { YoutubeError } from "../modules/shared/infra/client/youtube-error";
-import { MetaError } from "../modules/shared/infra/client/meta-error";
-import type { FetchProgress, FetchSummary } from "../modules/trends";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
+import { YoutubeError } from "@/modules/shared/infra/client/youtube-error";
+import { MetaError } from "@/modules/shared/infra/client/meta-error";
+import { body } from "@/modules/shared/infra/config/http";
+import type { FetchProgress, FetchSummary } from "@/modules/trends";
 import type { Container } from "./build";
-import { AuthError } from "../modules/settings/domain/valueobject/auth-error";
-import { authRoutes } from "../modules/settings/auth-routes";
-import { postRoutes } from "../modules/publishing/routes";
-import { analyticsRoutes } from "../modules/publishing/analytics-routes";
-import { settingsRoutes } from "../modules/settings/routes";
-import { socialRoutes } from "../modules/settings/social-routes";
-import { studioRoutes } from "../modules/studio/routes";
-import { trendRoutes } from "../modules/trends/routes";
+import { computeCounts } from "./views";
+import { AuthError } from "@/modules/settings/domain/valueobject/auth-error";
+import { authRoutes } from "@/modules/settings/auth-routes";
+import { postRoutes } from "@/modules/publishing/routes";
+import { analyticsRoutes } from "@/modules/publishing/analytics-routes";
+import { settingsRoutes } from "@/modules/settings/routes";
+import { socialRoutes } from "@/modules/settings/social-routes";
+import { studioRoutes } from "@/modules/studio/routes";
+import { trendRoutes } from "@/modules/trends/routes";
 
 export type AppOptions = {
   /** Starts a trend fetch in the background (Node: in process; Cloudflare: a queue). */
@@ -21,7 +23,7 @@ export type AppOptions = {
   fetchProgress?: () => FetchProgress | null;
   /** Starts an analytics sync for one platform in the background (Node: in process; Cloudflare: a queue). */
   onAnalyticsRefresh?: (
-    platform: import("../modules/publishing/domain/valueobject/analytics-post").AnalyticsPlatform,
+    platform: import("@/modules/publishing/domain/valueobject/analytics-post").AnalyticsPlatform,
   ) => Promise<{ queued: number } | { started: boolean }>;
   /** Told the matched route pattern of each request (e.g. /api/candidates/:id/results), for request timing logs. */
   onRoute?: (route: string) => void;
@@ -76,6 +78,30 @@ export function makeApp(container: Container, options: AppOptions = {}) {
   });
   settingsRoutes(app, container);
   trendRoutes(app, container, options);
+  app.post("/api/trends/:id/pick", async (ctx) => {
+    const payload: { mediaIndex?: number } = await body<{ mediaIndex?: number }>(ctx);
+    return ctx.json(await container.candidatesService.pickFromPost(ctx.req.param("id"), payload.mediaIndex ?? 0));
+  });
+  app.get("/api/today", async (ctx) => {
+    const [trends, publications, insights]: [
+      Awaited<ReturnType<typeof container.trendsService.list>>,
+      Awaited<ReturnType<typeof container.postsService.list>>,
+      Awaited<ReturnType<typeof container.insightsService.listMetrics>>,
+    ] = await Promise.all([
+      container.trendsService.list({ maxAgeDays: 2 }),
+      container.postsService.list(),
+      container.insightsService.listMetrics(),
+    ]);
+    return ctx.json({ trends, publications, insights });
+  });
+  app.get("/api/studio", async (ctx) => {
+    const [candidates, publications]: [
+      Awaited<ReturnType<typeof container.candidatesService.list>>,
+      Awaited<ReturnType<typeof container.postsService.list>>,
+    ] = await Promise.all([container.candidatesService.list(), container.postsService.list()]);
+    return ctx.json({ candidates, publications });
+  });
+  app.get("/api/counts", async (ctx) => ctx.json(await computeCounts(container)));
   studioRoutes(app, container);
   postRoutes(app, container);
   analyticsRoutes(app, container.analyticsService, options.onAnalyticsRefresh);

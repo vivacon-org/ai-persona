@@ -1,4 +1,8 @@
-import type { AnalyticsPlatform, AnalyticsPost, AnalyticsReading } from "../valueobject/analytics-post";
+import type {
+  AnalyticsPlatform,
+  AnalyticsPost,
+  AnalyticsReading,
+} from "@/modules/publishing/domain/valueobject/analytics-post";
 
 export interface AnalyticsRepo {
   record(platform: AnalyticsPlatform, posts: AnalyticsPost[], now: number): Promise<void>;

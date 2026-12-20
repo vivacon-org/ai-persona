@@ -1,5 +1,5 @@
-import type { Database, SqlRow } from "../../../shared/infra/persistence/model/database";
-import type { SourceStatsRepo } from "../../domain/port/source-stats-repo";
+import type { Database, SqlRow } from "@/modules/shared/infra/persistence/model/database";
+import type { SourceStatsRepo } from "@/modules/trends/domain/port/source-stats-repo";
 
 export class SourceStatsRepoImpl implements SourceStatsRepo {
   constructor(private db: Database) {}

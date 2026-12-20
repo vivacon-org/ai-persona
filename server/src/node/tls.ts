@@ -2,8 +2,8 @@ import { X509Certificate } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as acme from "acme-client";
-import type { Log } from "../modules/shared/domain/port/logger";
-import { parseEnv } from "../modules/shared/infra/config/config";
+import type { Log } from "@/modules/shared/domain/port/logger";
+import { parseEnv } from "@/modules/shared/infra/config/config";
 
 export type TlsOptions = {
   key: string;

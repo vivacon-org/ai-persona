@@ -1,10 +1,10 @@
-import type { Clock } from "../shared/domain/port/clock";
-import type { MediaStore } from "../shared/domain/port/media-store";
-import type { PersonaProvider } from "../shared/domain/port/persona-provider";
-import type { MetaClient } from "../shared/infra/client/model/meta-client";
-import type { Database } from "../shared/infra/persistence/model/database";
-import type { AiWriter, CandidateRepo, ResultRepo } from "../studio";
-import type { PostRepo } from "../trends";
+import type { Clock } from "@/modules/shared/domain/port/clock";
+import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
+import type { MetaClient } from "@/modules/shared/infra/client/model/meta-client";
+import type { Database } from "@/modules/shared/infra/persistence/model/database";
+import type { AiWriter, CandidateRepo, ResultRepo } from "@/modules/studio";
+import type { PostRepo } from "@/modules/trends";
 import type { InsightsFeed } from "./domain/port/insights-feed";
 import type { MetricsRepo } from "./domain/port/metrics-repo";
 import type { PublicationRepo } from "./domain/port/publication-repo";

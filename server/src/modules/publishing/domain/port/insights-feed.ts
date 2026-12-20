@@ -1,4 +1,4 @@
-import type { MediaMetrics } from "../valueobject/media-metrics";
+import type { MediaMetrics } from "@/modules/publishing/domain/valueobject/media-metrics";
 
 /** Reads insights of her own posts. */
 export interface InsightsFeed {

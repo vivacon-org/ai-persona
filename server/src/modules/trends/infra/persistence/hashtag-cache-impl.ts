@@ -1,5 +1,5 @@
-import type { Database } from "../../../shared/infra/persistence/model/database";
-import type { HashtagCache } from "../../domain/port/hashtag-cache";
+import type { Database } from "@/modules/shared/infra/persistence/model/database";
+import type { HashtagCache } from "@/modules/trends/domain/port/hashtag-cache";
 
 /** Instagram allows 30 different hashtags per 7 days; known ids are reused for free. */
 export class HashtagCacheImpl implements HashtagCache {

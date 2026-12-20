@@ -1,6 +1,6 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, normalize, relative } from "node:path";
-import type { MediaStore } from "../../domain/port/media-store";
+import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 
 /** Files under ~/ai-persona/web-data/media. Not public, so auto-publishing is off until R2. */
 export class LocalMediaStore implements MediaStore {

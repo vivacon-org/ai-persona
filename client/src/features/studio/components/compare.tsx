@@ -1,14 +1,14 @@
-import classes from "../styles/classes";
+import classes from "@/features/studio/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import type { MediaItem } from "@/shared/types";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { ResultStatus } from "@/shared/enums";
 import { useEffect } from "react";
 import { typing } from "@/shared/utils";
-import type { CandidateView, FlowResult } from "../types";
+import type { CandidateView, FlowResult } from "@/features/studio/types";
 import { ComparisonGrid, IgImage, Modal, ModalHeader, ResultMedia } from "@/shared/components";
 import { ResultButtons } from "./result-buttons";
-import { shapeOk } from "../utils/shape-ok";
+import { shapeOk } from "@/features/studio/utils/shape-ok";
 
 export function Compare({
   c: candidate,

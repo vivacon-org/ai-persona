@@ -17,7 +17,7 @@ export function parseEnv(text: string): Record<string, string> {
   return entries;
 }
 
-import type { Config } from "../../domain/valueobject/config";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
 export type { Config };
 
 /** Defaults for the settings edited in the app (Settings → App settings). Saved values in the database win. */

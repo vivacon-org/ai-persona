@@ -1,7 +1,7 @@
-import type { LogData, LogLevel } from "../../../shared/domain/valueobject/log-level";
-import type { Database, SqlRow } from "../../../shared/infra/persistence/model/database";
-import type { LogRepo } from "../../domain/port/log-repo";
-import type { LogRow } from "../../domain/valueobject/log-row";
+import type { LogData, LogLevel } from "@/modules/shared/domain/valueobject/log-level";
+import type { Database, SqlRow } from "@/modules/shared/infra/persistence/model/database";
+import type { LogRepo } from "@/modules/settings/domain/port/log-repo";
+import type { LogRow } from "@/modules/settings/domain/valueobject/log-row";
 
 /** The app log in the database: what Settings â†’ Logs shows, on the Mac and on Cloudflare alike. */
 export class LogRepoImpl implements LogRepo {

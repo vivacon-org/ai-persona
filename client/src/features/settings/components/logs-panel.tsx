@@ -1,4 +1,4 @@
-import classes from "../styles/classes";
+import classes from "@/features/settings/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
@@ -6,7 +6,7 @@ import { Badge, Panel, StatusMessage, TableScroll, Button } from "@/shared/compo
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 
-import type { LogData } from "../types";
+import type { LogData } from "@/features/settings/types";
 
 type LogRow = {
   at: number;

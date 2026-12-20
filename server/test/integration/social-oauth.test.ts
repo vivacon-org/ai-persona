@@ -3,17 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
-import { makeApp } from "../../src/app/app";
-import { buildContainer, type Container } from "../../src/app/build";
-import { localRuntime } from "../../src/app/container";
-import type { Runtime } from "../../src/app/runtime";
-import {
-  SocialOAuth,
-  type SocialConnection,
-  type SocialProvider,
-} from "../../src/modules/settings/infra/client/social-oauth";
-import { SettingsRepoImpl } from "../../src/modules/settings/infra/persistence/settings-repo-impl";
-import type { Config } from "../../src/modules/shared/domain/valueobject/config";
+import { makeApp } from "@/app/app";
+import { buildContainer, type Container } from "@/app/build";
+import { localRuntime } from "@/app/container";
+import type { Runtime } from "@/app/runtime";
+import { SocialOAuth, type SocialConnection, type SocialProvider } from "@/modules/settings/infra/client/social-oauth";
+import { SettingsRepoImpl } from "@/modules/settings/infra/persistence/settings-repo-impl";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
 import { readJson, testConfig } from "../support/helpers";
 
 describe("social account linking", () => {

@@ -1,4 +1,4 @@
-import type { Post } from "../entity/post";
+import type { Post } from "@/modules/trends/domain/entity/post";
 
 /** What the trends tab shows for one post. */
 export type RankedPost = Post & {

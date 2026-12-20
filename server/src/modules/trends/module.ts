@@ -1,7 +1,6 @@
-import type { Clock } from "../shared/domain/port/clock";
-import type { MetaClient } from "../shared/infra/client/model/meta-client";
-import type { Database } from "../shared/infra/persistence/model/database";
-import type { CandidateRepo } from "../studio";
+import type { Clock } from "@/modules/shared/domain/port/clock";
+import type { MetaClient } from "@/modules/shared/infra/client/model/meta-client";
+import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import type { HashtagCache } from "./domain/port/hashtag-cache";
 import type { PostRepo } from "./domain/port/post-repo";
 import type { SourceRepo } from "./domain/port/source-repo";
@@ -32,7 +31,6 @@ export function buildTrendsModule(
   metaClient: MetaClient,
   clock: Clock,
   trendOptions: TrendOptions,
-  candidateRepo: CandidateRepo,
 ): TrendsModule {
   const sourceRepo: SourceRepo = new SourceRepoImpl(database);
   const postRepo: PostRepo = new PostRepoImpl(database);
@@ -48,7 +46,7 @@ export function buildTrendsModule(
     sourceStatsRepo,
   );
   const sourcesService: SourcesService = new SourcesService(sourceRepo, postRepo, clock);
-  const trendsService: TrendsService = new TrendsService(sourceRepo, postRepo, candidateRepo, clock, trendOptions);
+  const trendsService: TrendsService = new TrendsService(sourceRepo, postRepo, clock, trendOptions);
   const trendStatsService: TrendStatsService = new TrendStatsService(hashtagCache, sourceStatsRepo);
   return {
     postRepo,

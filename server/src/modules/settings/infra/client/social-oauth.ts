@@ -1,9 +1,9 @@
-import { TIKTOK_AUTHORIZE_URL, TIKTOK_PROFILE_URL, TIKTOK_TOKEN_URL } from "../../../shared/infra/client/social-urls";
-import type { Config } from "../../../shared/domain/valueobject/config";
-import { DomainError } from "../../../shared/domain/valueobject/domain-error";
-import type { JsonObject, JsonValue } from "../../../shared/domain/valueobject/json-value";
-import { b64u, randomBytes, Signer, unb64u } from "../../../shared/infra/config/secrets";
-import type { SettingsRepoImpl } from "../persistence/settings-repo-impl";
+import { TIKTOK_AUTHORIZE_URL, TIKTOK_PROFILE_URL, TIKTOK_TOKEN_URL } from "@/modules/shared/infra/client/social-urls";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/json-value";
+import { b64u, randomBytes, Signer, unb64u } from "@/modules/shared/infra/config/secrets";
+import type { SettingsRepoImpl } from "@/modules/settings/infra/persistence/settings-repo-impl";
 
 export type SocialProvider = "tiktok";
 type Account = { id: string; name: string };

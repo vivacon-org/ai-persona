@@ -1,17 +1,17 @@
-import { completeCounts, type DailyActivity } from "../../domain/valueobject/analytics-post";
-import { DomainError } from "../../../shared/domain/valueobject/domain-error";
-import type { YoutubeClient } from "../../../shared/infra/client/model/youtube-client";
-import type { JsonObject, JsonValue } from "../../../shared/domain/valueobject/json-value";
-import { TIKTOK_VIDEOS_URL, YOUTUBE_WATCH_URL } from "../../../shared/infra/client/social-urls";
-import { MetaError } from "../../../shared/infra/client/meta-error";
-import type { MetaClient } from "../../../shared/infra/client/model/meta-client";
+import { completeCounts, type DailyActivity } from "@/modules/publishing/domain/valueobject/analytics-post";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import type { YoutubeClient } from "@/modules/shared/infra/client/model/youtube-client";
+import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/json-value";
+import { TIKTOK_VIDEOS_URL, YOUTUBE_WATCH_URL } from "@/modules/shared/infra/client/social-urls";
+import { MetaError } from "@/modules/shared/infra/client/meta-error";
+import type { MetaClient } from "@/modules/shared/infra/client/model/meta-client";
 import type {
   AnalyticsCounts,
   AnalyticsMetric,
   AnalyticsPage,
   AnalyticsPlatform,
   AnalyticsPost,
-} from "../../domain/valueobject/analytics-post";
+} from "@/modules/publishing/domain/valueobject/analytics-post";
 
 const PAGE_SIZE: string = "20";
 

@@ -6,7 +6,7 @@ import type {
   WatermarkScriptDecision,
   WatermarkExportedScriptInfo,
   WatermarkVersionUpdateInfo,
-} from "../../domain/types";
+} from "@/modules/watermark/domain/types";
 
 export type QueueEntry = {
   id: string;

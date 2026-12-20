@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
-import type { CandidatesService } from "../studio";
-import { body } from "../shared/infra/config/http";
+import type { CandidatesService } from "@/modules/studio";
+import { body } from "@/modules/shared/infra/config/http";
 import type { Publication } from "./domain/entity/publication";
 import type { InsightsService } from "./domain/service/insights";
 import type { PostsService } from "./domain/service/posts";

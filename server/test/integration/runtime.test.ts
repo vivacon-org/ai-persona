@@ -3,30 +3,30 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { KVNamespace, R2Bucket, R2Object } from "@cloudflare/workers-types";
 import { describe, expect, it } from "vitest";
-import type { Log } from "../../src/modules/shared/domain/port/logger";
-import type { MediaStore } from "../../src/modules/shared/domain/port/media-store";
-import type { SettingsRepo } from "../../src/modules/shared/domain/port/settings-repo";
-import { CleanupService } from "../../src/modules/studio";
-import type { Candidate, CandidateRepo, ResultRepo } from "../../src/modules/studio";
-import type { Publication, PublicationRepo } from "../../src/modules/publishing";
-import { KV_MAX_AGE_DAYS, KvMediaStore } from "../../src/modules/shared/infra/storage/kv-media-store";
-import { R2MediaStore } from "../../src/modules/shared/infra/storage/r2-media-store";
-import { AppLogger } from "../../src/modules/shared/infra/logging/app-logger";
-import type { LogEntry } from "../../src/modules/shared/infra/logging/model/log-entry";
-import type { LogSink } from "../../src/modules/shared/infra/logging/model/log-sink";
-import { DbSink } from "../../src/modules/shared/infra/logging/db-sink";
-import { FileSink } from "../../src/modules/shared/infra/logging/file-sink";
-import { openNodeSql } from "../../src/modules/shared/infra/persistence/sqlite-provider";
-import { PASSWORD_ROUNDS } from "../../src/modules/shared/infra/config/secrets";
-import { CandidateRepoImpl, ResultRepoImpl } from "../../src/modules/studio";
-import { LogRepoImpl, SettingsRepoImpl, type LogRepo } from "../../src/modules/settings";
-import { PublicationRepoImpl } from "../../src/modules/publishing";
-import type { Database } from "../../src/modules/shared/infra/persistence/model/database";
-import { makeApp } from "../../src/app/app";
-import { buildContainer, type Container } from "../../src/app/build";
-import { makeContainer } from "../../src/app/container";
-import type { Runtime } from "../../src/app/runtime";
-import { cloudflareMedia } from "../../src/worker/runtime";
+import type { Log } from "@/modules/shared/domain/port/logger";
+import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
+import { CleanupService } from "@/modules/studio";
+import type { Candidate, CandidateRepo, ResultRepo } from "@/modules/studio";
+import type { Publication, PublicationRepo } from "@/modules/publishing";
+import { KV_MAX_AGE_DAYS, KvMediaStore } from "@/modules/shared/infra/storage/kv-media-store";
+import { R2MediaStore } from "@/modules/shared/infra/storage/r2-media-store";
+import { AppLogger } from "@/modules/shared/infra/logging/app-logger";
+import type { LogEntry } from "@/modules/shared/infra/logging/model/log-entry";
+import type { LogSink } from "@/modules/shared/infra/logging/model/log-sink";
+import { DbSink } from "@/modules/shared/infra/logging/db-sink";
+import { FileSink } from "@/modules/shared/infra/logging/file-sink";
+import { openNodeSql } from "@/modules/shared/infra/persistence/sqlite-provider";
+import { PASSWORD_ROUNDS } from "@/modules/shared/infra/config/secrets";
+import { CandidateRepoImpl, ResultRepoImpl } from "@/modules/studio";
+import { LogRepoImpl, SettingsRepoImpl, type LogRepo } from "@/modules/settings";
+import { PublicationRepoImpl } from "@/modules/publishing";
+import type { Database } from "@/modules/shared/infra/persistence/model/database";
+import { makeApp } from "@/app/app";
+import { buildContainer, type Container } from "@/app/build";
+import { makeContainer } from "@/app/container";
+import type { Runtime } from "@/app/runtime";
+import { cloudflareMedia } from "@/worker/runtime";
 import { FakeClock, MemoryStore, testConfig } from "../support/helpers";
 
 const DAY: 86400000 = 86_400_000;
@@ -197,7 +197,12 @@ describe("cleanup of discarded Flow images", () => {
     await add("used", "idea", "discarded", old);
     await add("of-gone-idea", "idea-gone", "pending", old);
     await pubs.save({ id: "pub", resultIds: ["used"], status: "draft", createdAt: old } as object as Publication);
-    const n: number = await new CleanupService(results, ideas, pubs, store, clock).discardedImages();
+    const usage: import("@/modules/studio").PublicationUsage = {
+      usedResultIds: async () => new Set((await pubs.list()).flatMap((p) => p.resultIds)),
+      pendingResultIds: async () =>
+        new Set((await pubs.list()).filter((p) => p.status !== "published").flatMap((p) => p.resultIds)),
+    };
+    const n: number = await new CleanupService(results, ideas, usage, store, clock).discardedImages();
     expect(n).toBe(2);
     expect((await results.list()).map((r) => r.id).sort()).toEqual(["good", "new-discarded", "used"]);
     expect([...store.files.keys()].sort()).toEqual([
@@ -250,7 +255,12 @@ describe("stale images (KV: images live a few days)", () => {
     await pub("p2", ["in-draft"], "draft");
     await pub("p3", ["in-scheduled"], "scheduled");
     await pub("p4", ["in-failed"], "failed");
-    const n: number = await new CleanupService(results, ideas, pubs, store, clock).staleImages(5);
+    const usage: import("@/modules/studio").PublicationUsage = {
+      usedResultIds: async () => new Set((await pubs.list()).flatMap((p) => p.resultIds)),
+      pendingResultIds: async () =>
+        new Set((await pubs.list()).filter((p) => p.status !== "published").flatMap((p) => p.resultIds)),
+    };
+    const n: number = await new CleanupService(results, ideas, usage, store, clock).staleImages(5);
     expect(n).toBe(3);
     const kept: string[] = ["in-draft", "in-failed", "in-scheduled", "recent"];
     expect((await results.list()).map((r) => r.id).sort()).toEqual(kept);

@@ -1,4 +1,4 @@
-import type { AnchorKind, RemovalEngineMode } from "../export-script-node";
+import type { AnchorKind, RemovalEngineMode } from "@/modules/watermark/infra/export-script-node";
 import type { EmbeddedRepairScript } from "./embedded-repair-script";
 
 export type CalibratedWatermarkProfile = {

@@ -1,5 +1,5 @@
 import { ResultStatus } from "@/shared/enums";
-import type { CandidateView, FlowResult } from "../types";
+import type { CandidateView, FlowResult } from "@/features/studio/types";
 
 /** Where a candidate is in the workflow. */
 export enum Stage {

@@ -1,5 +1,5 @@
-import type { LogData } from "../../../shared/domain/valueobject/log-level";
-import type { LogRow } from "../valueobject/log-row";
+import type { LogData } from "@/modules/shared/domain/valueobject/log-level";
+import type { LogRow } from "@/modules/settings/domain/valueobject/log-row";
 
 /** The app log in the database: what Settings → Logs shows. */
 export interface LogRepo {

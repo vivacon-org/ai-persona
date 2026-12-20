@@ -1,5 +1,5 @@
 import type { LocalWatermarkRunnerOptions } from "./model/local-watermark-runner-options";
-import { canStartWatermarkItem, WatermarkItemStatus } from "../domain/types";
+import { canStartWatermarkItem, WatermarkItemStatus } from "@/modules/watermark/domain/types";
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -13,8 +13,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { extname, join, resolve } from "node:path";
-import { DomainError } from "../../shared/domain/valueobject/domain-error";
-import { quietLog, type Log } from "../../shared/domain/port/logger";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import { quietLog, type Log } from "@/modules/shared/domain/port/logger";
 import type {
   AntigravityAccountStatus,
   AntigravityAuthMode,
@@ -27,8 +27,8 @@ import type {
   WatermarkRunner,
   WatermarkScriptDecision,
   WatermarkStatusView,
-} from "../domain/types";
-import { CUSTOM_WATERMARK_STEP_PREFIX, type CustomWatermarkScript } from "../domain/custom-scripts";
+} from "@/modules/watermark/domain/types";
+import { CUSTOM_WATERMARK_STEP_PREFIX, type CustomWatermarkScript } from "@/modules/watermark/domain/custom-scripts";
 import {
   DEFAULT_REPO_ROOT,
   getCustomWatermarkScript,
@@ -38,7 +38,7 @@ import {
 } from "./custom-scripts-node";
 import * as customRunner from "./custom-runner-node";
 import * as exportScript from "./export-script-node";
-import { classifyWatermarkMedia, WATERMARK_MIME } from "../domain/service";
+import { classifyWatermarkMedia, WATERMARK_MIME } from "@/modules/watermark/domain/service";
 import { randomId, safeRm, sanitizeLogLine, whichBin } from "./bin";
 import { runGeminiApiRemoval } from "./gemini-removal";
 import type { AntigravityRemovalResult } from "./model/antigravity-removal-result";

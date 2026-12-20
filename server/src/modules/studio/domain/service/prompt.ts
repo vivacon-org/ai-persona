@@ -1,4 +1,4 @@
-import type { Brief, PromptKind } from "../valueobject/brief";
+import type { Brief, PromptKind } from "@/modules/studio/domain/valueobject/brief";
 
 /**
  * Prompt to paste into Google Flow, where the character is already saved.
@@ -65,8 +65,4 @@ function videoPrompt(brief: Brief, characterName: string | null): string {
   ]
     .filter(Boolean)
     .join("\n");
-}
-
-export function hashtagsIn(text: string): string[] {
-  return [...text.matchAll(/#([\p{L}\p{N}_]+)/gu)].map((match) => (match[1] ?? "").toLowerCase()).filter(Boolean);
 }

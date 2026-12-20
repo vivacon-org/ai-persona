@@ -1,4 +1,4 @@
-import type { Config } from "../../../shared/domain/valueobject/config";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
 
 export type KeyTestDeps = {
   config: Config;

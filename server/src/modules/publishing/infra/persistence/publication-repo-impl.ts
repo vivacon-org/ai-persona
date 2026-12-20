@@ -1,11 +1,11 @@
-import type { Database, SqlRow, SqlValue } from "../../../shared/infra/persistence/model/database";
-import type { Publication } from "../../domain/entity/publication";
-import type { PublicationRepo } from "../../domain/port/publication-repo";
-import type { Platform } from "../../domain/valueobject/platform";
-import type { PlatformResult } from "../../domain/valueobject/platform-result";
-import type { PublicationFormat } from "../../domain/valueobject/publication-format";
-import type { PublicationStatus } from "../../domain/valueobject/publication-status";
-import type { PublishMode } from "../../domain/valueobject/publish-mode";
+import type { Database, SqlRow, SqlValue } from "@/modules/shared/infra/persistence/model/database";
+import type { Publication } from "@/modules/publishing/domain/entity/publication";
+import type { PublicationRepo } from "@/modules/publishing/domain/port/publication-repo";
+import type { Platform } from "@/modules/publishing/domain/valueobject/platform";
+import type { PlatformResult } from "@/modules/publishing/domain/valueobject/platform-result";
+import type { PublicationFormat } from "@/modules/publishing/domain/valueobject/publication-format";
+import type { PublicationStatus } from "@/modules/publishing/domain/valueobject/publication-status";
+import type { PublishMode } from "@/modules/publishing/domain/valueobject/publish-mode";
 
 const PUBLICATION_JOIN_SELECT: string = `SELECT
   p.id,

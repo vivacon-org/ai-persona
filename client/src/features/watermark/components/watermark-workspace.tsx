@@ -1,9 +1,9 @@
-import classes from "../styles/classes";
+import classes from "@/features/watermark/styles/classes";
 import { SelectField, Button, StatusMessage } from "@/shared/components";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
-import { uploadOneFile } from "../api/upload-file";
+import { uploadOneFile } from "@/features/watermark/api/upload-file";
 import type { State, TabProps } from "@/shared/types";
-import { canStartWatermarkItem } from "../types";
+import { canStartWatermarkItem } from "@/features/watermark/types";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/shared/api";
 import type {
@@ -15,13 +15,13 @@ import type {
   AntigravityModel,
   AntigravityAuthMode,
   WatermarkVersionUpdateInfo,
-} from "../types";
+} from "@/features/watermark/types";
 import {
   CUSTOM_WATERMARK_SCRIPTS,
   findCustomWatermarkScript,
   watermarkScriptVersions,
   type CustomWatermarkScript,
-} from "../utils/custom-scripts";
+} from "@/features/watermark/utils/custom-scripts";
 import { AntigravityBar } from "./antigravity-bar";
 import { AntigravityFields } from "./antigravity-fields";
 import { WatermarkSetup } from "./watermark-setup";
@@ -29,7 +29,7 @@ import { MediaQueue } from "./media-queue";
 import { ActivityPanel } from "./activity-panel";
 import { PreviewModal } from "./preview-modal";
 import { ManageScriptsModal } from "./manage-scripts-modal";
-import { useAntigravity } from "../hooks/use-antigravity";
+import { useAntigravity } from "@/features/watermark/hooks/use-antigravity";
 
 export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mode: WatermarkMode }) {
   const isCustom: boolean = mode === "custom";

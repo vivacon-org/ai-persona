@@ -1,4 +1,4 @@
-import { QuotaExhausted } from "../../domain/valueobject/quota-exhausted";
+import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
 import type { GeminiClient } from "./model/gemini-client";
 import type { GeminiResponse } from "./model/gemini-response";
 import type { QuotaLimiter } from "./model/quota-limiter";

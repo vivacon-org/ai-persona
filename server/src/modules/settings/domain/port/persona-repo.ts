@@ -1,4 +1,4 @@
-import type { PersonaProvider } from "../../../shared/domain/port/persona-provider";
+import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
 
 /** Reads and updates the persona profile. */
 export interface PersonaRepo extends PersonaProvider {

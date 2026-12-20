@@ -1,4 +1,4 @@
-import type { Source } from "../entity/source";
+import type { Source } from "@/modules/trends/domain/entity/source";
 
 export interface SourceRepo {
   list(): Promise<Source[]>;

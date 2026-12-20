@@ -1,4 +1,4 @@
-import type { LogData } from "../valueobject/log-level";
+import type { LogData } from "@/modules/shared/domain/valueobject/log-level";
 
 /** App log. Where lines end up (console, a file, the database, Cloudflare Workers Logs) is decided by the runtime. */
 export interface Logger {

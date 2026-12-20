@@ -1,15 +1,15 @@
-import classes from "../styles/classes";
+import classes from "@/features/studio/styles/classes";
 import { type TranslationKey, I18N_KEYS, tr } from "@/shared/i18n";
 import { PageHeader, ButtonLink, FilterGroup, type FilterOption, Button, StatusMessage } from "@/shared/components";
-import { FLOW_URL } from "../utils/flow-url";
-import { useStudio } from "../api/use-studio";
+import { FLOW_URL } from "@/features/studio/utils/flow-url";
+import { useStudio } from "@/features/studio/api/use-studio";
 import type { State, TabProps } from "@/shared/types";
 import { CandidateStatus } from "@/shared/enums";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import type { Publication } from "@/features/publishing";
-import type { CandidateView } from "../types";
-import { stageOf, Stage } from "../utils/stage";
+import type { CandidateView } from "@/features/studio/types";
+import { stageOf, Stage } from "@/features/studio/utils/stage";
 import { StudioWindow } from "./studio-window";
 import { StudioTile } from "./studio-tile";
 

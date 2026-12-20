@@ -1,18 +1,18 @@
-import type { JsonObject } from "../../src/modules/shared/domain/valueobject/json-value";
+import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Miniflare } from "miniflare";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { D1Database } from "@cloudflare/workers-types";
-import { CloudflareD1Provider } from "../../src/modules/shared/infra/persistence/cloudflare-d1-provider.ts";
-import { loadMigrations } from "../../src/modules/shared/infra/persistence/sqlite-provider";
-import { PASSWORD_ROUNDS } from "../../src/modules/shared/infra/config/secrets";
-import { CandidateRepoImpl } from "../../src/modules/studio";
-import { PublicationRepoImpl } from "../../src/modules/publishing";
-import { SettingsRepoImpl } from "../../src/modules/settings";
-import { PublicationStatus, type Publication } from "../../src/modules/publishing";
-import type { Candidate } from "../../src/modules/studio";
-import { Auth } from "../../src/modules/settings";
+import { CloudflareD1Provider } from "@/modules/shared/infra/persistence/cloudflare-d1-provider.ts";
+import { loadMigrations } from "@/modules/shared/infra/persistence/sqlite-provider";
+import { PASSWORD_ROUNDS } from "@/modules/shared/infra/config/secrets";
+import { CandidateRepoImpl } from "@/modules/studio";
+import { PublicationRepoImpl } from "@/modules/publishing";
+import { SettingsRepoImpl } from "@/modules/settings";
+import { PublicationStatus, type Publication } from "@/modules/publishing";
+import type { Candidate } from "@/modules/studio";
+import { Auth } from "@/modules/settings";
 
 // The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, KV and a queue.
 // This checks what the Node tests cannot: D1's SQL, KV, the cron and queue handlers, and the migration files on D1.
@@ -185,7 +185,7 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   });
 
   it("claims a publication atomically in D1", async () => {
-    const publicationRepo: import("../../src/modules/publishing").PublicationRepo = new PublicationRepoImpl(
+    const publicationRepo: import("@/modules/publishing").PublicationRepo = new PublicationRepoImpl(
       new CloudflareD1Provider(db),
     );
     const draft: Publication = {
@@ -216,11 +216,11 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
       altText: string;
       locationId: string | null;
       collaborators: string[];
-      platforms: import("../../src/modules/publishing/index").Platform[];
-      mode: import("../../src/modules/publishing/index").PublishMode;
-      format?: import("../../src/modules/publishing/index").PublicationFormat;
+      platforms: import("@/modules/publishing/index").Platform[];
+      mode: import("@/modules/publishing/index").PublishMode;
+      format?: import("@/modules/publishing/index").PublicationFormat;
       scheduledAt: number | null;
-      results: import("../../src/modules/publishing/index").PlatformResult[];
+      results: import("@/modules/publishing/index").PlatformResult[];
       publishedAt: number | null;
       createdAt: number;
     } = { ...draft, status: PublicationStatus.PUBLISHING, updatedAt: 2 };

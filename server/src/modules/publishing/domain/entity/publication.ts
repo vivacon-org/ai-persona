@@ -1,8 +1,8 @@
-import type { PlatformResult } from "../valueobject/platform-result";
-import type { PublicationFormat } from "../valueobject/publication-format";
-import type { Platform } from "../valueobject/platform";
-import type { PublicationStatus } from "../valueobject/publication-status";
-import type { PublishMode } from "../valueobject/publish-mode";
+import type { PlatformResult } from "@/modules/publishing/domain/valueobject/platform-result";
+import type { PublicationFormat } from "@/modules/publishing/domain/valueobject/publication-format";
+import type { Platform } from "@/modules/publishing/domain/valueobject/platform";
+import type { PublicationStatus } from "@/modules/publishing/domain/valueobject/publication-status";
+import type { PublishMode } from "@/modules/publishing/domain/valueobject/publish-mode";
 
 /** A post for her accounts: one image or a carousel. */
 export type Publication = {

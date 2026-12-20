@@ -1,19 +1,19 @@
 import type { Hono } from "hono";
-import type { WatermarkFeature } from "../../app/watermark-feature";
-import type { PostsService } from "../publishing";
-import { DAY } from "../shared/domain/port/clock";
-import type { Config } from "../shared/domain/valueobject/config";
-import { pacificDayStart } from "../shared/infra/client/rate-limiter";
-import type { CandidatesService } from "../studio";
-import { computeCounts } from "../studio";
-import type { SourcesService, TrendStatsService } from "../trends";
+import type { WatermarkFeature } from "@/app/watermark-feature";
+import type { PostsService } from "@/modules/publishing";
+import { DAY } from "@/modules/shared/domain/port/clock";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
+import { pacificDayStart } from "@/modules/shared/infra/client/rate-limiter";
+import type { CandidatesService } from "@/modules/studio";
+import { computeCounts } from "@/app/views";
+import type { SourcesService, TrendStatsService } from "@/modules/trends";
 import type { PersonaRepo } from "./domain/port/persona-repo";
 import { keyList } from "./domain/service/keys";
 import type { LogService } from "./domain/service/logs";
 import type { SystemStatusService } from "./domain/service/system-status";
 import type { TuningService } from "./domain/service/tuning";
 import { type KeyGroup, PERSONA_MAX } from "./domain/valueobject/key-info";
-import { body } from "../shared/infra/config/http";
+import { body } from "@/modules/shared/infra/config/http";
 
 export type SettingsRoutesDeps = {
   config: Config;

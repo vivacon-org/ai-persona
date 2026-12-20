@@ -1,19 +1,18 @@
-import { DomainError } from "../../../shared/domain/valueobject/domain-error";
-import { PublicationFormat } from "../valueobject/publication-format";
-import { PublicationStatus } from "../valueobject/publication-status";
-import type { Publication } from "../entity/publication";
-import { ResultStatus } from "../../../studio";
-import { normalizeName } from "../../../trends";
-import type { AiWriter, CandidateRepo, ResultRepo } from "../../../studio";
-import type { Clock } from "../../../shared/domain/port/clock";
-import type { PersonaProvider } from "../../../shared/domain/port/persona-provider";
-import type { PostRepo } from "../../../trends";
-import type { PublicationRepo } from "../port/publication-repo";
-import { hashtagsIn } from "../../../studio";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import { PublicationFormat } from "@/modules/publishing/domain/valueobject/publication-format";
+import { PublicationStatus } from "@/modules/publishing/domain/valueobject/publication-status";
+import type { Publication } from "@/modules/publishing/domain/entity/publication";
+import { ResultStatus } from "@/modules/studio";
+import { hashtagsIn, normalizeName } from "@/modules/shared/domain/valueobject/instagram-name";
+import { newId, stripUndefined } from "@/modules/shared/domain/valueobject/utils";
+import type { AiWriter, CandidateRepo, ResultRepo } from "@/modules/studio";
+import type { Clock } from "@/modules/shared/domain/port/clock";
+import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
+import type { PostRepo } from "@/modules/trends";
+import type { PublicationRepo } from "@/modules/publishing/domain/port/publication-repo";
 import { LIMITS, cleanDraft, type Issue } from "./post-rules";
 import type { PostLookup } from "./post-lookup";
-import { newId, stripUndefined } from "../../../trends";
-import type { PublicationPatch } from "../valueobject/publication-patch";
+import type { PublicationPatch } from "@/modules/publishing/domain/valueobject/publication-patch";
 
 /** Post drafts: make, edit, fill the caption, check, delete. Sending them is PublishingService. */
 export class PostsService {
@@ -39,7 +38,7 @@ export class PostsService {
   async create(resultIds: string[]): Promise<Publication> {
     await this.checkImages(resultIds);
     const now: number = this.clock.now();
-    const draft: import("../../../studio").PostDraft | null = (await this.sourceOf(resultIds))?.idea?.draft ?? null; // written with the prompt: no extra AI call
+    const draft: import("@/modules/studio").PostDraft | null = (await this.sourceOf(resultIds))?.idea?.draft ?? null; // written with the prompt: no extra AI call
     const publication: Publication = {
       id: newId(),
       resultIds,
@@ -92,10 +91,10 @@ export class PostsService {
   async draftCaption(id: string, note = ""): Promise<Publication> {
     const publication: Publication = await this.postLookupService.requireEditable(id);
     const source: {
-      candidate: import("../../../studio").Candidate;
-      idea: import("../../../studio").Idea | null;
+      candidate: import("@/modules/studio").Candidate;
+      idea: import("@/modules/studio").Idea | null;
     } | null = await this.sourceOf(publication.resultIds);
-    const draft: import("../../../studio").PostDraft = cleanDraft(
+    const draft: import("@/modules/studio").PostDraft = cleanDraft(
       await this.aiWriter.caption(source?.idea?.brief ?? null, note, await this.personaProvider.profile()),
     );
     return this.update(id, draft);
@@ -105,15 +104,15 @@ export class PostsService {
   async fill(id: string, from: "draft" | "original"): Promise<Publication> {
     const publication: Publication = await this.postLookupService.requireEditable(id);
     const source: {
-      candidate: import("../../../studio").Candidate;
-      idea: import("../../../studio").Idea | null;
+      candidate: import("@/modules/studio").Candidate;
+      idea: import("@/modules/studio").Idea | null;
     } | null = await this.sourceOf(publication.resultIds);
     if (from === "draft") {
       if (!source?.idea?.draft)
         throw new DomainError("No AI draft yet: write the prompt first, or ask for a new AI caption");
       return this.update(id, source.idea.draft);
     }
-    const post: import("../../../trends").Post | null = source
+    const post: import("@/modules/trends").Post | null = source
       ? await this.postRepo.find(source.candidate.postId)
       : null;
     if (!post) throw new DomainError("The original post is gone (posts older than 30 days are removed)");
@@ -128,14 +127,14 @@ export class PostsService {
 
   /** The candidate and the prompt behind the first image of a post. */
   private async sourceOf(resultIds: string[]) {
-    const first: import("../../../studio").FlowResult | null = resultIds[0]
+    const first: import("@/modules/studio").FlowResult | null = resultIds[0]
       ? await this.resultRepo.find(resultIds[0])
       : null;
-    const candidate: import("../../../studio").Candidate | null = first?.candidateId
+    const candidate: import("@/modules/studio").Candidate | null = first?.candidateId
       ? await this.candidateRepo.find(first.candidateId)
       : null;
     if (!first || !candidate) return null;
-    const idea: import("../../../studio").Idea | null =
+    const idea: import("@/modules/studio").Idea | null =
       candidate.ideas[first.mediaIndex ?? candidate.mediaIndex] ?? candidate.ideas.find((entry) => entry) ?? null;
     return { candidate, idea };
   }
@@ -150,9 +149,9 @@ export class PostsService {
   private async checkImages(ids: string[]) {
     if (!ids.length || ids.length > LIMITS.images) throw new DomainError(`Choose 1 to ${LIMITS.images} images`);
     if (new Set(ids).size !== ids.length) throw new DomainError("An image is in the list twice");
-    const byId: Map<string, import("../../../studio").FlowResult> = await this.resultRepo.findMany(ids);
+    const byId: Map<string, import("@/modules/studio").FlowResult> = await this.resultRepo.findMany(ids);
     for (const id of ids) {
-      const result: import("../../../studio").FlowResult | undefined = byId.get(id);
+      const result: import("@/modules/studio").FlowResult | undefined = byId.get(id);
       if (!result || result.status !== ResultStatus.GOOD) throw new DomainError("Only approved images can be posted");
     }
   }

@@ -1,12 +1,12 @@
 import type { ExecutionContext } from "@cloudflare/workers-types";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { makeApp } from "../app/app";
-import { buildContainer, type Container } from "../app/build";
-import { configFrom } from "../modules/shared/infra/config/config";
-import type { Log } from "../modules/shared/domain/port/logger";
-import type { LogData } from "../modules/shared/domain/valueobject/log-level";
-import { AppLogger } from "../modules/shared/infra/logging/app-logger";
-import { ConsoleSink } from "../modules/shared/infra/logging/console-sink";
+import { makeApp } from "@/app/app";
+import { buildContainer, type Container } from "@/app/build";
+import { configFrom } from "@/modules/shared/infra/config/config";
+import type { Log } from "@/modules/shared/domain/port/logger";
+import type { LogData } from "@/modules/shared/domain/valueobject/log-level";
+import { AppLogger } from "@/modules/shared/infra/logging/app-logger";
+import { ConsoleSink } from "@/modules/shared/infra/logging/console-sink";
 import type { CloudflareEnv, QueueJob } from "./bindings/cloudflare-env";
 import { cloudflareMedia, cloudflareRuntime } from "./runtime";
 import { servePublicMedia } from "./public-media";
@@ -164,10 +164,10 @@ type CachedApp = { appContainer: Container; app: HonoApp };
 
 let ready: Promise<Container> | null = null;
 let cachedApp: Promise<CachedApp> | null = null;
-let cachedPublicMedia: import("../modules/shared/domain/port/media-store").MediaStore | null = null;
+let cachedPublicMedia: import("@/modules/shared/domain/port/media-store").MediaStore | null = null;
 const routeStore: AsyncLocalStorage<(route: string) => void> = new AsyncLocalStorage();
 
-function publicMediaStore(env: CloudflareEnv): import("../modules/shared/domain/port/media-store").MediaStore {
+function publicMediaStore(env: CloudflareEnv): import("@/modules/shared/domain/port/media-store").MediaStore {
   cachedPublicMedia ??= cloudflareMedia(env, null).media;
   return cachedPublicMedia;
 }
@@ -180,7 +180,7 @@ function container(env: CloudflareEnv, origin?: string): Promise<Container> {
     // Set PUBLIC_BASE_URL: a cron can start the Worker before any request, and then there is no origin to use.
     const base: string = vars.PUBLIC_BASE_URL || origin || "";
 
-    const config: import("../modules/shared/domain/valueobject/config").Config = configFrom({
+    const config: import("@/modules/shared/domain/valueobject/config").Config = configFrom({
       ...vars,
       PUBLIC_MEDIA_BASE_URL: base ? base.replace(/\/$/, "") + "/pub" : "",
     });

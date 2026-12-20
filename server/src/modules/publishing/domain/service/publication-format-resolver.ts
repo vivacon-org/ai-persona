@@ -1,6 +1,6 @@
-import { isVideoFile } from "../../../shared/domain/valueobject/media-item";
-import { PublicationFormat } from "../valueobject/publication-format";
-import type { Publication } from "../entity/publication";
+import { isVideoFile } from "@/modules/shared/domain/valueobject/media-item";
+import { PublicationFormat } from "@/modules/publishing/domain/valueobject/publication-format";
+import type { Publication } from "@/modules/publishing/domain/entity/publication";
 
 export function publicationFormatOf(
   publication: Pick<Publication, "format" | "resultIds">,

@@ -1,4 +1,4 @@
-import classes from "../styles/classes";
+import classes from "@/features/today/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import type { RankedPost } from "@/features/trends";
 import { I18N_KEYS, locale, tr } from "@/shared/i18n";
@@ -6,7 +6,7 @@ import type { MetricsRow, Publication } from "@/features/publishing";
 import { MediaThumbnail, LimitRow, PageHeader, Surface, Badge, Button, StatusMessage } from "@/shared/components";
 import { postPreviews, ago, compact, limitItems, HOT } from "@/shared/utils";
 import { PublicationStatus } from "@/shared/enums";
-import { useToday } from "../api/use-today";
+import { useToday } from "@/features/today/api/use-today";
 import type { Tab, TabProps, LimitItem } from "@/shared/types";
 
 /** Home screen: what needs you next, hot trends, quotas and how her last posts did. */

@@ -1,5 +1,5 @@
-import type { CallLogRepo } from "../../domain/port/call-log-repo";
-import { QuotaExhausted } from "../../domain/valueobject/quota-exhausted";
+import type { CallLogRepo } from "@/modules/shared/domain/port/call-log-repo";
+import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
 import type { QuotaLimiter } from "./model/quota-limiter";
 
 const MINUTE: 60000 = 60_000;

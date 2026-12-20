@@ -2,14 +2,14 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { MAX_UPLOAD_BYTES } from "../../src/modules/shared/domain/valueobject/media-item";
-import type { Candidate, FlowResult } from "../../src/modules/studio";
-import { LocalMediaStore } from "../../src/modules/shared/infra/storage/local-media-store";
-import { CandidateRepoImpl } from "../../src/modules/studio";
-import { makeApp } from "../../src/app/app";
-import { buildContainer, type Container } from "../../src/app/build";
-import { localRuntime } from "../../src/app/container";
-import type { Runtime } from "../../src/app/runtime";
+import { MAX_UPLOAD_BYTES } from "@/modules/shared/domain/valueobject/media-item";
+import type { Candidate, FlowResult } from "@/modules/studio";
+import { LocalMediaStore } from "@/modules/shared/infra/storage/local-media-store";
+import { CandidateRepoImpl } from "@/modules/studio";
+import { makeApp } from "@/app/app";
+import { buildContainer, type Container } from "@/app/build";
+import { localRuntime } from "@/app/container";
+import type { Runtime } from "@/app/runtime";
 import { testConfig } from "../support/helpers";
 
 // Flow image upload: raw bytes, one image per request (little CPU on Cloudflare), and the old form upload still accepted.

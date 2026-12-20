@@ -1,4 +1,4 @@
-import type { FlowResult } from "../entity/flow-result";
+import type { FlowResult } from "@/modules/studio/domain/entity/flow-result";
 
 export interface ResultRepo {
   find(id: string): Promise<FlowResult | null>;

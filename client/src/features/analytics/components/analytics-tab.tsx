@@ -7,8 +7,8 @@ import type { State, TabProps } from "@/shared/types";
 import sharedClasses from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { AnalyticsPost } from "./analytics-post";
-import styles from "../styles/analytics.module.scss";
-import type { AnalyticsPage, Platform } from "../types";
+import styles from "@/features/analytics/styles/analytics.module.scss";
+import type { AnalyticsPage, Platform } from "@/features/analytics/types";
 
 const ANALYTICS_URL: string = "/api/analytics/";
 const platforms: readonly (readonly [Platform, TranslationKey])[] = [

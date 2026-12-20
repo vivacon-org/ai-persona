@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import classes from "../styles/classes";
+import classes from "@/features/publishing/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, locale, tr } from "@/shared/i18n";
 import { Badge, Card, MediaPoster, MediaThumbnail, Surface, Button } from "@/shared/components";
 import { publicationPreviews, compact } from "@/shared/utils";
-import { fullCaption } from "../utils/full-caption";
-import { type MetricsRow, type Publication, type PlatformResult } from "../types";
+import { fullCaption } from "@/features/publishing/utils/full-caption";
+import { type MetricsRow, type Publication, type PlatformResult } from "@/features/publishing/types";
 
 /** Published posts with their latest insights, plus the best ones. */
 export function Published({

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import classes from "../styles/classes";
+import classes from "@/features/settings/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";

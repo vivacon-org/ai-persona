@@ -1,6 +1,6 @@
-import type { PlatformResult } from "../valueobject/platform-result";
-import type { Platform } from "../valueobject/platform";
-import type { PublishRequest } from "../valueobject/publish-request";
+import type { PlatformResult } from "@/modules/publishing/domain/valueobject/platform-result";
+import type { Platform } from "@/modules/publishing/domain/valueobject/platform";
+import type { PublishRequest } from "@/modules/publishing/domain/valueobject/publish-request";
 
 export interface Publisher {
   readonly platform: Platform;

@@ -1,7 +1,7 @@
-import type { JsonObject } from "../../src/modules/shared/domain/valueobject/json-value";
+import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
 import { describe, expect, it } from "vitest";
-import type { GeminiClient } from "../../src/modules/shared/infra/client/model/gemini-client";
-import { GeminiWriter } from "../../src/modules/studio";
+import type { GeminiClient } from "@/modules/shared/infra/client/model/gemini-client";
+import { GeminiWriter } from "@/modules/studio";
 
 /** A Gemini client that records what it was asked and answers with the given JSON. */
 function fakeClient(answer: JsonObject) {
@@ -55,7 +55,7 @@ describe("Gemini brief: photo or Reel", () => {
     }: { client: GeminiClient; asked: { system: string; text: string; imageCount: number; keys: string[] }[] } =
       fakeClient(base);
     const r: {
-      brief: import("../../src/modules/studio/index").Brief;
+      brief: import("@/modules/studio/index").Brief;
       draft: { caption: string; hashtags: string[]; altText: string };
     } = await new GeminiWriter(client, ["m"]).brief(null, "", "");
     expect(asked[0]!.keys).not.toContain("action");
@@ -70,7 +70,7 @@ describe("Gemini brief: photo or Reel", () => {
     }: { client: GeminiClient; asked: { system: string; text: string; imageCount: number; keys: string[] }[] } =
       fakeClient({ ...base, action: "walks and turns", camera_move: "handheld", sound: "waves" });
     const r: {
-      brief: import("../../src/modules/studio/index").Brief;
+      brief: import("@/modules/studio/index").Brief;
       draft: { caption: string; hashtags: string[]; altText: string };
     } = await new GeminiWriter(client, ["m"]).brief(new Uint8Array([1]), "", "", "video");
     expect(asked[0]!.system).toContain("only its cover frame");
@@ -93,7 +93,7 @@ describe("Gemini brief: photo or Reel", () => {
       new Uint8Array([5]),
     ];
     const r: {
-      brief: import("../../src/modules/studio/index").Brief;
+      brief: import("@/modules/studio/index").Brief;
       draft: { caption: string; hashtags: string[]; altText: string };
     } = await new GeminiWriter(client, ["m"]).brief(frames, "Reference video duration: ~10s.", "", "video");
     expect(asked[0]!.imageCount).toBe(5);

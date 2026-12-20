@@ -1,4 +1,4 @@
-import type { MetricsRow, Publication } from "../types";
+import type { MetricsRow, Publication } from "@/features/publishing/types";
 
 /** Hours of the day whose posts had the best average reach (needs 3+ measured posts). */
 export function bestHoursOf(publications: Publication[], metrics: MetricsRow[]): number[] {

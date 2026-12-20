@@ -1,10 +1,10 @@
-import type { Database, SqlRow, SqlValue } from "../../../shared/infra/persistence/model/database";
+import type { Database, SqlRow, SqlValue } from "@/modules/shared/infra/persistence/model/database";
 import type {
   AnalyticsCounts,
   AnalyticsPlatform,
   AnalyticsPost,
   AnalyticsReading,
-} from "../../domain/valueobject/analytics-post";
+} from "@/modules/publishing/domain/valueobject/analytics-post";
 
 const METRIC_COLUMNS: readonly (keyof AnalyticsCounts)[] = [
   "reach",

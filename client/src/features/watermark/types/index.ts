@@ -1,4 +1,4 @@
-import type { CustomWatermarkScript } from "../utils/custom-scripts";
+import type { CustomWatermarkScript } from "@/features/watermark/utils/custom-scripts";
 
 export type WatermarkMediaKind = "video" | "image";
 export type WatermarkMode = "general" | "custom";

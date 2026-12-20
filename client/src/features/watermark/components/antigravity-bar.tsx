@@ -1,8 +1,8 @@
-import classes from "../styles/classes";
+import classes from "@/features/watermark/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { Surface, Button, Badge } from "@/shared/components";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
-import type { AntigravityAccountStatus, AntigravityAuthMode } from "../types";
+import type { AntigravityAccountStatus, AntigravityAuthMode } from "@/features/watermark/types";
 
 type Props = {
   account: AntigravityAccountStatus | null;

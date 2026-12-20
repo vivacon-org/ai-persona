@@ -1,4 +1,4 @@
-import type { Publication } from "../types";
+import type { Publication } from "@/features/publishing/types";
 
 export const fullCaption: (publication: Pick<Publication, "caption" | "hashtags">) => string = (
   publication: Pick<Publication, "caption" | "hashtags">,

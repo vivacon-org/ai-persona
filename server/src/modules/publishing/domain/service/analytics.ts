@@ -1,6 +1,6 @@
-import { DAY, type Clock } from "../../../shared/domain/port/clock";
-import type { AnalyticsClient } from "../port/analytics-client";
-import type { AnalyticsRepo } from "../port/analytics-repo";
+import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
+import type { AnalyticsClient } from "@/modules/publishing/domain/port/analytics-client";
+import type { AnalyticsRepo } from "@/modules/publishing/domain/port/analytics-repo";
 import {
   completeCounts,
   type AnalyticsCounts,
@@ -10,7 +10,7 @@ import {
   type AnalyticsReading,
   type AnalyticsView,
   type DailyActivity,
-} from "../valueobject/analytics-post";
+} from "@/modules/publishing/domain/valueobject/analytics-post";
 
 const DB_PAGE_SIZE: number = 12;
 

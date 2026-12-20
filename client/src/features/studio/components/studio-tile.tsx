@@ -1,12 +1,12 @@
-import classes from "../styles/classes";
+import classes from "@/features/studio/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { Button, Card, MediaPoster } from "@/shared/components";
 import type { PreviewMedia } from "@/shared/types";
 import { postPreviews } from "@/shared/utils";
 import { ResultStatus } from "@/shared/enums";
-import type { CandidateView } from "../types";
-import { Stage } from "../utils/stage";
+import type { CandidateView } from "@/features/studio/types";
+import { Stage } from "@/features/studio/utils/stage";
 import { NEXT_ACTION } from "./steps";
 import { Steps } from "./steps";
 

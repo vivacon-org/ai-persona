@@ -1,7 +1,6 @@
 import type { Hono } from "hono";
-import type { InsightsService, PostsService } from "../publishing";
-import { DomainError } from "../shared/domain/valueobject/domain-error";
-import { body } from "../shared/infra/config/http";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import { body } from "@/modules/shared/infra/config/http";
 import type { Source } from "./domain/entity/source";
 import type { SourcesService } from "./domain/service/sources";
 import type { TrendFetcher } from "./domain/service/trend-fetcher";
@@ -15,8 +14,6 @@ export type TrendRoutesDeps = {
   sourcesService: SourcesService;
   trendsService: TrendsService;
   trendFetchService: TrendFetcher;
-  postsService: PostsService;
-  insightsService: InsightsService;
   metaClient: { readonly usage: number };
 };
 
@@ -85,22 +82,6 @@ export function trendRoutes(
       }),
     ]);
     return ctx.json({ sources, trends });
-  });
-  app.get("/api/today", async (ctx) => {
-    const [trends, publications, insights]: [
-      RankedPost[],
-      Awaited<ReturnType<PostsService["list"]>>,
-      Awaited<ReturnType<InsightsService["listMetrics"]>>,
-    ] = await Promise.all([
-      container.trendsService.list({ maxAgeDays: 2 }),
-      container.postsService.list(),
-      container.insightsService.listMetrics(),
-    ]);
-    return ctx.json({ trends, publications, insights });
-  });
-  app.post("/api/trends/:id/pick", async (ctx) => {
-    const payload: { mediaIndex?: number } = await body<{ mediaIndex?: number }>(ctx);
-    return ctx.json(await container.trendsService.pick(ctx.req.param("id"), payload.mediaIndex ?? 0));
   });
   app.post("/api/trends/:id/skip", async (ctx) => {
     await container.trendsService.setStatus(ctx.req.param("id"), PostStatus.SKIPPED);

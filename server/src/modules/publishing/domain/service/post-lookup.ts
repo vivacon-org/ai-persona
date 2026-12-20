@@ -1,8 +1,8 @@
-import { PublicationStatus } from "../valueobject/publication-status";
-import { DomainError } from "../../../shared/domain/valueobject/domain-error";
-import type { Publication } from "../entity/publication";
-import type { PublicationRepo } from "../port/publication-repo";
-import type { ResultRepo } from "../../../studio";
+import { PublicationStatus } from "@/modules/publishing/domain/valueobject/publication-status";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import type { Publication } from "@/modules/publishing/domain/entity/publication";
+import type { PublicationRepo } from "@/modules/publishing/domain/port/publication-repo";
+import type { ResultRepo } from "@/modules/studio";
 import { checkPost, type Issue } from "./post-rules";
 
 /** Finds a post and checks it. Shared by PostsService (editing) and PublishingService (sending). */
@@ -29,11 +29,10 @@ export class PostLookup {
   /** The rules of post-rules.ts applied to this post, its images and the posts already published. */
   async check(id: string): Promise<Issue[]> {
     const publication: Publication = await this.require(id);
-    const [byId, publications]: [Map<string, import("../../../studio").FlowResult>, Publication[]] = await Promise.all([
-      this.resultRepo.findMany(publication.resultIds),
-      this.publicationRepo.list(),
-    ]);
-    const images: (import("../../../studio").FlowResult | null)[] = publication.resultIds.map(
+    const [byId, publications]: [Map<string, import("@/modules/studio").FlowResult>, Publication[]] = await Promise.all(
+      [this.resultRepo.findMany(publication.resultIds), this.publicationRepo.list()],
+    );
+    const images: (import("@/modules/studio").FlowResult | null)[] = publication.resultIds.map(
       (resultId) => byId.get(resultId) ?? null,
     );
     const published: Publication[] = publications.filter(

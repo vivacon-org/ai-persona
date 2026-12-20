@@ -1,4 +1,4 @@
-import type { JsonObject } from "../../src/modules/shared/domain/valueobject/json-value";
+import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -34,7 +34,10 @@ function importsIn(filePath: string, opts: { includeTypeOnly?: boolean } = {}): 
   return specs
     .filter((spec) => spec.startsWith(".") || spec.startsWith("@/"))
     .map((spec) => {
-      if (spec.startsWith("@/")) return `client/src/${spec.slice(2)}`.replace(/\.(ts|tsx)$/, "");
+      if (spec.startsWith("@/")) {
+        const prefix: string = toPosix(relative(ROOT, filePath)).startsWith("client/") ? "client/src/" : "server/src/";
+        return `${prefix}${spec.slice(2)}`.replace(/\.(ts|tsx)$/, "");
+      }
       return toPosix(relative(ROOT, resolve(dirname(filePath), spec))).replace(/\.(ts|tsx)$/, "");
     });
 }
@@ -196,7 +199,7 @@ describe("modular monolith architecture boundaries", () => {
       const deps: Set<string> = new Set<string>();
       for (const file of walkTs(resolve(ROOT, "server/src/modules", mod))) {
         for (const target of importsIn(file, { includeTypeOnly: true })) {
-          const m: RegExpExecArray | null = /^server\/src\/modules\/([^/]+)\//.exec(target);
+          const m: RegExpExecArray | null = /^server\/src\/modules\/([^/]+)(?:\/|$)/.exec(target);
           if (m && m[1] && m[1] !== mod) deps.add(m[1]);
         }
       }

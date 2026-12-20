@@ -1,4 +1,4 @@
-import type { CallLogRepo } from "../../domain/port/call-log-repo";
+import type { CallLogRepo } from "@/modules/shared/domain/port/call-log-repo";
 import type { Database } from "./model/database";
 
 /** Counts AI calls per model for the rate limiter. */

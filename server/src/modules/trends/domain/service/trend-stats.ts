@@ -1,5 +1,5 @@
-import type { HashtagCache } from "../port/hashtag-cache";
-import type { SourceStatsRepo } from "../port/source-stats-repo";
+import type { HashtagCache } from "@/modules/trends/domain/port/hashtag-cache";
+import type { SourceStatsRepo } from "@/modules/trends/domain/port/source-stats-repo";
 
 /** Trend budget & follower growth stats (hashtag weekly window, source follower growth). */
 export class TrendStatsService {

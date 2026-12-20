@@ -1,11 +1,11 @@
-import type { JsonObject } from "../../shared/domain/valueobject/json-value";
+import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
 import type { WatermarkClassificationMatch } from "./model/watermark-classification-match";
 import type { ScriptCheckResult } from "./model/script-check-result";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { sanitizeLogLine, whichBin } from "./bin";
-import { parseCustomWatermarkStep, watermarkScriptVersions } from "../domain/custom-scripts";
+import { parseCustomWatermarkStep, watermarkScriptVersions } from "@/modules/watermark/domain/custom-scripts";
 import {
   DEFAULT_REPO_ROOT,
   getCustomWatermarkScript,
@@ -163,11 +163,11 @@ export async function classifyWatermarkWithScripts(options: {
     id: string;
     name: string;
     source?: "builtin" | "exported";
-    versions?: readonly import("../domain/valueobject/watermark-script-version").WatermarkScriptVersion[];
+    versions?: readonly import("@/modules/watermark/domain/valueobject/watermark-script-version").WatermarkScriptVersion[];
     description?: string;
     createdAt?: string | null;
     updatedAt?: string | null;
-    logCollapses: readonly import("../domain/custom-scripts").CustomWatermarkLogStep[];
+    logCollapses: readonly import("@/modules/watermark/domain/custom-scripts").CustomWatermarkLogStep[];
   }[] = listCustomWatermarkScripts(repoRoot).flatMap((script) =>
     watermarkScriptVersions(script).map((version) => ({ ...script, ...version })),
   );
@@ -216,11 +216,8 @@ export async function runCustomWatermarkScript(options: {
   onLog: (message: string) => void;
 }): Promise<void> {
   const repoRoot: string = options.repoRoot ?? DEFAULT_REPO_ROOT;
-  const script: import("../domain/custom-scripts").CustomWatermarkScript | undefined = getCustomWatermarkScript(
-    options.scriptId,
-    repoRoot,
-    options.scriptVersion,
-  );
+  const script: import("@/modules/watermark/domain/custom-scripts").CustomWatermarkScript | undefined =
+    getCustomWatermarkScript(options.scriptId, repoRoot, options.scriptVersion);
   if (!script) throw new Error("Unsupported watermark type or version.");
   const scriptPath: string | null = resolveScriptAbsolutePath(script.scriptFile, repoRoot);
   if (!scriptPath || !existsSync(scriptPath)) throw new Error(`${script.name} watermark script is missing.`);

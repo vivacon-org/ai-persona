@@ -1,6 +1,6 @@
 import { SelectField } from "@/shared/components";
 import { I18N_KEYS, tr } from "@/shared/i18n";
-import type { AntigravityModel } from "../types";
+import type { AntigravityModel } from "@/features/watermark/types";
 
 export function AntigravityFields({
   models,

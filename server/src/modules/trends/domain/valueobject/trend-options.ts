@@ -1,4 +1,4 @@
-import type { SourceKind } from "../entity/source";
+import type { SourceKind } from "@/modules/trends/domain/entity/source";
 
 export type TrendOptions = {
   pageSize: Record<SourceKind, number>; // posts per request; hashtags are slow at Meta, so they come in small pages

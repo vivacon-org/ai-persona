@@ -1,17 +1,11 @@
-import { isVideoFile } from "../../../shared/domain/valueobject/media-item";
-import { normalizeName } from "../../../trends";
-import { PublicationFormat } from "../valueobject/publication-format";
-import type { PlatformResult } from "../valueobject/platform-result";
-import type { Publication } from "../entity/publication";
-import type { PostDraft } from "../../../studio";
+import { isVideoFile } from "@/modules/shared/domain/valueobject/media-item";
+import { PublicationFormat } from "@/modules/publishing/domain/valueobject/publication-format";
+import type { PlatformResult } from "@/modules/publishing/domain/valueobject/platform-result";
+import type { Publication } from "@/modules/publishing/domain/entity/publication";
+import { cleanDraft, LIMITS } from "@/modules/studio";
 import { publicationFormatOf } from "./publication-format-resolver";
 
-/** Instagram limits for one post. */
-export const LIMITS: { readonly images: 10; readonly caption: 2200; readonly hashtags: 30 } = {
-  images: 10,
-  caption: 2200,
-  hashtags: 30,
-} as const;
+export { LIMITS, cleanDraft };
 
 export type Issue = { level: "error" | "warn"; text: string };
 
@@ -20,16 +14,6 @@ export function fullCaptionOf(publication: Pick<Publication, "caption" | "hashta
   return [publication.caption.trim(), publication.hashtags.map((tag) => "#" + tag).join(" ")]
     .filter(Boolean)
     .join("\n\n");
-}
-
-/** An AI draft cut to Instagram's limits, hashtags normalized and unique. */
-export function cleanDraft(draft: PostDraft): PostDraft {
-  const tags: string[] = draft.hashtags.map((tag) => normalizeName("hashtag", tag)).filter(Boolean);
-  return {
-    caption: draft.caption.slice(0, LIMITS.caption),
-    hashtags: [...new Set(tags)].slice(0, LIMITS.hashtags),
-    altText: draft.altText,
-  };
 }
 
 /** Keeps earlier results of platforms that worked; replaces the others. */

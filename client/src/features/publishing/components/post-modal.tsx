@@ -1,7 +1,7 @@
-import classes from "../styles/classes";
+import classes from "@/features/publishing/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
-import { translatePostCheck } from "../utils/translate-post-check";
+import { translatePostCheck } from "@/features/publishing/utils/translate-post-check";
 import type { State, Notify } from "@/shared/types";
 import { MediaThumbnail, Modal, ModalHeader, Working, Button, NativeSelect } from "@/shared/components";
 import { publicationPreviews, isVideoFile } from "@/shared/utils";
@@ -9,8 +9,8 @@ import { PublicationFormat, PublicationStatus } from "@/shared/enums";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import type { FlowResult } from "@/features/studio";
-import { fullCaption } from "../utils/full-caption";
-import { type Check, type Platform, type Publication, type PublishMode } from "../types";
+import { fullCaption } from "@/features/publishing/utils/full-caption";
+import { type Check, type Platform, type Publication, type PublishMode } from "@/features/publishing/types";
 import { useBusy } from "@/shared/hooks";
 
 const PLATFORMS: [Platform, TranslationKey][] = [
