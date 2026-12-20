@@ -1,5 +1,5 @@
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
-import { normalizeName } from "@/modules/shared/domain/valueobject/instagram-name";
+import { normalizeName } from "@/modules/shared/domain/util/instagram-name-utils";
 import { sourceId, type Source, type SourceKind } from "@/modules/trends/domain/entity/source";
 import type { Clock } from "@/modules/shared/domain/port/clock";
 import type { PostRepo } from "@/modules/trends/domain/port/post-repo";

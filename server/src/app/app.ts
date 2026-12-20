@@ -7,7 +7,7 @@ import { MetaError } from "@/modules/shared/infra/client/meta-error";
 import { body } from "@/modules/shared/infra/config/http";
 import type { FetchProgress, FetchSummary } from "@/modules/trends";
 import type { Container } from "./build";
-import { computeCounts } from "./views";
+import { computeCounts } from "./pipeline-counts";
 import { AuthError } from "@/modules/settings/domain/valueobject/auth-error";
 import { authRoutes } from "@/modules/settings/auth-routes";
 import { postRoutes } from "@/modules/publishing/routes";

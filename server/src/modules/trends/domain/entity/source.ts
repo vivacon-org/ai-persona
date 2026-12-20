@@ -1,4 +1,4 @@
-import { normalizeName } from "@/modules/shared/domain/valueobject/instagram-name";
+import { normalizeName } from "@/modules/shared/domain/util/instagram-name-utils";
 
 export type SourceKind = "account" | "hashtag";
 
