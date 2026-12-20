@@ -1,6 +1,6 @@
-import type { SettingsRepo } from "../../../shared/domain/port/settings-repo";
-import type { Database, SqlRow } from "../../../shared/infra/persistence/model/database";
-import { b64u, randomBytes } from "../../../shared/infra/config/secrets";
+import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
+import type { Database, SqlRow } from "@/modules/shared/infra/persistence/model/database";
+import { b64u, randomBytes } from "@/modules/shared/infra/config/secrets";
 
 /** Key/value settings. Secret values are stored already encrypted by the caller. */
 export class SettingsRepoImpl implements SettingsRepo {

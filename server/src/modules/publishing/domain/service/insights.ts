@@ -1,11 +1,11 @@
-import { PublicationFormat } from "../valueobject/publication-format";
-import { PublicationStatus } from "../valueobject/publication-status";
-import { quietLog, type Log } from "../../../shared/domain/port/logger";
-import type { Clock } from "../../../shared/domain/port/clock";
-import type { InsightsFeed } from "../port/insights-feed";
-import type { MetricsRepo } from "../port/metrics-repo";
-import type { MetricsRow } from "../valueobject/metrics-row";
-import type { PublicationRepo } from "../port/publication-repo";
+import { PublicationFormat } from "@/modules/publishing/domain/valueobject/publication-format";
+import { PublicationStatus } from "@/modules/publishing/domain/valueobject/publication-status";
+import { quietLog, type Log } from "@/modules/shared/domain/port/logger";
+import type { Clock } from "@/modules/shared/domain/port/clock";
+import type { InsightsFeed } from "@/modules/publishing/domain/port/insights-feed";
+import type { MetricsRepo } from "@/modules/publishing/domain/port/metrics-repo";
+import type { MetricsRow } from "@/modules/publishing/domain/valueobject/metrics-row";
+import type { PublicationRepo } from "@/modules/publishing/domain/port/publication-repo";
 
 /** Numbers of her published posts (reach, likes, saves…), read a few times after posting. */
 export class InsightsService {
@@ -44,7 +44,8 @@ export class InsightsService {
 
   /** Collects metrics for one published Instagram post. Returns true if a reading was recorded. */
   async collectOne(publicationId: string, log: Log = quietLog): Promise<boolean> {
-    const publication: import("../../index").Publication | null = await this.publicationRepo.find(publicationId);
+    const publication: import("@/modules/publishing/index").Publication | null =
+      await this.publicationRepo.find(publicationId);
     if (
       !publication ||
       publication.status !== PublicationStatus.PUBLISHED ||
@@ -55,7 +56,7 @@ export class InsightsService {
       return false;
     const now: number = this.clock.now();
     const mine: MetricsRow[] = (await this.metricsRepo.list()).filter((row) => row.publicationId === publication.id);
-    const ig: import("../../index").PlatformResult | undefined = publication.results.find(
+    const ig: import("@/modules/publishing/index").PlatformResult | undefined = publication.results.find(
       (result) => result.platform === "instagram",
     );
     let mediaId: string | null = mine.find((row) => row.mediaId)?.mediaId ?? ig?.id ?? null;

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { configFrom, parseEnv } from "./config";
-import type { Config } from "../../domain/valueobject/config";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
 
 /**
  * The project folder (holds optional .env, web-data/, logs/ and client/). AI_PERSONA_ROOT wins; otherwise it is found

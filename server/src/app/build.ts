@@ -6,23 +6,25 @@ import {
   AnalyticsService,
   AnalyticsRepo,
   PublicationRepoImpl,
+  PublicationStatus,
   type PublicationRepo,
   type PublishingModule,
-} from "../modules/publishing";
-import { buildSettingsModule, SystemStatusService, type SettingsModule } from "../modules/settings";
-import { DAY, type Clock } from "../modules/shared/domain/port/clock";
-import type { Config } from "../modules/shared/domain/valueobject/config";
-import { DbSink } from "../modules/shared/infra/logging/db-sink";
-import { buildSharedModule, type SharedModule } from "../modules/shared/module";
+} from "@/modules/publishing";
+import { buildSettingsModule, SystemStatusService, type SettingsModule } from "@/modules/settings";
+import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
+import { DbSink } from "@/modules/shared/infra/logging/db-sink";
+import { buildSharedModule, type SharedModule } from "@/modules/shared/module";
 import {
   buildStudioModule,
   CandidateRepoImpl,
   ResultRepoImpl,
   type CandidateRepo,
+  type PublicationUsage,
   type ResultRepo,
   type StudioModule,
-} from "../modules/studio";
-import { buildTrendsModule, type TrendsModule } from "../modules/trends";
+} from "@/modules/studio";
+import { buildTrendsModule, type TrendsModule } from "@/modules/trends";
 import type { Runtime } from "./runtime";
 
 export type Container = ReturnType<typeof buildContainer>;
@@ -80,13 +82,19 @@ export function buildContainer(config: Config, runtime: Runtime) {
   const candidateRepo: CandidateRepo = new CandidateRepoImpl(shared.database);
   const resultRepo: ResultRepo = new ResultRepoImpl(shared.database);
   const publicationRepo: PublicationRepo = new PublicationRepoImpl(shared.database);
-  const trends: TrendsModule = buildTrendsModule(
-    shared.database,
-    shared.metaClient,
-    shared.clock,
-    trendOptions,
-    candidateRepo,
-  );
+  const publicationUsage: PublicationUsage = {
+    async usedResultIds(): Promise<Set<string>> {
+      return new Set((await publicationRepo.list()).flatMap((publication) => publication.resultIds));
+    },
+    async pendingResultIds(): Promise<Set<string>> {
+      return new Set(
+        (await publicationRepo.list())
+          .filter((publication) => publication.status !== PublicationStatus.PUBLISHED)
+          .flatMap((publication) => publication.resultIds),
+      );
+    },
+  };
+  const trends: TrendsModule = buildTrendsModule(shared.database, shared.metaClient, shared.clock, trendOptions);
   const studio: StudioModule = buildStudioModule(
     shared.database,
     shared.mediaStore,
@@ -95,7 +103,7 @@ export function buildContainer(config: Config, runtime: Runtime) {
     settings.personaRepo,
     trends.postRepo,
     trends.trendFetchService,
-    publicationRepo,
+    publicationUsage,
     shared.clock,
     candidateRepo,
     resultRepo,

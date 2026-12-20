@@ -29,7 +29,10 @@
     "isolatedModules": true,
     "types": ["node"],
     "allowImportingTsExtensions": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   },
   "include": [".", "vitest.config.ts"]
 }

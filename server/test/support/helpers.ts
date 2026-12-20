@@ -1,12 +1,12 @@
-import type { Config } from "../../src/modules/shared/domain/valueobject/config";
-import type { AccountProfile, FetchedPost, TrendFeed } from "../../src/modules/trends";
-import type { AiWriter } from "../../src/modules/studio";
-import type { MediaStore } from "../../src/modules/shared/domain/port/media-store";
-import type { PersonaProvider } from "../../src/modules/shared/domain/port/persona-provider";
-import type { Publisher, PublishRequest } from "../../src/modules/publishing";
-import type { Brief } from "../../src/modules/studio";
-import type { PlatformResult } from "../../src/modules/publishing";
-import type { JsonObject } from "../../src/modules/shared/domain/valueobject/json-value";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
+import type { AccountProfile, FetchedPost, TrendFeed } from "@/modules/trends";
+import type { AiWriter } from "@/modules/studio";
+import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
+import type { Publisher, PublishRequest } from "@/modules/publishing";
+import type { Brief } from "@/modules/studio";
+import type { PlatformResult } from "@/modules/publishing";
+import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
 
 export const HOUR: 3600000 = 3_600_000;
 

@@ -1,5 +1,5 @@
-import type { MediaStore } from "../modules/shared/domain/port/media-store";
-import { contentType } from "../modules/shared/infra/storage/cloud-media-store";
+import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import { contentType } from "@/modules/shared/infra/storage/cloud-media-store";
 
 const PUBLIC_PREFIX: string = "/pub/";
 const CACHE_SECONDS: number = 86_400; // 1 day

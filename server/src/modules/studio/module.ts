@@ -1,10 +1,10 @@
-import type { PublicationRepo } from "../publishing";
-import type { Clock } from "../shared/domain/port/clock";
-import type { MediaStore } from "../shared/domain/port/media-store";
-import type { PersonaProvider } from "../shared/domain/port/persona-provider";
-import type { GeminiClient } from "../shared/infra/client/model/gemini-client";
-import type { Database } from "../shared/infra/persistence/model/database";
-import type { PostRepo } from "../trends";
+import type { PublicationUsage } from "./domain/port/publication-usage";
+import type { Clock } from "@/modules/shared/domain/port/clock";
+import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
+import type { GeminiClient } from "@/modules/shared/infra/client/model/gemini-client";
+import type { Database } from "@/modules/shared/infra/persistence/model/database";
+import type { PostRepo } from "@/modules/trends";
 import type { PostRefresher } from "./domain/port/post-refresher";
 import type { AiWriter } from "./domain/port/ai-writer";
 import type { CandidateRepo } from "./domain/port/candidate-repo";
@@ -32,7 +32,7 @@ export function buildStudioModule(
   personaProvider: PersonaProvider,
   postRepo: PostRepo,
   postRefresher: PostRefresher,
-  publicationRepo: PublicationRepo,
+  publicationUsage: PublicationUsage,
   clock: Clock,
   candidateRepo: CandidateRepo = new CandidateRepoImpl(database),
   resultRepo: ResultRepo = new ResultRepoImpl(database),
@@ -47,12 +47,12 @@ export function buildStudioModule(
     personaProvider,
     postRefresher,
     clock,
-    publicationRepo,
+    publicationUsage,
   );
   const cleanupService: CleanupService = new CleanupService(
     resultRepo,
     candidateRepo,
-    publicationRepo,
+    publicationUsage,
     mediaStore,
     clock,
   );

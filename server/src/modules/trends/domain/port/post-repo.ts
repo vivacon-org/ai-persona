@@ -1,5 +1,5 @@
-import type { Post } from "../entity/post";
-import type { Snapshot } from "../valueobject/snapshot";
+import type { Post } from "@/modules/trends/domain/entity/post";
+import type { Snapshot } from "@/modules/trends/domain/valueobject/snapshot";
 
 export interface PostRepo {
   find(id: string): Promise<Post | null>;

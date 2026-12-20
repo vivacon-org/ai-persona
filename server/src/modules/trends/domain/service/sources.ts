@@ -1,8 +1,9 @@
-import { DomainError } from "../../../shared/domain/valueobject/domain-error";
-import { normalizeName, sourceId, type Source, type SourceKind } from "../entity/source";
-import type { Clock } from "../../../shared/domain/port/clock";
-import type { PostRepo } from "../port/post-repo";
-import type { SourceRepo } from "../port/source-repo";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import { normalizeName } from "@/modules/shared/domain/valueobject/instagram-name";
+import { sourceId, type Source, type SourceKind } from "@/modules/trends/domain/entity/source";
+import type { Clock } from "@/modules/shared/domain/port/clock";
+import type { PostRepo } from "@/modules/trends/domain/port/post-repo";
+import type { SourceRepo } from "@/modules/trends/domain/port/source-repo";
 
 /** The accounts and hashtags the app watches. */
 export class SourcesService {

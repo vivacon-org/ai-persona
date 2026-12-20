@@ -1,6 +1,6 @@
-import type { Config } from "../../../shared/domain/valueobject/config";
-import type { KeyTestDeps } from "../port/key-test-deps";
-import { KEY_DEFS, type KeyGroup, type KeyInfo } from "../valueobject/key-info";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
+import type { KeyTestDeps } from "@/modules/settings/domain/port/key-test-deps";
+import { KEY_DEFS, type KeyGroup, type KeyInfo } from "@/modules/settings/domain/valueobject/key-info";
 
 /** API keys are injected at runtime (.env on the Mac, wrangler secrets on Cloudflare). The browser only gets hints. */
 export function keyList(config: Config): KeyInfo[] {

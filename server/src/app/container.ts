@@ -1,14 +1,14 @@
-import type { Log } from "../modules/shared/domain/port/logger";
+import type { Log } from "@/modules/shared/domain/port/logger";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Config } from "../modules/shared/domain/valueobject/config";
-import { loadConfig } from "../modules/shared/infra/config/config-node";
-import { LocalMediaStore } from "../modules/shared/infra/storage/local-media-store";
-import { ConsoleSink } from "../modules/shared/infra/logging/console-sink";
-import { FileSink } from "../modules/shared/infra/logging/file-sink";
-import { openNodeSql } from "../modules/shared/infra/persistence/sqlite-provider";
-import { PASSWORD_ROUNDS } from "../modules/shared/infra/config/secrets";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
+import { loadConfig } from "@/modules/shared/infra/config/config-node";
+import { LocalMediaStore } from "@/modules/shared/infra/storage/local-media-store";
+import { ConsoleSink } from "@/modules/shared/infra/logging/console-sink";
+import { FileSink } from "@/modules/shared/infra/logging/file-sink";
+import { openNodeSql } from "@/modules/shared/infra/persistence/sqlite-provider";
+import { PASSWORD_ROUNDS } from "@/modules/shared/infra/config/secrets";
 import { buildContainer, type Container } from "./build";
 import type { Runtime, WatermarkFeature } from "./runtime";
 

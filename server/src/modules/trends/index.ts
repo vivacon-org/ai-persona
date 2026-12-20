@@ -1,4 +1,4 @@
-export { sourceId, normalizeName, type SourceKind, type Source } from "./domain/entity/source";
+export { sourceId, type SourceKind, type Source } from "./domain/entity/source";
 export { engagementOf, type Post } from "./domain/entity/post";
 export { PostStatus } from "./domain/valueobject/post-status";
 export type { Snapshot } from "./domain/valueobject/snapshot";
@@ -20,7 +20,6 @@ export { SourcesService } from "./domain/service/sources";
 export { TrendsService } from "./domain/service/trends";
 export { TrendFetcher } from "./domain/service/trend-fetcher";
 export { TrendStatsService } from "./domain/service/trend-stats";
-export { DAY, newId, stripUndefined } from "./domain/service/shared";
 export { MetaTrendFeed, parsePost } from "./infra/client/meta-trends";
 export { SourceRepoImpl } from "./infra/persistence/source-repo-impl";
 export { PostRepoImpl } from "./infra/persistence/post-repo-impl";

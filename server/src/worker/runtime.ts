@@ -1,12 +1,12 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import type { MediaStore } from "../modules/shared/domain/port/media-store";
-import type { Config } from "../modules/shared/domain/valueobject/config";
-import { CloudflareD1Provider } from "../modules/shared/infra/persistence/cloudflare-d1-provider.ts";
-import { KV_MAX_AGE_DAYS, KvMediaStore } from "../modules/shared/infra/storage/kv-media-store";
-import { R2MediaStore } from "../modules/shared/infra/storage/r2-media-store";
-import { ConsoleSink } from "../modules/shared/infra/logging/console-sink";
-import { PASSWORD_ROUNDS } from "../modules/shared/infra/config/secrets";
-import type { Runtime } from "../app/runtime";
+import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
+import { CloudflareD1Provider } from "@/modules/shared/infra/persistence/cloudflare-d1-provider.ts";
+import { KV_MAX_AGE_DAYS, KvMediaStore } from "@/modules/shared/infra/storage/kv-media-store";
+import { R2MediaStore } from "@/modules/shared/infra/storage/r2-media-store";
+import { ConsoleSink } from "@/modules/shared/infra/logging/console-sink";
+import { PASSWORD_ROUNDS } from "@/modules/shared/infra/config/secrets";
+import type { Runtime } from "@/app/runtime";
 import type { MediaBindings } from "./bindings/cloudflare-env";
 
 /** The image store the Worker was deployed with, and how many days images live in it (null: kept). */

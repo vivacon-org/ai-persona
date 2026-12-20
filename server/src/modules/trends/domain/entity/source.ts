@@ -1,3 +1,5 @@
+import { normalizeName } from "@/modules/shared/domain/valueobject/instagram-name";
+
 export type SourceKind = "account" | "hashtag";
 
 export type Source = {
@@ -13,11 +15,3 @@ export type Source = {
 
 export const sourceId: (kind: SourceKind, name: string) => string = (kind: SourceKind, name: string): string =>
   `${kind}:${normalizeName(kind, name)}`;
-
-export function normalizeName(kind: SourceKind, raw: string): string {
-  let normalized: string = raw.trim();
-  const url: RegExpMatchArray | null = normalized.match(/instagram\.com\/(?:explore\/tags\/)?([^/?#]+)/i);
-  if (url?.[1]) normalized = url[1];
-  normalized = normalized.replace(/^[@#]/, "").toLowerCase();
-  return kind === "hashtag" ? normalized.replace(/[^\p{L}\p{N}_]/gu, "") : normalized.replace(/[^a-z0-9._]/g, "");
-}

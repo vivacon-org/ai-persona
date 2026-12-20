@@ -4,13 +4,13 @@ import { compress } from "hono/compress";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer as createHttpsServer } from "node:https";
 import { join } from "node:path";
-import { makeApp } from "../app/app";
-import { makeContainer } from "../app/container";
-import type { Log } from "../modules/shared/domain/port/logger";
-import { parseEnv } from "../modules/shared/infra/config/config";
-import { contentType } from "../modules/shared/infra/storage/cloud-media-store";
-import { LocalMediaStore } from "../modules/shared/infra/storage/local-media-store";
-import type { FetchProgress, FetchSummary } from "../modules/trends";
+import { makeApp } from "@/app/app";
+import { makeContainer } from "@/app/container";
+import type { Log } from "@/modules/shared/domain/port/logger";
+import { parseEnv } from "@/modules/shared/infra/config/config";
+import { contentType } from "@/modules/shared/infra/storage/cloud-media-store";
+import { LocalMediaStore } from "@/modules/shared/infra/storage/local-media-store";
+import type { FetchProgress, FetchSummary } from "@/modules/trends";
 import { loadTlsConfig, type TlsOptions } from "./tls";
 
 // Local server: API + built web client, bound to this Mac only.

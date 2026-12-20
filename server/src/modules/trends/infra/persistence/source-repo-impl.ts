@@ -1,6 +1,6 @@
-import type { Database, SqlRow } from "../../../shared/infra/persistence/model/database";
-import type { Source, SourceKind } from "../../domain/entity/source";
-import type { SourceRepo } from "../../domain/port/source-repo";
+import type { Database, SqlRow } from "@/modules/shared/infra/persistence/model/database";
+import type { Source, SourceKind } from "@/modules/trends/domain/entity/source";
+import type { SourceRepo } from "@/modules/trends/domain/port/source-repo";
 
 const SOURCE_COLUMNS: string = "id, kind, name, active, added_at, last_fetched_at, last_error, next_cursor";
 

@@ -9,7 +9,7 @@ import { deflateSync } from "node:zlib";
 import { safeRm, whichBin } from "./bin";
 import { DEFAULT_REPO_ROOT, registerExportedWatermarkScript } from "./custom-scripts-node";
 import { checkCustomWatermarkScript } from "./custom-runner-node";
-import type { WatermarkMediaKind } from "../domain/types";
+import type { WatermarkMediaKind } from "@/modules/watermark/domain/types";
 
 export type AnchorKind = "bottom-right" | "bottom-left" | "top-right" | "top-left" | "relative";
 export type RemovalEngineMode = "unblend" | "delogo" | "ai-repair";
@@ -1604,15 +1604,16 @@ export async function autoExportWatermarkScript(options: {
     return { exported: false, reason: prepared.reason ?? "Static script verification failed." };
   }
 
-  const registered: import("../domain/custom-scripts").CustomWatermarkScript = registerExportedWatermarkScript(
-    {
-      name: prepared.name,
-      description: prepared.description ?? `Auto-exported static script (${prepared.name}).`,
-      scriptSource: prepared.scriptSource,
-      ...(prepared.preferredSlug ? { preferredSlug: prepared.preferredSlug } : {}),
-    },
-    repoRoot,
-  );
+  const registered: import("@/modules/watermark/domain/custom-scripts").CustomWatermarkScript =
+    registerExportedWatermarkScript(
+      {
+        name: prepared.name,
+        description: prepared.description ?? `Auto-exported static script (${prepared.name}).`,
+        scriptSource: prepared.scriptSource,
+        ...(prepared.preferredSlug ? { preferredSlug: prepared.preferredSlug } : {}),
+      },
+      repoRoot,
+    );
 
   if (!existsSync(join(repoRoot, registered.scriptFile))) {
     return { exported: false, reason: "Registered script file could not be verified on disk." };

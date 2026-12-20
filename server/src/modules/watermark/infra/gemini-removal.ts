@@ -2,10 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, statSync,
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { deflateSync } from "node:zlib";
-import type { JsonObject } from "../../shared/domain/valueobject/json-value";
+import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
 import type { AntigravityRemovalResult } from "./model/antigravity-removal-result";
 import { safeRm, spawnBin, whichBin } from "./bin";
-import type { WatermarkMediaKind } from "../domain/types";
+import type { WatermarkMediaKind } from "@/modules/watermark/domain/types";
 
 export type GeminiRemovalOpts = {
   sourcePath: string;

@@ -1,4 +1,4 @@
-import type { RemovalEngineMode } from "../export-script-node";
+import type { RemovalEngineMode } from "@/modules/watermark/infra/export-script-node";
 
 export type PreparedWatermarkScript = {
   ok: boolean;

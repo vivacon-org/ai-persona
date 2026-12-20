@@ -1,7 +1,7 @@
-import type { Config } from "../../../shared/domain/valueobject/config";
-import type { KeyTestDeps } from "../port/key-test-deps";
-import type { SystemClients } from "../port/system-clients";
-import type { KeyGroup } from "../valueobject/key-info";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
+import type { KeyTestDeps } from "@/modules/settings/domain/port/key-test-deps";
+import type { SystemClients } from "@/modules/settings/domain/port/system-clients";
+import type { KeyGroup } from "@/modules/settings/domain/valueobject/key-info";
 import { testKeys } from "./keys";
 
 /** Reads external client status, available models, quota usage, and runs key checks for Settings. */

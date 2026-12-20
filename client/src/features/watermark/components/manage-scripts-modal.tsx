@@ -1,11 +1,11 @@
-import classes from "../styles/classes";
+import classes from "@/features/watermark/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
 import { Badge, Modal, ModalHeader, NotificationBadge, Button } from "@/shared/components";
 import type { State } from "@/shared/types";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
-import type { CustomWatermarkScript } from "../utils/custom-scripts";
+import type { CustomWatermarkScript } from "@/features/watermark/utils/custom-scripts";
 
 type Props = {
   endpoint: string;

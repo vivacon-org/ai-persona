@@ -1,11 +1,11 @@
-import type { MediaItem } from "../../../shared/domain/valueobject/media-item";
-import type { Database, SqlRow, SqlValue } from "../../../shared/infra/persistence/model/database";
-import type { Candidate } from "../../domain/entity/candidate";
-import type { CandidateRepo } from "../../domain/port/candidate-repo";
-import type { Brief, PromptKind } from "../../domain/valueobject/brief";
-import type { CandidateStatus } from "../../domain/valueobject/candidate-status";
-import type { Idea } from "../../domain/valueobject/idea";
-import type { PostDraft } from "../../domain/valueobject/post-draft";
+import type { MediaItem } from "@/modules/shared/domain/valueobject/media-item";
+import type { Database, SqlRow, SqlValue } from "@/modules/shared/infra/persistence/model/database";
+import type { Candidate } from "@/modules/studio/domain/entity/candidate";
+import type { CandidateRepo } from "@/modules/studio/domain/port/candidate-repo";
+import type { Brief, PromptKind } from "@/modules/studio/domain/valueobject/brief";
+import type { CandidateStatus } from "@/modules/studio/domain/valueobject/candidate-status";
+import type { Idea } from "@/modules/studio/domain/valueobject/idea";
+import type { PostDraft } from "@/modules/studio/domain/valueobject/post-draft";
 
 const IDEA_JOIN_SELECT: string = `SELECT
   i.id,

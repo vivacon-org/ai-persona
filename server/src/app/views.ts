@@ -1,0 +1,68 @@
+import type { PostsService } from "@/modules/publishing";
+import type { CandidatesService, FlowResult } from "@/modules/studio";
+
+type CandidateView = Awaited<ReturnType<CandidatesService["list"]>>[number];
+
+export type PipelineCounts = {
+  needPrompt: number;
+  needImages: number;
+  toReview: number;
+  ready: number;
+  drafts: number;
+  failed: number;
+  scheduled: number;
+};
+
+/** Cross-module pipeline counts for the sidebar and setup screen (joins Studio + Publishing). */
+export async function computeCounts(container: {
+  candidatesService: CandidatesService;
+  postsService: PostsService;
+}): Promise<PipelineCounts> {
+  const [candidates, results, publications]: [
+    CandidateView[],
+    FlowResult[],
+    Awaited<ReturnType<PostsService["list"]>>,
+  ] = await Promise.all([
+    container.candidatesService.list(),
+    container.candidatesService.listResults(),
+    container.postsService.list(),
+  ]);
+  const hasResults: Set<string> = new Set(
+    results.map((result) => result.candidateId).filter((id): id is string => Boolean(id)),
+  );
+  const hasGood: Set<string> = new Set(
+    results
+      .filter((result) => result.status === "good")
+      .map((result) => result.candidateId)
+      .filter((id): id is string => Boolean(id)),
+  );
+  const used: Set<string> = new Set(
+    publications
+      .filter((publication) => publication.status !== "draft" && publication.status !== "failed")
+      .flatMap((publication) => publication.resultIds),
+  );
+  const inDraft: Set<string> = new Set(
+    publications
+      .filter((publication) => publication.status === "draft" || publication.status === "failed")
+      .flatMap((publication) => publication.resultIds),
+  );
+  const inPost: Set<string> = new Set([...used, ...inDraft]);
+  let needPrompt: number = 0,
+    needImages: number = 0,
+    toReview: number = 0;
+  for (const candidate of candidates) {
+    if (candidate.results.some((result) => inPost.has(result.id))) continue;
+    if (!candidate.ideas.some(Boolean)) needPrompt++;
+    else if (!hasResults.has(candidate.id)) needImages++;
+    else if (!hasGood.has(candidate.id)) toReview++;
+  }
+  return {
+    needPrompt,
+    needImages,
+    toReview,
+    ready: results.filter((result) => result.status === "good" && !inPost.has(result.id)).length,
+    drafts: publications.filter((publication) => publication.status === "draft").length,
+    failed: publications.filter((publication) => publication.status === "failed").length,
+    scheduled: publications.filter((publication) => publication.status === "scheduled").length,
+  };
+}

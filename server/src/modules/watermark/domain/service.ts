@@ -1,4 +1,4 @@
-import { DomainError } from "../../shared/domain/valueobject/domain-error";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import {
   CUSTOM_WATERMARK_SCRIPTS,
   findCustomWatermarkScript,

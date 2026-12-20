@@ -1,4 +1,4 @@
-import type { ResultStatus } from "../valueobject/result-status";
+import type { ResultStatus } from "@/modules/studio/domain/valueobject/result-status";
 
 /** One image made in Google Flow for a candidate. */
 export type FlowResult = {

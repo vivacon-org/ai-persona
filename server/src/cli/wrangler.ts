@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import type { SettingsRepo } from "../modules/shared/domain/port/settings-repo";
+import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
 
 // Mac-side tools that talk to Cloudflare through the wrangler command (it uses your wrangler login or CLOUDFLARE_API_TOKEN).
 
@@ -68,7 +68,7 @@ export function wrangler(args: string[], input?: string): string {
 }
 
 /** Runs SQL on D1 and returns the rows of the last statement. */
-import type { SqlRow, SqlValue } from "../modules/shared/infra/persistence/model/database";
+import type { SqlRow, SqlValue } from "@/modules/shared/infra/persistence/model/database";
 
 export function d1(sql: string, target: D1Target): SqlRow[] {
   const out: string = wrangler(["d1", "execute", D1_NAME, `--${target}`, "--json", "--command", sql]);

@@ -1,13 +1,13 @@
-import classes from "../styles/classes";
+import classes from "@/features/publishing/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
-import { usePosts } from "../api/use-posts";
+import { usePosts } from "@/features/publishing/api/use-posts";
 import type { State, TabProps } from "@/shared/types";
 import { PublicationStatus, ResultStatus } from "@/shared/enums";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import type { FlowResult } from "@/features/studio";
-import type { MetricsRow, Publication } from "../types";
+import type { MetricsRow, Publication } from "@/features/publishing/types";
 import { publicationPreviews } from "@/shared/utils";
 import {
   LinkButton,
@@ -23,7 +23,7 @@ import {
 import { useBusy } from "@/shared/hooks";
 import { AnalyticsTab } from "@/features/analytics";
 import { PostModal } from "./post-modal";
-import { bestHoursOf } from "../utils/insights";
+import { bestHoursOf } from "@/features/publishing/utils/insights";
 import { NewPostPicker } from "./new-post-picker";
 import { Published } from "./published";
 

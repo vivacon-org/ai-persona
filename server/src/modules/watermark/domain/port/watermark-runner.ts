@@ -1,11 +1,11 @@
-import type { CustomWatermarkScript } from "../custom-scripts";
-import type { WatermarkScriptDecision } from "../valueobject/watermark-script-decision";
-import type { AntigravityAccountStatus } from "../valueobject/antigravity-account-status";
-import type { AntigravityAuthMode } from "../valueobject/antigravity-auth-mode";
-import type { WatermarkItemView } from "../valueobject/watermark-item-view";
-import type { WatermarkMediaSlice } from "../valueobject/watermark-media-slice";
-import type { WatermarkRunOptions } from "../valueobject/watermark-run-options";
-import type { WatermarkStatusView } from "../valueobject/watermark-status-view";
+import type { CustomWatermarkScript } from "@/modules/watermark/domain/custom-scripts";
+import type { WatermarkScriptDecision } from "@/modules/watermark/domain/valueobject/watermark-script-decision";
+import type { AntigravityAccountStatus } from "@/modules/watermark/domain/valueobject/antigravity-account-status";
+import type { AntigravityAuthMode } from "@/modules/watermark/domain/valueobject/antigravity-auth-mode";
+import type { WatermarkItemView } from "@/modules/watermark/domain/valueobject/watermark-item-view";
+import type { WatermarkMediaSlice } from "@/modules/watermark/domain/valueobject/watermark-media-slice";
+import type { WatermarkRunOptions } from "@/modules/watermark/domain/valueobject/watermark-run-options";
+import type { WatermarkStatusView } from "@/modules/watermark/domain/valueobject/watermark-status-view";
 
 /** Queue and processing operations for a watermark workspace. */
 export interface WatermarkRunner {

@@ -1,6 +1,6 @@
-import type { Database, SqlValue } from "../../../shared/infra/persistence/model/database";
-import type { MetricsRepo } from "../../domain/port/metrics-repo";
-import type { MetricsRow } from "../../domain/valueobject/metrics-row";
+import type { Database, SqlValue } from "@/modules/shared/infra/persistence/model/database";
+import type { MetricsRepo } from "@/modules/publishing/domain/port/metrics-repo";
+import type { MetricsRow } from "@/modules/publishing/domain/valueobject/metrics-row";
 
 export class MetricsRepoImpl implements MetricsRepo {
   constructor(private db: Database) {}

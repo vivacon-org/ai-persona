@@ -1,7 +1,7 @@
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import type { JsonObject, JsonValue } from "@/shared/types";
-import { WatermarkItemStatus, type WatermarkItemView } from "../types";
-import { StepState } from "../enums/step-state";
+import { WatermarkItemStatus, type WatermarkItemView } from "@/features/watermark/types";
+import { StepState } from "@/features/watermark/enums/step-state";
 import { parseCustomWatermarkStep, type CustomWatermarkScript } from "./custom-scripts";
 
 type LogTone = "error" | "impl" | "normal";

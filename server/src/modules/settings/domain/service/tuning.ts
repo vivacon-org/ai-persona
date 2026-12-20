@@ -1,7 +1,7 @@
-import type { Config } from "../../../shared/domain/valueobject/config";
-import type { SettingsRepo } from "../../../shared/domain/port/settings-repo";
-import { AuthError } from "../valueobject/auth-error";
-import type { TuningDef } from "../valueobject/tuning-def";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
+import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
+import { AuthError } from "@/modules/settings/domain/valueobject/auth-error";
+import type { TuningDef } from "@/modules/settings/domain/valueobject/tuning-def";
 
 const hours: { value: string; label: string }[] = [
   ["0", "Off (only the Refresh button)"],

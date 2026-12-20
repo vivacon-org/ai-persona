@@ -2,7 +2,7 @@ import { PageHeader, Surface, TabList } from "@/shared/components";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
 import { useId, useState } from "react";
-import type { WatermarkMode } from "../types";
+import type { WatermarkMode } from "@/features/watermark/types";
 import { WatermarkWorkspace } from "./watermark-workspace";
 
 type ModeTab = { readonly id: WatermarkMode; readonly label: I18N_KEYS.TranslationKey };

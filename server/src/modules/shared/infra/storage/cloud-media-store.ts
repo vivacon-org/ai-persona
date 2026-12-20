@@ -1,5 +1,5 @@
-import { contentTypeOf } from "../../domain/valueobject/media-item";
-import type { MediaStore } from "../../domain/port/media-store";
+import { contentTypeOf } from "@/modules/shared/domain/valueobject/media-item";
+import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 
 /** Content-Type of a stored file (images and Flow videos). */
 export const contentType: (key: string) => string = contentTypeOf;

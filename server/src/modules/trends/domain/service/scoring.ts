@@ -1,6 +1,6 @@
-import { engagementOf, type Post } from "../entity/post";
-import type { RankedPost } from "../valueobject/ranked-post";
-import type { Snapshot } from "../valueobject/snapshot";
+import { engagementOf, type Post } from "@/modules/trends/domain/entity/post";
+import type { RankedPost } from "@/modules/trends/domain/valueobject/ranked-post";
+import type { Snapshot } from "@/modules/trends/domain/valueobject/snapshot";
 
 const HOUR: 3600000 = 3_600_000;
 /** Growth is measured between snapshots at least this far apart. Storage keeps only what that needs (PostRepoImpl.addSnapshot). */

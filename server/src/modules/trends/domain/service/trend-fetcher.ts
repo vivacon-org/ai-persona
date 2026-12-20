@@ -1,17 +1,16 @@
-import { PostStatus } from "../valueobject/post-status";
-import type { Post } from "../entity/post";
-import type { Source } from "../entity/source";
-import { quietLog, type Log } from "../../../shared/domain/port/logger";
-import type { Clock } from "../../../shared/domain/port/clock";
-import type { FetchedPost } from "../valueobject/fetched-post";
-import type { TrendFeed } from "../port/trend-feed";
-import type { PostRepo } from "../port/post-repo";
-import type { SourceRepo } from "../port/source-repo";
-import type { SourceStatsRepo } from "../port/source-stats-repo";
-import { DAY, HOUR } from "./shared";
-import type { FetchProgress } from "../valueobject/fetch-progress";
-import type { FetchSummary } from "../valueobject/fetch-summary";
-import { DEFAULT_TREND_OPTIONS, type TrendOptions } from "../valueobject/trend-options";
+import { PostStatus } from "@/modules/trends/domain/valueobject/post-status";
+import type { Post } from "@/modules/trends/domain/entity/post";
+import type { Source } from "@/modules/trends/domain/entity/source";
+import { quietLog, type Log } from "@/modules/shared/domain/port/logger";
+import { DAY, HOUR, type Clock } from "@/modules/shared/domain/port/clock";
+import type { FetchedPost } from "@/modules/trends/domain/valueobject/fetched-post";
+import type { TrendFeed } from "@/modules/trends/domain/port/trend-feed";
+import type { PostRepo } from "@/modules/trends/domain/port/post-repo";
+import type { SourceRepo } from "@/modules/trends/domain/port/source-repo";
+import type { SourceStatsRepo } from "@/modules/trends/domain/port/source-stats-repo";
+import type { FetchProgress } from "@/modules/trends/domain/valueobject/fetch-progress";
+import type { FetchSummary } from "@/modules/trends/domain/valueobject/fetch-summary";
+import { DEFAULT_TREND_OPTIONS, type TrendOptions } from "@/modules/trends/domain/valueobject/trend-options";
 
 /** The Refresh button skips sources read less than this long ago. */
 const REFRESH_GAP: number = 15 * 60_000;
@@ -136,7 +135,7 @@ export class TrendFetcher {
     let posts: number = 0;
     let newPosts: number = 0;
     try {
-      const page: import("../../index").FeedPage = await this.page(source, more ? source.nextCursor : null);
+      const page: import("@/modules/trends/index").FeedPage = await this.page(source, more ? source.nextCursor : null);
       const followers: number | null | undefined = (page as { followers?: number | null }).followers;
       if (!more && this.sourceStatsRepo && typeof followers === "number")
         await this.sourceStatsRepo.add(source.id, this.clock.now(), followers);

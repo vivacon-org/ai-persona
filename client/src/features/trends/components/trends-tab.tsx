@@ -5,7 +5,7 @@ import type { State, TabProps } from "@/shared/types";
 import { useEffect, useRef, useState } from "react";
 import { ago, compact, typing, HOT } from "@/shared/utils";
 import { api } from "@/shared/api";
-import type { RankedPost, Source } from "../types";
+import type { RankedPost, Source } from "@/features/trends/types";
 import {
   LinkButton,
   MediaViewer,

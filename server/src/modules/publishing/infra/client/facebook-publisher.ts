@@ -1,9 +1,9 @@
-import { PublicationFormat } from "../../domain/valueobject/publication-format";
-import type { PlatformResult } from "../../domain/valueobject/platform-result";
-import type { PublishRequest } from "../../domain/valueobject/publish-request";
-import type { Publisher } from "../../domain/port/publisher";
-import { MetaError } from "../../../shared/infra/client/meta-error";
-import type { MetaClient } from "../../../shared/infra/client/model/meta-client";
+import { PublicationFormat } from "@/modules/publishing/domain/valueobject/publication-format";
+import type { PlatformResult } from "@/modules/publishing/domain/valueobject/platform-result";
+import type { PublishRequest } from "@/modules/publishing/domain/valueobject/publish-request";
+import type { Publisher } from "@/modules/publishing/domain/port/publisher";
+import { MetaError } from "@/modules/shared/infra/client/meta-error";
+import type { MetaClient } from "@/modules/shared/infra/client/model/meta-client";
 
 export class FacebookPublisher implements Publisher {
   readonly platform: "facebook" = "facebook";
@@ -15,7 +15,7 @@ export class FacebookPublisher implements Publisher {
 
   async publish(request: PublishRequest): Promise<PlatformResult> {
     if (!this.pageId) return { platform: this.platform, ok: false, error: "META_PAGE_ID is empty" };
-    const page: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.get(
+    const page: import("@/modules/shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.get(
       this.pageId,
       { fields: "access_token" },
     );
@@ -23,7 +23,7 @@ export class FacebookPublisher implements Publisher {
     if (!pageToken) throw new MetaError("Meta did not return a Facebook Page access token.");
     const postId: string = await this.publishToPage(request, pageToken);
     if (!postId) throw new MetaError("Facebook did not return a published media ID.");
-    const info: import("../../../shared/infra/client/model/meta-payload").MetaPayload | null =
+    const info: import("@/modules/shared/infra/client/model/meta-payload").MetaPayload | null =
       request.format === PublicationFormat.STORY
         ? null
         : await this.metaClient.get(postId, { fields: "permalink_url" }, pageToken).catch(() => null);
@@ -44,19 +44,13 @@ export class FacebookPublisher implements Publisher {
         return this.publishVideo("video_reels", firstMedia.url, pageToken, request.caption);
       case PublicationFormat.STORY:
         if (firstMedia.kind === "video") return this.publishVideo("video_stories", firstMedia.url, pageToken);
-        const photo: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.post(
-          photosPath,
-          { url: firstMedia.url, published: "false" },
-          pageToken,
-        );
-        const story: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.post(
-          `${this.pageId}/photo_stories`,
-          { photo_id: photo.id },
-          pageToken,
-        );
+        const photo: import("@/modules/shared/infra/client/model/meta-payload").MetaPayload =
+          await this.metaClient.post(photosPath, { url: firstMedia.url, published: "false" }, pageToken);
+        const story: import("@/modules/shared/infra/client/model/meta-payload").MetaPayload =
+          await this.metaClient.post(`${this.pageId}/photo_stories`, { photo_id: photo.id }, pageToken);
         return story.post_id ?? story.id;
       case PublicationFormat.PHOTO:
-        const published: import("../../../shared/infra/client/model/meta-payload").MetaPayload =
+        const published: import("@/modules/shared/infra/client/model/meta-payload").MetaPayload =
           await this.metaClient.post(photosPath, { url: firstMedia.url, message: request.caption }, pageToken);
         return published.post_id ?? published.id;
       case PublicationFormat.CAROUSEL:
@@ -64,7 +58,7 @@ export class FacebookPublisher implements Publisher {
           throw new MetaError("Facebook Page carousels accept photos only.");
         const attachments: { media_fbid: string }[] = [];
         for (const media of request.media) {
-          const child: import("../../../shared/infra/client/model/meta-payload").MetaPayload =
+          const child: import("@/modules/shared/infra/client/model/meta-payload").MetaPayload =
             await this.metaClient.post(photosPath, { url: media.url, published: "false" }, pageToken);
           attachments.push({ media_fbid: child.id });
         }
@@ -85,7 +79,7 @@ export class FacebookPublisher implements Publisher {
     caption = "",
   ): Promise<string> {
     const path: string = `${this.pageId}/${edge}`;
-    const session: import("../../../shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.post(
+    const session: import("@/modules/shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.post(
       path,
       { upload_phase: "start" },
       pageToken,
@@ -93,7 +87,7 @@ export class FacebookPublisher implements Publisher {
     const videoId: string | undefined = session.video_id;
     if (typeof videoId !== "string" || !videoId) throw new MetaError("Facebook did not open a video upload session.");
     await this.metaClient.uploadHostedVideo(videoId, mediaUrl, pageToken);
-    const completion: import("../../../shared/infra/client/model/meta-payload").MetaPayload =
+    const completion: import("@/modules/shared/infra/client/model/meta-payload").MetaPayload =
       await this.metaClient.post(
         path,
         {

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { locale } from "@/shared/i18n";
 import { compact } from "@/shared/utils";
-import styles from "../styles/analytics.module.scss";
-import type { MetricReading } from "../types";
+import styles from "@/features/analytics/styles/analytics.module.scss";
+import type { MetricReading } from "@/features/analytics/types";
 
 type DayPoint = { day: number; value: number | null };
 const dayMs: number = 86_400_000;

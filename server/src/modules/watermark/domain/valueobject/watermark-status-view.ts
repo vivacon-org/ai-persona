@@ -1,4 +1,4 @@
-import type { CustomWatermarkScript } from "../custom-scripts";
+import type { CustomWatermarkScript } from "@/modules/watermark/domain/custom-scripts";
 import type { WatermarkItemView } from "./watermark-item-view";
 
 export type WatermarkStatusView = {

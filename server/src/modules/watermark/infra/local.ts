@@ -1,10 +1,10 @@
 import type { Hono } from "hono";
-import type { Log } from "../../shared/domain/port/logger";
-import type { WatermarkFeature } from "../../../app/runtime";
+import type { Log } from "@/modules/shared/domain/port/logger";
+import type { WatermarkFeature } from "@/app/runtime";
 import { LocalWatermarkRunner } from "./runner-node";
-import { watermarkRoutes } from "../routes";
-import { WatermarkService } from "../domain/service";
-import type { AntigravityAccountStatus, WatermarkRunner } from "../domain/types";
+import { watermarkRoutes } from "@/modules/watermark/routes";
+import { WatermarkService } from "@/modules/watermark/domain/service";
+import type { AntigravityAccountStatus, WatermarkRunner } from "@/modules/watermark/domain/types";
 
 /** Wraps a WatermarkRunner as a self-contained feature plugin for the server. */
 export function createWatermarkFeature(

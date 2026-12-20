@@ -1,4 +1,4 @@
-import type { Candidate } from "../entity/candidate";
+import type { Candidate } from "@/modules/studio/domain/entity/candidate";
 
 export interface CandidateRepo {
   find(id: string): Promise<Candidate | null>;

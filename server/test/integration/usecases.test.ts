@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { SourcesService, TrendsService, TrendFetcher } from "../../src/modules/trends";
-import { CandidatesService } from "../../src/modules/studio";
-import { PostsService, PostLookup, PublishingService, InsightsService } from "../../src/modules/publishing";
-import { CandidateRepoImpl, ResultRepoImpl, type CandidateRepo, type ResultRepo } from "../../src/modules/studio";
-import { MetricsRepoImpl, PublicationRepoImpl, type PublicationRepo } from "../../src/modules/publishing";
+import { SourcesService, TrendsService, TrendFetcher } from "@/modules/trends";
+import { CandidatesService } from "@/modules/studio";
+import { PostsService, PostLookup, PublishingService, InsightsService } from "@/modules/publishing";
+import { CandidateRepoImpl, ResultRepoImpl, type CandidateRepo, type ResultRepo } from "@/modules/studio";
+import { MetricsRepoImpl, PublicationRepoImpl, type PublicationRepo } from "@/modules/publishing";
 import {
   PostRepoImpl,
   SourceRepoImpl,
@@ -11,10 +11,10 @@ import {
   type PostRepo,
   type SourceRepo,
   type SourceStatsRepo,
-} from "../../src/modules/trends";
-import type { InsightsFeed } from "../../src/modules/publishing";
-import type { Database } from "../../src/modules/shared/infra/persistence/model/database";
-import { openNodeSql } from "../../src/modules/shared/infra/persistence/sqlite-provider";
+} from "@/modules/trends";
+import type { InsightsFeed } from "@/modules/publishing";
+import type { Database } from "@/modules/shared/infra/persistence/model/database";
+import { openNodeSql } from "@/modules/shared/infra/persistence/sqlite-provider";
 import { FakeAi, FakeClock, FakeFeed, FakePublisher, MemoryStore, fetched, HOUR, persona } from "../support/helpers";
 
 async function setup(publicBase: string | null = null) {
@@ -61,7 +61,7 @@ async function setup(publicBase: string | null = null) {
     insightCalls,
     sources: new SourcesService(repos.sources, repos.posts, clock),
     trendFetch,
-    trends: new TrendsService(repos.sources, repos.posts, repos.candidates, clock),
+    trends: new TrendsService(repos.sources, repos.posts, clock),
     candidates: new CandidatesService(
       repos.candidates,
       repos.posts,
@@ -71,7 +71,11 @@ async function setup(publicBase: string | null = null) {
       persona,
       trendFetch,
       clock,
-      repos.pubs,
+      {
+        usedResultIds: async () => new Set((await repos.pubs.list()).flatMap((p) => p.resultIds)),
+        pendingResultIds: async () =>
+          new Set((await repos.pubs.list()).filter((p) => p.status !== "published").flatMap((p) => p.resultIds)),
+      },
     ),
     posts: new PostsService(repos.pubs, repos.results, repos.candidates, repos.posts, ai, persona, clock, lookup),
     publishing: new PublishingService(repos.pubs, repos.results, store, [ig, fb], clock, lookup),
@@ -90,7 +94,7 @@ describe("trends", () => {
   it("fetches all sources, keeps going when one fails, and records the error", async () => {
     t.feed.accounts.set("tina", [fetched("1"), fetched("2")]);
     t.feed.tags.set("ootd", new Error("limit"));
-    const s: import("../../src/modules/trends/index").FetchSummary = await t.trendFetch.fetchAll();
+    const s: import("@/modules/trends/index").FetchSummary = await t.trendFetch.fetchAll();
     expect(s).toMatchObject({ sources: 2, posts: 2, newPosts: 2 });
     expect(s.errors).toEqual([{ source: "hashtag:ootd", error: "limit" }]);
     expect((await t.repos.sources.find("hashtag:ootd"))?.lastError).toBe("limit");
@@ -101,9 +105,9 @@ describe("trends", () => {
     await t.trendFetch.fetchAll();
     t.clock.advance(2 * HOUR);
     t.feed.accounts.set("tina", [fetched("1", { likes: 120 }), fetched("2", { likes: 900 })]);
-    const again: import("../../src/modules/trends/index").FetchSummary = await t.trendFetch.fetchAll();
+    const again: import("@/modules/trends/index").FetchSummary = await t.trendFetch.fetchAll();
     expect(again.newPosts).toBe(0);
-    const list: import("../../src/modules/trends/index").RankedPost[] = await t.trends.list();
+    const list: import("@/modules/trends/index").RankedPost[] = await t.trends.list();
     expect(list[0]!.id).toBe("2");
     expect(list[0]!.perHour).toBe(400);
   });
@@ -116,13 +120,13 @@ describe("trends", () => {
   it("pick keeps only the Instagram links: no image is stored", async () => {
     t.feed.accounts.set("tina", [fetched("c", { mediaType: "CAROUSEL_ALBUM", media: carousel })]);
     await t.trendFetch.fetchAll();
-    const c: import("../../src/modules/studio/index").Candidate = await t.trends.pick("c", 2);
+    const c: import("@/modules/studio/index").Candidate = await t.candidates.pickFromPost("c", 2);
     expect(c.media).toEqual(carousel);
     expect(c.ideas).toEqual([null, null, null]);
     expect(c.mediaIndex).toBe(2);
     expect(t.store.files.size).toBe(0);
     expect(await t.trends.list()).toEqual([]);
-    await expect(t.trends.pick("c")).rejects.toThrow("Already picked");
+    await expect(t.candidates.pickFromPost("c")).rejects.toThrow("Already picked");
   });
 
   it("skip hides a post; picked posts cannot be skipped", async () => {
@@ -130,7 +134,7 @@ describe("trends", () => {
     await t.trendFetch.fetchAll();
     await t.trends.setStatus("1", "skipped");
     expect((await t.trends.list()).map((p) => p.id)).toEqual(["2"]);
-    await t.trends.pick("2");
+    await t.candidates.pickFromPost("2");
     await expect(t.trends.setStatus("2", "skipped")).rejects.toThrow();
   });
 });
@@ -156,13 +160,9 @@ async function goodImage(t: Awaited<ReturnType<typeof setup>>) {
   await t.sources.add("account", "tina");
   t.feed.accounts.set("tina", [fetched("1")]);
   await t.trendFetch.fetchAll();
-  const c: import("../../src/modules/studio/index").Candidate = await t.trends.pick("1");
+  const c: import("@/modules/studio/index").Candidate = await t.candidates.pickFromPost("1");
   await t.candidates.writePrompt(c.id, "beach");
-  const r: import("../../src/modules/studio/index").FlowResult = await t.candidates.addResult(
-    c.id,
-    new Uint8Array([1]),
-    "jpg",
-  );
+  const r: import("@/modules/studio/index").FlowResult = await t.candidates.addResult(c.id, new Uint8Array([1]), "jpg");
   await t.candidates.setResult(r.id, "good");
   return { c, r };
 }
@@ -176,7 +176,7 @@ describe("accounts first", () => {
     t.feed.accounts.set("tina", [fetched("a1", { likes: 300 }), fetched("a2", { likes: 200 })]);
     t.feed.tags.set("ootd", [fetched("h1", { likes: 400 }), fetched("h2", { likes: 100 })]);
     await t.trendFetch.fetchAll();
-    const list: import("../../src/modules/trends/index").RankedPost[] = await t.trends.list();
+    const list: import("@/modules/trends/index").RankedPost[] = await t.trends.list();
     const ids: string[] = list.map((p) => p.id);
     const boost: (id: string) => number = (id: string) => list.find((p) => p.id === id)!.boost;
     expect(boost("h1")).toBeGreaterThan(boost("a1")); // the hashtag post grows faster...
@@ -218,7 +218,7 @@ describe("start fresh", () => {
     await t.sources.add("account", "tina");
     t.feed.accounts.set("tina", [fetched("a"), fetched("b"), fetched("c")]);
     await t.trendFetch.fetchAll();
-    await t.trends.pick("a");
+    await t.candidates.pickFromPost("a");
     await t.trends.setStatus("b", "skipped");
     expect(await t.trendFetch.clear()).toEqual({ removed: 1 });
     expect(await t.repos.posts.find("a")).not.toBeNull();
@@ -254,8 +254,8 @@ describe("candidates and results", () => {
     await t.sources.add("account", "tina");
     t.feed.accounts.set("tina", [fetched("c", { mediaType: "CAROUSEL_ALBUM", media: carousel })]);
     await t.trendFetch.fetchAll();
-    const c: import("../../src/modules/studio/index").Candidate = await t.trends.pick("c", 0);
-    const a: import("../../src/modules/studio/index").Candidate = await t.candidates.writePrompt(c.id);
+    const c: import("@/modules/studio/index").Candidate = await t.candidates.pickFromPost("c", 0);
+    const a: import("@/modules/studio/index").Candidate = await t.candidates.writePrompt(c.id);
     expect(a.ideas[0]?.prompt).toContain("Celine");
     expect(a.ideas[1]).toBeNull();
     await t.candidates.update(c.id, { mediaIndex: 1 });
@@ -263,11 +263,11 @@ describe("candidates and results", () => {
     await t.candidates.writePrompt(c.id);
     const edited: {
       mediaIndex: number;
-      ideas: (import("../../src/modules/studio/index").Idea | null)[];
+      ideas: (import("@/modules/studio/index").Idea | null)[];
       id: string;
       postId: string;
-      media: import("../../src/modules/shared/domain/valueobject/media-item").MediaItem[];
-      status: `${import("../../src/modules/studio/index").CandidateStatus}`;
+      media: import("@/modules/shared/domain/valueobject/media-item").MediaItem[];
+      status: `${import("@/modules/studio/index").CandidateStatus}`;
       error: string | null;
       createdAt: number;
     } = await t.candidates.update(c.id, { prompt: "my own prompt" });
@@ -276,14 +276,14 @@ describe("candidates and results", () => {
     expect(edited.ideas[1]?.draft?.caption).toBe("Golden hour 2");
     // The third item is a Reel: its prompt is a video prompt, and the AI is told so.
     await t.candidates.update(c.id, { mediaIndex: 2 });
-    const v: import("../../src/modules/studio/index").Candidate = await t.candidates.writePrompt(c.id);
+    const v: import("@/modules/studio/index").Candidate = await t.candidates.writePrompt(c.id);
     expect(t.ai.kinds).toEqual(["image", "image", "video"]);
     expect(v.ideas[2]).toMatchObject({ kind: "video" });
     expect(v.ideas[2]?.prompt).toContain("Instagram Reel");
     expect(v.ideas[0]?.kind).toBe("image");
     await t.candidates.update(c.id, { mediaIndex: 1 });
     // A Flow image uploaded while image 2 is shown gets image 2's caption in Publish.
-    const r: import("../../src/modules/studio/index").FlowResult = await t.candidates.addResult(
+    const r: import("@/modules/studio/index").FlowResult = await t.candidates.addResult(
       c.id,
       new Uint8Array([1]),
       "jpg",
@@ -299,13 +299,13 @@ describe("candidates and results", () => {
     await t.sources.add("account", "tina");
     t.feed.accounts.set("tina", [fetched("c", { mediaType: "CAROUSEL_ALBUM", media: carousel })]);
     await t.trendFetch.fetchAll();
-    const c: import("../../src/modules/studio/index").Candidate = await t.trends.pick("c", 0);
+    const c: import("@/modules/studio/index").Candidate = await t.candidates.pickFromPost("c", 0);
     t.store.broken.add("https://cdn/a");
     const fresh: (
       { type: "IMAGE"; url: string; thumbnailUrl: null } | { type: "VIDEO"; url: string; thumbnailUrl: string }
     )[] = [{ type: "IMAGE" as const, url: "https://cdn/a2", thumbnailUrl: null }, ...carousel.slice(1)];
     t.feed.accounts.set("tina", [fetched("c", { mediaType: "CAROUSEL_ALBUM", media: fresh })]);
-    const done: import("../../src/modules/studio/index").Candidate = await t.candidates.writePrompt(c.id);
+    const done: import("@/modules/studio/index").Candidate = await t.candidates.writePrompt(c.id);
     expect(done.media[0]!.url).toBe("https://cdn/a2");
     t.feed.accounts.set("tina", []);
     t.store.broken.add("https://cdn/a2");
@@ -318,20 +318,20 @@ describe("candidates and results", () => {
       c,
       r,
     }: {
-      c: import("../../src/modules/studio/index").Candidate;
-      r: import("../../src/modules/studio/index").FlowResult;
+      c: import("@/modules/studio/index").Candidate;
+      r: import("@/modules/studio/index").FlowResult;
     } = await goodImage(t);
     expect(t.ai.calls[0]).toContain("beach");
     expect(t.ai.calls[0]).toContain("Original caption: hi #ootd");
     const list: {
-      post: import("../../src/modules/trends/index").Post | null;
-      results: import("../../src/modules/studio/index").FlowResult[];
+      post: import("@/modules/trends/index").Post | null;
+      results: import("@/modules/studio/index").FlowResult[];
       id: string;
       postId: string;
       mediaIndex: number;
-      media: import("../../src/modules/shared/domain/valueobject/media-item").MediaItem[];
-      ideas: (import("../../src/modules/studio/index").Idea | null)[];
-      status: `${import("../../src/modules/studio/index").CandidateStatus}`;
+      media: import("@/modules/shared/domain/valueobject/media-item").MediaItem[];
+      ideas: (import("@/modules/studio/index").Idea | null)[];
+      status: `${import("@/modules/studio/index").CandidateStatus}`;
       error: string | null;
       createdAt: number;
     }[] = await t.candidates.list();
@@ -349,13 +349,13 @@ describe("publishing", () => {
     const {
       r,
     }: {
-      c: import("../../src/modules/studio/index").Candidate;
-      r: import("../../src/modules/studio/index").FlowResult;
+      c: import("@/modules/studio/index").Candidate;
+      r: import("@/modules/studio/index").FlowResult;
     } = await goodImage(t);
-    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const p: import("@/modules/publishing/index").Publication = await t.posts.create([r.id]);
     expect(p).toMatchObject({ caption: "Golden hour", hashtags: ["sunset", "ootd"], altText: "A woman at sunset" });
     expect(t.ai.calls).toHaveLength(1);
-    const orig: import("../../src/modules/publishing/index").Publication = await t.posts.fill(p.id, "original");
+    const orig: import("@/modules/publishing/index").Publication = await t.posts.fill(p.id, "original");
     expect(orig).toMatchObject({ caption: "hi", hashtags: ["ootd"] });
     expect((await t.posts.fill(p.id, "draft")).caption).toBe("Golden hour");
     expect(t.ai.calls).toHaveLength(1);
@@ -366,15 +366,15 @@ describe("publishing", () => {
     const {
       r,
     }: {
-      c: import("../../src/modules/studio/index").Candidate;
-      r: import("../../src/modules/studio/index").FlowResult;
+      c: import("@/modules/studio/index").Candidate;
+      r: import("@/modules/studio/index").FlowResult;
     } = await goodImage(t);
-    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
-    const drafted: import("../../src/modules/publishing/index").Publication = await t.posts.draftCaption(p.id);
+    const p: import("@/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const drafted: import("@/modules/publishing/index").Publication = await t.posts.draftCaption(p.id);
     expect(drafted.hashtags).toEqual(["beach", "summer"]);
     expect(t.ai.calls).toEqual([expect.stringContaining("brief:"), "caption"]);
     await expect(t.publishing.submit(p.id, "now", null)).rejects.toThrow("public link");
-    const done: import("../../src/modules/publishing/index").Publication = await t.publishing.markPosted(
+    const done: import("@/modules/publishing/index").Publication = await t.publishing.markPosted(
       p.id,
       "https://instagram.com/p/abc",
     );
@@ -387,12 +387,12 @@ describe("publishing", () => {
     const {
       r,
     }: {
-      c: import("../../src/modules/studio/index").Candidate;
-      r: import("../../src/modules/studio/index").FlowResult;
+      c: import("@/modules/studio/index").Candidate;
+      r: import("@/modules/studio/index").FlowResult;
     } = await goodImage(t);
     await expect(t.posts.create([])).rejects.toThrow("1 to 10");
     await expect(t.posts.create([r.id, r.id])).rejects.toThrow("twice");
-    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const p: import("@/modules/publishing/index").Publication = await t.posts.create([r.id]);
     await expect(t.posts.update(p.id, { caption: "x".repeat(2201) })).rejects.toThrow("2200");
     await expect(t.posts.update(p.id, { collaborators: ["a", "b", "c", "d"] })).rejects.toThrow("3");
   });
@@ -402,10 +402,10 @@ describe("publishing", () => {
     const {
       r,
     }: {
-      c: import("../../src/modules/studio/index").Candidate;
-      r: import("../../src/modules/studio/index").FlowResult;
+      c: import("@/modules/studio/index").Candidate;
+      r: import("@/modules/studio/index").FlowResult;
     } = await goodImage(t);
-    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const p: import("@/modules/publishing/index").Publication = await t.posts.create([r.id]);
     await t.posts.update(p.id, { caption: "Hello", hashtags: ["a"], platforms: ["instagram", "facebook"] });
     await expect(t.publishing.submit(p.id, "schedule", t.clock.now())).rejects.toThrow("1 minute");
     await t.publishing.submit(p.id, "schedule", t.clock.now() + HOUR);
@@ -416,7 +416,7 @@ describe("publishing", () => {
       media: [{ url: `https://media.example/results/${r.id}.jpg`, kind: "image" }],
       caption: "Hello\n\n#a",
     });
-    const after: import("../../src/modules/publishing/index").Publication = (await t.posts.list())[0]!;
+    const after: import("@/modules/publishing/index").Publication = (await t.posts.list())[0]!;
     expect(after.status).toBe("failed");
     expect(after.results.find((x) => x.platform === "facebook")?.error).toBe("page token expired");
   });
@@ -426,11 +426,11 @@ describe("publishing", () => {
     const {
       r,
     }: {
-      c: import("../../src/modules/studio/index").Candidate;
-      r: import("../../src/modules/studio/index").FlowResult;
+      c: import("@/modules/studio/index").Candidate;
+      r: import("@/modules/studio/index").FlowResult;
     } = await goodImage(t);
-    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
-    const done: import("../../src/modules/publishing/index").Publication = await t.publishing.submit(p.id, "now", null);
+    const p: import("@/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const done: import("@/modules/publishing/index").Publication = await t.publishing.submit(p.id, "now", null);
     expect(done.status).toBe("published");
     expect(done.results[0]!.permalink).toBe("https://instagram.com/p/x");
   });
@@ -440,13 +440,13 @@ describe("publishing", () => {
     const {
       r,
     }: {
-      c: import("../../src/modules/studio/index").Candidate;
-      r: import("../../src/modules/studio/index").FlowResult;
+      c: import("@/modules/studio/index").Candidate;
+      r: import("@/modules/studio/index").FlowResult;
     } = await goodImage(t);
-    const post: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const post: import("@/modules/publishing/index").Publication = await t.posts.create([r.id]);
     const outcomes: [
-      PromiseSettledResult<import("../../src/modules/publishing/index").Publication>,
-      PromiseSettledResult<import("../../src/modules/publishing/index").Publication>,
+      PromiseSettledResult<import("@/modules/publishing/index").Publication>,
+      PromiseSettledResult<import("@/modules/publishing/index").Publication>,
     ] = await Promise.allSettled([
       t.publishing.submit(post.id, "now", null),
       t.publishing.submit(post.id, "now", null),
@@ -460,18 +460,14 @@ describe("publishing", () => {
     const {
       r,
     }: {
-      c: import("../../src/modules/studio/index").Candidate;
-      r: import("../../src/modules/studio/index").FlowResult;
+      c: import("@/modules/studio/index").Candidate;
+      r: import("@/modules/studio/index").FlowResult;
     } = await goodImage(t);
-    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const p: import("@/modules/publishing/index").Publication = await t.posts.create([r.id]);
     await t.posts.update(p.id, { caption: "Hi #aigenerated", platforms: ["instagram", "facebook"] });
     expect((await t.publishing.submit(p.id, "now", null)).status).toBe("failed");
     t.fb.result = {};
-    const retry: import("../../src/modules/publishing/index").Publication = await t.publishing.submit(
-      p.id,
-      "now",
-      null,
-    );
+    const retry: import("@/modules/publishing/index").Publication = await t.publishing.submit(p.id, "now", null);
     expect(retry.status).toBe("published");
     expect(t.ig.requests).toHaveLength(1);
     expect(t.fb.requests).toHaveLength(2);
@@ -482,21 +478,21 @@ describe("publishing", () => {
     const {
       r,
     }: {
-      c: import("../../src/modules/studio/index").Candidate;
-      r: import("../../src/modules/studio/index").FlowResult;
+      c: import("@/modules/studio/index").Candidate;
+      r: import("@/modules/studio/index").FlowResult;
     } = await goodImage(t);
-    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const p: import("@/modules/publishing/index").Publication = await t.posts.create([r.id]);
     await t.repos.pubs.save({ ...p, status: "publishing", updatedAt: t.clock.now() });
     t.clock.advance(20 * 60_000);
     await t.publishing.publishDue();
     expect((await t.repos.pubs.find(p.id))?.status).toBe("failed");
 
-    const s: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const s: import("@/modules/publishing/index").Publication = await t.posts.create([r.id]);
     await t.publishing.submit(s.id, "schedule", t.clock.now() + HOUR);
     await t.repos.results.save({ ...(await t.repos.results.find(r.id))!, file: "results/x.png" }); // not possible any more
     t.clock.advance(HOUR);
     await t.publishing.publishDue();
-    const after: import("../../src/modules/publishing/index").Publication | null = await t.repos.pubs.find(s.id);
+    const after: import("@/modules/publishing/index").Publication | null = await t.repos.pubs.find(s.id);
     expect(after?.status).toBe("failed");
     expect(after?.results[0]!.error).toContain("JPEG");
   });
@@ -506,8 +502,8 @@ describe("publishing", () => {
     const {
       r,
     }: {
-      c: import("../../src/modules/studio/index").Candidate;
-      r: import("../../src/modules/studio/index").FlowResult;
+      c: import("@/modules/studio/index").Candidate;
+      r: import("@/modules/studio/index").FlowResult;
     } = await goodImage(t);
     await t.repos.results.save({
       ...(await t.repos.results.find(r.id))!,
@@ -515,7 +511,7 @@ describe("publishing", () => {
       width: 1000,
       height: 2000,
     });
-    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const p: import("@/modules/publishing/index").Publication = await t.posts.create([r.id]);
     const texts: string = (await t.posts.check(p.id)).map((x) => x.level + ": " + x.text).join("\n");
     expect(texts).toContain("error: The image is not a JPEG");
     expect(texts).toContain("1000×2000");
@@ -530,10 +526,10 @@ describe("publishing", () => {
     const {
       r,
     }: {
-      c: import("../../src/modules/studio/index").Candidate;
-      r: import("../../src/modules/studio/index").FlowResult;
+      c: import("@/modules/studio/index").Candidate;
+      r: import("@/modules/studio/index").FlowResult;
     } = await goodImage(t);
-    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const p: import("@/modules/publishing/index").Publication = await t.posts.create([r.id]);
     await t.publishing.markPosted(p.id, "https://instagram.com/p/abc");
     expect(await t.insights.collectMetrics()).toBe(0);
     t.clock.advance(HOUR);
@@ -544,7 +540,7 @@ describe("publishing", () => {
     t.clock.advance(200 * HOUR); // app was off: the 3-day and 7-day checks are both late, one reading covers them
     expect(await t.insights.collectMetrics()).toBe(1);
     expect(await t.insights.collectMetrics()).toBe(0);
-    const rows: import("../../src/modules/publishing/index").MetricsRow[] = await t.insights.listMetrics();
+    const rows: import("@/modules/publishing/index").MetricsRow[] = await t.insights.listMetrics();
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({ mediaId: "found-id", reach: 100, likes: 10 });
   });
@@ -556,9 +552,9 @@ describe("variety and growth", () => {
     await t.sources.add("account", "tina");
     t.feed.accounts.set("tina", [fetched("1"), fetched("2")]);
     await t.trendFetch.fetchAll();
-    const a: import("../../src/modules/studio/index").Candidate = await t.trends.pick("1");
+    const a: import("@/modules/studio/index").Candidate = await t.candidates.pickFromPost("1");
     await t.candidates.writePrompt(a.id, "");
-    const b: import("../../src/modules/studio/index").Candidate = await t.trends.pick("2");
+    const b: import("@/modules/studio/index").Candidate = await t.candidates.pickFromPost("2");
     await t.candidates.writePrompt(b.id, "");
     expect(t.ai.calls.at(-1)).toContain("Recent posts already used these");
   });
@@ -607,16 +603,15 @@ describe("variety and growth", () => {
     ]);
     await t.sources.add("account", "tina");
     await t.trendFetch.fetchAll();
-    const c: import("../../src/modules/studio/index").Candidate = await t.trends.pick("reel1");
+    const c: import("@/modules/studio/index").Candidate = await t.candidates.pickFromPost("reel1");
 
     for (let i: number = 0; i < 5; i++) {
       await t.candidates.addFrame(c.id, 0, i, new Uint8Array([0xff, 0xd8, i]));
     }
-    const prompted: import("../../src/modules/studio/index").Candidate = await t.candidates.writePrompt(
-      c.id,
-      "sunset",
-      { frameCount: 5, durationSec: 10 },
-    );
+    const prompted: import("@/modules/studio/index").Candidate = await t.candidates.writePrompt(c.id, "sunset", {
+      frameCount: 5,
+      durationSec: 10,
+    });
     expect(prompted.ideas[0]?.kind).toBe("video");
     expect(t.ai.frameCounts).toEqual([5]);
     expect(t.ai.calls[0]).toContain("Reference video duration: ~10s.");
@@ -633,10 +628,10 @@ describe("variety and growth", () => {
       c,
       r,
     }: {
-      c: import("../../src/modules/studio/index").Candidate;
-      r: import("../../src/modules/studio/index").FlowResult;
+      c: import("@/modules/studio/index").Candidate;
+      r: import("@/modules/studio/index").FlowResult;
     } = await goodImage(t);
-    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const p: import("@/modules/publishing/index").Publication = await t.posts.create([r.id]);
     expect((await t.posts.list()).map((x) => x.id)).toEqual([p.id]);
 
     // Discard post -> image returns to Studio / ready
@@ -655,12 +650,12 @@ describe("variety and growth", () => {
     const {
       r,
     }: {
-      c: import("../../src/modules/studio/index").Candidate;
-      r: import("../../src/modules/studio/index").FlowResult;
+      c: import("@/modules/studio/index").Candidate;
+      r: import("@/modules/studio/index").FlowResult;
     } = await goodImage(t);
-    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const p: import("@/modules/publishing/index").Publication = await t.posts.create([r.id]);
     await t.posts.update(p.id, { caption: "Hello", hashtags: ["a"], platforms: ["instagram"] });
-    const pub: import("../../src/modules/publishing/index").Publication = await t.publishing.submit(p.id, "now", null);
+    const pub: import("@/modules/publishing/index").Publication = await t.publishing.submit(p.id, "now", null);
     expect(pub.status).toBe("published");
 
     await t.posts.remove(pub.id);
@@ -674,10 +669,10 @@ describe("variety and growth", () => {
       c,
       r,
     }: {
-      c: import("../../src/modules/studio/index").Candidate;
-      r: import("../../src/modules/studio/index").FlowResult;
+      c: import("@/modules/studio/index").Candidate;
+      r: import("@/modules/studio/index").FlowResult;
     } = await goodImage(t);
-    const p: import("../../src/modules/publishing/index").Publication = await t.posts.create([r.id]);
+    const p: import("@/modules/publishing/index").Publication = await t.posts.create([r.id]);
 
     await expect(t.candidates.discard(c.id)).rejects.toThrow("Discard the post in Posts first");
     await expect(t.candidates.setResult(r.id, "pending")).rejects.toThrow("Discard the post in Posts first");

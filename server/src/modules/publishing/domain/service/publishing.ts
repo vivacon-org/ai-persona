@@ -1,16 +1,16 @@
-import { DomainError } from "../../../shared/domain/valueobject/domain-error";
-import { isVideoFile } from "../../../shared/domain/valueobject/media-item";
-import { PublicationStatus } from "../valueobject/publication-status";
-import type { PublishMode } from "../valueobject/publish-mode";
-import type { PlatformResult } from "../valueobject/platform-result";
-import type { Publication } from "../entity/publication";
-import { quietLog, type Log } from "../../../shared/domain/port/logger";
-import type { Clock } from "../../../shared/domain/port/clock";
-import type { MediaStore } from "../../../shared/domain/port/media-store";
-import type { PublicationRepo } from "../port/publication-repo";
-import type { PublishRequest } from "../valueobject/publish-request";
-import type { Publisher } from "../port/publisher";
-import type { ResultRepo } from "../../../studio";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import { isVideoFile } from "@/modules/shared/domain/valueobject/media-item";
+import { PublicationStatus } from "@/modules/publishing/domain/valueobject/publication-status";
+import type { PublishMode } from "@/modules/publishing/domain/valueobject/publish-mode";
+import type { PlatformResult } from "@/modules/publishing/domain/valueobject/platform-result";
+import type { Publication } from "@/modules/publishing/domain/entity/publication";
+import { quietLog, type Log } from "@/modules/shared/domain/port/logger";
+import type { Clock } from "@/modules/shared/domain/port/clock";
+import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import type { PublicationRepo } from "@/modules/publishing/domain/port/publication-repo";
+import type { PublishRequest } from "@/modules/publishing/domain/valueobject/publish-request";
+import type { Publisher } from "@/modules/publishing/domain/port/publisher";
+import type { ResultRepo } from "@/modules/studio";
 import { fullCaptionOf, mergeResults } from "./post-rules";
 import type { PostLookup } from "./post-lookup";
 import { publicationFormatOf } from "./publication-format-resolver";
@@ -32,7 +32,7 @@ export class PublishingService {
     if (mode !== "manual") {
       if (!publication.platforms.length) throw new DomainError("Choose at least one platform");
       await this.publishRequest(publication); // throws when auto-publishing is not possible here
-      const errors: import("../../index").Issue[] = (await this.postLookupService.check(id)).filter(
+      const errors: import("@/modules/publishing/index").Issue[] = (await this.postLookupService.check(id)).filter(
         (issue) => issue.level === "error",
       );
       if (errors.length) throw new DomainError(errors.map((issue) => issue.text).join(" "));
@@ -156,9 +156,9 @@ export class PublishingService {
   /** Publishes to the chosen platforms. On a retry, platforms that already worked are skipped (no double posts). */
   private async publish(publication: Publication, mode = publication.mode): Promise<Publication> {
     const request: PublishRequest = await this.publishRequest(publication);
-    const errors: import("../../index").Issue[] = (await this.postLookupService.check(publication.id)).filter(
-      (issue) => issue.level === "error",
-    );
+    const errors: import("@/modules/publishing/index").Issue[] = (
+      await this.postLookupService.check(publication.id)
+    ).filter((issue) => issue.level === "error");
     if (errors.length) throw new DomainError(errors.map((issue) => issue.text).join(" "));
     let inProgress: Publication = {
       ...publication,
@@ -167,7 +167,7 @@ export class PublishingService {
       updatedAt: this.clock.now(),
     };
     await this.saveTransition(publication, inProgress);
-    const done: Set<import("../../index").Platform> = new Set(
+    const done: Set<import("@/modules/publishing/index").Platform> = new Set(
       publication.results.filter((result) => result.ok).map((result) => result.platform),
     );
     const results: PlatformResult[] = publication.results.filter(
@@ -207,10 +207,10 @@ export class PublishingService {
   }
 
   private async publishRequest(publication: Publication): Promise<PublishRequest> {
-    const byId: Map<string, import("../../../studio").FlowResult> = await this.resultRepo.findMany(
+    const byId: Map<string, import("@/modules/studio").FlowResult> = await this.resultRepo.findMany(
       publication.resultIds,
     );
-    const results: (import("../../../studio").FlowResult | undefined)[] = publication.resultIds.map((id) =>
+    const results: (import("@/modules/studio").FlowResult | undefined)[] = publication.resultIds.map((id) =>
       byId.get(id),
     );
     const media: { url: string; kind: "image" | "video" }[] = results.map((result): PublishRequest["media"][number] => {

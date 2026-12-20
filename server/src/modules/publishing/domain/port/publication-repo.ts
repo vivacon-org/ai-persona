@@ -1,4 +1,4 @@
-import type { Publication } from "../entity/publication";
+import type { Publication } from "@/modules/publishing/domain/entity/publication";
 
 export interface PublicationRepo {
   find(id: string): Promise<Publication | null>;

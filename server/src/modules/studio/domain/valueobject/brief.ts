@@ -1,4 +1,4 @@
-import type { MediaItem } from "../../../shared/domain/valueobject/media-item";
+import type { MediaItem } from "@/modules/shared/domain/valueobject/media-item";
 
 export type Brief = {
   pose: string;

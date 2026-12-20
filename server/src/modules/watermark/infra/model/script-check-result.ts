@@ -1,4 +1,4 @@
-import type { JsonObject } from "../../../shared/domain/valueobject/json-value";
+import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
 export type ScriptCheckResult = {
   code: number | null;
   status: string;

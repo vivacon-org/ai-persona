@@ -4,10 +4,10 @@ import {
   PASSWORD_ROUNDS,
   Signer,
   verifyPassword,
-} from "../../../shared/infra/config/secrets";
-import type { SettingsRepo } from "../../../shared/domain/port/settings-repo";
-import { AuthError, SESSION_COOKIE, SESSION_DAYS } from "../../domain/valueobject/auth-error";
-import type { AuthService } from "../../domain/port/auth-service";
+} from "@/modules/shared/infra/config/secrets";
+import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
+import { AuthError, SESSION_COOKIE, SESSION_DAYS } from "@/modules/settings/domain/valueobject/auth-error";
+import type { AuthService } from "@/modules/settings/domain/port/auth-service";
 
 export { AuthError, SESSION_COOKIE, SESSION_DAYS };
 

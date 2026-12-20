@@ -1,5 +1,5 @@
-import type { MediaItem, MediaType } from "../../../shared/domain/valueobject/media-item";
-import type { PostStatus } from "../valueobject/post-status";
+import type { MediaItem, MediaType } from "@/modules/shared/domain/valueobject/media-item";
+import type { PostStatus } from "@/modules/trends/domain/valueobject/post-status";
 
 export type Post = {
   id: string; // Instagram media id

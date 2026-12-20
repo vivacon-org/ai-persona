@@ -1,5 +1,5 @@
-import type { JsonObject, JsonValue } from "../../shared/domain/valueobject/json-value";
-import type { WatermarkScriptVersion } from "../domain/valueobject/watermark-script-version";
+import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/json-value";
+import type { WatermarkScriptVersion } from "@/modules/watermark/domain/valueobject/watermark-script-version";
 import type { AddWatermarkScriptVersionInput } from "./model/add-watermark-script-version-input";
 import type { RegisterExportedScriptInput } from "./model/register-exported-script-input";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import {
   watermarkScriptVersions,
   type CustomWatermarkLogStep,
   type CustomWatermarkScript,
-} from "../domain/custom-scripts";
+} from "@/modules/watermark/domain/custom-scripts";
 
 const SCRIPTS_PATH: "server/src/modules/watermark/scripts" = "server/src/modules/watermark/scripts";
 

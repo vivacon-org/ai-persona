@@ -1,13 +1,13 @@
-import classes from "../styles/classes";
+import classes from "@/features/settings/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr } from "@/shared/i18n";
-import { useSetup } from "../api/use-setup";
+import { useSetup } from "@/features/settings/api/use-setup";
 import type { State, TabProps } from "@/shared/types";
 import { useState } from "react";
 import { ago, limitItems } from "@/shared/utils";
 import { api } from "@/shared/api";
 import type { Source } from "@/features/trends";
-import type { Growth, HashtagSlot } from "../types";
+import type { Growth, HashtagSlot } from "@/features/settings/types";
 import {
   Panel,
   LimitRow,

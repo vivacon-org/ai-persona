@@ -30,6 +30,7 @@ await esbuildModule.build({
   format: "esm",
   target: "node22",
   packages: "external",
+  tsconfig: resolve(serverDir, "tsconfig.json"),
   outfile: resolve(outDir, "index.js"),
   logLevel: "info",
 });
@@ -41,6 +42,7 @@ await esbuildModule.build({
   format: "esm",
   target: "node22",
   packages: "external",
+  tsconfig: resolve(serverDir, "tsconfig.json"),
   outfile: resolve(outDir, "watermark-local.js"),
   logLevel: "info",
 });

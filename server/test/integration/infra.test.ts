@@ -1,15 +1,15 @@
-import type { JsonObject, JsonValue } from "../../src/modules/shared/domain/valueobject/json-value";
+import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/json-value";
 import { describe, expect, it } from "vitest";
-import { parseEnv } from "../../src/modules/shared/infra/config/config";
-import { GeminiClientImpl } from "../../src/modules/shared/infra/client/gemini-client-impl";
-import type { GeminiClient } from "../../src/modules/shared/infra/client/model/gemini-client";
-import { pacificDayStart, RateLimiter } from "../../src/modules/shared/infra/client/rate-limiter";
-import { YoutubeClientImpl } from "../../src/modules/shared/infra/client/youtube-client-impl";
-import type { YoutubeClient } from "../../src/modules/shared/infra/client/model/youtube-client";
-import type { YoutubeVideoMetadata } from "../../src/modules/shared/infra/client/model/youtube-payload";
-import { YoutubeError } from "../../src/modules/shared/infra/client/youtube-error";
-import { MetaClientImpl } from "../../src/modules/shared/infra/client/meta-client-impl";
-import { MetaTrendFeed, parsePost, type HashtagCache, type TrendFeed } from "../../src/modules/trends";
+import { parseEnv } from "@/modules/shared/infra/config/config";
+import { GeminiClientImpl } from "@/modules/shared/infra/client/gemini-client-impl";
+import type { GeminiClient } from "@/modules/shared/infra/client/model/gemini-client";
+import { pacificDayStart, RateLimiter } from "@/modules/shared/infra/client/rate-limiter";
+import { YoutubeClientImpl } from "@/modules/shared/infra/client/youtube-client-impl";
+import type { YoutubeClient } from "@/modules/shared/infra/client/model/youtube-client";
+import type { YoutubeVideoMetadata } from "@/modules/shared/infra/client/model/youtube-payload";
+import { YoutubeError } from "@/modules/shared/infra/client/youtube-error";
+import { MetaClientImpl } from "@/modules/shared/infra/client/meta-client-impl";
+import { MetaTrendFeed, parsePost, type HashtagCache, type TrendFeed } from "@/modules/trends";
 import {
   AnalyticsRepo,
   MetaInsights,
@@ -20,30 +20,30 @@ import {
   type InsightsFeed,
   type Publication,
   type Publisher,
-} from "../../src/modules/publishing";
-import { PublicationFormat } from "../../src/modules/publishing";
-import { parseName } from "../../src/modules/settings";
-import { CandidateRepoImpl, type Candidate } from "../../src/modules/studio";
-import type { CallLogRepo } from "../../src/modules/shared/domain/port/call-log-repo";
-import { CallLogRepoImpl } from "../../src/modules/shared/infra/persistence/call-log-repo-impl.ts";
-import type { Database } from "../../src/modules/shared/infra/persistence/model/database";
+} from "@/modules/publishing";
+import { PublicationFormat } from "@/modules/publishing";
+import { parseName } from "@/modules/settings";
+import { CandidateRepoImpl, type Candidate } from "@/modules/studio";
+import type { CallLogRepo } from "@/modules/shared/domain/port/call-log-repo";
+import { CallLogRepoImpl } from "@/modules/shared/infra/persistence/call-log-repo-impl.ts";
+import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import {
   HashtagCacheImpl,
   PostRepoImpl,
   SourceStatsRepoImpl,
   type PostRepo,
   type SourceStatsRepo,
-} from "../../src/modules/trends";
+} from "@/modules/trends";
 import { DatabaseSync } from "node:sqlite";
 import {
   loadMigrations,
   migrate,
   openNodeSql,
   SqliteProvider,
-} from "../../src/modules/shared/infra/persistence/sqlite-provider";
-import { perHour } from "../../src/modules/trends";
-import type { Post, Snapshot } from "../../src/modules/trends";
-import { QuotaExhausted } from "../../src/modules/shared/domain/valueobject/quota-exhausted";
+} from "@/modules/shared/infra/persistence/sqlite-provider";
+import { perHour } from "@/modules/trends";
+import type { Post, Snapshot } from "@/modules/trends";
+import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
 
 describe("config", () => {
   it("parses quotes, comments, export and values with spaces", () => {
@@ -57,7 +57,7 @@ describe("config", () => {
 
 describe("meta parsing", () => {
   it("expands carousels, keeps reels without media_url, and reads hidden likes as null", () => {
-    const carousel: import("../../src/modules/trends/index").FetchedPost = parsePost(
+    const carousel: import("@/modules/trends/index").FetchedPost = parsePost(
       {
         id: 1,
         media_type: "CAROUSEL_ALBUM",
@@ -78,7 +78,7 @@ describe("meta parsing", () => {
     ]);
     expect(carousel.likes).toBeNull();
     expect(carousel.postedAt).toBe(Date.UTC(2026, 11, 8, 11, 11, 36));
-    const reel: import("../../src/modules/trends/index").FetchedPost = parsePost(
+    const reel: import("@/modules/trends/index").FetchedPost = parsePost(
       { id: 2, media_type: "VIDEO", media_product_type: "REELS", thumbnail_url: "t", like_count: 5 },
       "tina",
     );
@@ -94,7 +94,7 @@ function fakeHttp(routes: [RegExp, JsonValue][], calls: string[] = []) {
       | string
       | number
       | boolean
-      | import("../../src/modules/shared/domain/valueobject/json-value").JsonObject
+      | import("@/modules/shared/domain/valueobject/json-value").JsonObject
       | JsonValue[]
       | { error: { message: string } }
       | null = hit ? hit[1] : { error: { message: "no route" } };
@@ -221,7 +221,7 @@ describe("meta client", () => {
     );
     const now: number = Date.now();
     const feed: TrendFeed = new MetaTrendFeed(meta, cache, () => now);
-    const first: import("../../src/modules/trends/index").FeedPage = await feed.hashtag("ootd", 5);
+    const first: import("@/modules/trends/index").FeedPage = await feed.hashtag("ootd", 5);
     expect(first.posts).toHaveLength(1);
     expect(first.next).toBe("c2");
     await feed.hashtag("ootd", 5, "c2");
@@ -251,7 +251,7 @@ describe("meta client", () => {
         return new Response(JSON.stringify(body));
       }) as object as typeof fetch;
       const pub: Publisher = new InstagramPublisher(new MetaClientImpl("t", "ig", "v21.0", http), async () => {});
-      const r: import("../../src/modules/publishing/index").PlatformResult = await pub.publish({
+      const r: import("@/modules/publishing/index").PlatformResult = await pub.publish({
         format: PublicationFormat.CAROUSEL,
         media: [
           { url: "u1", kind: "image" },
@@ -429,8 +429,8 @@ describe("test safety", () => {
 });
 
 describe("secrets", async () => {
-  const { Signer, hashPassword, verifyPassword }: typeof import("../../src/modules/shared/infra/config/secrets") =
-    await import("../../src/modules/shared/infra/config/secrets");
+  const { Signer, hashPassword, verifyPassword }: typeof import("@/modules/shared/infra/config/secrets") =
+    await import("@/modules/shared/infra/config/secrets");
   it("hashes passwords with a salt and the APP_SECRET pepper", async () => {
     const h: string = await hashPassword("pass word 1", "pepper");
     expect(h).not.toContain("pass word 1");
@@ -440,8 +440,8 @@ describe("secrets", async () => {
     expect((await verifyPassword("pass word 1", h, "other secret")).ok).toBe(false); // the database alone is not enough
   });
   it("still accepts an old hash made without the pepper, and asks to rehash it", async () => {
-    const { b64u }: typeof import("../../src/modules/shared/infra/config/secrets") =
-      await import("../../src/modules/shared/infra/config/secrets");
+    const { b64u }: typeof import("@/modules/shared/infra/config/secrets") =
+      await import("@/modules/shared/infra/config/secrets");
     const salt: Uint8Array<ArrayBuffer> = new Uint8Array(16);
     const key: import("node:crypto").webcrypto.CryptoKey = await crypto.subtle.importKey(
       "raw",
@@ -459,8 +459,8 @@ describe("secrets", async () => {
     });
   });
   it("signs cookies; another secret cannot", async () => {
-    const v: import("../../src/modules/shared/infra/config/secrets").Signer = new Signer("one"),
-      other: import("../../src/modules/shared/infra/config/secrets").Signer = new Signer("two");
+    const v: import("@/modules/shared/infra/config/secrets").Signer = new Signer("one"),
+      other: import("@/modules/shared/infra/config/secrets").Signer = new Signer("two");
     const sig: string = await v.sign("a.b");
     expect(await v.verify("a.b", sig)).toBe(true);
     expect(await v.verify("a.c", sig)).toBe(false);

@@ -1,7 +1,7 @@
-import type { GeminiClient } from "../../../shared/infra/client/model/gemini-client";
-import type { SchemaNode } from "../../../shared/infra/client/model/schema-node";
-import type { AiWriter } from "../../domain/port/ai-writer";
-import type { Brief, PromptKind } from "../../domain/valueobject/brief";
+import type { GeminiClient } from "@/modules/shared/infra/client/model/gemini-client";
+import type { SchemaNode } from "@/modules/shared/infra/client/model/schema-node";
+import type { AiWriter } from "@/modules/studio/domain/port/ai-writer";
+import type { Brief, PromptKind } from "@/modules/studio/domain/valueobject/brief";
 import type { BriefJson } from "./model/brief-json";
 import type { DraftJson } from "./model/draft-json";
 

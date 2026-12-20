@@ -1,7 +1,7 @@
-import type { Clock } from "../shared/domain/port/clock";
-import type { SettingsRepo } from "../shared/domain/port/settings-repo";
-import type { Config } from "../shared/domain/valueobject/config";
-import type { Database } from "../shared/infra/persistence/model/database";
+import type { Clock } from "@/modules/shared/domain/port/clock";
+import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
+import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import type { AuthService } from "./domain/port/auth-service";
 import type { LogRepo } from "./domain/port/log-repo";
 import type { PersonaRepo } from "./domain/port/persona-repo";

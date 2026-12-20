@@ -1,4 +1,4 @@
-import classes from "../styles/classes";
+import classes from "@/features/watermark/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
 import {
@@ -12,14 +12,14 @@ import {
   StatusMessage,
   Button,
 } from "@/shared/components";
-import { translatePhase } from "../utils/translate-phase";
-import { StepState } from "../enums/step-state";
-import { buildSteps, type StepView } from "../utils/activity-steps";
+import { translatePhase } from "@/features/watermark/utils/translate-phase";
+import { StepState } from "@/features/watermark/enums/step-state";
+import { buildSteps, type StepView } from "@/features/watermark/utils/activity-steps";
 import type { State } from "@/shared/types";
-import { WatermarkItemStatus } from "../types";
+import { WatermarkItemStatus } from "@/features/watermark/types";
 import { useEffect, useId, useMemo, useState } from "react";
-import type { WatermarkItemView, WatermarkScriptDecision } from "../types";
-import type { CustomWatermarkScript } from "../utils/custom-scripts";
+import type { WatermarkItemView, WatermarkScriptDecision } from "@/features/watermark/types";
+import type { CustomWatermarkScript } from "@/features/watermark/utils/custom-scripts";
 
 const ITEM_STATUS_BADGE: Record<WatermarkItemView["status"], { label: I18N_KEYS.TranslationKey; cls: BadgeTone }> = {
   [WatermarkItemStatus.READY]: { label: I18N_KEYS.READY, cls: "draft" },

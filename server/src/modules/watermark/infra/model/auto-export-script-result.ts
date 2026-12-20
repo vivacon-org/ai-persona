@@ -1,4 +1,4 @@
-import type { CustomWatermarkScript } from "../../domain/custom-scripts";
+import type { CustomWatermarkScript } from "@/modules/watermark/domain/custom-scripts";
 
 export type AutoExportScriptResult = {
   exported: boolean;

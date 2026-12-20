@@ -1,7 +1,10 @@
-import type { WatermarkMediaKind } from "../../domain/types";
+import type { WatermarkMediaKind } from "@/modules/watermark/domain/types";
 import type { AntigravityRemovalResult } from "./antigravity-removal-result";
-import type { classifyWatermarkWithScripts, runCustomWatermarkScript } from "../custom-runner-node";
-import type { autoExportWatermarkScript, prepareWatermarkScript } from "../export-script-node";
+import type {
+  classifyWatermarkWithScripts,
+  runCustomWatermarkScript,
+} from "@/modules/watermark/infra/custom-runner-node";
+import type { autoExportWatermarkScript, prepareWatermarkScript } from "@/modules/watermark/infra/export-script-node";
 
 export type LocalWatermarkRunnerOptions = {
   repoRoot?: string;

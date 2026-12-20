@@ -3,14 +3,14 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { makeApp } from "../../src/app/app";
-import { buildContainer, type Container } from "../../src/app/build";
-import { localRuntime } from "../../src/app/container";
-import type { Runtime } from "../../src/app/runtime";
-import { AnalyticsClient, AnalyticsService, AnalyticsRepo } from "../../src/modules/publishing";
-import type { AnalyticsPost, AnalyticsView } from "../../src/modules/publishing/domain/valueobject/analytics-post";
-import type { Config } from "../../src/modules/shared/domain/valueobject/config";
-import { MetaClientImpl } from "../../src/modules/shared/infra/client/meta-client-impl";
+import { makeApp } from "@/app/app";
+import { buildContainer, type Container } from "@/app/build";
+import { localRuntime } from "@/app/container";
+import type { Runtime } from "@/app/runtime";
+import { AnalyticsClient, AnalyticsService, AnalyticsRepo } from "@/modules/publishing";
+import type { AnalyticsPost, AnalyticsView } from "@/modules/publishing/domain/valueobject/analytics-post";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
+import { MetaClientImpl } from "@/modules/shared/infra/client/meta-client-impl";
 import { FakeClock, HOUR, readJson, testConfig } from "../support/helpers";
 
 it("lists connected platform posts, preserves chart readings, and normalizes provider metrics", async () => {

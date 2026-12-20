@@ -1,8 +1,8 @@
-import type { Database, SqlRow } from "../../../shared/infra/persistence/model/database";
-import { placeholders } from "../../../shared/infra/persistence/sql-helpers";
-import type { FlowResult } from "../../domain/entity/flow-result";
-import type { ResultRepo } from "../../domain/port/result-repo";
-import type { ResultStatus } from "../../domain/valueobject/result-status";
+import type { Database, SqlRow } from "@/modules/shared/infra/persistence/model/database";
+import { placeholders } from "@/modules/shared/infra/persistence/sql-helpers";
+import type { FlowResult } from "@/modules/studio/domain/entity/flow-result";
+import type { ResultRepo } from "@/modules/studio/domain/port/result-repo";
+import type { ResultStatus } from "@/modules/studio/domain/valueobject/result-status";
 
 const ASSET_COLUMNS: string =
   "id, candidate_id, file, status, created_at, media_index, width, height, bytes, status_at";

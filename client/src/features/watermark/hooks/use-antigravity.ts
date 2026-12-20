@@ -2,7 +2,7 @@ import { I18N_KEYS, tr } from "@/shared/i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/shared/api";
 import type { TabProps } from "@/shared/types";
-import type { AntigravityAccountStatus, AntigravityAuthMode, AntigravityModel } from "../types";
+import type { AntigravityAccountStatus, AntigravityAuthMode, AntigravityModel } from "@/features/watermark/types";
 
 function defaultAntigravityModel(models: AntigravityModel[]): AntigravityModel | undefined {
   return (
