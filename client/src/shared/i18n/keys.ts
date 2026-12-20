@@ -926,3 +926,6 @@ export const YET_UPLOAD_FILES_ADD: TranslationKey = "yet. Upload files or add UR
 export const YOUR_EDITS_ARE_LOST: TranslationKey = "(your edits are lost)";
 export const YOUTUBE: TranslationKey = "YouTube";
 export const YOUTUBE_ACCESS_TOKEN: TranslationKey = "YouTube access token";
+export const YOUTUBE_CLIENT_ID: TranslationKey = "YouTube client ID";
+export const YOUTUBE_CLIENT_SECRET: TranslationKey = "YouTube client secret";
+export const YOUTUBE_REFRESH_TOKEN: TranslationKey = "YouTube refresh token";

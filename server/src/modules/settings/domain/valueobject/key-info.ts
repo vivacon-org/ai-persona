@@ -5,6 +5,9 @@ export const KEY_DEFS: readonly Omit<KeyInfo, "set" | "hint">[] = [
   { name: "META_IG_USER_ID", label: "Instagram user ID", secret: false, group: "meta" },
   { name: "META_PAGE_ID", label: "Facebook page ID", secret: false, group: "meta" },
   { name: "YOUTUBE_ACCESS_TOKEN", label: "YouTube access token", secret: true, group: "youtube" },
+  { name: "YOUTUBE_CLIENT_ID", label: "YouTube client ID", secret: true, group: "youtube" },
+  { name: "YOUTUBE_CLIENT_SECRET", label: "YouTube client secret", secret: true, group: "youtube" },
+  { name: "YOUTUBE_REFRESH_TOKEN", label: "YouTube refresh token", secret: true, group: "youtube" },
   { name: "GEMINI_API_KEY", label: "Gemini API key", secret: true, group: "gemini" },
   { name: "ANTIGRAVITY_API_KEY", label: "Antigravity API key", secret: true, group: "antigravity" },
 ] as const;

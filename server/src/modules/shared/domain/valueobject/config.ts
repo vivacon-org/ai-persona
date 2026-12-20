@@ -5,7 +5,7 @@ export type Config = {
   /** Local server only: run the background jobs (fetch, publish scheduled posts, insights, cleanup). LOCAL_JOBS=off when Cloudflare runs them. */
   localJobs: boolean;
   meta: { token: string; igUserId: string; pageId: string; version: string };
-  youtube: { token: string };
+  youtube: { token: string; clientId?: string; clientSecret?: string; refreshToken?: string };
   socialOAuth: {
     tiktok: { clientId: string; clientSecret: string; redirectUri: string; refreshToken: string };
   };

@@ -156,7 +156,7 @@ export default function PostChart({
             className="post-chart-line"
             d={d}
             fill="none"
-            stroke="var(--metric-color, var(--accent))"
+            stroke="var(--accent)"
             strokeWidth={2}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -168,7 +168,7 @@ export default function PostChart({
           const cy: number = yOf(point.value);
           return (
             <g key={point.day} onMouseEnter={() => setHovered(index)}>
-              <circle cx={cx} cy={cy} r={hovered === index ? 4.5 : 3} fill="var(--metric-color, var(--accent))">
+              <circle cx={cx} cy={cy} r={hovered === index ? 4.5 : 3} fill="var(--accent)">
                 <title>
                   {longDate.format(point.day)}: {point.value.toLocaleString(language)}
                 </title>

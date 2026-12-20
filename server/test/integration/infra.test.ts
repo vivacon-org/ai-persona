@@ -1,6 +1,6 @@
 import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/json-value";
-import { describe, expect, it } from "vitest";
-import { parseEnv } from "@/modules/shared/infra/config/config";
+import { describe, expect, it, vi } from "vitest";
+import { configFrom, parseEnv } from "@/modules/shared/infra/config/config";
 import { GeminiClientImpl } from "@/modules/shared/infra/client/gemini-client-impl";
 import type { GeminiClient } from "@/modules/shared/infra/client/model/gemini-client";
 import { pacificDayStart, RateLimiter } from "@/modules/shared/infra/client/rate-limiter";
@@ -955,6 +955,94 @@ describe("housekeeping: tables that grow are pruned", () => {
 });
 
 describe("YouTube Data API client", () => {
+  const credentials: ReturnType<typeof configFrom>["youtube"] = configFrom({
+    YOUTUBE_ACCESS_TOKEN: "expired",
+    YOUTUBE_CLIENT_ID: "example-id",
+    YOUTUBE_CLIENT_SECRET: "example-secret",
+    YOUTUBE_REFRESH_TOKEN: "example-refresh",
+  }).youtube;
+  const endpoint: string = "https://oauth2.googleapis.com/token";
+
+  it("renews one expired token for parallel requests and reuses it across YouTube APIs", async () => {
+    const exchanges: Request[] = [];
+    const sent: string[] = [];
+    const client: YoutubeClient = new YoutubeClientImpl(credentials, async (input, init) => {
+      const request: Request = new Request(input, init);
+      if (request.url === endpoint) {
+        exchanges.push(request);
+        return Response.json({ access_token: "fresh", expires_in: 3600 });
+      }
+      const auth: string = request.headers.get("authorization") ?? "";
+      sent.push(auth);
+      return auth === "Bearer fresh" ? Response.json({ items: [] }) : new Response(null, { status: 401 });
+    });
+    await Promise.all([client.get("channels"), client.get("videos")]);
+    await client.report({ ids: "channel==MINE" });
+    expect(exchanges).toHaveLength(1);
+    const request: Request = exchanges[0]!;
+    expect(request.method).toBe("POST");
+    expect(request.redirect).toBe("error");
+    expect(Object.fromEntries(new URLSearchParams(await request.text()))).toEqual({
+      grant_type: "refresh_token",
+      client_id: "example-id",
+      client_secret: "example-secret",
+      refresh_token: "example-refresh",
+    });
+    expect(sent).toEqual(["Bearer expired", "Bearer expired", "Bearer fresh", "Bearer fresh", "Bearer fresh"]);
+  });
+
+  it("starts with refresh credentials alone and renews before the cached token expires", async () => {
+    let exchanges: number = 0;
+    const client: YoutubeClient = new YoutubeClientImpl({ ...credentials, token: "" }, async (input) => {
+      if (String(input) === endpoint) {
+        exchanges++;
+        return Response.json({ access_token: "new" + exchanges, expires_in: 3600 });
+      }
+      return Response.json({ items: [] });
+    });
+    expect(client.configured).toBe(true);
+    const now: number = Date.now();
+    const clock: ReturnType<typeof vi.spyOn> = vi.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      await client.get("channels");
+      await client.get("videos");
+      expect(exchanges).toBe(1);
+      vi.mocked(Date.now).mockReturnValue(now + 3550000);
+      await client.get("channels");
+      expect(exchanges).toBe(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("retries once on 401 and never renews on quota failures", async () => {
+    for (const status of [401, 403]) {
+      let calls: number = 0;
+      const client: YoutubeClient = new YoutubeClientImpl(credentials, async (input) => {
+        calls++;
+        if (String(input) === endpoint) return Response.json({ access_token: "fresh", expires_in: 3600 });
+        return Response.json({ error: { errors: [{ reason: "quotaExceeded" }] } }, { status });
+      });
+      await expect(client.check()).rejects.toThrow(status === 401 ? "rejected the renewed" : "exhausted");
+      expect(calls).toBe(status === 401 ? 3 : 1);
+    }
+  });
+
+  it("clears failed refreshes and keeps private Google error details out of Settings", async () => {
+    let attempts: number = 0;
+    const client: YoutubeClient = new YoutubeClientImpl({ ...credentials, token: "" }, async (input) => {
+      if (String(input) !== endpoint) return Response.json({ items: [] });
+      attempts++;
+      if (attempts === 1)
+        return Response.json({ error: "invalid_grant", error_description: "private details" }, { status: 400 });
+      return Response.json({ access_token: "new", expires_in: 3600 });
+    });
+    const first: Promise<string> = client.check();
+    await expect(first).rejects.toThrow("YOUTUBE_REFRESH_TOKEN");
+    await expect(first).rejects.not.toThrow("private details");
+    await expect(client.get("videos")).resolves.toEqual({ items: [] });
+  });
+
   it.each([
     ["SERVICE_DISABLED", "details", "Enable YouTube Data API v3"],
     ["ACCESS_TOKEN_SCOPE_INSUFFICIENT", "details", "youtube.readonly"],
