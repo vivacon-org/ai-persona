@@ -1,7 +1,14 @@
 import type { Hono } from "hono";
 import { MAX_UPLOAD_BYTES, UPLOAD_TYPES, contentTypeOf } from "@/modules/shared/domain/valueobject/media-item";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
-import { body } from "@/modules/shared/infra/config/http";
+import { stripUndefined } from "@/modules/shared/domain/util/utils";
+import { jsonBody, parseBody } from "@/modules/shared/infra/http/request-body";
+import {
+  expectOptionalNonNegInt,
+  expectOptionalNumber,
+  expectOptionalString,
+  expectStringOrUndefined,
+} from "@/modules/shared/infra/http/request-validators";
 import type { FlowResult } from "./domain/entity/flow-result";
 import type { CandidatesService } from "./domain/service/candidates";
 import { ResultStatus } from "./domain/valueobject/result-status";
@@ -27,25 +34,34 @@ export function studioRoutes(app: Hono, container: StudioRoutesDeps) {
     return ctx.json(await container.candidatesService.addFrame(ctx.req.param("id"), mediaIndex, frame, bytes));
   });
   app.post("/api/candidates/:id/prompt", async (ctx) => {
-    const payload: { note?: string; frameCount?: number; durationSec?: number } = await body<{
-      note?: string;
-      frameCount?: number;
-      durationSec?: number;
-    }>(ctx);
+    const payload: { note: string; frameCount?: number; durationSec?: number } = await parseBody(ctx, (data) => ({
+      note: expectOptionalString(data, "note"),
+      ...(stripUndefined({
+        frameCount: expectOptionalNumber(data, "frameCount"),
+        durationSec: expectOptionalNumber(data, "durationSec"),
+      }) as { frameCount?: number; durationSec?: number }),
+    }));
     return ctx.json(
-      await container.candidatesService.writePrompt(ctx.req.param("id"), payload.note ?? "", {
-        ...(payload.frameCount !== undefined ? { frameCount: payload.frameCount } : {}),
-        ...(payload.durationSec !== undefined ? { durationSec: payload.durationSec } : {}),
-      }),
+      await container.candidatesService.writePrompt(
+        ctx.req.param("id"),
+        payload.note,
+        stripUndefined({
+          frameCount: payload.frameCount,
+          durationSec: payload.durationSec,
+        }) as { frameCount?: number; durationSec?: number },
+      ),
     );
   });
-  app.patch("/api/candidates/:id", async (ctx) =>
-    ctx.json(
-      await container.candidatesService.update(
-        ctx.req.param("id"),
-        await body<{ mediaIndex?: number; prompt?: string }>(ctx),
-      ),
+  app.patch(
+    "/api/candidates/:id",
+    jsonBody(
+      (data) =>
+        stripUndefined({
+          mediaIndex: expectOptionalNonNegInt(data, "mediaIndex"),
+          prompt: expectStringOrUndefined(data, "prompt"),
+        }) as { mediaIndex?: number; prompt?: string },
     ),
+    async (ctx) => ctx.json(await container.candidatesService.update(ctx.req.param("id"), ctx.req.valid("json"))),
   );
   app.post("/api/candidates/:id/discard", async (ctx) => {
     await container.candidatesService.discard(ctx.req.param("id"));

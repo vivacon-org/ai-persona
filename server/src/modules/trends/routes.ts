@@ -1,6 +1,11 @@
 import type { Hono } from "hono";
-import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
-import { body } from "@/modules/shared/infra/config/http";
+import { jsonBody, parseBody } from "@/modules/shared/infra/http/request-body";
+import {
+  expectBoolean,
+  expectEnum,
+  expectOptionalBoolean,
+  expectOptionalString,
+} from "@/modules/shared/infra/http/request-validators";
 import type { Source } from "./domain/entity/source";
 import type { SourcesService } from "./domain/service/sources";
 import type { TrendFetcher } from "./domain/service/trend-fetcher";
@@ -27,34 +32,46 @@ export function trendRoutes(
 ) {
   // Sources
   app.get("/api/sources", async (ctx) => ctx.json(await container.sourcesService.list()));
-  app.post("/api/sources", async (ctx) => {
-    const payload: { kind: "account" | "hashtag"; name: string } = await body<{
-      kind: "account" | "hashtag";
-      name: string;
-    }>(ctx);
-    if (payload.kind !== "account" && payload.kind !== "hashtag")
-      throw new DomainError("kind must be account or hashtag");
-    const source: Source = await container.sourcesService.add(payload.kind, String(payload.name ?? ""));
-    if (source.active && source.lastFetchedAt === null && opts.onFetch) await opts.onFetch([source.id]);
-    return ctx.json(source);
-  });
-  app.patch("/api/sources/:id", async (ctx) => {
-    await container.sourcesService.setActive(ctx.req.param("id"), !!(await body<{ active: boolean }>(ctx)).active);
-    return ctx.json({ ok: true });
-  });
+  app.post(
+    "/api/sources",
+    jsonBody((data) => ({
+      kind: expectEnum(data, "kind", ["account", "hashtag"] as const),
+      name: expectOptionalString(data, "name"),
+    })),
+    async (ctx) => {
+      const payload: { kind: "account" | "hashtag"; name: string } = ctx.req.valid("json");
+      const source: Source = await container.sourcesService.add(payload.kind, payload.name);
+      if (source.active && source.lastFetchedAt === null && opts.onFetch) await opts.onFetch([source.id]);
+      return ctx.json(source);
+    },
+  );
+  app.patch(
+    "/api/sources/:id",
+    jsonBody((data) => ({ active: expectBoolean(data, "active") })),
+    async (ctx) => {
+      await container.sourcesService.setActive(ctx.req.param("id"), ctx.req.valid("json").active);
+      return ctx.json({ ok: true });
+    },
+  );
   app.delete("/api/sources/:id", async (ctx) => {
     return ctx.json(await container.sourcesService.remove(ctx.req.param("id")));
   });
 
   // Trends
   app.post("/api/trends/clear", async (ctx) => ctx.json(await container.trendFetchService.clear()));
-  app.post("/api/trends/more", async (ctx) =>
-    ctx.json(await container.trendFetchService.loadMore((await body<{ source?: string }>(ctx)).source || undefined)),
-  );
+  app.post("/api/trends/more", async (ctx) => {
+    const payload: { source: string | undefined } = await parseBody(ctx, (data) => ({
+      source: expectOptionalString(data, "source") || undefined,
+    }));
+    return ctx.json(await container.trendFetchService.loadMore(payload.source));
+  });
   app.get("/api/trends/progress", (ctx) => ctx.json(opts.fetchProgress?.() ?? { running: false }));
   // Refresh reads only sources not read in the last 15 min; {all: true} (Start fresh) reads every active source.
   app.post("/api/trends/fetch", async (ctx) => {
-    const mode: "all" | "refresh" = (await body<{ all?: boolean }>(ctx)).all ? "all" : "refresh";
+    const payload: { all: boolean } = await parseBody(ctx, (data) => ({
+      all: expectOptionalBoolean(data, "all"),
+    }));
+    const mode: "all" | "refresh" = payload.all ? "all" : "refresh";
     const ids: string[] = await container.trendFetchService.fetchPlan(mode, container.metaClient.usage >= 75);
     if (!ids.length) return ctx.json({ started: false, skipped: true });
     return ctx.json(

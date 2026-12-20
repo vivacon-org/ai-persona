@@ -13,7 +13,8 @@ import type { LogService } from "./domain/service/logs";
 import type { SystemStatusService } from "./domain/service/system-status";
 import type { TuningService } from "./domain/service/tuning";
 import { type KeyGroup, PERSONA_MAX } from "./domain/valueobject/key-info";
-import { body } from "@/modules/shared/infra/config/http";
+import { jsonBody } from "@/modules/shared/infra/http/request-body";
+import { expectString } from "@/modules/shared/infra/http/request-validators";
 
 export type SettingsRoutesDeps = {
   config: Config;
@@ -42,13 +43,17 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps) {
   app.get("/api/persona", async (ctx) =>
     ctx.json({ text: await container.personaRepo.profile(), name: await container.personaRepo.characterName() }),
   );
-  app.put("/api/persona", async (ctx) => {
-    const payload: { text?: string } = await body<{ text?: string }>(ctx);
-    if (typeof payload.text !== "string") return ctx.json({ error: "text is required" }, 400);
-    if (payload.text.length > PERSONA_MAX) return ctx.json({ error: `Too long: max ${PERSONA_MAX} characters` }, 400);
-    await container.personaRepo.save(payload.text);
-    return ctx.json({ text: await container.personaRepo.profile(), name: await container.personaRepo.characterName() });
-  });
+  app.put(
+    "/api/persona",
+    jsonBody((data) => ({ text: expectString(data, "text", PERSONA_MAX) })),
+    async (ctx) => {
+      await container.personaRepo.save(ctx.req.valid("json").text);
+      return ctx.json({
+        text: await container.personaRepo.profile(),
+        name: await container.personaRepo.characterName(),
+      });
+    },
+  );
 
   // App log of the last 7 days (Settings â†’ Logs). Problems only, unless ?level=all.
   app.get("/api/logs", async (ctx) => {
@@ -61,12 +66,15 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps) {
     const list: string[] = await container.systemStatusService.listAvailableModels();
     return ctx.json({ modelsReadable: list.length > 0, items: container.tuningService.list(list) });
   });
-  app.put("/api/settings/:key", async (ctx) => {
-    const payload: { value?: string } = await body<{ value?: string }>(ctx);
-    const list: string[] = await container.systemStatusService.listAvailableModels();
-    await container.tuningService.set(ctx.req.param("key"), String(payload.value ?? ""), list);
-    return ctx.json({ modelsReadable: list.length > 0, items: container.tuningService.list(list) });
-  });
+  app.put(
+    "/api/settings/:key",
+    jsonBody((data) => ({ value: expectString(data, "value") })),
+    async (ctx) => {
+      const list: string[] = await container.systemStatusService.listAvailableModels();
+      await container.tuningService.set(ctx.req.param("key"), ctx.req.valid("json").value, list);
+      return ctx.json({ modelsReadable: list.length > 0, items: container.tuningService.list(list) });
+    },
+  );
 
   app.get("/api/setup", async (ctx) => {
     const [sources, hashtags, growth]: [
