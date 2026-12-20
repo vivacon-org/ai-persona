@@ -14,11 +14,13 @@ export { AuthError, SESSION_COOKIE, SESSION_DAYS };
 const DAY: 86400000 = 86_400_000;
 const MAX_FAILS: 5 = 5;
 const LOCK_MS: 60000 = 60_000;
+const AUTH_CACHE_MS: 60000 = 60_000;
 const LOCK_KEY: "state.loginLock" = "state.loginLock";
 
 /** One owner account (email + PBKDF2 password hash), made only from the server command line. Login cookies are signed, not stored. */
 export class Auth implements AuthService {
   private signer: Signer;
+  private verifiedCache: Map<string, { validUntil: number; expiresAt: number }> = new Map();
   /** rounds: PBKDF2 rounds of this runtime (PASSWORD_ROUNDS). */
   constructor(
     private settingsRepo: SettingsRepo,
@@ -49,6 +51,7 @@ export class Auth implements AuthService {
     await this.settingsRepo.set("auth.email", email.trim().toLowerCase());
     await this.settingsRepo.set("auth.password", await hashPassword(password, this.secret, this.rounds));
     await this.settingsRepo.delete(LOCK_KEY);
+    this.verifiedCache.clear();
   }
 
   async email() {
@@ -87,11 +90,22 @@ export class Auth implements AuthService {
 
   async check(cookie: string | undefined): Promise<boolean> {
     if (!cookie) return false;
+    const now: number = this.now();
+    const cached: { validUntil: number; expiresAt: number } | undefined = this.verifiedCache.get(cookie);
+    if (cached && now < cached.validUntil && now < cached.expiresAt) return true;
+    if (cached) this.verifiedCache.delete(cookie);
+
     const [expiresAt, passwordFingerprint, signature]: string[] = cookie.split(".");
-    if (!expiresAt || !passwordFingerprint || !signature || Number(expiresAt) < this.now()) return false;
+    const expiresNum: number = Number(expiresAt);
+    if (!expiresAt || !passwordFingerprint || !signature || expiresNum < now) return false;
     const stored: string | null = await this.settingsRepo.get("auth.password");
     if (!stored || passwordFingerprint !== (await fingerprint(stored))) return false;
-    return this.signer.verify(`${expiresAt}.${passwordFingerprint}`, signature);
+    const ok: boolean = await this.signer.verify(`${expiresAt}.${passwordFingerprint}`, signature);
+    if (ok) {
+      if (this.verifiedCache.size > 20) this.verifiedCache.clear();
+      this.verifiedCache.set(cookie, { validUntil: now + AUTH_CACHE_MS, expiresAt: expiresNum });
+    }
+    return ok;
   }
 }
 
