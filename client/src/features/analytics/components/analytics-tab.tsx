@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api";
 import { Button, LinkButton, PageHeader, ProgressBar, StatusMessage } from "@/shared/components";
 import { useApiView } from "@/shared/hooks";
@@ -11,12 +12,44 @@ import styles from "@/features/analytics/styles/analytics.module.scss";
 import type { AnalyticsPage, Platform } from "@/features/analytics/types";
 
 const ANALYTICS_URL: string = "/api/analytics/";
-const platforms: readonly (readonly [Platform, TranslationKey])[] = [
-  ["instagram", I18N_KEYS.INSTAGRAM],
-  ["facebook", I18N_KEYS.FACEBOOK],
-  ["youtube", I18N_KEYS.YOUTUBE],
-  ["tiktok", I18N_KEYS.TIKTOK],
-];
+// Returning to page one should use the batch response without an immediate GET.
+const REFRESH_FRESH_MS: number = 1000;
+const platformLabels: Record<Platform, TranslationKey> = {
+  instagram: I18N_KEYS.INSTAGRAM,
+  facebook: I18N_KEYS.FACEBOOK,
+  youtube: I18N_KEYS.YOUTUBE,
+  tiktok: I18N_KEYS.TIKTOK,
+};
+const platforms: readonly Platform[] = Object.keys(platformLabels) as Platform[];
+
+function platformError(platform: Platform, message: string): string {
+  const label: string = tr(platformLabels[platform]);
+  const text: string = translateExternalText(message.replace(/^Meta:\s*/i, "")).trim();
+  const detail: string = text.replace(new RegExp("^" + platform + "(?:\\s*:\\s*|\\s+)", "i"), "");
+  return `${label}: ${detail}`;
+}
+
+type RefreshResult = { platform: Platform } & ({ page: AnalyticsPage } | { error: string });
+type PageStacks = Partial<Record<Platform, string[]>>;
+type RefreshErrors = Partial<Record<Platform, string>>;
+
+function pageUrl(platform: Platform, cursor: string | undefined, details: boolean): string {
+  const params: URLSearchParams = new URLSearchParams();
+  if (cursor) params.set("cursor", cursor);
+  if (details && platform === "youtube") params.set("daily", "1");
+  return ANALYTICS_URL + platform + (params.size ? "?" + params : "");
+}
+
+function clearOtherPages(client: QueryClient, platform: Platform, keep: string): void {
+  const base: string = ANALYTICS_URL + platform;
+  client.removeQueries({
+    queryKey: ["api"],
+    predicate: ({ queryKey }) => {
+      const path: string = typeof queryKey[1] === "string" ? queryKey[1] : "";
+      return path !== keep && (path === base || path.startsWith(base + "?"));
+    },
+  });
+}
 
 export function AnalyticsTab({
   active,
@@ -31,8 +64,57 @@ export function AnalyticsTab({
 }) {
   const [selected, setSelected]: State<Platform> = useState<Platform>("instagram");
   const [details, setDetails]: State<boolean> = useState(false);
-  const [refreshTicks, setRefreshTicks]: State<Partial<Record<Platform, number>>> = useState({});
-  const [isRefreshing, setIsRefreshing]: State<boolean> = useState(false);
+  const client: QueryClient = useQueryClient();
+  const [pages, setPages]: State<PageStacks> = useState({});
+  const [refreshingAll, setRefreshingAll]: State<boolean> = useState(false);
+  const [refreshErrors, setRefreshErrors]: State<RefreshErrors | null> = useState<RefreshErrors | null>(null);
+
+  async function refreshAll(): Promise<void> {
+    setRefreshingAll(true);
+    const params: URLSearchParams = new URLSearchParams();
+    if (details) params.set("daily", "1");
+    try {
+      const { results }: { results: RefreshResult[] } = await api(
+        ANALYTICS_URL + "refresh" + (params.size ? "?" + params : ""),
+        { method: "POST" },
+      );
+      const errors: RefreshErrors = {};
+      const messages: string[] = [];
+      const remainingPages: PageStacks = { ...pages };
+      for (const result of results) {
+        const { platform }: RefreshResult = result;
+        if ("error" in result) {
+          errors[platform] = result.error;
+          messages.push(platformError(platform, result.error));
+        } else {
+          const url: string = pageUrl(platform, undefined, details);
+          clearOtherPages(client, platform, url);
+          client.setQueryData(["api", url], result.page);
+          delete remainingPages[platform];
+        }
+      }
+      setPages(remainingPages);
+      setRefreshErrors(errors);
+      if (messages.length) notify(messages.join("\n"), "error");
+    } catch (error) {
+      notify((error as Error).message, "error");
+    } finally {
+      setRefreshingAll(false);
+    }
+  }
+  const [busy, setBusy]: State<Partial<Record<Platform, boolean>>> = useState({});
+  const onFetchingChange: (platform: Platform, fetching: boolean) => void = useCallback(
+    (platform: Platform, fetching: boolean) => {
+      setBusy((previous) => (previous[platform] === fetching ? previous : { ...previous, [platform]: fetching }));
+    },
+    [],
+  );
+  const isRefreshing: boolean = refreshingAll || Object.values(busy).some(Boolean);
+  const refreshButton: React.JSX.Element = (
+    <Button disabled={isRefreshing} onClick={() => void refreshAll()}>
+      {tr(isRefreshing ? I18N_KEYS.REFRESHING : I18N_KEYS.REFRESH_ALL)}
+    </Button>
+  );
 
   function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number): void {
     const last: number = platforms.length - 1;
@@ -43,7 +125,7 @@ export function AnalyticsTab({
       End: last,
     };
     const next: number | undefined = movement[event.key];
-    const platform: Platform | undefined = next === undefined ? undefined : platforms[next]?.[0];
+    const platform: Platform | undefined = next === undefined ? undefined : platforms[next];
     if (!platform) return;
     event.preventDefault();
     setSelected(platform);
@@ -54,6 +136,7 @@ export function AnalyticsTab({
     <Button
       className={styles.feedSwitch}
       role="switch"
+      disabled={refreshingAll}
       aria-checked={details}
       onClick={() => setDetails((current) => !current)}
     >
@@ -68,7 +151,7 @@ export function AnalyticsTab({
       role="tablist"
       aria-label={tr(I18N_KEYS.SOCIAL_ACCOUNTS)}
     >
-      {platforms.map(([platform, label], index) => (
+      {platforms.map((platform, index) => (
         <Button
           key={platform}
           id={`analytics-tab-${platform}`}
@@ -79,7 +162,7 @@ export function AnalyticsTab({
           onClick={() => setSelected(platform)}
           onKeyDown={(event) => moveTab(event, index)}
         >
-          {tr(label)}
+          {tr(platformLabels[platform])}
         </Button>
       ))}
     </div>
@@ -92,21 +175,30 @@ export function AnalyticsTab({
           {platformTabs}
           <div className={styles.controls}>
             {detailsSwitch}
-            <Button
-              disabled={isRefreshing}
-              onClick={() => setRefreshTicks((ticks) => ({ ...ticks, [selected]: (ticks[selected] ?? 0) + 1 }))}
-            >
-              {tr(isRefreshing ? I18N_KEYS.REFRESHING : I18N_KEYS.REFRESH)}
-            </Button>
+            {refreshButton}
           </div>
         </div>
       ) : (
         <>
           <PageHeader title={tr(I18N_KEYS.DASHBOARD)}>{detailsSwitch}</PageHeader>
           {platformTabs}
+          <div className={styles.toolbar}>
+            <p>{tr(selected === "youtube" ? I18N_KEYS.DASHBOARD_UPLOADS : I18N_KEYS.POSTS)}</p>
+            {refreshButton}
+          </div>
         </>
       )}
-      {platforms.map(([platform]) => (
+      {isRefreshing && (
+        <div className={sharedClasses.progress}>
+          <ProgressBar
+            label={tr(I18N_KEYS.REFRESHING)}
+            value={null}
+            indeterminatePercent={35}
+            fillClassName={styles.refreshFill}
+          />
+        </div>
+      )}
+      {platforms.map((platform) => (
         <div
           key={platform}
           id={`analytics-panel-${platform}`}
@@ -122,9 +214,11 @@ export function AnalyticsTab({
             status={status}
             go={go}
             details={details}
-            embedded={embedded}
-            refreshTick={refreshTicks[platform] ?? 0}
-            onFetchingChange={selected === platform ? setIsRefreshing : undefined}
+            pages={pages[platform] ?? []}
+            setPages={(next) => setPages((current) => ({ ...current, [platform]: next }))}
+            refreshingAll={refreshingAll}
+            refreshError={refreshErrors === null ? undefined : (refreshErrors[platform] ?? "")}
+            onFetchingChange={onFetchingChange}
           />
         </div>
       ))}
@@ -139,40 +233,44 @@ function PlatformPosts({
   status,
   go,
   details,
-  embedded,
-  refreshTick,
+  pages,
+  setPages,
+  refreshingAll,
+  refreshError,
   onFetchingChange,
 }: Pick<TabProps, "active" | "notify"> & {
   platform: Platform;
   status?: TabProps["status"] | undefined;
   go?: TabProps["go"] | undefined;
   details: boolean;
-  embedded: boolean;
-  refreshTick: number;
-  onFetchingChange?: ((fetching: boolean) => void) | undefined;
+  pages: string[];
+  setPages: (pages: string[]) => void;
+  refreshingAll: boolean;
+  refreshError: string | undefined;
+  onFetchingChange: (platform: Platform, fetching: boolean) => void;
 }) {
-  const [pages, setPages]: State<string[]> = useState<string[]>([]);
+  const client: QueryClient = useQueryClient();
   const cursor: string | undefined = pages.at(-1);
-  const params: URLSearchParams = new URLSearchParams();
-  if (cursor) params.set("cursor", cursor);
-  if (details && platform === "youtube") params.set("daily", "1");
-  const feedUrl: string = ANALYTICS_URL + platform;
-  const refreshUrl: string = feedUrl + "/refresh";
-  const url: string = feedUrl + (params.size ? "?" + params : "");
+  const refreshUrl: string = ANALYTICS_URL + platform + "/refresh";
+  const url: string = pageUrl(platform, cursor, details);
+  const notifyError: TabProps["notify"] = useCallback(
+    (message: string) => notify(platformError(platform, message), "error"),
+    [platform, notify],
+  );
   const { data, error, isPending, isFetching, refetch }: ReturnType<typeof useApiView<AnalyticsPage>> =
-    useApiView<AnalyticsPage>(url, active, notify);
+    useApiView<AnalyticsPage>(url, active, notifyError, refreshError === "" ? REFRESH_FRESH_MS : 0);
 
   const [syncing, setSyncing]: State<boolean> = useState(false);
-  const [syncProgress, setSyncProgress]: State<number> = useState(0);
-  const [syncError, setSyncError]: State<string> = useState("");
+  const [initialError, setSyncError]: State<string> = useState("");
+  const syncError: string = refreshError ?? initialError;
   const initialSyncRequested: { current: boolean } = useRef(false);
   const refreshController: { current: AbortController | null } = useRef<AbortController | null>(null);
 
   useEffect(() => () => refreshController.current?.abort(), []);
 
   useEffect(() => {
-    onFetchingChange?.(isFetching || syncing);
-  }, [isFetching, syncing, onFetchingChange]);
+    onFetchingChange(platform, isFetching || syncing);
+  }, [platform, isFetching, syncing, onFetchingChange]);
 
   const triggerRefresh: () => Promise<void> = async () => {
     if (refreshController.current) return;
@@ -181,40 +279,29 @@ function PlatformPosts({
     initialSyncRequested.current = true;
     setSyncError("");
     setSyncing(true);
-    setSyncProgress(15);
     try {
-      const result: { synced?: number } = await api(refreshUrl, {
-        method: "POST",
-        signal: controller.signal,
-      });
-      const delays: number[] = result.synced === undefined ? [0, 2000, 3000] : [0];
-      for (const [index, delay] of delays.entries()) {
-        if (delay) await new Promise<void>((resolve) => window.setTimeout(resolve, delay));
-        if (controller.signal.aborted) return;
-        setSyncProgress(40 + Math.floor((60 * index) / delays.length));
-        await refetch({ throwOnError: true });
-      }
+      await api(refreshUrl, { method: "POST", signal: controller.signal });
+      if (controller.signal.aborted) return;
+      clearOtherPages(client, platform, url);
+      await refetch({ throwOnError: true });
     } catch (err) {
       if (!controller.signal.aborted) {
         const message: string = (err as Error).message;
         setSyncError(message);
-        notify(message, "error");
+        notifyError(message);
       }
     } finally {
       refreshController.current = null;
       setSyncing(false);
-      setSyncProgress(0);
     }
   };
-
-  useEffect(() => {
-    if (refreshTick > 0) void triggerRefresh();
-  }, [refreshTick]);
 
   useEffect(() => {
     // GET reads saved posts only. Bootstrap an empty channel once, even with local jobs disabled.
     if (
       !active ||
+      refreshingAll ||
+      refreshError !== undefined ||
       ((platform === "instagram" || platform === "facebook") && !status?.meta) ||
       cursor ||
       isFetching ||
@@ -223,30 +310,16 @@ function PlatformPosts({
     )
       return;
     if (!initialSyncRequested.current) void triggerRefresh();
-  }, [platform, active, cursor, isFetching, error, data, status?.meta]);
+  }, [platform, active, cursor, isFetching, error, data, status?.meta, refreshingAll, refreshError]);
 
   return (
     <>
-      {!embedded && (
-        <div className={styles.toolbar}>
-          <p>{tr(platform === "youtube" ? I18N_KEYS.DASHBOARD_UPLOADS : I18N_KEYS.POSTS)}</p>
-          <Button disabled={isFetching || syncing} onClick={() => void triggerRefresh()}>
-            {tr(isFetching || syncing ? I18N_KEYS.REFRESHING : I18N_KEYS.REFRESH)}
-          </Button>
-        </div>
-      )}
-      {syncing && (
-        <div className={sharedClasses.progress}>
-          <ProgressBar label={tr(I18N_KEYS.FETCHING)} value={syncProgress} max={100} indeterminatePercent={3} />
-          <span className={joinClasses(sharedClasses.small, sharedClasses.muted)}>{syncProgress}%</span>
-        </div>
-      )}
       {isPending && !error && <StatusMessage tone="loading" />}
-      {error && <StatusMessage tone="error">{translateExternalText(error.message)}</StatusMessage>}
-      {data?.historyError && <StatusMessage tone="error">{translateExternalText(data.historyError)}</StatusMessage>}
+      {error && <StatusMessage tone="error">{platformError(platform, error.message)}</StatusMessage>}
+      {data?.historyError && <StatusMessage tone="error">{platformError(platform, data.historyError)}</StatusMessage>}
       {syncError && !error && (
         <StatusMessage tone="error">
-          {translateExternalText(syncError)}{" "}
+          {platformError(platform, syncError)}{" "}
           {go && <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>}
         </StatusMessage>
       )}
@@ -272,10 +345,13 @@ function PlatformPosts({
       </div>
       {(pages.length > 0 || !!data?.next) && (
         <div className={styles.pagination} aria-label={tr(I18N_KEYS.DASHBOARD_PAGINATION)} role="group">
-          <Button disabled={!pages.length || isFetching} onClick={() => setPages(pages.slice(0, -1))}>
+          <Button disabled={!pages.length || isFetching || refreshingAll} onClick={() => setPages(pages.slice(0, -1))}>
             {tr(I18N_KEYS.DASHBOARD_PREVIOUS_PAGE)}
           </Button>
-          <Button disabled={!data?.next || isFetching} onClick={() => data?.next && setPages([...pages, data.next])}>
+          <Button
+            disabled={!data?.next || isFetching || refreshingAll}
+            onClick={() => data?.next && setPages([...pages, data.next])}
+          >
             {tr(I18N_KEYS.DASHBOARD_NEXT_PAGE)}
           </Button>
         </div>

@@ -14,6 +14,8 @@ import type {
 } from "@/modules/publishing/domain/valueobject/analytics-post";
 
 const PAGE_SIZE: string = "20";
+// Facebook reserves "likes" as a native field, so the filtered edge needs a distinct alias.
+const LIKE_REACTIONS: string = "like_reactions";
 
 export class AnalyticsClient {
   constructor(
@@ -35,7 +37,7 @@ export class AnalyticsClient {
     const metrics: string[] = instagram ? ["views,reach,saved,shares", "views"] : ["post_media_view"];
     const fields: string = instagram
       ? "id,caption,timestamp,permalink,media_type,media_url,thumbnail_url,like_count,comments_count"
-      : "id,message,story,created_time,permalink_url,full_picture,reactions.type(LIKE).limit(0).summary(true).as(likes),reactions.limit(0).summary(true),comments.limit(0).summary(true),shares";
+      : `id,message,story,created_time,permalink_url,full_picture,reactions.type(LIKE).limit(0).summary(true).as(${LIKE_REACTIONS}),reactions.limit(0).summary(true),comments.limit(0).summary(true),shares`;
     let path: string = `${encodeURIComponent(this.metaClient.igUserId)}/media`;
     let token: string | undefined;
     if (!instagram) {
@@ -79,7 +81,7 @@ export class AnalyticsClient {
             })
           : counts({
               views: insight("post_media_view"),
-              likes: summary("likes"),
+              likes: summary(LIKE_REACTIONS),
               reactions: summary("reactions"),
               comments: summary("comments"),
               shares: object(item.shares).count,

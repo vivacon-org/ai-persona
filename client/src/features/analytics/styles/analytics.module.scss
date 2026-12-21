@@ -176,22 +176,6 @@
   pointer-events: none;
 }
 
-$metric-colors: (
-  views: var(--info),
-  likes: var(--highlight),
-  comments: var(--ok),
-  shares: var(--warn),
-  reactions: var(--gold),
-  reach: var(--info),
-  saved: var(--highlight),
-);
-
-@each $metric, $color in $metric-colors {
-  .posts [data-metric="#{$metric}"] {
-    --metric-color: #{$color};
-  }
-}
-
 .coverMetric {
   display: inline-flex;
   align-items: center;
@@ -200,10 +184,6 @@ $metric-colors: (
   border-radius: 999px;
   color: var(--color-white);
   background: var(--media-metric-overlay);
-
-  svg {
-    color: color-mix(in srgb, var(--metric-color) 55%, var(--color-white));
-  }
   font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -279,4 +259,26 @@ $metric-colors: (
 .chart {
   min-width: 0;
   margin: 8px 0 0;
+}
+
+.refreshFill {
+  animation: refresh-slide 1.2s ease-in-out infinite alternate;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    margin-inline: auto;
+  }
+}
+
+@keyframes refresh-slide {
+  to {
+    transform: translateX(185%);
+  }
+}
+
+.timelineCaption {
+  min-height: 1.5em;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
 }

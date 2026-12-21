@@ -930,6 +930,7 @@ tr.off {
   &.error {
     background: var(--error-toast-bg);
     color: var(--color-white);
+    white-space: pre-line;
   }
 }
 .toast-action {

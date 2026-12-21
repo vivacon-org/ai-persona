@@ -53,13 +53,6 @@ const app: import("hono").Hono = makeApp(container, {
     fetchTrends(ids).catch((error) => log.error(`Fetch failed: ${error.message}`));
     return { started: true };
   },
-  onAnalyticsRefresh: async (platform) => {
-    container.analyticsService
-      .sync(platform)
-      .then((res) => log.info(`Analytics ${platform}: synced ${res.synced} posts`))
-      .catch((error) => log.error(`Analytics ${platform} sync failed: ${(error as Error).message}`));
-    return { started: true };
-  },
   fetchProgress: () => progress,
 });
 // Public finished media endpoint for auto-publishing (Instagram / Facebook download from /pub/results/<file>).
