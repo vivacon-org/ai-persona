@@ -4,7 +4,7 @@ import type { WatermarkScriptVersion } from "./valueobject/watermark-script-vers
 
 export type { CustomWatermarkLogStep, CustomWatermarkScript };
 
-export const CUSTOM_WATERMARK_STEP_PREFIX: "WATERMARK_STEP " = "WATERMARK_STEP ";
+export const CUSTOM_WATERMARK_STEP_PREFIX = "WATERMARK_STEP ";
 
 export function defaultLogCollapsesFor(name: string): CustomWatermarkLogStep[] {
   return [

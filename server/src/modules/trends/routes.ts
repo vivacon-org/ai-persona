@@ -13,7 +13,6 @@ import type { TrendsService } from "./domain/service/trends";
 import type { FetchProgress } from "./domain/valueobject/fetch-progress";
 import type { FetchSummary } from "./domain/valueobject/fetch-summary";
 import { PostStatus } from "./domain/valueobject/post-status";
-import type { RankedPost } from "./domain/valueobject/ranked-post";
 
 export type TrendRoutesDeps = {
   sourcesService: SourcesService;
@@ -29,7 +28,7 @@ export function trendRoutes(
     onFetch?: (ids: string[]) => Promise<FetchSummary | { queued: number } | { started: boolean }>;
     fetchProgress?: () => FetchProgress | null;
   },
-) {
+): void {
   // Sources
   app.get("/api/sources", async (ctx) => ctx.json(await container.sourcesService.list()));
   app.post(
@@ -90,7 +89,7 @@ export function trendRoutes(
   });
   app.get("/api/trends/view", async (ctx) => {
     const query: Record<string, string | undefined> = ctx.req.query();
-    const [sources, trends]: [Source[], RankedPost[]] = await Promise.all([
+    const [sources, trends] = await Promise.all([
       container.sourcesService.list(),
       container.trendsService.list({
         ...(query.days ? { maxAgeDays: Number(query.days) } : {}),

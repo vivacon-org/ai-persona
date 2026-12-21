@@ -21,8 +21,9 @@ desktop.ini
 *.swo
 *~
 
-# Node / Vite / Wrangler / TypeScript
+# Node / Vite / Wrangler / TypeScript (npm only: package-lock.json is the lockfile)
 node_modules/
+yarn.lock
 dist/
 dist-solare/
 .dev.vars

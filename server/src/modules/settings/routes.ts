@@ -30,7 +30,7 @@ export type SettingsRoutesDeps = {
 };
 
 /** Settings screen: status, API key hints and tests, persona, app settings, hashtag budget, follower growth. */
-export function settingsRoutes(app: Hono, container: SettingsRoutesDeps) {
+export function settingsRoutes(app: Hono, container: SettingsRoutesDeps): void {
   app.get("/api/keys", (ctx) => ctx.json(keyList(container.config)));
   app.post("/api/keys/test/:group", async (ctx) => {
     const rawGroup: string = ctx.req.param("group");
@@ -77,11 +77,7 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps) {
   );
 
   app.get("/api/setup", async (ctx) => {
-    const [sources, hashtags, growth]: [
-      Awaited<ReturnType<SourcesService["list"]>>,
-      { name: string; lastUsedAt: number; freeAt: number }[],
-      { sourceId: string; followers: number; before: number | null; beforeAt: number | null }[],
-    ] = await Promise.all([
+    const [sources, hashtags, growth] = await Promise.all([
       container.sourcesService.list(),
       container.trendStatsService.hashtagWindow(Date.now() - 7 * DAY, 7 * DAY),
       container.trendStatsService.sourceGrowth(Date.now() - 8 * DAY),
@@ -92,19 +88,7 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps) {
   // Setup / status
   app.get("/api/status", async (ctx) => {
     const models: string[] = container.config.gemini.textModels;
-    const [usageByModel, hashtagsThisWeek, counts]: [
-      Record<string, number>,
-      number,
-      {
-        needPrompt: number;
-        needImages: number;
-        toReview: number;
-        ready: number;
-        drafts: number;
-        failed: number;
-        scheduled: number;
-      },
-    ] = await Promise.all([
+    const [usageByModel, hashtagsThisWeek, counts] = await Promise.all([
       container.systemStatusService.usedTodayAll(),
       container.trendStatsService.hashtagsUsedSince(Date.now() - 7 * DAY),
       computeCounts(container),

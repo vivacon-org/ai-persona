@@ -64,63 +64,60 @@ export function buildContainer(config: Config, runtime: Runtime) {
   };
   syncTrends();
 
-  const settings: SettingsModule = buildSettingsModule(
-    runtime.database,
+  const settings: SettingsModule = buildSettingsModule({
+    database: runtime.database,
     config,
     clock,
-    runtime.passwordRounds,
-    syncTrends,
-  );
-  const shared: SharedModule = buildSharedModule(
+    passwordRounds: runtime.passwordRounds,
+    onTuningChange: syncTrends,
+  });
+  const shared: SharedModule = buildSharedModule({
     config,
-    runtime.database,
-    runtime.media,
-    runtime.logSinks,
-    settings.settingsRepo,
-    settings.logService,
-  );
+    database: runtime.database,
+    mediaStore: runtime.media,
+    logSinks: runtime.logSinks,
+    settingsRepo: settings.settingsRepo,
+    logSinkRepo: settings.logService,
+  });
   const candidateRepo: CandidateRepo = new CandidateRepoImpl(shared.database);
   const resultRepo: ResultRepo = new ResultRepoImpl(shared.database);
   const publicationRepo: PublicationRepo = new PublicationRepoImpl(shared.database);
   const publicationUsage: PublicationUsage = {
-    async usedResultIds(): Promise<Set<string>> {
-      return new Set((await publicationRepo.list()).flatMap((publication) => publication.resultIds));
-    },
-    async pendingResultIds(): Promise<Set<string>> {
-      return new Set(
-        (await publicationRepo.list())
-          .filter((publication) => publication.status !== PublicationStatus.PUBLISHED)
-          .flatMap((publication) => publication.resultIds),
-      );
-    },
+    usedResultIds: (): Promise<Set<string>> => publicationRepo.assetIds(),
+    pendingResultIds: (): Promise<Set<string>> => publicationRepo.assetIds({ notStatus: PublicationStatus.PUBLISHED }),
   };
-  const trends: TrendsModule = buildTrendsModule(shared.database, shared.metaClient, shared.clock, trendOptions);
-  const studio: StudioModule = buildStudioModule(
-    shared.database,
-    shared.mediaStore,
-    shared.geminiClient,
-    config.gemini.textModels,
-    settings.personaRepo,
-    trends.postRepo,
-    trends.trendFetchService,
+  const trends: TrendsModule = buildTrendsModule({
+    database: shared.database,
+    metaClient: shared.metaClient,
+    clock: shared.clock,
+    trendOptions,
+  });
+  const studio: StudioModule = buildStudioModule({
+    database: shared.database,
+    mediaStore: shared.mediaStore,
+    geminiClient: shared.geminiClient,
+    textModels: config.gemini.textModels,
+    personaProvider: settings.personaRepo,
+    postRepo: trends.postRepo,
+    postRefresher: trends.trendFetchService,
     publicationUsage,
-    shared.clock,
+    clock: shared.clock,
     candidateRepo,
     resultRepo,
-  );
-  const publishing: PublishingModule = buildPublishingModule(
-    shared.database,
-    shared.mediaStore,
-    shared.metaClient,
-    config.meta.pageId,
-    studio.aiWriter,
-    settings.personaRepo,
-    trends.postRepo,
+  });
+  const publishing: PublishingModule = buildPublishingModule({
+    database: shared.database,
+    mediaStore: shared.mediaStore,
+    metaClient: shared.metaClient,
+    pageId: config.meta.pageId,
+    aiWriter: studio.aiWriter,
+    personaProvider: settings.personaRepo,
+    postRepo: trends.postRepo,
     candidateRepo,
     resultRepo,
-    shared.clock,
+    clock: shared.clock,
     publicationRepo,
-  );
+  });
 
   const systemStatusService: SystemStatusService = new SystemStatusService(config, shared);
   const analyticsRepo: AnalyticsRepo = new AnalyticsRepo(shared.database);

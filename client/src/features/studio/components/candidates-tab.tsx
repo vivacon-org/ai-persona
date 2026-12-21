@@ -5,7 +5,7 @@ import { FLOW_URL } from "@/features/studio/utils/flow-url";
 import { useStudio } from "@/features/studio/api/use-studio";
 import type { State, TabProps } from "@/shared/types";
 import { CandidateStatus } from "@/shared/enums";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type JSX } from "react";
 import { api } from "@/shared/api";
 import type { Publication } from "@/features/publishing";
 import type { CandidateView } from "@/features/studio/types";
@@ -25,7 +25,7 @@ const STAGES: [Stage | "all", TranslationKey][] = [
 const idFromHash: () => string | null = () => location.hash.slice(1).split("/")[1] ?? null;
 
 /** Studio: a grid of post ideas; a click opens one in a large window with its three steps. */
-export function CandidatesTab({ notify, go, active, refresh, status }: TabProps) {
+export function CandidatesTab({ notify, go, active, refresh, status }: TabProps): JSX.Element {
   const { data, refetch }: ReturnType<typeof useStudio> = useStudio(active, notify);
   const items: CandidateView[] | null = data?.candidates ?? null;
   const publications: Publication[] = data?.publications ?? [];

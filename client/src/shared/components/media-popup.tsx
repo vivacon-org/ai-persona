@@ -2,14 +2,20 @@ import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, MediaSelection, PreviewMedia } from "@/shared/types";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type JSX, type RefObject } from "react";
 import { PopupMedia } from "./popup-media";
 
-export function MediaPopup({ selection, onClose }: { selection: MediaSelection; onClose: () => void }) {
+export function MediaPopup({
+  selection,
+  onClose,
+}: {
+  selection: MediaSelection;
+  onClose: () => void;
+}): JSX.Element | null {
   const { items, action }: MediaSelection = selection;
   const [index, setIndex]: State<number> = useState(selection.index);
-  const dialog: import("react").RefObject<HTMLDialogElement | null> = useRef<HTMLDialogElement>(null);
-  const closeButton: import("react").RefObject<HTMLButtonElement | null> = useRef<HTMLButtonElement>(null);
+  const dialog: RefObject<HTMLDialogElement | null> = useRef<HTMLDialogElement>(null);
+  const closeButton: RefObject<HTMLButtonElement | null> = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const element: HTMLDialogElement = dialog.current!;
     element.showModal();

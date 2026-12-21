@@ -1,4 +1,5 @@
 import type { D1Database, Fetcher, KVNamespace, Queue, R2Bucket } from "@cloudflare/workers-types";
+import type { AnalyticsPlatform } from "../../modules/publishing";
 
 /**
  * Mapping between `server/wrangler.jsonc` bindings and their official `@cloudflare/workers-types` types.
@@ -12,10 +13,7 @@ import type { D1Database, Fetcher, KVNamespace, Queue, R2Bucket } from "@cloudfl
 
 /** Job payloads sent through the `FETCH_QUEUE` Cloudflare Queue (one job per message). */
 export type QueueJob =
-  | { sourceId: string }
-  | { insightPubId: string }
-  | { publishId: string }
-  | { analyticsPlatform: import("../../modules/publishing").AnalyticsPlatform };
+  { sourceId: string } | { insightPubId: string } | { publishId: string } | { analyticsPlatform: AnalyticsPlatform };
 
 /**
  * Built-in Cloudflare storage bindings configured in `wrangler.jsonc` (one of the two):

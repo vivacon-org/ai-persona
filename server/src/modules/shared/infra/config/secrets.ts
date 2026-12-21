@@ -1,8 +1,8 @@
 // Password hashing and signed login cookies. WebCrypto only, so the same code runs on Node and Cloudflare Workers.
 // The pepper is APP_SECRET: injected at runtime, never stored in the database.
 
-const enc: import("node:util").TextEncoder = new TextEncoder();
-const subtle: () => import("node:crypto").webcrypto.SubtleCrypto = () => globalThis.crypto.subtle;
+const enc = new TextEncoder();
+const subtle: () => SubtleCrypto = () => globalThis.crypto.subtle;
 
 export const b64u: (bytes: Uint8Array) => string = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
@@ -19,13 +19,13 @@ export const randomBytes: (length: number) => Uint8Array<ArrayBuffer> = (length:
  * Cloudflare's free plan allows 10 ms CPU per request, so it uses a lighter 20,000 (about 1.5 ms).
  * The pepper (APP_SECRET, never in the database) is what makes a stolen database useless on its own.
  */
-export const PASSWORD_ROUNDS: { readonly local: 100000; readonly cloudflare: 20000 } = {
+export const PASSWORD_ROUNDS = {
   local: 100_000,
   cloudflare: 20_000,
 } as const;
 
 async function hmac(key: string, text: string) {
-  const cryptoKey: import("node:crypto").webcrypto.CryptoKey = await subtle().importKey(
+  const cryptoKey: CryptoKey = await subtle().importKey(
     "raw",
     enc.encode(key),
     { name: "HMAC", hash: "SHA-256" },
@@ -36,13 +36,7 @@ async function hmac(key: string, text: string) {
 }
 
 async function pbkdf2(input: string, salt: Uint8Array<ArrayBuffer>, rounds: number) {
-  const key: import("node:crypto").webcrypto.CryptoKey = await subtle().importKey(
-    "raw",
-    enc.encode(input),
-    "PBKDF2",
-    false,
-    ["deriveBits"],
-  );
+  const key: CryptoKey = await subtle().importKey("raw", enc.encode(input), "PBKDF2", false, ["deriveBits"]);
   return new Uint8Array(
     await subtle().deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: rounds }, key, 256),
   );
@@ -103,6 +97,6 @@ export class Signer {
 }
 
 /** Short fingerprint of the password hash: changing the password makes old login cookies invalid. */
-export async function fingerprint(text: string) {
+export async function fingerprint(text: string): Promise<string> {
   return b64u(new Uint8Array(await subtle().digest("SHA-256", enc.encode(text)))).slice(0, 12);
 }

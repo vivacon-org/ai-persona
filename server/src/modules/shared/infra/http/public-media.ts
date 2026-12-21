@@ -2,26 +2,50 @@ import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import { contentType } from "@/modules/shared/infra/storage/cloud-media-store";
 
 const PUBLIC_PREFIX: string = "/pub/";
+const RESULTS_PREFIX: string = "results/";
 const CACHE_SECONDS: number = 86_400; // 1 day
+/** Backslashes, percent signs (a second decode) and control characters never appear in a stored result key. */
+const FORBIDDEN_CHARACTERS: RegExp = /[\\%\x00-\x1f\x7f]/;
+
+type ByteRange = { start: number; end: number };
+
+/**
+ * The media key for a `/pub/...` pathname, or `null` when it must not be served.
+ * The pathname is decoded exactly once; only plain keys under `results/` pass (no `.` / `..` / empty segments,
+ * no backslash), so an encoded `..%2F` or `..%5C` can never reach another folder of the media store.
+ */
+export function publicMediaKey(pathname: string): string | null {
+  if (!pathname.startsWith(PUBLIC_PREFIX)) return null;
+  let key: string;
+  try {
+    key = decodeURIComponent(pathname.slice(PUBLIC_PREFIX.length));
+  } catch {
+    return null;
+  }
+  if (!key.startsWith(RESULTS_PREFIX) || FORBIDDEN_CHARACTERS.test(key)) return null;
+  const segments: string[] = key.split("/");
+  if (segments.some((segment) => segment === "" || segment === "." || segment === "..")) return null;
+  return key;
+}
 
 /**
  * Serves finished Flow media at `/pub/results/<file>` with no login required so publishing APIs
- * (Instagram / Facebook) can download it directly.
+ * (Instagram / Facebook) can download it directly. Shared by the Node server and the Cloudflare Worker.
  *
  * Supports:
  * - `GET` / `HEAD` (other methods return `405`)
  * - HTTP `Range: bytes=...` requests (`206 Partial Content`, or `416` if the range is invalid)
- * - Missing / malformed paths return `404`
+ * - Missing files and any key outside `results/` (see {@link publicMediaKey}) return `404`
  */
 export async function servePublicMedia(request: Request, pathname: string, mediaStore: MediaStore): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   }
 
-  let key: string;
+  const key: string | null = publicMediaKey(pathname);
+  if (!key) return new Response(null, { status: 404 });
   let bytes: Uint8Array<ArrayBuffer>;
   try {
-    key = decodeURIComponent(pathname.slice(PUBLIC_PREFIX.length));
     bytes = new Uint8Array(await mediaStore.read(key));
   } catch {
     return new Response(null, { status: 404 });
@@ -50,8 +74,6 @@ export async function servePublicMedia(request: Request, pathname: string, media
   headers.set("Content-Length", String(byteRange.end - byteRange.start + 1));
   return new Response(bytes.subarray(byteRange.start, byteRange.end + 1), { status: 206, headers });
 }
-
-type ByteRange = { start: number; end: number };
 
 /** Parses a single HTTP `Range: bytes=start-end` header against `totalBytes`, or returns `null` if invalid. */
 function parseByteRange(header: string, totalBytes: number): ByteRange | null {

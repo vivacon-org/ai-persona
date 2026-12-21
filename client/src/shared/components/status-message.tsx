@@ -1,6 +1,6 @@
 import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, ReactNode, JSX } from "react";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 
 export function StatusMessage({
@@ -11,7 +11,7 @@ export function StatusMessage({
   tone?: "loading" | "empty" | "error";
   children?: ReactNode;
   style?: CSSProperties;
-}) {
+}): JSX.Element {
   const className: string =
     tone === "loading"
       ? joinClasses(classes.muted, classes.statusLabel)

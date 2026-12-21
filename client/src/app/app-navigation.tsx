@@ -1,6 +1,6 @@
 import classes from "./classes";
 import { joinClasses } from "@/shared/styles/join-classes";
-import { useState } from "react";
+import { useState, type JSX } from "react";
 import { Button, Icon, NotificationBadge } from "@/shared/components";
 import { I18N_KEYS, tr, type TranslationKey } from "@/shared/i18n";
 import type { Counts, State, Status, Tab } from "@/shared/types";
@@ -62,7 +62,7 @@ export function AppNavigation({
   status: Status | null;
   counts: Counts | null;
   watermarkAvailable: boolean;
-}) {
+}): JSX.Element {
   const [collapsed, setCollapsed]: State<boolean> = useState(false);
   const toggleLabel: string = tr(collapsed ? I18N_KEYS.EXPAND_SIDEBAR : I18N_KEYS.COLLAPSE_SIDEBAR);
   const visibleTabs: readonly (readonly [Tab, TranslationKey])[] = watermarkAvailable

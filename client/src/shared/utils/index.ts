@@ -2,6 +2,7 @@ export { ago } from "./ago";
 export { compact } from "./compact";
 export { HOT } from "./constants";
 export { copy } from "./copy";
+export { errorMessage } from "./error-message";
 export { limitItems } from "./limit-items";
 export { imageUrlOf, isVideoFile } from "./media-item";
 export { postPreviews, publicationPreviews, resultPreview } from "./media-previews";

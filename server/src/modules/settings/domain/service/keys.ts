@@ -1,6 +1,7 @@
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import type { KeyTestDeps } from "@/modules/settings/domain/port/key-test-deps";
 import { KEY_DEFS, type KeyGroup, type KeyInfo } from "@/modules/settings/domain/valueobject/key-info";
+import { errorMessage } from "@/modules/shared/domain/util/error-message";
 
 /** API keys are injected at runtime (.env on the Mac, wrangler secrets on Cloudflare). The browser only gets hints. */
 export function keyList(config: Config): KeyInfo[] {
@@ -48,6 +49,6 @@ export async function testKeys(deps: KeyTestDeps, group: KeyGroup): Promise<{ ok
     const me: { username?: string; name?: string } = await deps.metaClient.get("me", { fields: "name" });
     return { ok: true, message: `Token works (${me.name}), but the Instagram user ID is empty` };
   } catch (err) {
-    return { ok: false, message: (err as Error).message };
+    return { ok: false, message: errorMessage(err) };
   }
 }

@@ -3,8 +3,9 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { Button } from "@/shared/components";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import type { State, AuthStatus } from "@/shared/types";
-import { useState } from "react";
+import { useState, type JSX } from "react";
 import { api } from "@/shared/api";
+import { errorMessage } from "@/shared/utils";
 
 function translateLoginError(message: string): string {
   const retry: RegExpMatchArray | null = /^Too many tries\. Wait (\d+) s\.$/.exec(message);
@@ -22,7 +23,7 @@ function LegalLinks() {
 }
 
 /** Log in to the one account. There is no sign-up: the account is made on the server (npm run account). */
-export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }) {
+export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }): JSX.Element {
   const [email, setEmail]: State<string> = useState("");
   const [password, setPassword]: State<string> = useState("");
   const [error, setError]: State<string> = useState("");
@@ -35,7 +36,7 @@ export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }
       await api("/api/auth/login", { json: { email, password } });
       onDone();
     } catch (caught) {
-      setError((caught as Error).message);
+      setError(errorMessage(caught));
       setPassword("");
     } finally {
       setBusy(false);

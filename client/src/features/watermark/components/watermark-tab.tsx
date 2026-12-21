@@ -1,7 +1,7 @@
 import { PageHeader, Surface, TabList } from "@/shared/components";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
-import { useId, useState } from "react";
+import { useId, useState, type JSX } from "react";
 import type { WatermarkMode } from "@/features/watermark/types";
 import { WatermarkWorkspace } from "./watermark-workspace";
 
@@ -11,7 +11,7 @@ const TABS: readonly [ModeTab, ModeTab] = [
   { id: "custom", label: I18N_KEYS.CUSTOM },
 ] as const;
 
-export function WatermarkTab(props: TabProps) {
+export function WatermarkTab(props: TabProps): JSX.Element {
   const id: string = useId();
   const [selectedMode, setSelectedMode]: State<WatermarkMode | undefined> = useState<WatermarkMode>();
   const visibleTabs: readonly ModeTab[] = props.status?.features?.watermarkGeneralTab ? TABS : TABS.slice(1);

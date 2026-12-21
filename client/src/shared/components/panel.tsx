@@ -2,7 +2,7 @@ import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State } from "@/shared/types";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type JSX } from "react";
 import { Surface } from "./surface";
 import { Button } from "./button";
 
@@ -18,7 +18,7 @@ export function Panel({
   extra?: ReactNode;
   keepExtra?: boolean;
   children: ReactNode;
-}) {
+}): JSX.Element {
   const key: string = "panel." + id;
   const [open, setOpen]: State<boolean> = useState(() => localStorage.getItem(key) !== "closed");
   const toggle: () => void = () => {

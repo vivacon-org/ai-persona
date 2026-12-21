@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as acme from "acme-client";
 import type { Log } from "@/modules/shared/domain/port/logger";
-import { parseEnv } from "@/modules/shared/infra/config/config";
 
 export type TlsOptions = {
   key: string;
@@ -96,35 +95,16 @@ async function obtainDuckDnsCert(
   return { key: keyPem, cert, domain: fqdn };
 }
 
-function mergeEnvWithOptionalDotEnv(
-  root: string,
-  env: Record<string, string | undefined>,
-): Record<string, string | undefined> {
-  let file: Record<string, string> = {};
-  try {
-    file = parseEnv(readFileSync(join(root, ".env"), "utf8"));
-  } catch {
-    // No .env file (expected when secrets are injected via runtime environment variables).
-  }
-  const merged: Record<string, string | undefined> = { ...file };
-  for (const [key, value] of Object.entries(env)) {
-    if (value) merged[key] = value;
-  }
-  return merged;
-}
-
 /**
- * Loads TLS credentials when configured via runtime env (or optional .env):
+ * Loads TLS credentials when configured in `values` (the merged .env + process environment from readEnvValues):
  * - TLS_CERT_PATH + TLS_KEY_PATH for static PEM files, or
  * - DUCKDNS_DOMAIN + DUCKDNS_TOKEN for automatic DuckDNS IP sync + Let's Encrypt DNS-01 certs.
  */
 export async function loadTlsConfig(
-  root: string,
   dataDir: string,
   log: Log,
-  env: Record<string, string | undefined> = process.env,
+  values: Record<string, string | undefined>,
 ): Promise<TlsOptions | null> {
-  const values: Record<string, string | undefined> = mergeEnvWithOptionalDotEnv(root, env);
   const certPath: string | undefined = values.TLS_CERT_PATH?.trim();
   const keyPath: string | undefined = values.TLS_KEY_PATH?.trim();
   if (certPath && keyPath) {

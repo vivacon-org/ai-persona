@@ -1,10 +1,12 @@
 import { I18N_KEYS, tr } from "@/shared/i18n";
-export const CUSTOM_WATERMARK_STEP_PREFIX: "WATERMARK_STEP " = "WATERMARK_STEP ";
+export const CUSTOM_WATERMARK_STEP_PREFIX = "WATERMARK_STEP ";
 
 export type CustomWatermarkLogStep = {
   readonly id: string;
   readonly title: string;
 };
+
+export type CustomWatermarkScriptVersion = { version: number; scriptFile: string };
 
 export type CustomWatermarkScript = {
   readonly id: string;
@@ -12,7 +14,7 @@ export type CustomWatermarkScript = {
   readonly scriptFile: string;
   readonly source?: "builtin" | "exported";
   readonly version?: number;
-  readonly versions?: readonly { version: number; scriptFile: string }[];
+  readonly versions?: readonly CustomWatermarkScriptVersion[];
   readonly description?: string;
   readonly createdAt?: string | null;
   readonly updatedAt?: string | null;
@@ -54,7 +56,7 @@ export function findCustomWatermarkScript(
   return scripts.find((script) => script.id === id);
 }
 
-export function watermarkScriptVersions(script: CustomWatermarkScript) {
+export function watermarkScriptVersions(script: CustomWatermarkScript): readonly CustomWatermarkScriptVersion[] {
   return script.versions?.length ? script.versions : [{ version: script.version ?? 1, scriptFile: script.scriptFile }];
 }
 

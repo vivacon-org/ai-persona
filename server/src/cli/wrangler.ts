@@ -8,9 +8,9 @@ import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
 
 export type D1Target = "local" | "remote";
 const WEB_DIR: string = join(import.meta.dirname, "../../..");
-export const D1_NAME: "ai-persona" = "ai-persona";
-const R2_BUCKET: "ai-persona-media" = "ai-persona-media";
-const KV_BINDING: "MEDIA_KV" = "MEDIA_KV";
+export const D1_NAME = "ai-persona";
+const R2_BUCKET = "ai-persona-media";
+const KV_BINDING = "MEDIA_KV";
 
 /** Which image store wrangler.jsonc turns on: KV ("kv_namespaces") or R2 ("r2_buckets"). Commented-out lines do not count. */
 export function mediaStoreKind(): "kv" | "r2" {
@@ -22,7 +22,7 @@ export function mediaStoreKind(): "kv" | "r2" {
 }
 
 /** Copies one image file to the store the Worker uses. */
-export function putImage(key: string, path: string, contentType: string, target: D1Target) {
+export function putImage(key: string, path: string, contentType: string, target: D1Target): void {
   if (mediaStoreKind() === "kv")
     wrangler(["kv", "key", "put", key, "--binding", KV_BINDING, "--path", path, `--${target}`]);
   else
@@ -87,22 +87,22 @@ export const lit: (value: SqlValue) => string = (value: SqlValue): string =>
 /** The settings table of the Cloudflare database, used from the Mac (npm run account -- --remote). */
 export class WranglerSettings implements SettingsRepo {
   constructor(private target: D1Target) {}
-  async get(key: string) {
+  async get(key: string): Promise<string | null> {
     return (
       (d1(`SELECT value FROM settings WHERE key = ${lit(key)}`, this.target)[0]?.value as string | undefined) ?? null
     );
   }
-  async set(key: string, value: string) {
+  async set(key: string, value: string): Promise<void> {
     d1(
       `INSERT INTO settings (key, value, updated_at) VALUES (${lit(key)}, ${lit(value)}, ${Date.now()})
       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
       this.target,
     );
   }
-  async delete(key: string) {
+  async delete(key: string): Promise<void> {
     d1(`DELETE FROM settings WHERE key = ${lit(key)}`, this.target);
   }
-  async list(prefix: string) {
+  async list(prefix: string): Promise<Record<string, string>> {
     const rows: SqlRow[] = d1(
       `SELECT key, value FROM settings WHERE substr(key, 1, ${prefix.length}) = ${lit(prefix)}`,
       this.target,

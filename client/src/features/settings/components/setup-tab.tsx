@@ -3,7 +3,7 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr } from "@/shared/i18n";
 import { useSetup } from "@/features/settings/api/use-setup";
 import type { State, TabProps } from "@/shared/types";
-import { useState } from "react";
+import { useState, type JSX } from "react";
 import { ago, limitItems } from "@/shared/utils";
 import { api } from "@/shared/api";
 import type { Source } from "@/features/trends";
@@ -27,7 +27,7 @@ import { GrowthCell } from "./growth-cell";
 import { AccountPanel } from "./account-panel";
 import { LogsPanel } from "./logs-panel";
 
-export function SetupTab({ notify, status, active, refresh }: TabProps) {
+export function SetupTab({ notify, status, active, refresh }: TabProps): JSX.Element {
   const [name, setName]: State<string> = useState("");
   const [kind, setKind]: State<"account" | "hashtag"> = useState<"account" | "hashtag">("account");
   const [busy, run]: readonly [

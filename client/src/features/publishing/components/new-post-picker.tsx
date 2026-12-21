@@ -12,8 +12,8 @@ import {
   Button,
 } from "@/shared/components";
 import { api } from "@/shared/api";
-import { prepareUpload, resultPreview } from "@/shared/utils";
-import { useEffect, useMemo, useState } from "react";
+import { errorMessage, prepareUpload, resultPreview } from "@/shared/utils";
+import { useEffect, useMemo, useState, type JSX } from "react";
 import type { FlowResult } from "@/features/studio";
 
 type PickerMode = "studio" | "upload";
@@ -36,7 +36,7 @@ export function NewPostPicker({
   notify: Notify;
   onClose: () => void;
   onCreate: (ids: string[]) => void;
-}) {
+}): JSX.Element {
   const [mode, setMode]: State<PickerMode> = useState<PickerMode>(ready.length > 0 ? "studio" : "upload");
   const [chosen, setChosen]: State<string[]> = useState<string[]>([]);
   const [localItems, setLocalItems]: State<LocalItem[]> = useState<LocalItem[]>([]);
@@ -103,7 +103,7 @@ export function NewPostPicker({
       }
       onCreate(uploadedIds);
     } catch (error) {
-      notify((error as Error).message, "error");
+      notify(errorMessage(error), "error");
     } finally {
       setUploading(false);
     }

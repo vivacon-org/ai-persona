@@ -3,8 +3,9 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { Panel, Button } from "@/shared/components";
 import { api } from "@/shared/api";
+import type { JSX } from "react";
 
-export function AccountPanel() {
+export function AccountPanel(): JSX.Element {
   return (
     <Panel id="account" title={tr(I18N_KEYS.ACCOUNT)}>
       <div className={classes.row}>

@@ -1,9 +1,9 @@
 import classes from "@/shared/styles/classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, PreviewMedia } from "@/shared/types";
-import { useState } from "react";
+import { useState, type JSX } from "react";
 
-export function PopupMedia({ item }: { item: PreviewMedia }) {
+export function PopupMedia({ item }: { item: PreviewMedia }): JSX.Element {
   const [videoFailed, setVideoFailed]: State<boolean> = useState(false);
   const [imageFailed, setImageFailed]: State<boolean> = useState(false);
   const { type, url, thumbnailUrl, label, originalUrl }: PreviewMedia = item;

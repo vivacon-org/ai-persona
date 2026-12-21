@@ -2,7 +2,7 @@ import { engagementOf, type Post } from "@/modules/trends/domain/entity/post";
 import type { RankedPost } from "@/modules/trends/domain/valueobject/ranked-post";
 import type { Snapshot } from "@/modules/trends/domain/valueobject/snapshot";
 
-const HOUR: 3600000 = 3_600_000;
+const HOUR = 3_600_000;
 /** Growth is measured between snapshots at least this far apart. Storage keeps only what that needs (PostRepoImpl.addSnapshot). */
 export const RATE_GAP_MS: number = 30 * 60_000;
 

@@ -4,6 +4,7 @@ import { I18N_KEYS, tr } from "@/shared/i18n";
 import { MediaThumbnail } from "./media-thumbnail";
 import { postPreviews } from "@/shared/utils";
 import type { MediaItem } from "@/shared/types";
+import type { JSX } from "react";
 
 export function MediaViewer({
   media,
@@ -15,7 +16,7 @@ export function MediaViewer({
   permalink: string;
   index: number;
   onIndex: (index: number) => void;
-}) {
+}): JSX.Element {
   const item: MediaItem | undefined = media[index];
   if (!item) return <div className={joinClasses(classes.media, classes.empty)}>{tr(I18N_KEYS.NO_PREVIEW)}</div>;
   return (

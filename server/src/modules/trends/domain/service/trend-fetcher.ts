@@ -11,24 +11,44 @@ import type { SourceStatsRepo } from "@/modules/trends/domain/port/source-stats-
 import type { FetchProgress } from "@/modules/trends/domain/valueobject/fetch-progress";
 import type { FetchSummary } from "@/modules/trends/domain/valueobject/fetch-summary";
 import { DEFAULT_TREND_OPTIONS, type TrendOptions } from "@/modules/trends/domain/valueobject/trend-options";
+import type { FeedPage } from "@/modules/trends/index";
+import { errorMessage } from "@/modules/shared/domain/util/error-message";
 
 /** The Refresh button skips sources read less than this long ago. */
 const REFRESH_GAP: number = 15 * 60_000;
-const FETCH_PARALLEL: 4 = 4;
+const FETCH_PARALLEL = 4;
 
 /** Reads posts from Meta: which sources are due, paging, saving posts and their counts over time. */
+export type TrendFetcherDeps = {
+  sourceRepo: SourceRepo;
+  postRepo: PostRepo;
+  trendFeed: TrendFeed;
+  clock: Clock;
+  /** Defaults to DEFAULT_TREND_OPTIONS. */
+  opts?: TrendOptions;
+  /** Follower growth is not recorded without one. */
+  sourceStatsRepo?: SourceStatsRepo | null;
+};
+
 export class TrendFetcher {
-  constructor(
-    private sourceRepo: SourceRepo,
-    private postRepo: PostRepo,
-    private trendFeed: TrendFeed,
-    private clock: Clock,
-    private opts: TrendOptions = DEFAULT_TREND_OPTIONS,
-    private sourceStatsRepo: SourceStatsRepo | null = null,
-  ) {}
+  private readonly sourceRepo: SourceRepo;
+  private readonly postRepo: PostRepo;
+  private readonly trendFeed: TrendFeed;
+  private readonly clock: Clock;
+  private readonly opts: TrendOptions;
+  private readonly sourceStatsRepo: SourceStatsRepo | null;
+
+  constructor(deps: TrendFetcherDeps) {
+    this.sourceRepo = deps.sourceRepo;
+    this.postRepo = deps.postRepo;
+    this.trendFeed = deps.trendFeed;
+    this.clock = deps.clock;
+    this.opts = deps.opts ?? DEFAULT_TREND_OPTIONS;
+    this.sourceStatsRepo = deps.sourceStatsRepo ?? null;
+  }
 
   /** Active sources whose last fetch is older than the interval of their kind (accounts more often than hashtags). */
-  async dueSourceIds(now = this.clock.now()) {
+  async dueSourceIds(now = this.clock.now()): Promise<string[]> {
     return (
       (await this.sourceRepo.list())
         // 10 minutes early: the fetch itself takes a little time, so an hourly cron would otherwise skip every second hour.
@@ -135,7 +155,7 @@ export class TrendFetcher {
     let posts: number = 0;
     let newPosts: number = 0;
     try {
-      const page: import("@/modules/trends/index").FeedPage = await this.page(source, more ? source.nextCursor : null);
+      const page: FeedPage = await this.page(source, more ? source.nextCursor : null);
       const followers: number | null | undefined = (page as { followers?: number | null }).followers;
       if (!more && this.sourceStatsRepo && typeof followers === "number")
         await this.sourceStatsRepo.add(source.id, this.clock.now(), followers);
@@ -151,7 +171,7 @@ export class TrendFetcher {
       });
       return { posts, newPosts, error: null };
     } catch (err) {
-      const error: string = (err as Error).message;
+      const error: string = errorMessage(err);
       await this.sourceRepo.save({
         ...source,
         lastFetchedAt: more ? source.lastFetchedAt : this.clock.now(),
@@ -165,7 +185,7 @@ export class TrendFetcher {
    * Empties the Trends tab before a new fetch. Picked posts stay (Candidates need them); skipped posts stay
    * so they do not come back. Growth history of the removed posts is lost, so ranking starts again from likes / age.
    */
-  async clear() {
+  async clear(): Promise<{ removed: number }> {
     const removed: number = await this.postRepo.clearNew();
     await this.sourceRepo.clearCursors();
     return { removed };
@@ -191,11 +211,11 @@ export class TrendFetcher {
       .map((source) => source.id);
   }
 
-  async activeSourceIds() {
+  async activeSourceIds(): Promise<string[]> {
     return (await this.sourceRepo.list()).filter((source) => source.active).map((source) => source.id);
   }
 
-  prune() {
+  prune(): Promise<number> {
     return this.postRepo.prune(this.clock.now() - 30 * DAY);
   }
 

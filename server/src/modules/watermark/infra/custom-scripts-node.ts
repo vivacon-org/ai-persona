@@ -12,7 +12,7 @@ import {
   type CustomWatermarkScript,
 } from "@/modules/watermark/domain/custom-scripts";
 
-const SCRIPTS_PATH: "server/src/modules/watermark/scripts" = "server/src/modules/watermark/scripts";
+const SCRIPTS_PATH = "server/src/modules/watermark/scripts";
 
 const BUNDLED_REPO_ROOT: string = import.meta.dirname;
 export const DEFAULT_REPO_ROOT: string = existsSync(join(BUNDLED_REPO_ROOT, SCRIPTS_PATH))

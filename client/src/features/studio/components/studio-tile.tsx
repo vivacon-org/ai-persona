@@ -9,6 +9,7 @@ import type { CandidateView } from "@/features/studio/types";
 import { Stage } from "@/features/studio/utils/stage";
 import { NEXT_ACTION } from "./steps";
 import { Steps } from "./steps";
+import type { JSX } from "react";
 
 export function StudioTile({
   c: candidate,
@@ -20,7 +21,7 @@ export function StudioTile({
   stage: Stage;
   onOpen: () => void;
   onDiscard: () => void;
-}) {
+}): JSX.Element {
   const pendingCount: number = candidate.results.filter((result) => result.status === ResultStatus.PENDING).length;
   const approvedCount: number = candidate.results.filter((result) => result.status === ResultStatus.GOOD).length;
   const preview: PreviewMedia | undefined = postPreviews(candidate.media)[candidate.mediaIndex];

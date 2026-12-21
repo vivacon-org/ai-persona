@@ -64,12 +64,15 @@ export class SqliteProvider implements Database {
   async exec(sql: string): Promise<void> {
     this.db.exec(sql);
   }
-  async batch(statements: { sql: string; params?: SqlValue[] }[]): Promise<void> {
-    if (!statements.length) return;
+  async batch(statements: { sql: string; params?: SqlValue[] }[]): Promise<number[]> {
+    if (!statements.length) return [];
     this.db.exec("BEGIN");
     try {
-      for (const statement of statements) this.db.prepare(statement.sql).run(...((statement.params ?? []) as never[]));
+      const changes: number[] = statements.map((statement) =>
+        Number(this.db.prepare(statement.sql).run(...((statement.params ?? []) as never[])).changes),
+      );
       this.db.exec("COMMIT");
+      return changes;
     } catch (error) {
       this.db.exec("ROLLBACK");
       throw error;

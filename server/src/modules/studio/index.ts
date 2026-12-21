@@ -3,6 +3,7 @@ export { LIMITS, cleanDraft, type PostDraft } from "./domain/valueobject/post-dr
 export { CandidateStatus } from "./domain/valueobject/candidate-status";
 export type { Idea } from "./domain/valueobject/idea";
 export type { Candidate } from "./domain/entity/candidate";
+export type { CandidateView } from "./domain/valueobject/candidate-view";
 export type { CandidateRepo } from "./domain/port/candidate-repo";
 export { ResultStatus } from "./domain/valueobject/result-status";
 export type { FlowResult } from "./domain/entity/flow-result";

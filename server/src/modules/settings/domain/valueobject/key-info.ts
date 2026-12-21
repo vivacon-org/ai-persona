@@ -1,4 +1,4 @@
-export const PERSONA_MAX: 4000 = 4000;
+export const PERSONA_MAX = 4000;
 
 export const KEY_DEFS: readonly Omit<KeyInfo, "set" | "hint">[] = [
   { name: "META_ACCESS_TOKEN", label: "Meta access token", secret: true, group: "meta" },

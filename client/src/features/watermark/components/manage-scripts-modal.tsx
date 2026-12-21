@@ -3,7 +3,7 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
 import { Badge, Modal, ModalHeader, NotificationBadge, Button } from "@/shared/components";
 import type { State } from "@/shared/types";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type JSX } from "react";
 import { api } from "@/shared/api";
 import type { CustomWatermarkScript } from "@/features/watermark/utils/custom-scripts";
 
@@ -15,7 +15,7 @@ type Props = {
 };
 
 /** Modal displaying registered static watermark removal scripts with inline rename support. */
-export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated, onClose }: Props) {
+export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated, onClose }: Props): JSX.Element {
   const [scripts, setScripts]: State<readonly CustomWatermarkScript[]> =
     useState<readonly CustomWatermarkScript[]>(initialScripts);
   const [loading, setLoading]: State<boolean> = useState(true);

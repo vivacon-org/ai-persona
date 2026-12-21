@@ -63,8 +63,8 @@ export async function localRuntime(config: Config, dbPath?: string): Promise<Run
 }
 
 /** Local container. Secrets come from ~/ai-persona/.env; settings and persona are in the database. */
-export async function makeContainer(config: Config = loadConfig(), dbPath?: string) {
-  const container: ReturnType<typeof buildContainer> = buildContainer(config, await localRuntime(config, dbPath));
+export async function makeContainer(config: Config = loadConfig(), dbPath?: string): Promise<Container> {
+  const container = buildContainer(config, await localRuntime(config, dbPath));
   await container.tuningService.load();
   return container;
 }

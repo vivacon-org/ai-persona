@@ -8,6 +8,7 @@ import type { SourceRepo } from "@/modules/trends/domain/port/source-repo";
 import { rank } from "./scoring";
 import { DEFAULT_TREND_OPTIONS, type TrendOptions } from "@/modules/trends/domain/valueobject/trend-options";
 import type { TrendQuery } from "@/modules/trends/domain/valueobject/trend-query";
+import type { Snapshot, Source, SourceKind } from "@/modules/trends/index";
 
 /** The Trends list: ranking by growth and skip/unskip status updates. */
 export class TrendsService {
@@ -24,13 +25,11 @@ export class TrendsService {
     const since: number = now - 45 * DAY;
     const posts: Post[] = (await this.postRepo.listSince(since)).filter((post) => now - post.postedAt <= maxAge);
     // Rank inside each source using all its recent posts, then filter what is shown.
-    const snaps: Map<string, import("@/modules/trends/index").Snapshot[]> = await this.postRepo.snapshotsSince(since);
+    const snaps: Map<string, Snapshot[]> = await this.postRepo.snapshotsSince(since);
     // Only sources you watch now: paused or removed sources disappear from Trends at once (paused ones come back on resume).
-    const allSources: import("@/modules/trends/index").Source[] = await this.sourceRepo.list();
+    const allSources: Source[] = await this.sourceRepo.list();
     const watched: Set<string> = new Set(allSources.filter((source) => source.active).map((source) => source.id));
-    const kindOf: Map<string, import("@/modules/trends/index").SourceKind> = new Map(
-      allSources.map((source) => [source.id, source.kind]),
-    );
+    const kindOf: Map<string, SourceKind> = new Map(allSources.map((source) => [source.id, source.kind]));
     // Accounts you chose come first: their score counts accountPriority times. The badge still shows the real boost.
     const weight: (post: RankedPost) => number = (post: RankedPost) =>
       post.boost * (kindOf.get(post.sourceId) === "account" ? this.opts.accountPriority : 1);
@@ -49,7 +48,7 @@ export class TrendsService {
     return ranked;
   }
 
-  async setStatus(postId: string, status: Exclude<Post["status"], `${PostStatus.PICKED}`>) {
+  async setStatus(postId: string, status: Exclude<Post["status"], `${PostStatus.PICKED}`>): Promise<void> {
     const post: Post | null = await this.postRepo.find(postId);
     if (!post) throw new DomainError("Post not found", "not_found");
     if (post.status === PostStatus.PICKED) throw new DomainError("Picked posts are managed in Candidates", "conflict");

@@ -2,7 +2,7 @@ import { CandidateStatus } from "@/modules/studio/domain/valueobject/candidate-s
 import type { Candidate } from "@/modules/studio/domain/entity/candidate";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
-import { MAX_UPLOAD_BYTES, imageUrlOf } from "@/modules/shared/domain/valueobject/media-item";
+import { MAX_UPLOAD_BYTES, imageUrlOf, type MediaItem } from "@/modules/shared/domain/valueobject/media-item";
 import { ResultStatus } from "@/modules/studio/domain/valueobject/result-status";
 import type { FlowResult } from "@/modules/studio/domain/entity/flow-result";
 import { promptKindOf } from "@/modules/studio/domain/valueobject/brief";
@@ -12,30 +12,55 @@ import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
 import { newId } from "@/modules/shared/domain/util/utils";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
-import { PostStatus, type PostRepo } from "@/modules/trends";
+import { PostStatus, type PostRepo, type Post } from "@/modules/trends";
 import type { PublicationUsage } from "@/modules/studio/domain/port/publication-usage";
 import type { ResultRepo } from "@/modules/studio/domain/port/result-repo";
 import { flowPrompt } from "./prompt";
 import { cleanDraft } from "@/modules/studio/domain/valueobject/post-draft";
 import type { PostRefresher } from "@/modules/studio/domain/port/post-refresher";
+import type { PromptKind, Brief, PostDraft, Idea } from "@/modules/studio/index";
+import type { CandidateView } from "@/modules/studio/domain/valueobject/candidate-view";
+import { errorMessage } from "@/modules/shared/domain/util/error-message";
 
 /** Studio: post ideas, their prompts (one per image) and the Flow images uploaded for them. */
+export type CandidatesServiceDeps = {
+  candidateRepo: CandidateRepo;
+  postRepo: PostRepo;
+  resultRepo: ResultRepo;
+  mediaStore: MediaStore;
+  aiWriter: AiWriter;
+  personaProvider: PersonaProvider;
+  postRefresher: PostRefresher;
+  clock: Clock;
+  publicationUsage?: PublicationUsage;
+};
+
 export class CandidatesService {
-  constructor(
-    private candidateRepo: CandidateRepo,
-    private postRepo: PostRepo,
-    private resultRepo: ResultRepo,
-    private mediaStore: MediaStore,
-    private aiWriter: AiWriter,
-    private personaProvider: PersonaProvider,
-    private postRefresher: PostRefresher,
-    private clock: Clock,
-    private publicationUsage?: PublicationUsage,
-  ) {}
+  private readonly candidateRepo: CandidateRepo;
+  private readonly postRepo: PostRepo;
+  private readonly resultRepo: ResultRepo;
+  private readonly mediaStore: MediaStore;
+  private readonly aiWriter: AiWriter;
+  private readonly personaProvider: PersonaProvider;
+  private readonly postRefresher: PostRefresher;
+  private readonly clock: Clock;
+  private readonly publicationUsage: PublicationUsage | undefined;
+
+  constructor(deps: CandidatesServiceDeps) {
+    this.candidateRepo = deps.candidateRepo;
+    this.postRepo = deps.postRepo;
+    this.resultRepo = deps.resultRepo;
+    this.mediaStore = deps.mediaStore;
+    this.aiWriter = deps.aiWriter;
+    this.personaProvider = deps.personaProvider;
+    this.postRefresher = deps.postRefresher;
+    this.clock = deps.clock;
+    this.publicationUsage = deps.publicationUsage;
+  }
 
   /** Moves a trend post to Candidates. Only the Instagram links are kept, no image files. */
   async pickFromPost(postId: string, mediaIndex = 0): Promise<Candidate> {
-    const post: import("@/modules/trends").Post | null = await this.postRepo.find(postId);
+    const post: Post | null = await this.postRepo.find(postId);
     if (!post) throw new DomainError("Post not found", "not_found");
     if (post.status === PostStatus.PICKED) throw new DomainError("Already picked", "conflict");
     if (!post.media.length) throw new DomainError("This post has no image link. Fetch trends again and retry.");
@@ -54,13 +79,13 @@ export class CandidatesService {
     return candidate;
   }
 
-  async list() {
+  async list(): Promise<CandidateView[]> {
     const all: Candidate[] = (await this.candidateRepo.list()).filter(
       (candidate) => candidate.status !== CandidateStatus.DISCARDED,
     );
     if (!all.length) return [];
-    const [results, postsById]: [FlowResult[], Map<string, import("@/modules/trends").Post>] = await Promise.all([
-      this.resultRepo.list(),
+    const [results, postsById] = await Promise.all([
+      this.resultRepo.listByCandidates(all.map((candidate) => candidate.id)),
       this.postRepo.findMany(all.map((candidate) => candidate.postId)),
     ]);
     return all.map((candidate) => ({
@@ -91,8 +116,8 @@ export class CandidatesService {
   ): Promise<Candidate> {
     let candidate: Candidate = await this.require(id);
     const index: number = candidate.mediaIndex;
-    const kind: import("@/modules/studio/index").PromptKind = promptKindOf(candidate.media[index]); // a Reel gets a video prompt
-    const post: import("@/modules/trends").Post | null = await this.postRepo.find(candidate.postId);
+    const kind: PromptKind = promptKindOf(candidate.media[index]); // a Reel gets a video prompt
+    const post: Post | null = await this.postRepo.find(candidate.postId);
     const frameCount: number = kind === "video" ? Math.min(Math.max(Math.trunc(opts.frameCount ?? 0), 0), 10) : 0;
     const frameKeys: string[] = Array.from(
       { length: frameCount },
@@ -115,26 +140,22 @@ export class CandidatesService {
       const recent: string[] = await this.recentLooks(candidate.id);
       const durationNote: string =
         opts.durationSec && opts.durationSec > 0 ? `Reference video duration: ~${Math.round(opts.durationSec)}s.` : "";
-      const {
-        brief,
-        draft,
-      }: { brief: import("@/modules/studio/index").Brief; draft: import("@/modules/studio/index").PostDraft } =
-        await this.aiWriter.brief(
-          mediaInput,
-          [
-            note,
-            durationNote,
-            post ? `Original caption: ${post.caption.slice(0, 300)}` : "",
-            recent.length
-              ? `Recent posts already used these, so choose a clearly different outfit and setting:\n${recent.join("\n")}`
-              : "",
-          ]
-            .filter(Boolean)
-            .join("\n"),
-          await this.personaProvider.profile(),
-          kind,
-        );
-      const ideas: (import("@/modules/studio/index").Idea | null)[] = [...candidate.ideas];
+      const { brief, draft }: { brief: Brief; draft: PostDraft } = await this.aiWriter.brief(
+        mediaInput,
+        [
+          note,
+          durationNote,
+          post ? `Original caption: ${post.caption.slice(0, 300)}` : "",
+          recent.length
+            ? `Recent posts already used these, so choose a clearly different outfit and setting:\n${recent.join("\n")}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+        await this.personaProvider.profile(),
+        kind,
+      );
+      const ideas: (Idea | null)[] = [...candidate.ideas];
       ideas[index] = {
         brief,
         kind,
@@ -151,7 +172,7 @@ export class CandidatesService {
       await this.candidateRepo.save(updated);
       return updated;
     } catch (err) {
-      const msg: string = err instanceof QuotaExhausted ? `AI quota used up: ${err.message}` : (err as Error).message;
+      const msg: string = err instanceof QuotaExhausted ? `AI quota used up: ${err.message}` : errorMessage(err);
       await this.candidateRepo.save({ ...candidate, error: msg });
       throw err;
     } finally {
@@ -182,7 +203,7 @@ export class CandidatesService {
         // expired link: refresh below
       }
     }
-    const post: import("@/modules/trends").Post | null = await this.postRefresher.refreshPost(candidate.postId);
+    const post: Post | null = await this.postRefresher.refreshPost(candidate.postId);
     const fresh: string | null = post?.media[index] ? imageUrlOf(post.media[index]) : null;
     if (!post || !fresh) {
       throw new DomainError(
@@ -191,11 +212,11 @@ export class CandidatesService {
       );
     }
     const updated: {
-      media: import("@/modules/shared/domain/valueobject/media-item").MediaItem[];
+      media: MediaItem[];
       id: string;
       postId: string;
       mediaIndex: number;
-      ideas: (import("@/modules/studio/index").Idea | null)[];
+      ideas: (Idea | null)[];
       status: `${CandidateStatus}`;
       error: string | null;
       createdAt: number;
@@ -205,43 +226,34 @@ export class CandidatesService {
   }
 
   /** Switch the image shown (its own prompt comes with it), or edit the prompt of the image shown. */
-  async update(id: string, patch: { mediaIndex?: number; prompt?: string }) {
+  async update(id: string, patch: { mediaIndex?: number; prompt?: string }): Promise<Candidate> {
     const candidate: Candidate = await this.require(id);
     const mediaIndex: number = patch.mediaIndex ?? candidate.mediaIndex;
     if (mediaIndex < 0 || mediaIndex >= candidate.media.length) throw new DomainError("No image with that number");
-    const ideas: (import("@/modules/studio/index").Idea | null)[] = [...candidate.ideas];
-    const idea: import("@/modules/studio/index").Idea | null | undefined = ideas[mediaIndex];
+    const ideas: (Idea | null)[] = [...candidate.ideas];
+    const idea: Idea | null | undefined = ideas[mediaIndex];
     if (patch.prompt !== undefined) {
       if (!idea) throw new DomainError("Write the prompt for this image first");
       ideas[mediaIndex] = { ...idea, prompt: patch.prompt };
     }
-    const updated: {
-      mediaIndex: number;
-      ideas: (import("@/modules/studio/index").Idea | null)[];
-      id: string;
-      postId: string;
-      media: import("@/modules/shared/domain/valueobject/media-item").MediaItem[];
-      status: `${CandidateStatus}`;
-      error: string | null;
-      createdAt: number;
-    } = { ...candidate, mediaIndex, ideas };
+    const updated: Candidate = { ...candidate, mediaIndex, ideas };
     await this.candidateRepo.save(updated);
     return updated;
   }
 
-  async discard(id: string) {
+  async discard(id: string): Promise<void> {
     const candidate: Candidate = await this.require(id);
     if (this.publicationUsage) {
-      const [results, usedIds]: [FlowResult[], Set<string>] = await Promise.all([
-        this.resultRepo.list(),
+      const [results, usedIds] = await Promise.all([
+        this.resultRepo.listByCandidates([candidate.id]),
         this.publicationUsage.usedResultIds(),
       ]);
-      if (results.some((result) => result.candidateId === candidate.id && usedIds.has(result.id))) {
+      if (results.some((result) => usedIds.has(result.id))) {
         throw new DomainError("This idea is in a post. Discard the post in Posts first.", "conflict");
       }
     }
     await this.candidateRepo.save({ ...candidate, status: "discarded" });
-    const post: import("@/modules/trends").Post | null = await this.postRepo.find(candidate.postId);
+    const post: Post | null = await this.postRepo.find(candidate.postId);
     if (post && post.status === "picked") await this.postRepo.save({ ...post, status: "new" });
   }
 
@@ -301,13 +313,13 @@ export class CandidatesService {
     return result;
   }
 
-  async listResults() {
+  async listResults(): Promise<FlowResult[]> {
     const all: FlowResult[] = await this.resultRepo.list();
     return all.filter((result) => result.status !== ResultStatus.DISCARDED);
   }
 
   /** "Approve" sends the image to Publish; discard hides it. */
-  async setResult(id: string, status: FlowResult["status"]) {
+  async setResult(id: string, status: FlowResult["status"]): Promise<void> {
     const result: FlowResult | null = await this.resultRepo.find(id);
     if (!result) throw new DomainError("Image not found", "not_found");
     if (status !== ResultStatus.GOOD && this.publicationUsage) {
@@ -325,7 +337,7 @@ export class CandidatesService {
   }
 
   /** Permanently deletes an uploaded Flow image/video (if not used by any post). */
-  async removeResult(id: string) {
+  async removeResult(id: string): Promise<void> {
     const result: FlowResult | null = await this.resultRepo.find(id);
     if (!result) throw new DomainError("Image not found", "not_found");
     if (this.publicationUsage) {

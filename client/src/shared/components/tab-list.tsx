@@ -1,6 +1,6 @@
 import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent, ReactNode, JSX } from "react";
 import { Button } from "./button";
 
 type TabOption<Value extends string> = { value: Value; label: ReactNode };
@@ -21,7 +21,7 @@ export function TabList<Value extends string>({
   disabled?: boolean;
   className?: string;
   onChange: (value: Value) => void;
-}) {
+}): JSX.Element {
   function handleKey(event: KeyboardEvent<HTMLButtonElement>, index: number): void {
     const length: number = options.length;
     if (length < 2) return;

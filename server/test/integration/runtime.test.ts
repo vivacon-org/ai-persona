@@ -7,7 +7,7 @@ import type { Log } from "@/modules/shared/domain/port/logger";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
 import { CleanupService } from "@/modules/studio";
-import type { Candidate, CandidateRepo, ResultRepo } from "@/modules/studio";
+import type { Candidate, CandidateRepo, ResultRepo, PublicationUsage } from "@/modules/studio";
 import type { Publication, PublicationRepo } from "@/modules/publishing";
 import { KV_MAX_AGE_DAYS, KvMediaStore } from "@/modules/shared/infra/storage/kv-media-store";
 import { R2MediaStore } from "@/modules/shared/infra/storage/r2-media-store";
@@ -28,8 +28,9 @@ import { makeContainer } from "@/app/container";
 import type { Runtime } from "@/app/runtime";
 import { cloudflareMedia } from "@/worker/runtime";
 import { FakeClock, MemoryStore, testConfig } from "../support/helpers";
+import type { Hono } from "hono";
 
-const DAY: 86400000 = 86_400_000;
+const DAY = 86_400_000;
 const root: () => string = () => mkdtempSync(join(tmpdir(), "aip-rt-"));
 /** Two copies of the app on one database, like Cloudflare running several Workers. */
 async function twoCopies(): Promise<{ database: Database; a: Container; b: Container }> {
@@ -56,6 +57,18 @@ describe("runtime: several copies of the app (Cloudflare)", () => {
       await expect(a.authService.login("me@example.com", "wrong")).rejects.toThrow("Wrong");
     for (let i: number = 0; i < 2; i++)
       await expect(b.authService.login("me@example.com", "wrong")).rejects.toThrow("Wrong");
+    await expect(a.authService.login("me@example.com", "right password")).rejects.toThrow("Too many tries");
+  });
+
+  it("read a corrupt or hand-edited login lock as no lock", async () => {
+    const { database, a }: { database: Database; a: Container; b: Container } = await twoCopies();
+    await a.authService.setAccount("me@example.com", "right password");
+    const settings: SettingsRepoImpl = new SettingsRepoImpl(database);
+    await settings.set("state.loginLock", JSON.stringify({ fails: "9", until: "9999999999999" }));
+    await expect(a.authService.login("me@example.com", "right password")).resolves.toBeTruthy();
+    await settings.set("state.loginLock", "[1, 2]");
+    await expect(a.authService.login("me@example.com", "right password")).resolves.toBeTruthy();
+    await settings.set("state.loginLock", JSON.stringify({ fails: 5, until: Date.now() + 60_000 }));
     await expect(a.authService.login("me@example.com", "right password")).rejects.toThrow("Too many tries");
   });
 
@@ -131,7 +144,7 @@ describe("logs", () => {
   it("API: /api/health needs no login; /api/logs does, and shows problems unless level=all", async () => {
     const dir: string = root();
     const c: Awaited<ReturnType<typeof makeContainer>> = await makeContainer(testConfig(dir), ":memory:");
-    const app: import("hono").Hono = makeApp(c);
+    const app: Hono = makeApp(c);
     expect(await (await app.request("/api/health")).json()).toEqual({ ok: true, runtime: "local" });
     expect((await app.request("/api/logs")).status).toBe(401);
     await c.authService.setAccount("me@example.com", "right password");
@@ -196,11 +209,16 @@ describe("cleanup of discarded Flow images", () => {
     await add("good", "idea", "good", old);
     await add("used", "idea", "discarded", old);
     await add("of-gone-idea", "idea-gone", "pending", old);
-    await pubs.save({ id: "pub", resultIds: ["used"], status: "draft", createdAt: old } as object as Publication);
-    const usage: import("@/modules/studio").PublicationUsage = {
-      usedResultIds: async () => new Set((await pubs.list()).flatMap((p) => p.resultIds)),
-      pendingResultIds: async () =>
-        new Set((await pubs.list()).filter((p) => p.status !== "published").flatMap((p) => p.resultIds)),
+    await pubs.save({
+      id: "pub",
+      resultIds: ["used"],
+      status: "draft",
+      createdAt: old,
+      version: 0,
+    } as object as Publication);
+    const usage: PublicationUsage = {
+      usedResultIds: () => pubs.assetIds(),
+      pendingResultIds: () => pubs.assetIds({ notStatus: "published" }),
     };
     const n: number = await new CleanupService(results, ideas, usage, store, clock).discardedImages();
     expect(n).toBe(2);
@@ -250,15 +268,14 @@ describe("stale images (KV: images live a few days)", () => {
       id: string,
       resultIds: string[],
       status: Publication["status"],
-    ) => pubs.save({ id, resultIds, status, createdAt: old } as object as Publication);
+    ) => pubs.save({ id, resultIds, status, createdAt: old, version: 0 } as object as Publication);
     await pub("p1", ["in-published"], "published");
     await pub("p2", ["in-draft"], "draft");
     await pub("p3", ["in-scheduled"], "scheduled");
     await pub("p4", ["in-failed"], "failed");
-    const usage: import("@/modules/studio").PublicationUsage = {
-      usedResultIds: async () => new Set((await pubs.list()).flatMap((p) => p.resultIds)),
-      pendingResultIds: async () =>
-        new Set((await pubs.list()).filter((p) => p.status !== "published").flatMap((p) => p.resultIds)),
+    const usage: PublicationUsage = {
+      usedResultIds: () => pubs.assetIds(),
+      pendingResultIds: () => pubs.assetIds({ notStatus: "published" }),
     };
     const n: number = await new CleanupService(results, ideas, usage, store, clock).staleImages(5);
     expect(n).toBe(3);
@@ -361,7 +378,7 @@ describe("request timing (Cloudflare Workers Logs)", () => {
       mediaMaxAgeDays: null,
     });
     const routes: string[] = [];
-    const app: import("hono").Hono = makeApp(c, { onRoute: (r) => routes.push(r) });
+    const app: Hono = makeApp(c, { onRoute: (r) => routes.push(r) });
     expect((await app.request("/api/health")).status).toBe(200);
     expect((await app.request("/api/publications/abc-123/check")).status).toBe(401); // refused by the login guard: still timed
     expect(routes).toEqual(["/api/health", "/api/publications/:id/check"]);

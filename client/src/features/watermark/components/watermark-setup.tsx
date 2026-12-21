@@ -2,7 +2,7 @@ import classes from "@/features/watermark/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { Surface, Button, Spinner } from "@/shared/components";
 import { I18N_KEYS, tr } from "@/shared/i18n";
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode, type JSX } from "react";
 import { MediaInput } from "./media-input";
 
 export function WatermarkSetup({
@@ -21,7 +21,7 @@ export function WatermarkSetup({
   pendingCount: number;
   onStart: () => void;
   onStop: () => void;
-}) {
+}): JSX.Element {
   const titleId: string = useId();
   return (
     <Surface as="section" className={classes.wmSetup} aria-labelledby={titleId}>
