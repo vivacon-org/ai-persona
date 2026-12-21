@@ -4,6 +4,7 @@ import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
 import type { GeminiClient } from "@/modules/shared/infra/client/model/gemini-client";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
+import type { PersonaLibraryService, PersonaRenderService } from "@/modules/persona";
 import type { PostRepo } from "@/modules/trends";
 import type { PostRefresher } from "./domain/port/post-refresher";
 import type { AiWriter } from "./domain/port/ai-writer";
@@ -38,6 +39,9 @@ export type StudioModuleDeps = {
   /** Default to repos on `database`; pass them to share with other modules. */
   candidateRepo?: CandidateRepo;
   resultRepo?: ResultRepo;
+  /** Persona tab services: image generation and style presets. */
+  personaRenderService?: PersonaRenderService | null;
+  personaLibraryService?: PersonaLibraryService | null;
 };
 
 /** Wires Studio: candidates, prompts, Flow results, AI writer, and media cleanup. */
@@ -66,6 +70,8 @@ export function buildStudioModule(deps: StudioModuleDeps): StudioModule {
     postRefresher,
     clock,
     publicationUsage,
+    personaRenderService: deps.personaRenderService ?? null,
+    personaLibraryService: deps.personaLibraryService ?? null,
   });
   const cleanupService: CleanupService = new CleanupService(
     resultRepo,

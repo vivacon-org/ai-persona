@@ -160,16 +160,6 @@ details {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.persona-text {
-  width: 100%;
-  font:
-    13px/1.55 ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
-  resize: vertical;
-  margin: 8px 0 10px;
-}
 
 /* Settings -> Logs */
 .log-list.table-scroll {

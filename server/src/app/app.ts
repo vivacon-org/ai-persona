@@ -21,6 +21,7 @@ import { postRoutes } from "@/modules/publishing/routes";
 import { analyticsRoutes } from "@/modules/publishing/analytics-routes";
 import { settingsRoutes } from "@/modules/settings/routes";
 import { socialRoutes } from "@/modules/settings/social-routes";
+import { personaRoutes } from "@/modules/persona/routes";
 import { studioRoutes } from "@/modules/studio/routes";
 import { trendRoutes } from "@/modules/trends/routes";
 
@@ -106,6 +107,7 @@ export function makeApp(container: Container, options: AppOptions = {}): Hono {
     await next();
   });
   settingsRoutes(app, container);
+  personaRoutes(app, container);
   trendRoutes(app, container, options);
   app.post("/api/trends/:id/pick", async (ctx) => {
     const payload: { mediaIndex: number } = await parseBody(ctx, (data) => ({

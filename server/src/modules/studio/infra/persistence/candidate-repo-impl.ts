@@ -22,7 +22,8 @@ const IDEA_JOIN_SELECT: string = `SELECT
   s.prompt,
   s.scene_description,
   s.post_copy_draft,
-  s.generated_at
+  s.generated_at,
+  s.preset_id
 FROM studio_ideas i
 LEFT JOIN studio_idea_slides s ON s.idea_id = i.id`;
 
@@ -61,8 +62,8 @@ export class CandidateRepoImpl implements CandidateRepo {
         return {
           sql: `INSERT INTO studio_idea_slides (
             idea_id, media_index, media_type, url, thumbnail_url,
-            prompt_kind, prompt, scene_description, post_copy_draft, generated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            prompt_kind, prompt, scene_description, post_copy_draft, generated_at, preset_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           params: [
             candidate.id,
             index,
@@ -74,6 +75,7 @@ export class CandidateRepoImpl implements CandidateRepo {
             idea ? JSON.stringify(idea.brief) : null,
             idea?.draft ? JSON.stringify(idea.draft) : null,
             idea?.at ?? null,
+            idea?.presetId ?? null,
           ],
         };
       }),
@@ -128,5 +130,6 @@ function toIdea(slide: SqlRow): Idea | null {
     prompt: String(slide.prompt ?? ""),
     draft,
     at: Number(slide.generated_at ?? 0),
+    ...(typeof slide.preset_id === "string" && slide.preset_id ? { presetId: slide.preset_id } : {}),
   };
 }

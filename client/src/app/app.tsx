@@ -13,6 +13,9 @@ import { TodayTab } from "@/features/today";
 const TrendsTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
   import("@/features/trends").then((m) => ({ default: m.TrendsTab })),
 );
+const PersonaTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
+  import("@/features/persona").then((m) => ({ default: m.PersonaTab })),
+);
 const CandidatesTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
   import("@/features/studio").then((m) => ({ default: m.CandidatesTab })),
 );
@@ -149,6 +152,13 @@ function Shell() {
           <div hidden={activeTab !== "trends"}>
             <Suspense fallback={<StatusMessage tone="loading" />}>
               <TrendsTab {...props("trends")} />
+            </Suspense>
+          </div>
+        )}
+        {visited.has("persona") && (
+          <div hidden={activeTab !== "persona"}>
+            <Suspense fallback={<StatusMessage tone="loading" />}>
+              <PersonaTab {...props("persona")} />
             </Suspense>
           </div>
         )}

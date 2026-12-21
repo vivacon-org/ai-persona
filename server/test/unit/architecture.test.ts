@@ -42,13 +42,14 @@ function importsIn(filePath: string, opts: { includeTypeOnly?: boolean } = {}): 
     });
 }
 
-const DEPLOYED_MODULES: readonly ["trends", "studio", "publishing", "settings"] = [
+const DEPLOYED_MODULES: readonly ["trends", "persona", "studio", "publishing", "settings"] = [
   "trends",
+  "persona",
   "studio",
   "publishing",
   "settings",
 ] as const;
-const ALL_DOMAIN_MODULES: readonly ["trends", "studio", "publishing", "settings", "watermark"] = [
+const ALL_DOMAIN_MODULES: readonly ["trends", "persona", "studio", "publishing", "settings", "watermark"] = [
   ...DEPLOYED_MODULES,
   "watermark",
 ] as const;
@@ -138,7 +139,7 @@ describe("modular monolith architecture boundaries", () => {
   });
 
   it("enforces Repo/Service naming suffixes on injected domain constructor dependencies", () => {
-    for (const mod of ["trends", "studio", "publishing"] as const) {
+    for (const mod of ["trends", "persona", "studio", "publishing"] as const) {
       for (const file of walkTs(resolve(ROOT, "server/src/modules", mod, "domain"))) {
         const src: string = readFileSync(file, "utf8");
         for (const m of src.matchAll(/\b(?:private|public|readonly)\s+(\w+)\s*:\s*([A-Z]\w*Repo)\b/g)) {
@@ -190,7 +191,7 @@ describe("modular monolith architecture boundaries", () => {
   });
 
   it("enforces an acyclic dependency graph across server/src/modules/*", () => {
-    const mods: readonly ["trends", "studio", "publishing", "settings", "watermark", "shared"] = [
+    const mods: readonly ["trends", "persona", "studio", "publishing", "settings", "watermark", "shared"] = [
       ...ALL_DOMAIN_MODULES,
       "shared",
     ] as const;

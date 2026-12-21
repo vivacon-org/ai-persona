@@ -117,6 +117,7 @@ export class FakeAi implements AiWriter {
 
 export const persona: PersonaProvider = {
   profile: async () => "Name: Celine Melita",
+  look: async () => "",
   characterName: async () => "Celine Melita",
 };
 
@@ -145,6 +146,7 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   },
   gemini: { apiKey: "", textModels: ["m"], limits: {} },
   antigravity: { apiKey: "" },
+  imageGen: { accountId: "", apiToken: "", refDir: "" },
   features: { watermarkGeneralTab: process.env.FEATURE_WATERMARK_GENERAL_TAB !== "false" },
   trends: { accountPage: 25, hashtagPage: 10, accountEveryHours: 0, hashtagEveryHours: 0, accountPriority: 2 },
   publicMediaBaseUrl: null,

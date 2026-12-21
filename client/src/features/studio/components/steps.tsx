@@ -28,12 +28,15 @@ export function Steps({
     stepNumber === 1
       ? stage !== Stage.PROMPT
       : stepNumber === 2
-        ? stage === Stage.READY || stage === Stage.POSTED
-        : stage === Stage.POSTED;
+        ? stage === Stage.REVIEW || stage === Stage.READY || stage === Stage.POSTED
+        : stepNumber === 3
+          ? stage === Stage.READY || stage === Stage.POSTED
+          : stage === Stage.POSTED;
   const labels: [Step, string][] = [
     [1, tr(I18N_KEYS.PROMPT)],
-    [2, short ? tr(I18N_KEYS.IMAGES) : tr(I18N_KEYS.FLOW_IMAGES)],
-    [3, tr(I18N_KEYS.POST)],
+    [2, tr(I18N_KEYS.GENERATE)],
+    [3, short ? tr(I18N_KEYS.IMAGES) : tr(I18N_KEYS.FLOW_IMAGES)],
+    [4, tr(I18N_KEYS.POST)],
   ];
   return (
     <ol className={classes.steps} role={onStep ? "tablist" : undefined}>
@@ -68,6 +71,6 @@ export function Steps({
   );
 }
 
-export type Step = 1 | 2 | 3;
+export type Step = 1 | 2 | 3 | 4;
 export const stepOf: (stage: Stage) => Step = (stage: Stage): Step =>
-  stage === Stage.PROMPT ? 1 : stage === Stage.IMAGES || stage === Stage.REVIEW ? 2 : 3;
+  stage === Stage.PROMPT ? 1 : stage === Stage.IMAGES ? 2 : stage === Stage.REVIEW ? 3 : 4;

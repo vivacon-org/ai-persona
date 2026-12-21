@@ -22,7 +22,6 @@ import {
 import { useBusy } from "@/shared/hooks";
 import { KeysPanel } from "./keys-panel";
 import { TuningPanel } from "./tuning-panel";
-import { PersonaPanel } from "./persona-panel";
 import { GrowthCell } from "./growth-cell";
 import { AccountPanel } from "./account-panel";
 import { LogsPanel } from "./logs-panel";
@@ -271,7 +270,6 @@ export function SetupTab({ notify, status, active, refresh }: TabProps): JSX.Ele
           </details>
         )}
       </Panel>
-      <PersonaPanel notify={notify} active={active} />
       <TuningPanel notify={notify} refresh={refresh} active={active}>
         {status && (
           <div className={classes.limitList} style={{ marginBottom: 14 }}>

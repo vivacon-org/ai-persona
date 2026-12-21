@@ -1,5 +1,6 @@
 import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
 import type { PersonaRepo } from "@/modules/settings/domain/port/persona-repo";
+import { PERSONA_LOOK_MAX } from "@/modules/settings/domain/valueobject/key-info";
 
 export const PERSONA_MAX = 20_000;
 
@@ -20,11 +21,18 @@ export class PersonaRepoImpl implements PersonaRepo {
   async profile(): Promise<string> {
     return (await this.settingsRepo.get("persona.text")) ?? "";
   }
+  async look(): Promise<string> {
+    return (await this.settingsRepo.get("persona.look")) ?? "";
+  }
   async characterName(): Promise<string | null> {
     return parseName(await this.profile());
   }
   async save(text: string): Promise<void> {
     if (text.length > PERSONA_MAX) throw new Error(`Too long: max ${PERSONA_MAX} characters`);
     await this.settingsRepo.set("persona.text", text.replace(/\r\n/g, "\n"));
+  }
+  async saveLook(text: string): Promise<void> {
+    if (text.length > PERSONA_LOOK_MAX) throw new Error(`Too long: max ${PERSONA_LOOK_MAX} characters`);
+    await this.settingsRepo.set("persona.look", text.replace(/\r\n/g, "\n").trim());
   }
 }

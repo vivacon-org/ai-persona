@@ -12,9 +12,10 @@ import { keyList } from "./domain/service/keys";
 import type { LogService } from "./domain/service/logs";
 import type { SystemStatusService } from "./domain/service/system-status";
 import type { TuningService } from "./domain/service/tuning";
-import { type KeyGroup, PERSONA_MAX } from "./domain/valueobject/key-info";
+import { type KeyGroup, PERSONA_LOOK_MAX, PERSONA_MAX } from "./domain/valueobject/key-info";
 import { jsonBody } from "@/modules/shared/infra/http/request-body";
-import { expectString } from "@/modules/shared/infra/http/request-validators";
+import { expectString, expectStringOrUndefined } from "@/modules/shared/infra/http/request-validators";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 
 export type SettingsRoutesDeps = {
   config: Config;
@@ -39,19 +40,30 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps): void {
     return ctx.json(await container.systemStatusService.testKeys(group, container.watermark));
   });
 
-  // Persona: her profile text, used in every Gemini call.
-  app.get("/api/persona", async (ctx) =>
-    ctx.json({ text: await container.personaRepo.profile(), name: await container.personaRepo.characterName() }),
-  );
+  // Persona: her profile text, used in every Gemini call, and her look in a few lines, used by the image model.
+  const personaView: () => Promise<{ text: string; look: string; name: string | null }> = async () => ({
+    text: await container.personaRepo.profile(),
+    look: await container.personaRepo.look(),
+    name: await container.personaRepo.characterName(),
+  });
+  app.get("/api/persona", async (ctx) => ctx.json(await personaView()));
   app.put(
     "/api/persona",
-    jsonBody((data) => ({ text: expectString(data, "text", PERSONA_MAX) })),
+    jsonBody((data): { text?: string; look?: string } => {
+      const text: string | undefined = expectStringOrUndefined(data, "text");
+      const look: string | undefined = expectStringOrUndefined(data, "look");
+      if (text === undefined && look === undefined) throw new DomainError("text is required");
+      if (text !== undefined && text.length > PERSONA_MAX)
+        throw new DomainError(`Too long: max ${PERSONA_MAX} characters`);
+      if (look !== undefined && look.length > PERSONA_LOOK_MAX)
+        throw new DomainError(`Too long: max ${PERSONA_LOOK_MAX} characters`);
+      return { ...(text !== undefined ? { text } : {}), ...(look !== undefined ? { look } : {}) };
+    }),
     async (ctx) => {
-      await container.personaRepo.save(ctx.req.valid("json").text);
-      return ctx.json({
-        text: await container.personaRepo.profile(),
-        name: await container.personaRepo.characterName(),
-      });
+      const payload: { text?: string; look?: string } = ctx.req.valid("json");
+      if (payload.text !== undefined) await container.personaRepo.save(payload.text);
+      if (payload.look !== undefined) await container.personaRepo.saveLook(payload.look);
+      return ctx.json(await personaView());
     },
   );
 

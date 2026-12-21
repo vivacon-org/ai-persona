@@ -1,7 +1,7 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0022_publication_version_and_asset_candidate_index.sql`.
+> Last synced with migration: `0023_persona_library.sql`.
 
 Renders natively in VS Code / Antigravity Markdown Preview and GitHub via Mermaid `erDiagram`.
 
@@ -18,6 +18,7 @@ erDiagram
     studio_publications ||--o{ studio_publication_targets : "targets platform"
     studio_publications ||--o{ social_posts : "publishes (nullable link)"
     social_posts ||--o{ social_post_metrics : "records metrics"
+    style_presets |o--o{ studio_idea_slides : "styles prompt"
 
     trend_sources {
         TEXT id PK
@@ -68,6 +69,29 @@ erDiagram
         INTEGER used_at
     }
 
+    persona_media {
+        TEXT id PK
+        TEXT kind "image (uploads are images only)"
+        TEXT file "media store key under persona/"
+        TEXT note
+        INTEGER is_reference "1: pinned identity reference (4 at most)"
+        INTEGER width
+        INTEGER height
+        INTEGER bytes
+        INTEGER created_at
+    }
+
+    style_presets {
+        TEXT id PK
+        TEXT name
+        TEXT emoji
+        TEXT mood
+        TEXT wardrobe
+        TEXT setting
+        TEXT camera
+        INTEGER created_at
+    }
+
     studio_ideas {
         TEXT id PK
         TEXT post_id
@@ -88,6 +112,7 @@ erDiagram
         TEXT scene_description
         TEXT post_copy_draft
         INTEGER generated_at
+        TEXT preset_id "nullable, style_presets.id (no FK: a deleted preset leaves it dangling)"
     }
 
     studio_idea_assets {
@@ -216,5 +241,5 @@ erDiagram
 ## Retention & Query Rules
 
 - **Pruned hourly (`housekeeping` in `server/src/app/build.ts`):** `logs` (7 d), `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
-- **Kept indefinitely:** `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`.
+- **Kept indefinitely:** `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, and `persona_media` / `style_presets` (hand-made lists capped on write by `PERSONA_LIMITS`: 24 media, 30 presets).
 - **Single-query joins & explicit columns:** prefer `JOIN` + explicit column lists over `SELECT *` or N+1 queries.

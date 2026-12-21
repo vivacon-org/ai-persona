@@ -4,6 +4,7 @@ import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { stripUndefined } from "@/modules/shared/domain/util/utils";
 import { jsonBody, parseBody } from "@/modules/shared/infra/http/request-body";
 import {
+  expectNullableString,
   expectOptionalNonNegInt,
   expectOptionalNumber,
   expectOptionalString,
@@ -34,12 +35,14 @@ export function studioRoutes(app: Hono, container: StudioRoutesDeps): void {
     return ctx.json(await container.candidatesService.addFrame(ctx.req.param("id"), mediaIndex, frame, bytes));
   });
   app.post("/api/candidates/:id/prompt", async (ctx) => {
-    const payload: { note: string; frameCount?: number; durationSec?: number } = await parseBody(ctx, (data) => ({
+    type PromptPayload = { note: string; frameCount?: number; durationSec?: number; presetId?: string };
+    const payload: PromptPayload = await parseBody(ctx, (data) => ({
       note: expectOptionalString(data, "note"),
       ...(stripUndefined({
         frameCount: expectOptionalNumber(data, "frameCount"),
         durationSec: expectOptionalNumber(data, "durationSec"),
-      }) as { frameCount?: number; durationSec?: number }),
+        presetId: expectNullableString(data, "presetId") ?? undefined,
+      }) as { frameCount?: number; durationSec?: number; presetId?: string }),
     }));
     return ctx.json(
       await container.candidatesService.writePrompt(
@@ -48,7 +51,8 @@ export function studioRoutes(app: Hono, container: StudioRoutesDeps): void {
         stripUndefined({
           frameCount: payload.frameCount,
           durationSec: payload.durationSec,
-        }) as { frameCount?: number; durationSec?: number },
+          presetId: payload.presetId,
+        }) as { frameCount?: number; durationSec?: number; presetId?: string },
       ),
     );
   });
@@ -66,6 +70,29 @@ export function studioRoutes(app: Hono, container: StudioRoutesDeps): void {
   app.post("/api/candidates/:id/discard", async (ctx) => {
     await container.candidatesService.discard(ctx.req.param("id"));
     return ctx.json({ ok: true });
+  });
+  // One image per request from the image model, with the persona's references, look and style preset (Persona tab).
+  app.post("/api/candidates/:id/generate-image", async (ctx) => {
+    type GeneratePayload = {
+      prompt?: string;
+      width?: number;
+      height?: number;
+      presetId?: string | null;
+      direction?: string;
+    };
+    const payload: GeneratePayload = await parseBody(
+      ctx,
+      (data) =>
+        stripUndefined({
+          prompt: expectStringOrUndefined(data, "prompt"),
+          width: expectOptionalNumber(data, "width"),
+          height: expectOptionalNumber(data, "height"),
+          // null: "no preset" was chosen; left out: use the preset the prompt was written with.
+          presetId: expectNullableString(data, "presetId"),
+          direction: expectStringOrUndefined(data, "direction"),
+        }) as GeneratePayload,
+    );
+    return ctx.json(await container.candidatesService.generateImage(ctx.req.param("id"), payload));
   });
   // One image or video per request, sent as raw bytes: Content-Type image/jpeg|png|webp or video/mp4|quicktime,
   // ?w=&h= measured by the browser. No form to parse, so the Worker spends almost no CPU whatever the size

@@ -10,7 +10,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
   - `cli/`: admin & ops CLIs (`init-master-account.ts`, `fetch.ts`, `cf-migrate.ts`, `cf-secrets.ts`, `wrangler.ts`)
   - `node/`: local Node.js entrypoint (`node.ts`)
   - `worker/`: Cloudflare Worker entrypoint (`index.ts`, `public-media.ts`, `runtime.ts`)
-  - `modules/<name>/`: Clean Architecture modules (`trends`, `studio`, `publishing`, `settings`, `shared`, `watermark`)
+  - `modules/<name>/`: Clean Architecture modules (`trends`, `persona`, `studio`, `publishing`, `settings`, `shared`, `watermark`)
 
 ## Architecture & Code Rules
 - **Clean Architecture (`server/src/modules/<name>/`):**
@@ -27,6 +27,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - **Secrets:** never print, cat, or copy `.env` or any token. A command may load it inside one command only.
 - **Real accounts:** never publish to the real Instagram / Facebook account, and never deploy, without the owner's yes.
 - **Quotas:** tests must not use the network (`server/test/no-network.ts` enforces it). Don't run live Gemini or Meta calls in loops. Meta allows 30 different hashtags per 7 days.
+- **Persona:** the character lives in the Persona tab (`modules/persona/`): profile and look, a gallery whose pinned images (4 at most) are the identity references for image generation, and style presets. Gallery and presets are capped on write (`PERSONA_LIMITS`). Studio generates images only through `PersonaRenderService`.
 - **Instagram content:** store links only, never image files of other people's posts. Prompts never describe the face or identity of the person in a reference post.
 - **Database:** tables change only through a new file in `server/migrations/` (`npx wrangler d1 migrations create ai-persona <name>`); never edit an applied one. SQL must work on both SQLite and D1. Whenever a migration changes tables, columns, relationships, or indexes, update `docs/ERD.md` (and update its "Last synced with migration" line) in the same change.
 - **Queries & Indexes:** prefer single-query `JOIN`s over separate/N+1 queries, select explicit columns (avoid `SELECT *`), and add/adjust indexes to match hot filters, joins, and sort orders (verify with `EXPLAIN QUERY PLAN` when changing queries).

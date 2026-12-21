@@ -6,6 +6,7 @@ import { KV_MAX_AGE_DAYS, KvMediaStore } from "@/modules/shared/infra/storage/kv
 import { R2MediaStore } from "@/modules/shared/infra/storage/r2-media-store";
 import { ConsoleSink } from "@/modules/shared/infra/logging/console-sink";
 import { PASSWORD_ROUNDS } from "@/modules/shared/infra/config/secrets";
+import { CloudflareImageGenerator, type CloudflareAiBinding } from "@/modules/persona";
 import type { Runtime } from "@/app/runtime";
 import type { MediaBindings } from "./bindings/cloudflare-env";
 
@@ -24,7 +25,10 @@ export function cloudflareMedia(
  * Tables come from server/migrations, applied by wrangler before the Worker runs (npm run cf:deploy, cf:dev), not here.
  * The Worker has no video watermark processing backend.
  */
-export function cloudflareRuntime(env: { DB: D1Database } & MediaBindings, config: Config): Runtime {
+export function cloudflareRuntime(
+  env: { DB: D1Database; AI?: CloudflareAiBinding } & MediaBindings,
+  config: Config,
+): Runtime {
   const { media, maxAgeDays }: { media: MediaStore; maxAgeDays: number | null } = cloudflareMedia(
     env,
     config.publicMediaBaseUrl,
@@ -37,5 +41,6 @@ export function cloudflareRuntime(env: { DB: D1Database } & MediaBindings, confi
     logSinks: [new ConsoleSink(true)],
     passwordRounds: PASSWORD_ROUNDS.cloudflare,
     watermark: null,
+    imageGenerator: env.AI ? new CloudflareImageGenerator({ binding: env.AI }) : null,
   };
 }

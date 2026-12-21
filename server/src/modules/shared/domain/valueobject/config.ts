@@ -17,6 +17,8 @@ export type Config = {
     limits: Record<string, { rpm: number; rpd: number }>;
   };
   antigravity: { apiKey: string };
+  /** Cloudflare Workers AI over REST (local server only; the Worker uses its AI binding) and the local folder of reference images. */
+  imageGen?: { accountId: string; apiToken: string; refDir: string };
   features: { watermarkGeneralTab: boolean };
   trends: {
     accountPage: number;

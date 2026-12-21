@@ -75,6 +75,11 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
       limits: structuredClone(DEFAULT_LIMITS),
     },
     antigravity: { apiKey: readValue("ANTIGRAVITY_API_KEY") },
+    imageGen: {
+      accountId: readValue("CLOUDFLARE_ACCOUNT_ID"),
+      apiToken: readValue("CLOUDFLARE_API_TOKEN"),
+      refDir: readValue("PERSONA_REF_DIR"),
+    },
     features: { watermarkGeneralTab: parseBoolFlag(readValue("FEATURE_WATERMARK_GENERAL_TAB"), false) },
     trends: { accountPage: 12, hashtagPage: 8, accountEveryHours: 1, hashtagEveryHours: 3, accountPriority: 2 },
     publicMediaBaseUrl: readValue("PUBLIC_MEDIA_BASE_URL") || null,

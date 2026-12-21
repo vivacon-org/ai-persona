@@ -2,6 +2,7 @@ import type { Log } from "@/modules/shared/domain/port/logger";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { LogSink } from "@/modules/shared/infra/logging/model/log-sink";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
+import type { ImageGenerator, PersonaRefStore } from "@/modules/persona";
 import type { WatermarkFeature } from "./watermark-feature";
 
 export type { WatermarkFeature };
@@ -25,4 +26,8 @@ export type Runtime = {
   passwordRounds: number;
   /** Optional watermark processing backend. */
   watermark?: ((log: Log) => WatermarkFeature) | null;
+  /** Optional image model (Cloudflare Workers AI: REST locally, the AI binding on Cloudflare). */
+  imageGenerator?: ImageGenerator | null;
+  /** Optional folder of reference images (local only), used while no image is pinned in the Persona tab. */
+  personaRefStore?: PersonaRefStore | null;
 };

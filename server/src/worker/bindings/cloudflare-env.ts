@@ -1,4 +1,5 @@
 import type { D1Database, Fetcher, KVNamespace, Queue, R2Bucket } from "@cloudflare/workers-types";
+import type { CloudflareAiBinding } from "../../modules/persona";
 import type { AnalyticsPlatform } from "../../modules/publishing";
 
 /**
@@ -30,7 +31,7 @@ export type MediaBindings = {
  * String `vars` come directly from the Wrangler-generated `Env` (`server/worker-configuration.d.ts`);
  * runtime bindings are explicitly typed from `@cloudflare/workers-types` so they don't collide with `@types/node`.
  */
-export type CloudflareEnv = Omit<Env, "DB" | "FETCH_QUEUE" | "ASSETS" | "MEDIA" | "MEDIA_KV"> &
+export type CloudflareEnv = Omit<Env, "DB" | "FETCH_QUEUE" | "ASSETS" | "MEDIA" | "MEDIA_KV" | "AI"> &
   MediaBindings & {
     /** Cloudflare built-in D1 SQL client (`d1_databases[].binding: "DB"` in wrangler.jsonc). */
     DB: D1Database;
@@ -41,10 +42,14 @@ export type CloudflareEnv = Omit<Env, "DB" | "FETCH_QUEUE" | "ASSETS" | "MEDIA" 
      * Mirrors Cloudflare's `Fetcher["fetch"]`, typed with the global `Request`/`Response` to avoid colliding with `@types/node`.
      */
     ASSETS: { fetch: (...args: [request: Request]) => Promise<Response> } & Pick<Fetcher, never>;
+    /** Workers AI (`ai.binding: "AI"` in wrangler.jsonc): the image model behind Studio and the Persona tab. */
+    AI?: CloudflareAiBinding;
     /** Secrets deployed via `npm run cf:secrets` (not listed in `wrangler.jsonc`). */
     [key: string]:
       | string
+      | undefined
       | D1Database
+      | CloudflareAiBinding
       | Queue<QueueJob>
       | { fetch(request: Request): Promise<Response> }
       | MediaBindings[keyof MediaBindings];

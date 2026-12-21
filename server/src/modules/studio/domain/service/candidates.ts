@@ -21,6 +21,13 @@ import type { PostRefresher } from "@/modules/studio/domain/port/post-refresher"
 import type { PromptKind, Brief, PostDraft, Idea } from "@/modules/studio/index";
 import type { CandidateView } from "@/modules/studio/domain/valueobject/candidate-view";
 import { errorMessage } from "@/modules/shared/domain/util/error-message";
+import {
+  presetNote,
+  type GeneratedImage,
+  type PersonaLibraryService,
+  type PersonaRenderService,
+  type StylePreset,
+} from "@/modules/persona";
 
 /** Studio: post ideas, their prompts (one per image) and the Flow images uploaded for them. */
 export type CandidatesServiceDeps = {
@@ -33,6 +40,9 @@ export type CandidatesServiceDeps = {
   postRefresher: PostRefresher;
   clock: Clock;
   publicationUsage?: PublicationUsage;
+  /** Persona tab: image generation and style presets. Left out: no image model, prompts ignore presets. */
+  personaRenderService?: PersonaRenderService | null;
+  personaLibraryService?: PersonaLibraryService | null;
 };
 
 export class CandidatesService {
@@ -45,6 +55,8 @@ export class CandidatesService {
   private readonly postRefresher: PostRefresher;
   private readonly clock: Clock;
   private readonly publicationUsage: PublicationUsage | undefined;
+  private readonly personaRenderService: PersonaRenderService | null;
+  private readonly personaLibraryService: PersonaLibraryService | null;
 
   constructor(deps: CandidatesServiceDeps) {
     this.candidateRepo = deps.candidateRepo;
@@ -56,6 +68,8 @@ export class CandidatesService {
     this.postRefresher = deps.postRefresher;
     this.clock = deps.clock;
     this.publicationUsage = deps.publicationUsage;
+    this.personaRenderService = deps.personaRenderService ?? null;
+    this.personaLibraryService = deps.personaLibraryService ?? null;
   }
 
   /** Moves a trend post to Candidates. Only the Instagram links are kept, no image files. */
@@ -112,9 +126,12 @@ export class CandidatesService {
   async writePrompt(
     id: string,
     note = "",
-    opts: { frameCount?: number; durationSec?: number } = {},
+    opts: { frameCount?: number; durationSec?: number; presetId?: string | null } = {},
   ): Promise<Candidate> {
     let candidate: Candidate = await this.require(id);
+    // A style preset from the Persona tab: the brief keeps the idea of the reference, dressed and staged in that style.
+    const preset: StylePreset | null =
+      opts.presetId && this.personaLibraryService ? await this.personaLibraryService.findPreset(opts.presetId) : null;
     const index: number = candidate.mediaIndex;
     const kind: PromptKind = promptKindOf(candidate.media[index]); // a Reel gets a video prompt
     const post: Post | null = await this.postRepo.find(candidate.postId);
@@ -144,6 +161,7 @@ export class CandidatesService {
         mediaInput,
         [
           note,
+          preset ? presetNote(preset) : "",
           durationNote,
           post ? `Original caption: ${post.caption.slice(0, 300)}` : "",
           recent.length
@@ -162,6 +180,7 @@ export class CandidatesService {
         prompt: flowPrompt(brief, await this.personaProvider.characterName(), kind),
         draft: cleanDraft(draft),
         at: this.clock.now(),
+        ...(preset ? { presetId: preset.id } : {}),
       };
       const updated: Candidate = {
         ...candidate,
@@ -352,6 +371,39 @@ export class CandidatesService {
 
   readMedia(key: string): Promise<Uint8Array> {
     return this.mediaStore.read(key);
+  }
+
+  /**
+   * Generates an image with the image model (Cloudflare Workers AI): the Step 1 prompt as the scene, plus what the Persona
+   * tab holds: her pinned reference images, her look and the chosen style preset. Saved as a result to review, like a Flow upload.
+   */
+  async generateImage(
+    id: string,
+    opts: { prompt?: string; width?: number; height?: number; presetId?: string | null; direction?: string } = {},
+  ): Promise<FlowResult> {
+    if (!this.personaRenderService?.enabled()) {
+      throw new DomainError(
+        "Cloudflare image generation is not configured (set CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN locally, or deploy with the AI binding).",
+      );
+    }
+    const candidate: Candidate = await this.require(id);
+    const idea: Idea | null | undefined = candidate.ideas[candidate.mediaIndex];
+    const scene: string = (opts.prompt ?? idea?.prompt ?? "").trim();
+    if (!scene) throw new DomainError("Write the prompt in Step 1 first");
+    const generated: GeneratedImage = await this.personaRenderService.render({
+      scene,
+      // Not chosen here: the preset the prompt was written with.
+      presetId: opts.presetId === undefined ? (idea?.presetId ?? null) : opts.presetId,
+      ...(opts.direction !== undefined ? { direction: opts.direction } : {}),
+      ...(opts.width !== undefined ? { width: opts.width } : {}),
+      ...(opts.height !== undefined ? { height: opts.height } : {}),
+    });
+    const ext: string =
+      generated.mimeType === "image/jpeg" ? "jpg" : generated.mimeType === "image/webp" ? "webp" : "png";
+    return this.addResult(candidate.id, generated.bytes, ext, {
+      width: generated.width,
+      height: generated.height,
+    });
   }
 
   private async require(id: string) {
