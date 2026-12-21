@@ -1,5 +1,5 @@
-export const SESSION_COOKIE: "aip_session" = "aip_session";
-export const SESSION_DAYS: 30 = 30;
+export const SESSION_COOKIE = "aip_session";
+export const SESSION_DAYS = 30;
 
 export class AuthError extends Error {
   constructor(

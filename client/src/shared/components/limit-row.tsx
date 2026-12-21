@@ -2,8 +2,9 @@ import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import type { LimitItem } from "@/shared/types";
 import { ProgressBar } from "./progress-bar";
+import type { JSX } from "react";
 
-export function LimitRow({ item, detailed }: { item: LimitItem; detailed?: boolean }) {
+export function LimitRow({ item, detailed }: { item: LimitItem; detailed?: boolean }): JSX.Element {
   const dot: string = item.level === "bad" ? classes.off : item.enabled === false ? "" : classes.on;
   return (
     <div className={joinClasses(classes.limitRow, classes[item.level])}>

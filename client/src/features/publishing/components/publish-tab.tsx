@@ -4,7 +4,7 @@ import { type TranslationKey, I18N_KEYS, locale, tr, translateExternalText } fro
 import { usePosts } from "@/features/publishing/api/use-posts";
 import type { State, TabProps } from "@/shared/types";
 import { PublicationStatus, ResultStatus } from "@/shared/enums";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type JSX } from "react";
 import { api } from "@/shared/api";
 import type { FlowResult } from "@/features/studio";
 import type { MetricsRow, Publication } from "@/features/publishing/types";
@@ -36,7 +36,7 @@ const VIEWS: [View, TranslationKey][] = [
 ];
 
 /** Posts: every post from draft to published (with insights) in one place. */
-export function PublishTab({ notify, status, go, active, refresh }: TabProps) {
+export function PublishTab({ notify, status, go, active, refresh }: TabProps): JSX.Element {
   const [view, setView]: State<View | null> = useState<View | null>(() => {
     const hash: string = location.hash.slice(1).split("/")[0] ?? "";
     return hash === "history" || hash === "analytics" || hash === "dashboard" ? PublicationStatus.PUBLISHED : null;

@@ -51,7 +51,7 @@
   "vars": {
     "META_IG_USER_ID": "17841459513370394",
     "META_PAGE_ID": "1484542688077300",
-    "META_GRAPH_VERSION": "v21.0",
+    "META_GRAPH_VERSION": "v26.0",
     // The General watermark tab uses the local Antigravity runner.
     "FEATURE_WATERMARK_GENERAL_TAB": "false",
     // After the first deploy: the app's address, e.g. https://ai-persona.<you>.workers.dev (crons need it to publish).

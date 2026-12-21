@@ -16,11 +16,9 @@ import {
   expectStringOrUndefined,
 } from "@/modules/shared/infra/http/request-validators";
 import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
-import type { Publication } from "./domain/entity/publication";
 import type { InsightsService } from "./domain/service/insights";
 import type { PostsService } from "./domain/service/posts";
 import type { PublishingService } from "./domain/service/publishing";
-import type { MetricsRow } from "./domain/valueobject/metrics-row";
 import type { Platform } from "./domain/valueobject/platform";
 import type { PublishMode } from "./domain/valueobject/publish-mode";
 import { PublicationFormat } from "./domain/valueobject/publication-format";
@@ -53,15 +51,11 @@ export type PostRoutesDeps = {
 };
 
 /** Posts: drafts, checks, sending, and insights of published posts. */
-export function postRoutes(app: Hono, container: PostRoutesDeps) {
+export function postRoutes(app: Hono, container: PostRoutesDeps): void {
   // Publishing
   app.get("/api/publications", async (ctx) => ctx.json(await container.postsService.list()));
   app.get("/api/posts/view", async (ctx) => {
-    const [results, publications, insights]: [
-      Awaited<ReturnType<CandidatesService["listResults"]>>,
-      Publication[],
-      MetricsRow[],
-    ] = await Promise.all([
+    const [results, publications, insights] = await Promise.all([
       container.candidatesService.listResults(),
       container.postsService.list(),
       container.insightsService.listMetrics(),

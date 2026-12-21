@@ -22,4 +22,6 @@ export type Publication = {
   publishedAt: number | null;
   createdAt: number;
   updatedAt: number;
+  /** Optimistic-lock token: bumped by every write, compared by saveIfUnchanged. 0 for a new post. */
+  version: number;
 };

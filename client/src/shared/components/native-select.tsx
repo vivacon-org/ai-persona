@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentPropsWithoutRef, JSX } from "react";
 
 export type NativeSelectOption<Value extends string | number> = {
   value: Value;
@@ -15,7 +15,11 @@ export type NativeSelectProps<Value extends string | number> = Omit<
   onChange: (value: Value) => void;
 };
 
-export function NativeSelect<Value extends string | number>({ options, onChange, ...props }: NativeSelectProps<Value>) {
+export function NativeSelect<Value extends string | number>({
+  options,
+  onChange,
+  ...props
+}: NativeSelectProps<Value>): JSX.Element {
   return (
     <select
       {...props}

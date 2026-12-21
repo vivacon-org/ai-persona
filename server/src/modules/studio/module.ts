@@ -23,22 +23,40 @@ export type StudioModule = {
   cleanupService: CleanupService;
 };
 
+/** What the Studio module needs from the rest of the app. Named so same-typed values cannot be swapped silently. */
+export type StudioModuleDeps = {
+  database: Database;
+  mediaStore: MediaStore;
+  geminiClient: GeminiClient;
+  /** Gemini text models, in the order tried. */
+  textModels: string[];
+  personaProvider: PersonaProvider;
+  postRepo: PostRepo;
+  postRefresher: PostRefresher;
+  publicationUsage: PublicationUsage;
+  clock: Clock;
+  /** Default to repos on `database`; pass them to share with other modules. */
+  candidateRepo?: CandidateRepo;
+  resultRepo?: ResultRepo;
+};
+
 /** Wires Studio: candidates, prompts, Flow results, AI writer, and media cleanup. */
-export function buildStudioModule(
-  database: Database,
-  mediaStore: MediaStore,
-  geminiClient: GeminiClient,
-  textModels: string[],
-  personaProvider: PersonaProvider,
-  postRepo: PostRepo,
-  postRefresher: PostRefresher,
-  publicationUsage: PublicationUsage,
-  clock: Clock,
-  candidateRepo: CandidateRepo = new CandidateRepoImpl(database),
-  resultRepo: ResultRepo = new ResultRepoImpl(database),
-): StudioModule {
+export function buildStudioModule(deps: StudioModuleDeps): StudioModule {
+  const {
+    database,
+    mediaStore,
+    geminiClient,
+    textModels,
+    personaProvider,
+    postRepo,
+    postRefresher,
+    publicationUsage,
+    clock,
+  }: StudioModuleDeps = deps;
+  const candidateRepo: CandidateRepo = deps.candidateRepo ?? new CandidateRepoImpl(database);
+  const resultRepo: ResultRepo = deps.resultRepo ?? new ResultRepoImpl(database);
   const aiWriter: AiWriter = new GeminiWriter(geminiClient, textModels);
-  const candidatesService: CandidatesService = new CandidatesService(
+  const candidatesService: CandidatesService = new CandidatesService({
     candidateRepo,
     postRepo,
     resultRepo,
@@ -48,7 +66,7 @@ export function buildStudioModule(
     postRefresher,
     clock,
     publicationUsage,
-  );
+  });
   const cleanupService: CleanupService = new CleanupService(
     resultRepo,
     candidateRepo,

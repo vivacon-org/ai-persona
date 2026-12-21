@@ -2,6 +2,7 @@ import { Badge, Button } from "@/shared/components";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { ResultStatus } from "@/shared/enums";
 import type { FlowResult } from "@/features/studio/types";
+import type { JSX } from "react";
 
 export function ResultButtons({
   r: result,
@@ -17,7 +18,7 @@ export function ResultButtons({
   onStatus: (status: FlowResult["status"]) => void;
   onRemove?: () => void;
   onPublish?: () => void;
-}) {
+}): JSX.Element {
   if (result.status === ResultStatus.GOOD) {
     return (
       <>

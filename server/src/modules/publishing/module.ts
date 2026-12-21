@@ -26,25 +26,43 @@ export type PublishingModule = {
   insightsService: InsightsService;
 };
 
+/** What the publishing module needs from the rest of the app. Named so same-typed values cannot be swapped silently. */
+export type PublishingModuleDeps = {
+  database: Database;
+  mediaStore: MediaStore;
+  metaClient: MetaClient;
+  /** Facebook Page that receives the Facebook copy of each post. */
+  pageId: string;
+  aiWriter: AiWriter;
+  personaProvider: PersonaProvider;
+  postRepo: PostRepo;
+  candidateRepo: CandidateRepo;
+  resultRepo: ResultRepo;
+  clock: Clock;
+  /** Defaults to a repo on `database`; pass one to share it with other modules. */
+  publicationRepo?: PublicationRepo;
+};
+
 /** Wires post drafts, Instagram/Facebook publishing, and insights collection. */
-export function buildPublishingModule(
-  database: Database,
-  mediaStore: MediaStore,
-  metaClient: MetaClient,
-  pageId: string,
-  aiWriter: AiWriter,
-  personaProvider: PersonaProvider,
-  postRepo: PostRepo,
-  candidateRepo: CandidateRepo,
-  resultRepo: ResultRepo,
-  clock: Clock,
-  publicationRepo: PublicationRepo = new PublicationRepoImpl(database),
-): PublishingModule {
+export function buildPublishingModule(deps: PublishingModuleDeps): PublishingModule {
+  const {
+    database,
+    mediaStore,
+    metaClient,
+    pageId,
+    aiWriter,
+    personaProvider,
+    postRepo,
+    candidateRepo,
+    resultRepo,
+    clock,
+  }: PublishingModuleDeps = deps;
+  const publicationRepo: PublicationRepo = deps.publicationRepo ?? new PublicationRepoImpl(database);
   const metricsRepo: MetricsRepo = new MetricsRepoImpl(database);
   const publishers: Publisher[] = [new InstagramPublisher(metaClient), new FacebookPublisher(metaClient, pageId)];
   const insightsFeed: InsightsFeed = new MetaInsights(metaClient);
   const postLookupService: PostLookup = new PostLookup(publicationRepo, resultRepo);
-  const postsService: PostsService = new PostsService(
+  const postsService: PostsService = new PostsService({
     publicationRepo,
     resultRepo,
     candidateRepo,
@@ -53,15 +71,15 @@ export function buildPublishingModule(
     personaProvider,
     clock,
     postLookupService,
-  );
-  const publishingService: PublishingService = new PublishingService(
+  });
+  const publishingService: PublishingService = new PublishingService({
     publicationRepo,
     resultRepo,
     mediaStore,
     publishers,
     clock,
     postLookupService,
-  );
+  });
   const insightsService: InsightsService = new InsightsService(publicationRepo, insightsFeed, metricsRepo, clock);
   return {
     publicationRepo,

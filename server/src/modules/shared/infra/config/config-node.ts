@@ -13,20 +13,32 @@ export function projectRoot(env: Record<string, string | undefined> = process.en
   return join(import.meta.dirname, "..", "..", "..", "..", "..", "..");
 }
 
-/** <project>/.env, with the process environment winning. Secrets stay in memory only. */
-export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
-  const root: string = projectRoot(env);
+/**
+ * <project>/.env merged with the process environment (a non-empty process value wins). The only place the Node side
+ * reads .env: read it once at startup and hand the result to loadConfig and to the Node-only settings (WEB_HOST,
+ * INIT_ACCOUNT_*, TLS_*, DUCKDNS_*). Secrets stay in memory only.
+ */
+export function readEnvValues(env: Record<string, string | undefined> = process.env): Record<string, string> {
   let file: Record<string, string> = {};
   try {
-    file = parseEnv(readFileSync(join(root, ".env"), "utf8"));
+    file = parseEnv(readFileSync(join(projectRoot(env), ".env"), "utf8"));
   } catch {
-    // no .env yet
+    // no .env yet (expected when secrets are injected via runtime environment variables)
   }
-  const values: { [x: string]: string } = { ...file };
+  const values: Record<string, string> = { ...file };
   for (const [name, value] of Object.entries(env)) {
     if (value) values[name] = value;
   }
-  values.FEATURE_WATERMARK_GENERAL_TAB =
+  return values;
+}
+
+/** Config from <project>/.env, with the process environment winning. Pass `values` from readEnvValues to skip a second read. */
+export function loadConfig(
+  env: Record<string, string | undefined> = process.env,
+  values: Record<string, string> = readEnvValues(env),
+): Config {
+  const configValues: Record<string, string> = { ...values };
+  configValues.FEATURE_WATERMARK_GENERAL_TAB =
     values.FEATURE_WATERMARK_GENERAL_TAB?.trim() || values.FEATURE_WATERMARK_REMOVAL?.trim() || "true";
-  return configFrom(values, root);
+  return configFrom(configValues, projectRoot(env));
 }

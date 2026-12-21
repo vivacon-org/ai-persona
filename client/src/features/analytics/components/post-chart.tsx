@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type JSX } from "react";
 import { I18N_KEYS, locale, tr } from "@/shared/i18n";
 import { compact } from "@/shared/utils";
 import styles from "@/features/analytics/styles/analytics.module.scss";
@@ -14,7 +14,7 @@ const PAD: { top: number; right: number; bottom: number; left: number } = {
 };
 
 /** Lightweight, zero-dependency inline SVG line chart for daily post metrics. */
-export default function PostChart({ points, label }: { points: DayPoint[]; label: string }) {
+export default function PostChart({ points, label }: { points: DayPoint[]; label: string }): JSX.Element {
   const [hovered, setHovered]: [number | null, (index: number | null) => void] = useState<number | null>(null);
   const language: string = locale();
   const showYear: boolean = points.length > 365;

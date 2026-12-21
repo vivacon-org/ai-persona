@@ -2,7 +2,7 @@ import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, MediaItem } from "@/shared/types";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type JSX } from "react";
 import { imageUrlOf } from "@/shared/utils";
 
 export function IgImage({
@@ -15,7 +15,7 @@ export function IgImage({
   className?: string;
   title?: string;
   onClick?: () => void;
-}) {
+}): JSX.Element {
   const [broken, setBroken]: State<boolean> = useState(false);
   const url: string | null = imageUrlOf(item);
   useEffect(() => setBroken(false), [url]);

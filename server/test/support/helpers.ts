@@ -1,14 +1,14 @@
 import type { Config } from "@/modules/shared/domain/valueobject/config";
-import type { AccountProfile, FetchedPost, TrendFeed } from "@/modules/trends";
+import type { AccountProfile, FeedPage, FetchedPost, TrendFeed } from "@/modules/trends";
 import type { AiWriter } from "@/modules/studio";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
 import type { Publisher, PublishRequest } from "@/modules/publishing";
-import type { Brief } from "@/modules/studio";
+import type { Brief, PostDraft } from "@/modules/studio";
 import type { PlatformResult } from "@/modules/publishing";
 import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
 
-export const HOUR: 3600000 = 3_600_000;
+export const HOUR = 3_600_000;
 
 export function readJson<T = JsonObject>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
@@ -17,7 +17,7 @@ export function readJson<T = JsonObject>(res: Response): Promise<T> {
 export class FakeClock {
   constructor(public t: number = Date.UTC(2026, 11, 10, 12)) {}
   now: () => number = () => this.t;
-  advance(ms: number) {
+  advance(ms: number): void {
     this.t += ms;
   }
 }
@@ -50,7 +50,7 @@ export class FakeFeed implements TrendFeed {
   async account(username: string, limit = 25, after: string | null = null): Promise<AccountProfile> {
     return { username, followers: 1000, ...page(this.accounts.get(username) ?? [], limit, after) };
   }
-  async hashtag(tag: string, limit = 10, after: string | null = null) {
+  async hashtag(tag: string, limit = 10, after: string | null = null): Promise<FeedPage> {
     const v: FetchedPost[] | Error = this.tags.get(tag) ?? [];
     if (v instanceof Error) throw v;
     return page(v, limit, after);
@@ -63,23 +63,23 @@ export class MemoryStore implements MediaStore {
     public base: string | null = null,
     public broken: Set<string> = new Set<string>(),
   ) {}
-  async fetchRemote(url: string) {
+  async fetchRemote(url: string): Promise<NodeJS.NonSharedUint8Array> {
     if (this.broken.has(url)) throw new Error("expired");
     return new TextEncoder().encode(url);
   }
-  async put(key: string, bytes: Uint8Array) {
+  async put(key: string, bytes: Uint8Array): Promise<string> {
     this.files.set(key, bytes);
     return key;
   }
-  async read(key: string) {
+  async read(key: string): Promise<Uint8Array<ArrayBufferLike>> {
     const b: Uint8Array<ArrayBufferLike> | undefined = this.files.get(key);
     if (!b) throw new Error("missing");
     return b;
   }
-  publicUrl(key: string) {
+  publicUrl(key: string): string | null {
     return this.base ? `${this.base}/${key}` : null;
   }
-  async remove(key: string) {
+  async remove(key: string): Promise<void> {
     this.files.delete(key);
   }
 }
@@ -90,7 +90,12 @@ export class FakeAi implements AiWriter {
   calls: string[] = [];
   kinds: string[] = [];
   frameCounts: number[] = [];
-  async brief(image: Uint8Array | Uint8Array[] | null, note: string, _persona = "", kind = "image") {
+  async brief(
+    image: Uint8Array | Uint8Array[] | null,
+    note: string,
+    _persona = "",
+    kind = "image",
+  ): Promise<{ brief: Brief; draft: PostDraft }> {
     this.calls.push("brief:" + note);
     this.kinds.push(kind);
     this.frameCounts.push(!image ? 0 : Array.isArray(image) ? image.length : 1);
@@ -104,7 +109,7 @@ export class FakeAi implements AiWriter {
       },
     };
   }
-  async caption() {
+  async caption(): Promise<PostDraft> {
     this.calls.push("caption");
     return { caption: "Sunny day", hashtags: ["#Beach", "summer"], altText: "A woman at the beach" };
   }
@@ -133,7 +138,7 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   port: 0,
   localJobs: true,
   buildCommit: null,
-  meta: { token: "", igUserId: "", pageId: "", version: "v21.0" },
+  meta: { token: "", igUserId: "", pageId: "", version: "v26.0" },
   youtube: { token: "" },
   socialOAuth: {
     tiktok: { clientId: "", clientSecret: "", redirectUri: "", refreshToken: "" },

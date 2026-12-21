@@ -2,7 +2,7 @@ import type { AutoExportScriptResult } from "./model/auto-export-script-result";
 import type { PreparedWatermarkScript } from "./model/prepared-watermark-script";
 import type { MediaProbe } from "./model/media-probe";
 import type { CalibratedWatermarkProfile } from "./model/calibrated-watermark-profile";
-import { spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync, type SpawnSyncReturns, type ChildProcessByStdio } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { deflateSync } from "node:zlib";
@@ -10,6 +10,9 @@ import { safeRm, whichBin } from "./bin";
 import { DEFAULT_REPO_ROOT, registerExportedWatermarkScript } from "./custom-scripts-node";
 import { checkCustomWatermarkScript } from "./custom-runner-node";
 import type { WatermarkMediaKind } from "@/modules/watermark/domain/types";
+import type { ScriptCheckResult } from "./model/script-check-result";
+import type { CustomWatermarkScript } from "@/modules/watermark/domain/custom-scripts";
+import type { Readable } from "node:stream";
 
 export type AnchorKind = "bottom-right" | "bottom-left" | "top-right" | "top-left" | "relative";
 export type RemovalEngineMode = "unblend" | "delogo" | "ai-repair";
@@ -17,7 +20,7 @@ export type RemovalEngineMode = "unblend" | "delogo" | "ai-repair";
 function probeSimple(filePath: string): MediaProbe | null {
   const ffprobe: string | null = whichBin("ffprobe");
   if (!ffprobe) return null;
-  const res: import("node:child_process").SpawnSyncReturns<string> = spawnSync(
+  const res: SpawnSyncReturns<string> = spawnSync(
     ffprobe,
     [
       "-v",
@@ -65,7 +68,7 @@ function extractRgbFrame(
   args.push("-i", filePath, "-frames:v", "1");
   if (vf) args.push("-vf", vf);
   args.push("-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1");
-  const res: import("node:child_process").SpawnSyncReturns<NonSharedBuffer> = spawnSync(ffmpeg, args, {
+  const res: SpawnSyncReturns<NonSharedBuffer> = spawnSync(ffmpeg, args, {
     maxBuffer: Math.max(expectedBytes + 4096, 32 * 1024 * 1024),
     timeout: 25_000,
     windowsHide: true,
@@ -319,7 +322,7 @@ export function calibrateWatermarkProfile(options: {
   const times: (number | null)[] = sampleTimestamps(options.kind, srcMeta.durationSec, 5);
 
   // Stage 1: Coarse full-frame diff scan
-  const maxScan: 420 = 420;
+  const maxScan = 420;
   const scale: number = Math.min(1, maxScan / Math.max(W, H));
   const scanW: number = Math.max(32, Math.round(W * scale));
   const scanH: number = Math.max(32, Math.round(H * scale));
@@ -527,7 +530,7 @@ export function calibrateWatermarkProfile(options: {
   }
 
   // Build compact detection template (max 48px on longest side).
-  const maxSig: 48 = 48;
+  const maxSig = 48;
   const sigScale: number = Math.min(1, maxSig / Math.max(bw, bh));
   const sigW: number = Math.max(8, Math.round(bw * sigScale));
   const sigH: number = Math.max(6, Math.round(bh * sigScale));
@@ -1325,11 +1328,7 @@ async function runGeneratedScriptSelfTest(options: {
   signal?: AbortSignal;
 }): Promise<{ ok: boolean; afterDetected: boolean; afterContrast: number; message: string }> {
   options.signal?.throwIfAborted();
-  const child: import("node:child_process").ChildProcessByStdio<
-    null,
-    import("node:stream").Readable,
-    import("node:stream").Readable
-  > = spawn(
+  const child: ChildProcessByStdio<null, Readable, Readable> = spawn(
     process.execPath,
     [options.scriptPath, options.inputFramePath, options.outputFramePath, "--overwrite", "--json"],
     {
@@ -1443,7 +1442,7 @@ export async function prepareWatermarkScript(options: {
       if (ext === ".png") {
         hasSampleFrame = true;
       } else if (ffmpeg) {
-        const r: import("node:child_process").SpawnSyncReturns<NonSharedBuffer> = spawnSync(
+        const r: SpawnSyncReturns<NonSharedBuffer> = spawnSync(
           ffmpeg,
           ["-nostdin", "-v", "error", "-y", "-i", options.sourcePath, "-frames:v", "1", "-update", "1", testInFrame],
           { windowsHide: true, timeout: 20_000 },
@@ -1451,7 +1450,7 @@ export async function prepareWatermarkScript(options: {
         hasSampleFrame = r.status === 0 && existsSync(testInFrame);
       }
     } else if (ffmpeg) {
-      const r: import("node:child_process").SpawnSyncReturns<NonSharedBuffer> = spawnSync(
+      const r: SpawnSyncReturns<NonSharedBuffer> = spawnSync(
         ffmpeg,
         [
           "-nostdin",
@@ -1473,7 +1472,7 @@ export async function prepareWatermarkScript(options: {
       if (r.status === 0 && existsSync(testInFrame)) {
         hasSampleFrame = true;
       } else {
-        const fb: import("node:child_process").SpawnSyncReturns<NonSharedBuffer> = spawnSync(
+        const fb: SpawnSyncReturns<NonSharedBuffer> = spawnSync(
           ffmpeg,
           ["-nostdin", "-v", "error", "-y", "-i", options.sourcePath, "-frames:v", "1", "-update", "1", testInFrame],
           { windowsHide: true, timeout: 20_000 },
@@ -1519,7 +1518,7 @@ export async function prepareWatermarkScript(options: {
       options.onLog?.(
         `Verifying static script (${candidateProfile.name}, engine=${candidateProfile.mode}) against source…`,
       );
-      const srcCheck: import("./model/script-check-result").ScriptCheckResult = await checkCustomWatermarkScript({
+      const srcCheck: ScriptCheckResult = await checkCustomWatermarkScript({
         scriptPath: tempScriptPath,
         inputPath: options.sourcePath,
         workDir: verifyDir,
@@ -1532,7 +1531,7 @@ export async function prepareWatermarkScript(options: {
       }
 
       options.onLog?.("Verifying static script skips cleaned output…");
-      const clnCheck: import("./model/script-check-result").ScriptCheckResult = await checkCustomWatermarkScript({
+      const clnCheck: ScriptCheckResult = await checkCustomWatermarkScript({
         scriptPath: tempScriptPath,
         inputPath: options.cleanPath,
         workDir: verifyDir,
@@ -1604,16 +1603,15 @@ export async function autoExportWatermarkScript(options: {
     return { exported: false, reason: prepared.reason ?? "Static script verification failed." };
   }
 
-  const registered: import("@/modules/watermark/domain/custom-scripts").CustomWatermarkScript =
-    registerExportedWatermarkScript(
-      {
-        name: prepared.name,
-        description: prepared.description ?? `Auto-exported static script (${prepared.name}).`,
-        scriptSource: prepared.scriptSource,
-        ...(prepared.preferredSlug ? { preferredSlug: prepared.preferredSlug } : {}),
-      },
-      repoRoot,
-    );
+  const registered: CustomWatermarkScript = registerExportedWatermarkScript(
+    {
+      name: prepared.name,
+      description: prepared.description ?? `Auto-exported static script (${prepared.name}).`,
+      scriptSource: prepared.scriptSource,
+      ...(prepared.preferredSlug ? { preferredSlug: prepared.preferredSlug } : {}),
+    },
+    repoRoot,
+  );
 
   if (!existsSync(join(repoRoot, registered.scriptFile))) {
     return { exported: false, reason: "Registered script file could not be verified on disk." };

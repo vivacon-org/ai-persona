@@ -1,5 +1,5 @@
 import classes from "@/shared/styles/classes";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject, type JSX } from "react";
 import type { State } from "@/shared/types";
 import { Icon } from "./icons";
 
@@ -19,7 +19,13 @@ export type AppDropdownProps<Value extends string> = {
   onChange: (value: Value) => void;
 };
 
-export function AppDropdown<Value extends string>({ label, icon, options, value, onChange }: AppDropdownProps<Value>) {
+export function AppDropdown<Value extends string>({
+  label,
+  icon,
+  options,
+  value,
+  onChange,
+}: AppDropdownProps<Value>): JSX.Element {
   const id: string = useId();
   const root: RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex]: State<number | null> = useState<number | null>(null);

@@ -11,35 +11,35 @@ export class LocalMediaStore implements MediaStore {
   ) {}
 
   /** The file for a key, refused when it would leave the media folder (e.g. "../.env"). Works with / and \ separators. */
-  path(key: string) {
+  path(key: string): string {
     const filePath: string = normalize(join(this.dir, key));
     const relativePath: string = relative(this.dir, filePath);
     if (!relativePath || relativePath.startsWith("..") || isAbsolute(relativePath)) throw new Error("Bad file key");
     return filePath;
   }
 
-  async fetchRemote(url: string) {
+  async fetchRemote(url: string): Promise<Uint8Array<ArrayBuffer>> {
     const response: Response = await this.http(url);
     if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
     return new Uint8Array(await response.arrayBuffer());
   }
 
-  async put(key: string, bytes: Uint8Array) {
+  async put(key: string, bytes: Uint8Array): Promise<string> {
     const filePath: string = this.path(key);
     await mkdir(dirname(filePath), { recursive: true });
     await writeFile(filePath, bytes);
     return key;
   }
 
-  async read(key: string) {
+  async read(key: string): Promise<Uint8Array<ArrayBuffer>> {
     return new Uint8Array(await readFile(this.path(key)));
   }
 
-  publicUrl(key: string) {
+  publicUrl(key: string): string | null {
     return this.publicBase ? `${this.publicBase.replace(/\/$/, "")}/${key}` : null;
   }
 
-  async remove(key: string) {
+  async remove(key: string): Promise<void> {
     await rm(this.path(key), { force: true });
   }
 }

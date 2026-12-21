@@ -2,13 +2,18 @@ import type { ExecutionContext } from "@cloudflare/workers-types";
 import { makeApp } from "@/app/app";
 import { buildContainer, type Container } from "@/app/build";
 import { configFrom } from "@/modules/shared/infra/config/config";
+import { CloudflareD1Provider } from "@/modules/shared/infra/persistence/cloudflare-d1-provider";
+import { PublicationRepoImpl, stalePublishingCutoff } from "@/modules/publishing";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import type { LogData } from "@/modules/shared/domain/valueobject/log-level";
 import { AppLogger } from "@/modules/shared/infra/logging/app-logger";
 import { ConsoleSink } from "@/modules/shared/infra/logging/console-sink";
+import { servePublicMedia } from "@/modules/shared/infra/http/public-media";
 import type { CloudflareEnv, QueueJob } from "./bindings/cloudflare-env";
 import { cloudflareMedia, cloudflareRuntime } from "./runtime";
-import { servePublicMedia } from "./public-media";
+import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
+import { errorMessage } from "@/modules/shared/domain/util/error-message";
 
 // Cloudflare Worker entry point: same API and web client as local; only the runtime (worker/runtime.ts) differs.
 // Cloudflare invokes the 3 handlers exported below:
@@ -106,7 +111,7 @@ async function handleCron(event: { cron: string }, env: CloudflareEnv): Promise<
       return dueIds.length > 0;
     }
     await Promise.all([appContainer.tuningService.refresh(), appContainer.metaClient.sync(true)]);
-    const [sourceIds, insightIds]: [string[], string[]] = await Promise.all([
+    const [sourceIds, insightIds] = await Promise.all([
       appContainer.trendFetchService.fetchPlan("due", appContainer.metaClient.usage >= 75),
       appContainer.insightsService.dueIds(),
     ]);
@@ -121,7 +126,7 @@ async function handleCron(event: { cron: string }, env: CloudflareEnv): Promise<
     );
     return true;
   } catch (error) {
-    appContainer.log.error(`Cron ${event.cron}: ${(error as Error).message}`);
+    appContainer.log.error(`Cron ${event.cron}: ${errorMessage(error)}`);
     return true;
   } finally {
     await appContainer.log.flush?.();
@@ -169,10 +174,10 @@ type CachedApp = { appContainer: Container; app: HonoApp };
 
 let ready: Promise<Container> | null = null;
 let cachedApp: Promise<CachedApp> | null = null;
-let cachedPublicMedia: import("@/modules/shared/domain/port/media-store").MediaStore | null = null;
+let cachedPublicMedia: MediaStore | null = null;
 const routeCallbacks: WeakMap<Request, (route: string) => void> = new WeakMap();
 
-function publicMediaStore(env: CloudflareEnv): import("@/modules/shared/domain/port/media-store").MediaStore {
+function publicMediaStore(env: CloudflareEnv): MediaStore {
   cachedPublicMedia ??= cloudflareMedia(env, null).media;
   return cachedPublicMedia;
 }
@@ -185,7 +190,7 @@ function container(env: CloudflareEnv, origin?: string): Promise<Container> {
     // Set PUBLIC_BASE_URL: a cron can start the Worker before any request, and then there is no origin to use.
     const base: string = vars.PUBLIC_BASE_URL || origin || "";
 
-    const config: import("@/modules/shared/domain/valueobject/config").Config = configFrom({
+    const config: Config = configFrom({
       ...vars,
       PUBLIC_MEDIA_BASE_URL: base ? base.replace(/\/$/, "") + "/pub" : "",
     });
@@ -240,14 +245,8 @@ async function enqueueFetch(env: CloudflareEnv, ids: string[]) {
  */
 async function hasDueOrStalePublications(env: CloudflareEnv): Promise<boolean> {
   const now: number = Date.now();
-  const staleBefore: number = now - 15 * 60_000;
-  // Cloudflare built-in D1 SQL client (`d1_databases[].binding: "DB"` in wrangler.jsonc)
-  const row: { id: string } | null = await env.DB.prepare(
-    "SELECT id FROM studio_publications WHERE (status = 'scheduled' AND scheduled_at <= ?) OR (status = 'publishing' AND updated_at < ?) LIMIT 1",
-  )
-    .bind(now, staleBefore)
-    .first<{ id: string }>();
-  return Boolean(row);
+  // Same query and stale cutoff as PublishingService.dueIds, on the D1 binding (`d1_databases[].binding: "DB"`) only.
+  return new PublicationRepoImpl(new CloudflareD1Provider(env.DB)).hasDueOrStale(now, stalePublishingCutoff(now));
 }
 
 // Timing: one JSON line per request, cron run and queue message, to Workers Logs only (console). Never to D1: that would be a

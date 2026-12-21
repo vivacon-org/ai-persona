@@ -13,7 +13,7 @@ export class SourcesService {
     private clock: Clock,
   ) {}
 
-  list() {
+  list(): Promise<Source[]> {
     return this.sourceRepo.list();
   }
 
@@ -37,13 +37,13 @@ export class SourcesService {
     return source;
   }
 
-  async setActive(id: string, active: boolean) {
+  async setActive(id: string, active: boolean): Promise<void> {
     const source: Source = await this.require(id);
     await this.sourceRepo.save({ ...source, active });
   }
 
   /** Removes the source and its posts waiting in Trends. Picked and skipped posts stay. */
-  async remove(id: string) {
+  async remove(id: string): Promise<{ removedPosts: number }> {
     await this.require(id);
     await this.sourceRepo.remove(id);
     return { removedPosts: await this.postRepo.clearNew(id) };

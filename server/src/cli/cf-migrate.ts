@@ -5,19 +5,30 @@ import { contentType } from "@/modules/shared/infra/storage/cloud-media-store";
 import { loadConfig } from "@/modules/shared/infra/config/config-node";
 import { loadMigrations } from "@/modules/shared/infra/persistence/sqlite-provider";
 import type { SqlRow } from "@/modules/shared/infra/persistence/model/database";
-import { d1, D1_NAME, lit, mediaStoreKind, putImage, schemaReady, targetFromArgs, wrangler } from "./wrangler";
+import {
+  d1,
+  D1_NAME,
+  lit,
+  mediaStoreKind,
+  putImage,
+  schemaReady,
+  targetFromArgs,
+  wrangler,
+  type D1Target,
+} from "./wrangler";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
 
 // npm run cf:migrate -- --remote   copies the local data to Cloudflare: database rows to D1, Flow images to KV or R2
 // (whichever wrangler.jsonc turns on). With KV, images older than 5 days go at the next hourly cleanup unless a post waits for them.
 // (--local: to wrangler dev on this Mac, for a test.) Safe to run again: rows are replaced, not doubled.
 // Not copied: the login (run npm run account -- --remote), lockout and Meta usage state, and the log.
 
-const target: import("./wrangler").D1Target | null = targetFromArgs();
+const target: D1Target | null = targetFromArgs();
 if (!target) {
   console.log("Say where to: npm run cf:migrate -- --remote (Cloudflare) or -- --local (wrangler dev)");
   process.exit(1);
 }
-const config: import("@/modules/shared/domain/valueobject/config").Config = loadConfig();
+const config: Config = loadConfig();
 if (!schemaReady(target, loadMigrations().length)) {
   console.log(
     `The Cloudflare database is missing tables. Run: npx wrangler d1 migrations apply ai-persona --${target}`,

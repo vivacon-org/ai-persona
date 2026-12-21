@@ -4,6 +4,7 @@ import type { PublishRequest } from "@/modules/publishing/domain/valueobject/pub
 import type { Publisher } from "@/modules/publishing/domain/port/publisher";
 import { MetaError } from "@/modules/shared/infra/client/meta-error";
 import type { MetaClient } from "@/modules/shared/infra/client/model/meta-client";
+import type { MetaPayload } from "@/modules/shared/infra/client/model/meta-payload";
 
 export class InstagramPublisher implements Publisher {
   readonly platform: "instagram" = "instagram";
@@ -33,12 +34,11 @@ export class InstagramPublisher implements Publisher {
     if (request.format === PublicationFormat.CAROUSEL) {
       const children: string[] = [];
       for (const media of request.media) {
-        const child: import("@/modules/shared/infra/client/model/meta-payload").MetaPayload =
-          await this.metaClient.post(mediaPath, {
-            ...mediaParameters(media),
-            is_carousel_item: "true",
-            ...(media.kind === "video" ? { media_type: "VIDEO" } : {}),
-          });
+        const child: MetaPayload = await this.metaClient.post(mediaPath, {
+          ...mediaParameters(media),
+          is_carousel_item: "true",
+          ...(media.kind === "video" ? { media_type: "VIDEO" } : {}),
+        });
         children.push(child.id);
       }
       await this.waitForContainers(children, checks, pollInterval, 1);
@@ -63,9 +63,10 @@ export class InstagramPublisher implements Publisher {
     }
 
     await this.waitForContainers([creationId], checks, pollInterval);
-    const published: import("@/modules/shared/infra/client/model/meta-payload").MetaPayload =
-      await this.metaClient.post(`${instagramUserId}/media_publish`, { creation_id: creationId });
-    const info: import("@/modules/shared/infra/client/model/meta-payload").MetaPayload | null = story
+    const published: MetaPayload = await this.metaClient.post(`${instagramUserId}/media_publish`, {
+      creation_id: creationId,
+    });
+    const info: MetaPayload | null = story
       ? null
       : await this.metaClient.get(published.id, { fields: "permalink" }).catch(() => null);
     return {

@@ -34,6 +34,23 @@ export class ResultRepoImpl implements ResultRepo {
       toResult,
     );
   }
+  async listByCandidates(candidateIds: string[]): Promise<FlowResult[]> {
+    const unique: string[] = [...new Set(candidateIds)].filter(Boolean);
+    const out: FlowResult[] = [];
+    for (let i: number = 0; i < unique.length; i += 900) {
+      const chunk: string[] = unique.slice(i, i + 900);
+      const rows: SqlRow[] = await this.db.all(
+        `SELECT ${ASSET_COLUMNS} FROM studio_idea_assets WHERE candidate_id IN (${placeholders(chunk.length)})
+        ORDER BY created_at DESC, id`,
+        ...chunk,
+      );
+      out.push(...rows.map(toResult));
+    }
+    // Chunks are each sorted; restore one global order (created_at DESC, then id).
+    return unique.length > 900
+      ? out.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      : out;
+  }
   async save(result: FlowResult): Promise<void> {
     await this.db.run(
       `INSERT OR REPLACE INTO studio_idea_assets (id, candidate_id, file, status, created_at, media_index, width, height, bytes, status_at)

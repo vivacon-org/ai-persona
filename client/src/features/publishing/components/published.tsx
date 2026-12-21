@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, JSX } from "react";
 import classes from "@/features/publishing/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, locale, tr } from "@/shared/i18n";
@@ -26,7 +26,7 @@ export function Published({
   onCollect: () => void;
   onDiscard: (publication: Publication) => void;
   socialAccounts?: ReactNode;
-}) {
+}): JSX.Element {
   const measured: { publication: Publication; metric: MetricsRow | undefined }[] = list
     .map((publication) => ({ publication, metric: latest(publication.id) }))
     .filter((entry) => entry.metric && !entry.metric.error && entry.metric.reach !== null);
@@ -163,7 +163,13 @@ export function Published({
   );
 }
 
-export function PublicationThumbnails({ ids, fileOf }: { ids: string[]; fileOf: (id: string) => string | undefined }) {
+export function PublicationThumbnails({
+  ids,
+  fileOf,
+}: {
+  ids: string[];
+  fileOf: (id: string) => string | undefined;
+}): JSX.Element {
   const media: {
     type: "IMAGE" | "VIDEO";
     url: string | null;

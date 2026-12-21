@@ -1,10 +1,13 @@
-import type { Context, Hono } from "hono";
+import type { Context, Hono, TypedResponse } from "hono";
 import { body } from "@/modules/shared/infra/http/request-body";
 import type { WatermarkService } from "./domain/service";
-import type { WatermarkMode } from "./domain/types";
+import type { WatermarkMode, WatermarkMediaSlice } from "./domain/types";
+import type { CustomWatermarkScript } from "./domain/custom-scripts";
+import type { FormDataEntryValue } from "undici-types";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 /** Watermark removal routes: combined upload/URL queue, thumbnails, reorder/remove, Antigravity auth/models, and range-aware previews. */
-export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, mode: WatermarkMode = "general") {
+export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, mode: WatermarkMode = "general"): void {
   const base: "/api/watermark/custom" | "/api/watermark" =
     mode === "custom" ? "/api/watermark/custom" : "/api/watermark";
   if (mode === "general") {
@@ -37,7 +40,7 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
 
   app.patch(`${base}/scripts/:scriptId`, async (ctx) => {
     const b: { name?: string } = await body<{ name?: string }>(ctx);
-    const script: import("./domain/custom-scripts").CustomWatermarkScript = await watermarkService.renameScript(
+    const script: CustomWatermarkScript = await watermarkService.renameScript(
       ctx.req.param("scriptId"),
       String(b.name ?? ""),
     );
@@ -55,7 +58,7 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
     const contentType: string = ctx.req.header("content-type") ?? "";
     if (contentType.includes("multipart/form-data")) {
       const form: FormData = await ctx.req.formData();
-      const file: import("undici-types").FormDataEntryValue | null = form.get("file");
+      const file: FormDataEntryValue | null = form.get("file");
       if (!(file instanceof File)) return ctx.json({ error: "Select a video or image file." }, 400);
       const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(await file.arrayBuffer());
       return ctx.json(await watermarkService.uploadFile(file.name, bytes));
@@ -103,14 +106,10 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
   const start: (
     ctx: Context,
     itemId?: string,
-  ) => Promise<
-    Response &
-      import("hono").TypedResponse<
-        { started: true; count: number },
-        import("hono/utils/http-status").ContentfulStatusCode,
-        "json"
-      >
-  > = async (ctx: Context, itemId?: string) => {
+  ) => Promise<Response & TypedResponse<{ started: true; count: number }, ContentfulStatusCode, "json">> = async (
+    ctx: Context,
+    itemId?: string,
+  ) => {
     const payload: { model?: string; scriptId?: string; scriptVersion?: number; effort?: string | null } = await body<{
       model?: string;
       scriptId?: string;
@@ -138,7 +137,7 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
   app.get(`${base}/media/:itemId/:which`, async (ctx) => {
     const which: string = ctx.req.param("which");
     if (which !== "before" && which !== "after") return ctx.json({ error: "Not found" }, 404);
-    const slice: import("./domain/types").WatermarkMediaSlice | null = await watermarkService.readMedia(
+    const slice: WatermarkMediaSlice | null = await watermarkService.readMedia(
       ctx.req.param("itemId"),
       which,
       ctx.req.header("range"),

@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, type JSX } from "react";
 import { AppDropdown } from "@/shared/components";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State } from "@/shared/types";
 import { readTheme, saveTheme, type Theme } from "./theme";
 
-export function ThemeSelect() {
+export function ThemeSelect(): JSX.Element {
   const [theme, setTheme]: State<Theme> = useState(readTheme);
   return (
     <AppDropdown

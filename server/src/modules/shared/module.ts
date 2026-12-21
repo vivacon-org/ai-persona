@@ -33,15 +33,26 @@ export type SharedModule = {
   modelList: ModelList;
 };
 
+/** What the shared module needs from the runtime and the settings module. */
+export type SharedModuleDeps = {
+  config: Config;
+  database: Database;
+  mediaStore: MediaStore;
+  /** Runtime log sinks (console, file); a database sink on `logSinkRepo` is added after them. */
+  logSinks: LogSink[];
+  settingsRepo: SettingsRepo;
+  logSinkRepo: { add(entry: LogEntry): Promise<void> };
+};
+
 /** Wires shared infrastructure (logging, HTTP clients, rate limiter, model catalog). */
-export function buildSharedModule(
-  config: Config,
-  database: Database,
-  mediaStore: MediaStore,
-  logSinks: LogSink[],
-  settingsRepo: SettingsRepo,
-  logSinkRepo: { add(entry: LogEntry): Promise<void> },
-): SharedModule {
+export function buildSharedModule({
+  config,
+  database,
+  mediaStore,
+  logSinks,
+  settingsRepo,
+  logSinkRepo,
+}: SharedModuleDeps): SharedModule {
   const clock: Clock = { now: () => Date.now() };
   const log: Log = new AppLogger([...logSinks, new DbSink(logSinkRepo)], clock.now);
   const callLogRepo: CallLogRepo = new CallLogRepoImpl(database);

@@ -3,6 +3,7 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { Button } from "@/shared/components";
 import { type TranslationKey, I18N_KEYS, tr } from "@/shared/i18n";
 import { Stage } from "@/features/studio/utils/stage";
+import type { JSX } from "react";
 
 export const NEXT_ACTION: Record<Stage, TranslationKey> = {
   [Stage.PROMPT]: I18N_KEYS.WRITE_PROMPT,
@@ -22,7 +23,7 @@ export function Steps({
   current?: Step;
   onStep?: (step: Step) => void;
   short?: boolean;
-}) {
+}): JSX.Element {
   const isStepDone: (stepNumber: Step) => boolean = (stepNumber: Step) =>
     stepNumber === 1
       ? stage !== Stage.PROMPT
@@ -41,7 +42,7 @@ export function Steps({
           isStepDone(stepNumber) ? classes.done : stepOf(stage) === stepNumber ? classes.now : "",
           current === stepNumber ? classes.current : "",
         );
-        const content: import("react").JSX.Element = (
+        const content: JSX.Element = (
           <>
             {isStepDone(stepNumber) ? "✓" : stepNumber} {label}
           </>

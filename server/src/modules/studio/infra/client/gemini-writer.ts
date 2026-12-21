@@ -2,6 +2,7 @@ import type { GeminiClient } from "@/modules/shared/infra/client/model/gemini-cl
 import type { SchemaNode } from "@/modules/shared/infra/client/model/schema-node";
 import type { AiWriter } from "@/modules/studio/domain/port/ai-writer";
 import type { Brief, PromptKind } from "@/modules/studio/domain/valueobject/brief";
+import type { PostDraft } from "@/modules/studio/domain/valueobject/post-draft";
 import type { BriefJson } from "./model/brief-json";
 import type { DraftJson } from "./model/draft-json";
 
@@ -13,7 +14,7 @@ const object: (props: Record<string, SchemaNode>) => SchemaNode = (props: Record
   required: Object.keys(props),
 });
 
-const POST_RULES: "- caption: 1-3 short lines, natural and warm, max 300 characters, up to 3 emojis, no hashtags inside.\n- hashtags: 8-15 relevant hashtags without the # sign, mix of popular and niche, no brand or real person names.\n- alt_text: one plain sentence describing the photo for people who cannot see it." = `- caption: 1-3 short lines, natural and warm, max 300 characters, up to 3 emojis, no hashtags inside.
+const POST_RULES = `- caption: 1-3 short lines, natural and warm, max 300 characters, up to 3 emojis, no hashtags inside.
 - hashtags: 8-15 relevant hashtags without the # sign, mix of popular and niche, no brand or real person names.
 - alt_text: one plain sentence describing the photo for people who cannot see it.`;
 
@@ -78,7 +79,12 @@ export class GeminiWriter implements AiWriter {
     private models: string[],
   ) {}
 
-  async brief(image: Uint8Array | Uint8Array[] | null, note: string, persona: string, kind: PromptKind = "image") {
+  async brief(
+    image: Uint8Array | Uint8Array[] | null,
+    note: string,
+    persona: string,
+    kind: PromptKind = "image",
+  ): Promise<{ brief: Brief; draft: PostDraft }> {
     const images: Uint8Array<ArrayBufferLike>[] = !image ? [] : Array.isArray(image) ? image : [image];
     const video: boolean = kind === "video";
     const system: string = video ? videoSystemPrompt(images.length) : imageSystemPrompt();
@@ -143,7 +149,7 @@ export class GeminiWriter implements AiWriter {
     return { brief, draft: toDraft(json) };
   }
 
-  async caption(brief: Brief | null, note: string, persona: string) {
+  async caption(brief: Brief | null, note: string, persona: string): Promise<PostDraft> {
     const system: string = `You write Instagram posts for a fictional, adult, AI-generated influencer (the persona), in her voice.
 ${POST_RULES}`;
     const scene: string = brief

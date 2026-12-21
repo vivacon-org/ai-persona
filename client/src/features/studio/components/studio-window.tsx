@@ -4,6 +4,7 @@ import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, Notify, Tab, PreviewMedia, MediaItem } from "@/shared/types";
 import { CloseButton, MediaThumbnail, Modal, Working, Button, ButtonLink } from "@/shared/components";
 import {
+  errorMessage,
   postPreviews,
   resultPreview,
   mediaUrl,
@@ -13,7 +14,7 @@ import {
   copy,
 } from "@/shared/utils";
 import { ResultStatus } from "@/shared/enums";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type JSX } from "react";
 import { api } from "@/shared/api";
 import type { CandidateView, FlowResult, Idea } from "@/features/studio/types";
 import { useBusy } from "@/shared/hooks";
@@ -55,7 +56,7 @@ export function StudioWindow({
   onNext: (() => void) | null;
   onClose: () => void;
   onChanged: () => Promise<void>;
-}) {
+}): JSX.Element {
   const [step, setStep]: State<Step> = useState<Step>(stepOf(stage));
   const [busy, run]: readonly [
     string | null,
@@ -208,7 +209,7 @@ export function StudioWindow({
             tr(I18N_KEYS.FILE_S_FAILED, {
               value1: failed.length,
               value2: uploadOutcomes.length,
-              value3: (failed[0]!.reason as Error).message,
+              value3: errorMessage(failed[0]!.reason),
             }),
           );
         notify(tr(I18N_KEYS.ADDED_IMAGES_SAVED_JPEG));
@@ -300,12 +301,7 @@ export function StudioWindow({
       "post",
       async () => {
         const resultIds: string[] = unpostedApprovedResults.map((result) => result.id).slice(0, 10);
-        const [publication, results, allPublications, metrics]: [
-          Publication,
-          FlowResult[],
-          Publication[],
-          MetricsRow[],
-        ] = await Promise.all([
+        const [publication, results, allPublications, metrics] = await Promise.all([
           api<Publication>("/api/publications", { json: { resultIds } }),
           api<FlowResult[]>("/api/results"),
           api<Publication[]>("/api/publications"),

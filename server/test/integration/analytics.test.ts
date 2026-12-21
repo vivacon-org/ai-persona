@@ -26,7 +26,7 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
   const metaClient: MetaClientImpl = new MetaClientImpl(
     "meta-test-token",
     "ig-account",
-    "v21.0",
+    "v26.0",
     async (input, init) => {
       const url: URL = new URL(String(input));
       const fields: string = url.searchParams.get("fields") ?? "";

@@ -22,14 +22,25 @@ export type SettingsModule = {
   socialOAuthService: SocialOAuth;
 };
 
+/** What the settings module needs from the rest of the app. */
+export type SettingsModuleDeps = {
+  database: Database;
+  config: Config;
+  clock: Clock;
+  /** Password hashing cost for this runtime. */
+  passwordRounds: number;
+  /** Called after the tuning settings are loaded or saved. */
+  onTuningChange: () => void;
+};
+
 /** Wires settings, persona, auth, tuning, and app logs. */
-export function buildSettingsModule(
-  database: Database,
-  config: Config,
-  clock: Clock,
-  passwordRounds: number,
-  onTuningChange: () => void,
-): SettingsModule {
+export function buildSettingsModule({
+  database,
+  config,
+  clock,
+  passwordRounds,
+  onTuningChange,
+}: SettingsModuleDeps): SettingsModule {
   const settingsRepo: SettingsRepoImpl = new SettingsRepoImpl(database);
   const logRepo: LogRepo = new LogRepoImpl(database);
   const logService: LogService = new LogService(logRepo);

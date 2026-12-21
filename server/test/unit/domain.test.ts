@@ -7,6 +7,8 @@ import { checkPost } from "@/modules/publishing";
 import { median, perHour, rank } from "@/modules/trends";
 import { flowPrompt } from "@/modules/studio/domain/service/prompt";
 import { brief, HOUR } from "../support/helpers";
+import type { RankedPost } from "@/modules/trends/index";
+import type { Issue } from "@/modules/publishing/index";
 
 const post: (id: string, sourceId: string, over?: Partial<Post>) => Post = (
   id: string,
@@ -65,7 +67,7 @@ describe("scoring", () => {
       post("small2", "small", { likes: 10 }),
       post("small3", "small", { likes: 100 }),
     ];
-    const ranked: import("@/modules/trends/index").RankedPost[] = rank(posts, new Map(), now);
+    const ranked: RankedPost[] = rank(posts, new Map(), now);
     expect(ranked[0]!.id).toBe("small3"); // 10x its usual beats big3 at 1.2x
     // equal boost: higher perHour first, then id
     expect(ranked.map((r) => r.id)).toEqual(["small3", "big3", "big1", "big2", "small1", "small2"]);
@@ -166,7 +168,7 @@ describe("Flow results: images and videos", () => {
       hashtags: [],
       platforms: ["instagram"],
     } as object as Publication;
-    const issues: import("@/modules/publishing/index").Issue[] = checkPost(
+    const issues: Issue[] = checkPost(
       p,
       [{ file: "results/v.mp4", width: 1080, height: 1920, bytes: 5_000_000 }],
       new Set(),

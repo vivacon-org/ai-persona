@@ -17,7 +17,7 @@ import { StepState } from "@/features/watermark/enums/step-state";
 import { buildSteps, type StepView } from "@/features/watermark/utils/activity-steps";
 import type { State } from "@/shared/types";
 import { WatermarkItemStatus } from "@/features/watermark/types";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState, type JSX } from "react";
 import type { WatermarkItemView, WatermarkScriptDecision } from "@/features/watermark/types";
 import type { CustomWatermarkScript } from "@/features/watermark/utils/custom-scripts";
 
@@ -81,7 +81,7 @@ export function ActivityPanel({
   onUpdateVersion,
   updatingVersionItemId,
   notify,
-}: Props) {
+}: Props): JSX.Element {
   const titleId: string = useId();
   const [now, setNow]: State<number> = useState(Date.now());
   const isRunning: boolean = activeItem?.status === WatermarkItemStatus.RUNNING;

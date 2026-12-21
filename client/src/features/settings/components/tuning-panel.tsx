@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, JSX } from "react";
 import classes from "@/features/settings/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
@@ -27,7 +27,7 @@ export function TuningPanel({
   refresh,
   active,
   children,
-}: Pick<TabProps, "notify" | "refresh" | "active"> & { children?: ReactNode }) {
+}: Pick<TabProps, "notify" | "refresh" | "active"> & { children?: ReactNode }): JSX.Element {
   const [data, setData]: State<{ modelsReadable: boolean; items: Tuning[] } | null> = useState<{
     modelsReadable: boolean;
     items: Tuning[];

@@ -11,11 +11,10 @@ import type { RawMediaItem } from "./model/raw-media-item";
 import type { RawPost } from "./model/raw-post";
 
 const WEEK: number = 7 * 86_400_000;
-const POST_FIELDS: "id,caption,like_count,comments_count,media_type,media_product_type,timestamp,permalink,media_url,thumbnail_url" =
+const POST_FIELDS =
   "id,caption,like_count,comments_count,media_type,media_product_type,timestamp,permalink,media_url,thumbnail_url";
-const CHILDREN: "children{media_type,media_url,thumbnail_url}" = "children{media_type,media_url,thumbnail_url}";
-const HASHTAG_FIELDS: "id,caption,like_count,comments_count,media_type,timestamp,permalink,media_url" =
-  "id,caption,like_count,comments_count,media_type,timestamp,permalink,media_url";
+const CHILDREN = "children{media_type,media_url,thumbnail_url}";
+const HASHTAG_FIELDS = "id,caption,like_count,comments_count,media_type,timestamp,permalink,media_url";
 
 export function parsePost(rawPost: RawPost, username: string | null): FetchedPost {
   const toMediaItem: (item: RawMediaItem) => MediaItem = (item: RawMediaItem): MediaItem => ({

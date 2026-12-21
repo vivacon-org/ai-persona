@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type JSX } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api";
 import { Button, LinkButton, PageHeader, ProgressBar, StatusMessage } from "@/shared/components";
@@ -10,6 +10,7 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { AnalyticsPost } from "./analytics-post";
 import styles from "@/features/analytics/styles/analytics.module.scss";
 import type { AnalyticsPage, Platform } from "@/features/analytics/types";
+import { errorMessage } from "@/shared/utils";
 
 const ANALYTICS_URL: string = "/api/analytics/";
 // Returning to page one should use the batch response without an immediate GET.
@@ -61,7 +62,7 @@ export function AnalyticsTab({
   status?: TabProps["status"] | undefined;
   go?: TabProps["go"] | undefined;
   embedded?: boolean;
-}) {
+}): JSX.Element {
   const [selected, setSelected]: State<Platform> = useState<Platform>("instagram");
   const [details, setDetails]: State<boolean> = useState(false);
   const client: QueryClient = useQueryClient();
@@ -97,7 +98,7 @@ export function AnalyticsTab({
       setRefreshErrors(errors);
       if (messages.length) notify(messages.join("\n"), "error");
     } catch (error) {
-      notify((error as Error).message, "error");
+      notify(errorMessage(error), "error");
     } finally {
       setRefreshingAll(false);
     }
@@ -286,7 +287,7 @@ function PlatformPosts({
       await refetch({ throwOnError: true });
     } catch (err) {
       if (!controller.signal.aborted) {
-        const message: string = (err as Error).message;
+        const message: string = errorMessage(err);
         setSyncError(message);
         notifyError(message);
       }

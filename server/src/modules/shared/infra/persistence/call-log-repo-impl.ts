@@ -1,5 +1,5 @@
 import type { CallLogRepo } from "@/modules/shared/domain/port/call-log-repo";
-import type { Database } from "./model/database";
+import type { Database, SqlRow } from "./model/database";
 
 /** Counts AI calls per model for the rate limiter. */
 export class CallLogRepoImpl implements CallLogRepo {
@@ -10,7 +10,7 @@ export class CallLogRepoImpl implements CallLogRepo {
     );
   }
   async countAll(since: number): Promise<Record<string, number>> {
-    const rows: import("./model/database").SqlRow[] = await this.db.all(
+    const rows: SqlRow[] = await this.db.all(
       "SELECT model, COUNT(*) AS n FROM api_calls WHERE at >= ? GROUP BY model",
       since,
     );

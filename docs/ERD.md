@@ -1,7 +1,7 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0021_remove_youtube_oauth.sql`.
+> Last synced with migration: `0022_publication_version_and_asset_candidate_index.sql`.
 
 Renders natively in VS Code / Antigravity Markdown Preview and GitHub via Mermaid `erDiagram`.
 
@@ -118,6 +118,7 @@ erDiagram
         INTEGER created_at
         INTEGER updated_at
         TEXT platform_extra "nullable JSON"
+        INTEGER version "optimistic-lock token, bumped on every write"
     }
 
     studio_publication_assets {
@@ -199,9 +200,11 @@ erDiagram
 | `studio_ideas` | `studio_ideas_created_at` | `(created_at DESC, id)` | `CandidateRepoImpl.list()` join order |
 | `studio_idea_slides` | `studio_idea_slides_prompt_kind` | `(prompt_kind) WHERE prompt_kind IS NOT NULL` | Filter generated slides by image/video |
 | `studio_idea_assets` | `studio_idea_assets_created_at` | `(created_at DESC, id)` | `ResultRepoImpl.list()` sort |
+| `studio_idea_assets` | `studio_idea_assets_candidate` | `(candidate_id, created_at DESC, id)` | `ResultRepoImpl.listByCandidates()` (Studio ideas list, discard check) |
 | `studio_publications` | `studio_publications_created_at` | `(created_at DESC, id)` | `PublicationRepoImpl.list()` sort |
-| `studio_publications` | `studio_publications_status_scheduled` | `(status, scheduled_at)` | Every-minute cron due check |
-| `studio_publications` | `studio_publications_status_updated` | `(status, updated_at)` | Every-minute cron stale-publishing check |
+| `studio_publications` | `studio_publications_status_scheduled` | `(status, scheduled_at)` | Every-minute cron due check (`dueScheduledIds`, `hasDueOrStale`) |
+| `studio_publications` | `studio_publications_status_updated` | `(status, updated_at)` | Every-minute cron stale-publishing check (`findStalePublishing`, `hasDueOrStale`) |
+| `studio_publication_assets` | `sqlite_autoindex_studio_publication_assets_1` | `(publication_id, position)` | `assetIds()` join from publication to its media |
 | `studio_publication_assets` | `studio_publication_assets_asset` | `(asset_id)` | Reverse lookup from asset/idea to publications |
 | `social_posts` | `social_posts_publication` | `(publication_id) WHERE publication_id IS NOT NULL` | Find social posts created by Studio |
 | `social_posts` | `social_posts_platform_published` | `(platform, published_at DESC, post_id)` | DB-only dashboard feed paging |

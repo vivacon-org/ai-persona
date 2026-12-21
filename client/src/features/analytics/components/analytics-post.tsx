@@ -1,12 +1,13 @@
-import { lazy, Suspense, useState, type LazyExoticComponent } from "react";
+import { lazy, Suspense, useState, type LazyExoticComponent, type JSX } from "react";
 import { Card, Icon, NativeSelect, StatusMessage } from "@/shared/components";
 import { I18N_KEYS, locale, tr, type TranslationKey } from "@/shared/i18n";
 import type { State } from "@/shared/types";
 import styles from "@/features/analytics/styles/analytics.module.scss";
 import type { Metric, MetricReading, Post } from "@/features/analytics/types";
 import { dailyPoints, type DayPoint } from "./daily-points";
+import type PostChartView from "./post-chart";
 
-const PostChart: LazyExoticComponent<typeof import("./post-chart").default> = lazy(() => import("./post-chart"));
+const PostChart: LazyExoticComponent<typeof PostChartView> = lazy(() => import("./post-chart"));
 
 const metrics: readonly (readonly [Metric, TranslationKey])[] = [
   ["views", I18N_KEYS.VIEWS],
@@ -18,7 +19,7 @@ const metrics: readonly (readonly [Metric, TranslationKey])[] = [
   ["saved", I18N_KEYS.DASHBOARD_SAVES],
 ];
 
-export function AnalyticsPost({ post, details }: { post: Post; details: boolean }) {
+export function AnalyticsPost({ post, details }: { post: Post; details: boolean }): JSX.Element {
   const [selected, setSelected]: State<Metric | null> = useState<Metric | null>(null);
   const title: string = post.title.trim() || tr(I18N_KEYS.DASHBOARD_UNTITLED);
 

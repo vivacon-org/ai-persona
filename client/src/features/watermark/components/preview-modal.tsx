@@ -3,7 +3,7 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State } from "@/shared/types";
 import { ButtonLink, ComparisonGrid, Modal, ModalHeader, Button } from "@/shared/components";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type JSX, type RefObject } from "react";
 import type { WatermarkItemView } from "@/features/watermark/types";
 
 function clock(seconds: number): string {
@@ -18,7 +18,7 @@ type Props = {
 };
 
 /** Before / After comparison modal: synchronized video comparison for videos, side-by-side comparison for images. */
-export function PreviewModal({ endpoint, item, onClose }: Props) {
+export function PreviewModal({ endpoint, item, onClose }: Props): JSX.Element {
   const beforeUrl: string = `${endpoint}/media/${encodeURIComponent(item.id)}/before`;
   const afterUrl: string = `${endpoint}/media/${encodeURIComponent(item.id)}/after`;
   const downloadUrl: string = `${afterUrl}?download=1`;
@@ -60,9 +60,9 @@ export function PreviewModal({ endpoint, item, onClose }: Props) {
 }
 
 function VideoCompare({ beforeUrl, afterUrl }: { beforeUrl: string; afterUrl: string }) {
-  const beforeRef: import("react").RefObject<HTMLVideoElement | null> = useRef<HTMLVideoElement>(null);
-  const afterRef: import("react").RefObject<HTMLVideoElement | null> = useRef<HTMLVideoElement>(null);
-  const wantsRef: import("react").RefObject<boolean> = useRef(true);
+  const beforeRef: RefObject<HTMLVideoElement | null> = useRef<HTMLVideoElement>(null);
+  const afterRef: RefObject<HTMLVideoElement | null> = useRef<HTMLVideoElement>(null);
+  const wantsRef: RefObject<boolean> = useRef(true);
   const [playing, setPlaying]: State<boolean> = useState(true);
   const [sound, setSound]: State<boolean> = useState(false);
   const [time, setTime]: State<number> = useState(0);

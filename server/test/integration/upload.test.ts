@@ -100,7 +100,7 @@ describe("upload Flow images", () => {
   });
 
   it("the old form upload (several files in one request) still works", async () => {
-    const form: import("undici-types").FormData = new FormData();
+    const form: FormData = new FormData();
     form.append("files", new File([jpeg], "a.jpg", { type: "image/jpeg" }));
     form.append("sizes", "1080x1350");
     form.append("files", new File([jpeg], "b.jpg", { type: "image/jpeg" }));

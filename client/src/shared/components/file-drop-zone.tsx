@@ -1,6 +1,6 @@
 import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ReactNode, type RefObject, type JSX } from "react";
 import type { State } from "@/shared/types";
 
 export function FileDropZone({
@@ -17,7 +17,7 @@ export function FileDropZone({
   disabled?: boolean;
   onFiles: (files: File[]) => void;
   children: ReactNode;
-}) {
+}): JSX.Element {
   const input: RefObject<HTMLInputElement | null> = useRef<HTMLInputElement>(null);
   const [over, setOver]: State<boolean> = useState(false);
 

@@ -5,7 +5,7 @@ import type { State, AuthStatus, Status, Counts, Notify, Tab, TabProps, ToastAct
 import { useTranslation } from "react-i18next";
 import { AppNavigation, isNavigationTab } from "./app-navigation";
 import { MediaPopupProvider, Button, StatusMessage } from "@/shared/components";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type JSX } from "react";
 import { api, queryClient } from "@/shared/api";
 import { Login } from "./login";
 import { TodayTab } from "@/features/today";
@@ -43,7 +43,7 @@ const tabFromHash: () => Tab = (): Tab => {
 const loadStatus: () => Promise<Status & { counts: Counts }> = () => api<Status & { counts: Counts }>("/api/status");
 
 /** Shows the login page until the server says we are logged in. */
-export function App() {
+export function App(): JSX.Element | null {
   useTranslation(undefined, { i18n });
   const [auth, setAuth]: State<AuthStatus | null> = useState<AuthStatus | null>(null);
   const check: () => void = useCallback(() => {

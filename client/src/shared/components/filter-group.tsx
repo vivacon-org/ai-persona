@@ -1,6 +1,6 @@
 import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
-import type { ReactNode } from "react";
+import type { ReactNode, JSX } from "react";
 import { Button } from "./button";
 import { NotificationBadge } from "./notification-badge";
 
@@ -21,7 +21,7 @@ export function FilterGroup<Value extends string>({
   options: readonly FilterOption<Value>[];
   value: Value | null;
   onChange: (value: Value) => void;
-}) {
+}): JSX.Element {
   return (
     <div className={joinClasses(classes.chips, classes.filters)} role="group" aria-label={label}>
       {options.map((option) => {

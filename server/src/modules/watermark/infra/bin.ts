@@ -4,6 +4,7 @@ import {
   type ChildProcess,
   type SpawnOptions,
   type SpawnSyncOptionsWithStringEncoding,
+  type SpawnSyncReturns,
 } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
@@ -42,7 +43,11 @@ export function spawnBin(executable: string, args: string[], options: SpawnOptio
 }
 
 /** Synchronous version of spawnBin for short CLI probes/commands. */
-export function spawnBinSync(executable: string, args: string[], options: SpawnSyncOptionsWithStringEncoding) {
+export function spawnBinSync(
+  executable: string,
+  args: string[],
+  options: SpawnSyncOptionsWithStringEncoding,
+): SpawnSyncReturns<string> {
   return spawnSync(executable, args, { ...options, shell: false });
 }
 
@@ -84,7 +89,7 @@ export function whichBin(name: string): string | null {
 
   if (!resolved) {
     const cmd: "which" | "where" = process.platform === "win32" ? "where" : "which";
-    const result: import("node:child_process").SpawnSyncReturns<string> = spawnSync(cmd, [name], {
+    const result: SpawnSyncReturns<string> = spawnSync(cmd, [name], {
       encoding: "utf8",
       windowsHide: true,
     });
