@@ -14,7 +14,7 @@ import {
   Spinner,
 } from "@/shared/components";
 import { WatermarkItemStatus } from "@/features/watermark/types";
-import { useId, useState } from "react";
+import { useId, useState, type JSX } from "react";
 import type { WatermarkItemView } from "@/features/watermark/types";
 
 function formatBytes(bytes: number): string {
@@ -62,7 +62,7 @@ export function MediaQueue({
   onRetry,
   onRemove,
   onReorder,
-}: Props) {
+}: Props): JSX.Element {
   const titleId: string = useId();
   const [dragId, setDragId]: State<string | null> = useState<string | null>(null);
   const [overId, setOverId]: State<string | null> = useState<string | null>(null);

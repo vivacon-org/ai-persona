@@ -10,7 +10,7 @@ export { LIMITS, cleanDraft };
 export type Issue = { level: "error" | "warn"; text: string };
 
 /** Caption and hashtags as they are posted. */
-export function fullCaptionOf(publication: Pick<Publication, "caption" | "hashtags">) {
+export function fullCaptionOf(publication: Pick<Publication, "caption" | "hashtags">): string {
   return [publication.caption.trim(), publication.hashtags.map((tag) => "#" + tag).join(" ")]
     .filter(Boolean)
     .join("\n\n");

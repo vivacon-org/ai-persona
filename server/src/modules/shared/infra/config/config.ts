@@ -50,7 +50,7 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
       token: readValue("META_ACCESS_TOKEN"),
       igUserId: readValue("META_IG_USER_ID"),
       pageId: readValue("META_PAGE_ID"),
-      version: readValue("META_GRAPH_VERSION") || "v21.0",
+      version: readValue("META_GRAPH_VERSION") || "v26.0",
     },
     youtube: {
       token: readValue("YOUTUBE_ACCESS_TOKEN"),

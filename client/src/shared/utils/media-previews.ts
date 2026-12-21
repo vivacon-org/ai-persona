@@ -21,7 +21,10 @@ export function resultPreview(file: string, label?: string): PreviewMedia {
   };
 }
 
-export function publicationPreviews(ids: readonly string[], fileOf: (id: string) => string | undefined) {
+export function publicationPreviews(
+  ids: readonly string[],
+  fileOf: (id: string) => string | undefined,
+): (PreviewMedia & { id: string })[] {
   return ids.flatMap((id, index) => {
     const file: string | undefined = fileOf(id);
     return file ? [{ id, ...resultPreview(file, tr(I18N_KEYS.POST_MEDIA_VALUE1, { value1: index + 1 })) }] : [];

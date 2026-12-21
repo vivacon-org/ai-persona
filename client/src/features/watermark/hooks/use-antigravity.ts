@@ -1,8 +1,9 @@
 import { I18N_KEYS, tr } from "@/shared/i18n";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { api } from "@/shared/api";
 import type { TabProps } from "@/shared/types";
 import type { AntigravityAccountStatus, AntigravityAuthMode, AntigravityModel } from "@/features/watermark/types";
+import { errorMessage } from "@/shared/utils";
 
 function defaultAntigravityModel(models: AntigravityModel[]): AntigravityModel | undefined {
   return (
@@ -12,18 +13,30 @@ function defaultAntigravityModel(models: AntigravityModel[]): AntigravityModel |
   );
 }
 
-export function useAntigravity(active: boolean, running: boolean, notify: TabProps["notify"]) {
-  const [account, setAccount]: [
-    AntigravityAccountStatus | null,
-    import("react").Dispatch<import("react").SetStateAction<AntigravityAccountStatus | null>>,
-  ] = useState<AntigravityAccountStatus | null>(null);
-  const [modelId, setModelId]: [string, import("react").Dispatch<import("react").SetStateAction<string>>] =
-    useState("");
-  const [effort, setEffort]: [string, import("react").Dispatch<import("react").SetStateAction<string>>] = useState("");
-  const [authBusy, setAuthBusy]: [boolean, import("react").Dispatch<import("react").SetStateAction<boolean>>] =
-    useState(false);
-  const [modeBusy, setModeBusy]: [boolean, import("react").Dispatch<import("react").SetStateAction<boolean>>] =
-    useState(false);
+/** The Antigravity account, model choice and sign-in actions for the watermark tab. */
+export type AntigravityState = {
+  account: AntigravityAccountStatus | null;
+  models: AntigravityModel[];
+  modelId: string;
+  setModelId: Dispatch<SetStateAction<string>>;
+  effort: string;
+  setEffort: Dispatch<SetStateAction<string>>;
+  efforts: string[];
+  authBusy: boolean;
+  modeBusy: boolean;
+  loadAccount: (refresh?: boolean) => Promise<void>;
+  handleModeChange: (mode: AntigravityAuthMode) => Promise<void>;
+  handleAuth: () => Promise<void>;
+  handleSubmitCode: (code: string) => Promise<void>;
+  handleCancelAuth: () => Promise<void>;
+};
+
+export function useAntigravity(active: boolean, running: boolean, notify: TabProps["notify"]): AntigravityState {
+  const [account, setAccount] = useState<AntigravityAccountStatus | null>(null);
+  const [modelId, setModelId] = useState("");
+  const [effort, setEffort] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [modeBusy, setModeBusy] = useState(false);
 
   const loadAccount: (refresh?: boolean) => Promise<void> = useCallback(
     async (refresh = false) => {
@@ -33,7 +46,7 @@ export function useAntigravity(active: boolean, running: boolean, notify: TabPro
         );
         setAccount(nextAccount);
       } catch (error) {
-        if (refresh) notify((error as Error).message, "error");
+        if (refresh) notify(errorMessage(error), "error");
       }
     },
     [notify],
@@ -85,7 +98,7 @@ export function useAntigravity(active: boolean, running: boolean, notify: TabPro
         mode === "oauth" ? tr(I18N_KEYS.SWITCHED_ANTIGRAVITY_TO_OAUTH) : tr(I18N_KEYS.SWITCHED_ANTIGRAVITY_API_KEY),
       );
     } catch (error) {
-      notify((error as Error).message, "error");
+      notify(errorMessage(error), "error");
     } finally {
       setModeBusy(false);
     }
@@ -101,7 +114,7 @@ export function useAntigravity(active: boolean, running: boolean, notify: TabPro
       setAccount(next);
       if (account.authenticated) notify(tr(I18N_KEYS.SIGNED_OUT_OF_ANTIGRAVITY));
     } catch (error) {
-      notify((error as Error).message, "error");
+      notify(errorMessage(error), "error");
     } finally {
       setAuthBusy(false);
     }
@@ -118,7 +131,7 @@ export function useAntigravity(active: boolean, running: boolean, notify: TabPro
       if (next.available) notify(tr(I18N_KEYS.SIGNED_IN_TO_ANTIGRAVITY));
       else if (next.authError) notify(next.authError, "error");
     } catch (error) {
-      notify((error as Error).message, "error");
+      notify(errorMessage(error), "error");
     } finally {
       setAuthBusy(false);
     }
@@ -133,7 +146,7 @@ export function useAntigravity(active: boolean, running: boolean, notify: TabPro
       });
       setAccount(next);
     } catch (error) {
-      notify((error as Error).message, "error");
+      notify(errorMessage(error), "error");
     } finally {
       setAuthBusy(false);
     }

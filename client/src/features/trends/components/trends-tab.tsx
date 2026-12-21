@@ -2,8 +2,8 @@ import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
-import { useEffect, useRef, useState } from "react";
-import { ago, compact, typing, HOT } from "@/shared/utils";
+import { useEffect, useRef, useState, type JSX, type RefObject } from "react";
+import { errorMessage, ago, compact, typing, HOT } from "@/shared/utils";
 import { api } from "@/shared/api";
 import type { RankedPost, Source } from "@/features/trends/types";
 import {
@@ -29,7 +29,7 @@ type FetchProgress = {
   summary: { posts: number; newPosts: number; errors: { source: string; error: string }[] } | null;
 };
 
-export function TrendsTab({ notify, go, active, refresh }: TabProps) {
+export function TrendsTab({ notify, go, active, refresh }: TabProps): JSX.Element {
   const [posts, setPosts]: State<RankedPost[] | null> = useState<RankedPost[] | null>(null);
   const [sources, setSources]: State<Source[]> = useState<Source[]>([]);
   const [filter, setFilter]: State<{ source: string; type: string; days: string }> = useState({
@@ -44,10 +44,10 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
   const [imgIndex, setImgIndex]: State<Record<string, number>> = useState<Record<string, number>>({});
   const [focus, setFocus]: State<number> = useState(-1); // keyboard: the card J/K moved to
 
-  const STEP: 24 = 24; // cards added per scroll step (already loaded, no network)
+  const STEP = 24; // cards added per scroll step (already loaded, no network)
   const [shown, setShown]: State<number> = useState<number>(STEP);
   const [more, setMore]: State<"idle" | "loading" | "paused"> = useState<"idle" | "loading" | "paused">("idle");
-  const emptyLoads: import("react").RefObject<number> = useRef(0);
+  const emptyLoads: RefObject<number> = useRef(0);
   const loadView: () => Promise<void> = () =>
     api<{ sources: Source[]; trends: RankedPost[] }>(`/api/trends/view?${new URLSearchParams(filter)}`)
       .then((view) => {
@@ -93,14 +93,14 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
       emptyLoads.current = response.newPosts ? 0 : emptyLoads.current + 1;
       setMore(emptyLoads.current >= 3 ? "paused" : "idle"); // stop auto-loading after 3 empty pages
     } catch (error) {
-      notify((error as Error).message, "error");
+      notify(errorMessage(error), "error");
       setMore("paused");
     }
   };
 
   // Infinite scroll: when the bottom comes near, show more cards; when all are shown, ask Instagram for more.
   const [atBottom, setAtBottom]: State<boolean> = useState(false);
-  const sentinel: import("react").RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
+  const sentinel: RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element: HTMLDivElement | null = sentinel.current;
     if (!element) return;
@@ -116,7 +116,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
     if (shown < posts.length) setShown((currentShown) => currentShown + STEP);
     else if (hasMore) loadMore();
   }, [atBottom, posts, shown, more, hasMore, busy]);
-  const pendingWatch: import("react").RefObject<boolean> = useRef(false);
+  const pendingWatch: RefObject<boolean> = useRef(false);
   useEffect(() => {
     if (!active) return;
     let cancelled: boolean = false;
@@ -273,7 +273,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps) {
           skipped?: boolean;
         }>("/api/trends/fetch", { json: {} });
         if (response.skipped) {
-          const [latestSources]: [Source[], void] = await Promise.all([api<Source[]>("/api/sources"), load()]);
+          const [latestSources] = await Promise.all([api<Source[]>("/api/sources"), load()]);
           setSources(latestSources);
           const newest: number = Math.max(
             0,

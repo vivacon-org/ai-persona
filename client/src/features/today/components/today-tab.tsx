@@ -8,9 +8,10 @@ import { postPreviews, ago, compact, limitItems, HOT } from "@/shared/utils";
 import { PublicationStatus } from "@/shared/enums";
 import { useToday } from "@/features/today/api/use-today";
 import type { Tab, TabProps, LimitItem } from "@/shared/types";
+import type { JSX } from "react";
 
 /** Home screen: what needs you next, hot trends, quotas and how her last posts did. */
-export function TodayTab({ go, status, counts, active, notify }: TabProps) {
+export function TodayTab({ go, status, counts, active, notify }: TabProps): JSX.Element {
   const { data }: ReturnType<typeof useToday> = useToday(active, notify);
   const hot: RankedPost[] | null = data?.trends.filter((post) => post.boost >= HOT).slice(0, 4) ?? null;
   const publications: Publication[] = data?.publications ?? [];

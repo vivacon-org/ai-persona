@@ -1,1 +1,1 @@
-export const HOT: 5 = 5;
+export const HOT = 5;

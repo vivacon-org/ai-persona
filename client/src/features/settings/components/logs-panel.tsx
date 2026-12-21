@@ -3,7 +3,7 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
 import { Badge, Panel, StatusMessage, TableScroll, Button } from "@/shared/components";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type JSX } from "react";
 import { api } from "@/shared/api";
 
 import type { LogData } from "@/features/settings/types";
@@ -14,14 +14,14 @@ type LogRow = {
   msg: string;
   data: LogData | null;
 };
-const BADGE: { readonly error: "failed"; readonly warn: "fire"; readonly info: "light" } = {
+const BADGE = {
   error: "failed",
   warn: "fire",
   info: "light",
 } as const;
 
 /** The app log of the last 7 days (same on the Mac and on Cloudflare). Problems only, unless "Everything". */
-export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active">) {
+export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active">): JSX.Element {
   const [all, setAll]: State<boolean> = useState(false);
   const [rows, setRows]: State<LogRow[] | null> = useState<LogRow[] | null>(null);
   const load: (everything?: boolean) => Promise<void> = (everything = all) =>

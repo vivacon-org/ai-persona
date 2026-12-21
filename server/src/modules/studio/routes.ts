@@ -18,7 +18,7 @@ export type StudioRoutesDeps = {
 };
 
 /** Studio: post ideas, prompts, Flow image uploads and review, and the media files. */
-export function studioRoutes(app: Hono, container: StudioRoutesDeps) {
+export function studioRoutes(app: Hono, container: StudioRoutesDeps): void {
   // Candidates and Flow results
   app.get("/api/candidates", async (ctx) => ctx.json(await container.candidatesService.list()));
   app.post("/api/candidates/:id/frames", async (ctx) => {

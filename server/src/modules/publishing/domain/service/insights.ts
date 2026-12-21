@@ -6,6 +6,8 @@ import type { InsightsFeed } from "@/modules/publishing/domain/port/insights-fee
 import type { MetricsRepo } from "@/modules/publishing/domain/port/metrics-repo";
 import type { MetricsRow } from "@/modules/publishing/domain/valueobject/metrics-row";
 import type { PublicationRepo } from "@/modules/publishing/domain/port/publication-repo";
+import type { Publication, PlatformResult } from "@/modules/publishing/index";
+import { errorMessage } from "@/modules/shared/domain/util/error-message";
 
 /** Numbers of her published posts (reach, likes, saves…), read a few times after posting. */
 export class InsightsService {
@@ -44,8 +46,7 @@ export class InsightsService {
 
   /** Collects metrics for one published Instagram post. Returns true if a reading was recorded. */
   async collectOne(publicationId: string, log: Log = quietLog): Promise<boolean> {
-    const publication: import("@/modules/publishing/index").Publication | null =
-      await this.publicationRepo.find(publicationId);
+    const publication: Publication | null = await this.publicationRepo.find(publicationId);
     if (
       !publication ||
       publication.status !== PublicationStatus.PUBLISHED ||
@@ -56,9 +57,7 @@ export class InsightsService {
       return false;
     const now: number = this.clock.now();
     const mine: MetricsRow[] = (await this.metricsRepo.list()).filter((row) => row.publicationId === publication.id);
-    const ig: import("@/modules/publishing/index").PlatformResult | undefined = publication.results.find(
-      (result) => result.platform === "instagram",
-    );
+    const ig: PlatformResult | undefined = publication.results.find((result) => result.platform === "instagram");
     let mediaId: string | null = mine.find((row) => row.mediaId)?.mediaId ?? ig?.id ?? null;
     const row: MetricsRow = {
       publicationId: publication.id,
@@ -77,7 +76,7 @@ export class InsightsService {
       if (!mediaId) throw new Error("Instagram link not known: add it with Mark as posted");
       Object.assign(row, await this.insightsFeed.metrics(mediaId), { mediaId });
     } catch (err) {
-      row.error = (err as Error).message;
+      row.error = errorMessage(err);
     }
     await this.metricsRepo.add(row);
     if (row.error) log.warn(`Insights for ${publication.id}: ${row.error}`, { publication: publication.id });
@@ -97,7 +96,7 @@ export class InsightsService {
     return collected;
   }
 
-  listMetrics() {
+  listMetrics(): Promise<MetricsRow[]> {
     return this.metricsRepo.list();
   }
 }

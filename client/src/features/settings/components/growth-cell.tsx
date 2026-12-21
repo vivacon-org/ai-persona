@@ -2,9 +2,10 @@ import classes from "@/features/settings/styles/classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { compact } from "@/shared/utils";
 import type { Growth } from "@/features/settings/types";
+import type { JSX } from "react";
 
 /** Followers now and the change over about a week (saved at each fetch, no extra API call). */
-export function GrowthCell({ g }: { g?: Growth }) {
+export function GrowthCell({ g }: { g?: Growth }): JSX.Element {
   if (!g) return <span className={classes.muted}>{tr(I18N_KEYS.FOLLOWERS_AFTER_NEXT_FETCH)}</span>;
   if (g.before === null || g.beforeAt === null)
     return (

@@ -16,6 +16,8 @@ export { PostsService } from "./domain/service/posts";
 export { PostLookup } from "./domain/service/post-lookup";
 export { LIMITS, cleanDraft, checkPost, fullCaptionOf, mergeResults, type Issue } from "./domain/service/post-rules";
 export { PublishingService } from "./domain/service/publishing";
+export { STALE_PUBLISHING_MS, stalePublishingCutoff } from "./domain/valueobject/stale-publishing";
+export type { PublicationAssetFilter } from "./domain/valueobject/publication-asset-filter";
 export { InsightsService } from "./domain/service/insights";
 export { publicationFormatOf } from "./domain/service/publication-format-resolver";
 export { InstagramPublisher } from "./infra/client/instagram-publisher";

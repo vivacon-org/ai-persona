@@ -3,8 +3,9 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { useElapsed } from "@/shared/hooks";
 import { Spinner } from "./spinner";
+import type { JSX } from "react";
 
-export function Working({ steps, hint }: { steps: [string, number][]; hint?: string }) {
+export function Working({ steps, hint }: { steps: [string, number][]; hint?: string }): JSX.Element {
   const elapsedSeconds: number = useElapsed();
   let cumulativeSeconds: number = 0;
   let current: number = steps.length - 1;

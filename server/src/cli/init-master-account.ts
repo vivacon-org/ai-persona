@@ -5,6 +5,7 @@ import { loadMigrations } from "@/modules/shared/infra/persistence/sqlite-provid
 import { Auth, type AuthService } from "@/modules/settings";
 import { makeContainer } from "@/app/container";
 import { schemaReady, targetFromArgs, WranglerSettings, type D1Target } from "./wrangler";
+import { errorMessage } from "@/modules/shared/domain/util/error-message";
 
 // npm run account: creates the one login account, or replaces it (new email and/or password).
 //   npm run account -- --remote   the same for the app on Cloudflare (--local: wrangler dev on this Mac)
@@ -58,6 +59,6 @@ try {
   console.log(`Saved. Log in as ${email.toLowerCase()}.`);
   process.exit(0);
 } catch (error) {
-  console.log(`${(error as Error).message}. Nothing changed.`);
+  console.log(`${errorMessage(error)}. Nothing changed.`);
   process.exit(1);
 }

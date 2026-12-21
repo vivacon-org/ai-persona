@@ -10,21 +10,40 @@ import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { PublicationRepo } from "@/modules/publishing/domain/port/publication-repo";
 import type { PublishRequest } from "@/modules/publishing/domain/valueobject/publish-request";
 import type { Publisher } from "@/modules/publishing/domain/port/publisher";
-import type { ResultRepo } from "@/modules/studio";
+import type { ResultRepo, FlowResult } from "@/modules/studio";
 import { fullCaptionOf, mergeResults } from "./post-rules";
 import type { PostLookup } from "./post-lookup";
 import { publicationFormatOf } from "./publication-format-resolver";
+import { stalePublishingCutoff } from "@/modules/publishing/domain/valueobject/stale-publishing";
+import type { Issue, Platform } from "@/modules/publishing/index";
+import { errorMessage } from "@/modules/shared/domain/util/error-message";
 
 /** Sends posts: now, scheduled (publishDue every minute), or by hand (markPosted). Retries never post twice. */
+export type PublishingServiceDeps = {
+  publicationRepo: PublicationRepo;
+  resultRepo: ResultRepo;
+  mediaStore: MediaStore;
+  publishers: Publisher[];
+  clock: Clock;
+  postLookupService: PostLookup;
+};
+
 export class PublishingService {
-  constructor(
-    private publicationRepo: PublicationRepo,
-    private resultRepo: ResultRepo,
-    private mediaStore: MediaStore,
-    private publishers: Publisher[],
-    private clock: Clock,
-    private postLookupService: PostLookup,
-  ) {}
+  private readonly publicationRepo: PublicationRepo;
+  private readonly resultRepo: ResultRepo;
+  private readonly mediaStore: MediaStore;
+  private readonly publishers: Publisher[];
+  private readonly clock: Clock;
+  private readonly postLookupService: PostLookup;
+
+  constructor(deps: PublishingServiceDeps) {
+    this.publicationRepo = deps.publicationRepo;
+    this.resultRepo = deps.resultRepo;
+    this.mediaStore = deps.mediaStore;
+    this.publishers = deps.publishers;
+    this.clock = deps.clock;
+    this.postLookupService = deps.postLookupService;
+  }
 
   /** now: publish at once; schedule: the scheduler publishes at scheduledAt; manual: you post by hand. */
   async submit(id: string, mode: PublishMode, scheduledAt: number | null): Promise<Publication> {
@@ -32,28 +51,22 @@ export class PublishingService {
     if (mode !== "manual") {
       if (!publication.platforms.length) throw new DomainError("Choose at least one platform");
       await this.publishRequest(publication); // throws when auto-publishing is not possible here
-      const errors: import("@/modules/publishing/index").Issue[] = (await this.postLookupService.check(id)).filter(
-        (issue) => issue.level === "error",
-      );
+      const errors: Issue[] = (await this.postLookupService.check(id)).filter((issue) => issue.level === "error");
       if (errors.length) throw new DomainError(errors.map((issue) => issue.text).join(" "));
     }
     if (mode === "schedule") {
       if (!scheduledAt || scheduledAt < this.clock.now() + 60_000)
         throw new DomainError("Pick a time at least 1 minute from now");
-      const scheduled: Publication = {
+      return this.saveTransition(publication, {
         ...publication,
         mode,
         scheduledAt,
         status: PublicationStatus.SCHEDULED,
         updatedAt: this.clock.now(),
-      };
-      await this.saveTransition(publication, scheduled);
-      return scheduled;
+      });
     }
     if (mode === "manual") {
-      const updated: Publication = { ...publication, mode, scheduledAt: null, updatedAt: this.clock.now() };
-      await this.saveTransition(publication, updated);
-      return updated;
+      return this.saveTransition(publication, { ...publication, mode, scheduledAt: null, updatedAt: this.clock.now() });
     }
     return this.publish(publication, mode);
   }
@@ -62,64 +75,36 @@ export class PublishingService {
   async markPosted(id: string, permalink: string | null): Promise<Publication> {
     const publication: Publication = await this.postLookupService.requireEditable(id);
     const now: number = this.clock.now();
-    const done: Publication = {
+    return this.saveTransition(publication, {
       ...publication,
       mode: "manual",
       status: PublicationStatus.PUBLISHED,
       publishedAt: now,
       updatedAt: now,
       results: publication.platforms.map((platform) => ({ platform, ok: true, ...(permalink ? { permalink } : {}) })),
-    };
-    await this.saveTransition(publication, done);
-    return done;
+    });
   }
 
   async unschedule(id: string): Promise<Publication> {
     const publication: Publication = await this.postLookupService.require(id);
     if (publication.status !== PublicationStatus.SCHEDULED) throw new DomainError("Not scheduled", "conflict");
-    const draft: Publication = {
+    return this.saveTransition(publication, {
       ...publication,
       status: PublicationStatus.DRAFT,
       scheduledAt: null,
       updatedAt: this.clock.now(),
-    };
-    await this.saveTransition(publication, draft);
-    return draft;
+    });
   }
 
   /** Unsticks stale "publishing" posts and returns IDs of scheduled posts due now. */
   async dueIds(log: Log = quietLog): Promise<string[]> {
     const now: number = this.clock.now();
-    const all: Publication[] = await this.publicationRepo.list();
     // A post left in "publishing" (process stopped half way) would be stuck forever: give it back to the user.
-    for (const publication of all.filter(
-      (item) => item.status === PublicationStatus.PUBLISHING && now - item.updatedAt > 15 * 60_000,
-    )) {
+    for (const publication of await this.publicationRepo.findStalePublishing(stalePublishingCutoff(now))) {
       log.warn(`Post ${publication.id} was stuck in publishing`, { publication: publication.id });
-      await this.publicationRepo.saveIfUnchanged(publication, {
-        ...publication,
-        status: PublicationStatus.FAILED,
-        updatedAt: now,
-        results: mergeResults(
-          publication.results,
-          publication.platforms
-            .filter((platform) => !publication.results.some((result) => result.platform === platform && result.ok))
-            .map((platform) => ({
-              platform,
-              ok: false,
-              error: "Stopped while publishing. Check Instagram/Facebook before you retry.",
-            })),
-        ),
-      });
+      await this.markFailed(publication, "Stopped while publishing. Check Instagram/Facebook before you retry.", now);
     }
-    return all
-      .filter(
-        (publication) =>
-          publication.status === PublicationStatus.SCHEDULED &&
-          publication.scheduledAt !== null &&
-          publication.scheduledAt <= now,
-      )
-      .map((publication) => publication.id);
+    return this.publicationRepo.dueScheduledIds(now);
   }
 
   /** Publishes one scheduled post by ID (idempotent: skips if no longer scheduled). */
@@ -130,18 +115,8 @@ export class PublishingService {
     await this.publish(publication).catch(async (err) => {
       if (err instanceof DomainError && err.code === "conflict") return;
       // Not possible at all (no public link, checks failed): mark failed so it shows up instead of retrying every minute.
-      log.error(`Publish failed: ${(err as Error).message}`, { publication: publication.id });
-      await this.publicationRepo.saveIfUnchanged(publication, {
-        ...publication,
-        status: PublicationStatus.FAILED,
-        updatedAt: this.clock.now(),
-        results: mergeResults(
-          publication.results,
-          publication.platforms
-            .filter((platform) => !publication.results.some((result) => result.platform === platform && result.ok))
-            .map((platform) => ({ platform, ok: false, error: (err as Error).message })),
-        ),
-      });
+      log.error(`Publish failed: ${errorMessage(err)}`, { publication: publication.id });
+      await this.markFailed(publication, errorMessage(err), this.clock.now());
     });
     return true;
   }
@@ -156,18 +131,17 @@ export class PublishingService {
   /** Publishes to the chosen platforms. On a retry, platforms that already worked are skipped (no double posts). */
   private async publish(publication: Publication, mode = publication.mode): Promise<Publication> {
     const request: PublishRequest = await this.publishRequest(publication);
-    const errors: import("@/modules/publishing/index").Issue[] = (
-      await this.postLookupService.check(publication.id)
-    ).filter((issue) => issue.level === "error");
+    const errors: Issue[] = (await this.postLookupService.check(publication.id)).filter(
+      (issue) => issue.level === "error",
+    );
     if (errors.length) throw new DomainError(errors.map((issue) => issue.text).join(" "));
-    let inProgress: Publication = {
+    let inProgress: Publication = await this.saveTransition(publication, {
       ...publication,
       mode,
       status: PublicationStatus.PUBLISHING,
       updatedAt: this.clock.now(),
-    };
-    await this.saveTransition(publication, inProgress);
-    const done: Set<import("@/modules/publishing/index").Platform> = new Set(
+    });
+    const done: Set<Platform> = new Set(
       publication.results.filter((result) => result.ok).map((result) => result.platform),
     );
     const results: PlatformResult[] = publication.results.filter(
@@ -182,37 +156,50 @@ export class PublishingService {
       results.push(
         await publisher.publish(request).catch((err: Error) => ({ platform, ok: false, error: err.message })),
       );
-      const checkpoint: Publication = { ...inProgress, results: [...results], updatedAt: this.clock.now() };
-      await this.saveTransition(inProgress, checkpoint);
-      inProgress = checkpoint;
+      inProgress = await this.saveTransition(inProgress, {
+        ...inProgress,
+        results: [...results],
+        updatedAt: this.clock.now(),
+      });
     }
     const now: number = this.clock.now();
     const allSucceeded: boolean = publication.platforms.every((platform) =>
       results.some((result) => result.platform === platform && result.ok),
     );
-    const saved: Publication = {
+    return this.saveTransition(inProgress, {
       ...inProgress,
       results,
       status: allSucceeded ? PublicationStatus.PUBLISHED : PublicationStatus.FAILED,
       publishedAt: allSucceeded ? now : null,
       updatedAt: now,
-    };
-    await this.saveTransition(inProgress, saved);
+    });
+  }
+
+  /** Saves next if the post is unchanged since previous was read; returns it as stored (with its new version). */
+  private async saveTransition(previous: Publication, next: Publication): Promise<Publication> {
+    const saved: Publication | null = await this.publicationRepo.saveIfUnchanged(previous, next);
+    if (!saved) throw new DomainError("This post changed or is already publishing.", "conflict");
     return saved;
   }
 
-  private async saveTransition(previous: Publication, next: Publication): Promise<void> {
-    if (!(await this.publicationRepo.saveIfUnchanged(previous, next)))
-      throw new DomainError("This post changed or is already publishing.", "conflict");
+  /** Marks the post failed, recording error on every platform that has not succeeded yet (no-op if it changed meanwhile). */
+  private async markFailed(publication: Publication, error: string, now: number): Promise<void> {
+    await this.publicationRepo.saveIfUnchanged(publication, {
+      ...publication,
+      status: PublicationStatus.FAILED,
+      updatedAt: now,
+      results: mergeResults(
+        publication.results,
+        publication.platforms
+          .filter((platform) => !publication.results.some((result) => result.platform === platform && result.ok))
+          .map((platform) => ({ platform, ok: false, error })),
+      ),
+    });
   }
 
   private async publishRequest(publication: Publication): Promise<PublishRequest> {
-    const byId: Map<string, import("@/modules/studio").FlowResult> = await this.resultRepo.findMany(
-      publication.resultIds,
-    );
-    const results: (import("@/modules/studio").FlowResult | undefined)[] = publication.resultIds.map((id) =>
-      byId.get(id),
-    );
+    const byId: Map<string, FlowResult> = await this.resultRepo.findMany(publication.resultIds);
+    const results: (FlowResult | undefined)[] = publication.resultIds.map((id) => byId.get(id));
     const media: { url: string; kind: "image" | "video" }[] = results.map((result): PublishRequest["media"][number] => {
       const url: string | null | undefined = result && this.mediaStore.publicUrl(result.file);
       if (!result || !url) {

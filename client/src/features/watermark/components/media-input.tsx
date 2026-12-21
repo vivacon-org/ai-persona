@@ -1,10 +1,10 @@
 import classes from "@/features/watermark/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
-import type { ReactNode } from "react";
+import type { ReactNode, JSX } from "react";
 import { FileDropZone, ProgressBar } from "@/shared/components";
 
-const VIDEO_ACCEPT: ".mp4,.mov,.mkv,.avi,.m4v,.webm,video/*" = ".mp4,.mov,.mkv,.avi,.m4v,.webm,video/*";
+const VIDEO_ACCEPT = ".mp4,.mov,.mkv,.avi,.m4v,.webm,video/*";
 
 type Props = {
   videoOnly?: boolean;
@@ -15,7 +15,7 @@ type Props = {
 };
 
 /** Drag-and-drop / browse multiple local files to queue for watermark removal. */
-export function MediaInput({ videoOnly, disabled, uploadLabel, uploadPct, onUploadFiles }: Props) {
+export function MediaInput({ videoOnly, disabled, uploadLabel, uploadPct, onUploadFiles }: Props): JSX.Element {
   const progressLabel: string = uploadLabel ?? tr(I18N_KEYS.UPLOADING_MEDIA);
   const progress: ReactNode = uploadPct !== null && (
     <div className={classes.col} style={{ gap: 8 }} role="status">

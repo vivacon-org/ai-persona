@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
@@ -33,11 +33,11 @@ export type AppOptions = {
 };
 
 /** JSON API used by the web client. The same app runs on Node and on Cloudflare Workers. Routes live in routes/, one file per screen. */
-export function makeApp(container: Container, options: AppOptions = {}) {
-  const app: import("hono").Hono = new Hono();
+export function makeApp(container: Container, options: AppOptions = {}): Hono {
+  const app: Hono = new Hono();
   app.use("*", secureHeaders());
   app.use("/api/*", requestId());
-  const csrfMiddleware: import("hono").MiddlewareHandler = csrf();
+  const csrfMiddleware: MiddlewareHandler = csrf();
   app.use("/api/*", (context, next) =>
     context.req.header("origin") || context.req.header("sec-fetch-site") ? csrfMiddleware(context, next) : next(),
   );
@@ -53,7 +53,7 @@ export function makeApp(container: Container, options: AppOptions = {}) {
     app.use("*", async (context, next) => {
       await next();
       // The endpoint, not a middleware ("/api/*", registered with use: method ALL), e.g. /api/publications/:id/check
-      const endpoint: import("hono").Hono["routes"][number] | undefined = matchedRoutes(context)
+      const endpoint: Hono["routes"][number] | undefined = matchedRoutes(context)
         .filter((route) => route.method !== "ALL")
         .at(-1);
       notifyRoute(endpoint?.path ?? routePath(context, -1), context.req.raw);
@@ -114,11 +114,7 @@ export function makeApp(container: Container, options: AppOptions = {}) {
     return ctx.json(await container.candidatesService.pickFromPost(ctx.req.param("id"), payload.mediaIndex));
   });
   app.get("/api/today", async (ctx) => {
-    const [trends, publications, insights]: [
-      Awaited<ReturnType<typeof container.trendsService.list>>,
-      Awaited<ReturnType<typeof container.postsService.list>>,
-      Awaited<ReturnType<typeof container.insightsService.listMetrics>>,
-    ] = await Promise.all([
+    const [trends, publications, insights] = await Promise.all([
       container.trendsService.list({ maxAgeDays: 2 }),
       container.postsService.list(),
       container.insightsService.listMetrics(),
@@ -126,10 +122,10 @@ export function makeApp(container: Container, options: AppOptions = {}) {
     return ctx.json({ trends, publications, insights });
   });
   app.get("/api/studio", async (ctx) => {
-    const [candidates, publications]: [
-      Awaited<ReturnType<typeof container.candidatesService.list>>,
-      Awaited<ReturnType<typeof container.postsService.list>>,
-    ] = await Promise.all([container.candidatesService.list(), container.postsService.list()]);
+    const [candidates, publications] = await Promise.all([
+      container.candidatesService.list(),
+      container.postsService.list(),
+    ]);
     return ctx.json({ candidates, publications });
   });
   app.get("/api/counts", async (ctx) => ctx.json(await computeCounts(container)));

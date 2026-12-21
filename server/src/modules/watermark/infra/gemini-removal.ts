@@ -6,6 +6,7 @@ import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value"
 import type { AntigravityRemovalResult } from "./model/antigravity-removal-result";
 import { safeRm, spawnBin, whichBin } from "./bin";
 import type { WatermarkMediaKind } from "@/modules/watermark/domain/types";
+import type { ChildProcess } from "node:child_process";
 
 export type GeminiRemovalOpts = {
   sourcePath: string;
@@ -40,7 +41,7 @@ const IMAGE_EXTENSIONS: Set<string> = new Set([".png", ".jpg", ".jpeg", ".webp"]
 
 function runFfmpegCapture(ffmpeg: string, args: string[], signal: AbortSignal): Promise<Buffer> {
   return new Promise((resolveRun, rejectRun) => {
-    const proc: import("node:child_process").ChildProcess = spawnBin(ffmpeg, args, {
+    const proc: ChildProcess = spawnBin(ffmpeg, args, {
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -256,7 +257,7 @@ async function estimateTranslucentAlpha(
 
 function runFfmpeg(ffmpeg: string, args: string[], signal: AbortSignal): Promise<void> {
   return new Promise((resolveRun, rejectRun) => {
-    const proc: import("node:child_process").ChildProcess = spawnBin(ffmpeg, args, {
+    const proc: ChildProcess = spawnBin(ffmpeg, args, {
       windowsHide: true,
       stdio: ["ignore", "ignore", "pipe"],
     });

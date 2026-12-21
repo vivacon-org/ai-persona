@@ -85,7 +85,7 @@ Old drafts infer the format from their media. Explicit Story selection is requir
     - Cross-module imports go only through `server/src/modules/<other>/index.ts`, with an acyclic dependency graph.
     - Pure infra DTOs/models live in `infra/**/model/` subfolders; one class/interface/enum per file across all of `server/src/`.
     - `modules/watermark/` is local-only and never imported by `worker/`, deployed modules, `shared/`, `app/build.ts`, or `app/app.ts`.
-- **TypeScript strictness:** Both `client/` and `server/` enforce `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `noImplicitReturns`, `noUnusedLocals`, `noUnusedParameters`, and zero `any`.
+- **TypeScript strictness:** Both `client/` and `server/` enforce `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, `noImplicitReturns`, `noUnusedLocals`, `noUnusedParameters`, and zero `any`. Each app's `scripts/lint.mjs` adds the house rules from `AGENTS.md`: inferred locals, explicit types on exported signatures and class fields, `unknown` only when narrowed, and no inline `import("...")` types.
 
 ## Manual DI Container (No DI Library)
 

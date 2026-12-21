@@ -1,9 +1,9 @@
 import type { State, MediaSelection } from "@/shared/types";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type JSX } from "react";
 import { MediaPopupContext } from "./media-popup-context";
 import { MediaPopup } from "./media-popup";
 
-export function MediaPopupProvider({ children }: { children: ReactNode }) {
+export function MediaPopupProvider({ children }: { children: ReactNode }): JSX.Element {
   const [selection, setSelection]: State<MediaSelection | null> = useState<MediaSelection | null>(null);
   return (
     <MediaPopupContext.Provider value={setSelection}>

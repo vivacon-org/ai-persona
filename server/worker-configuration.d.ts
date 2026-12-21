@@ -7,7 +7,7 @@ interface __BaseEnv_Env {
 	ASSETS: Fetcher;
 	META_IG_USER_ID: "17841459513370394";
 	META_PAGE_ID: "1484542688077300";
-	META_GRAPH_VERSION: "v21.0";
+	META_GRAPH_VERSION: "v26.0";
 	FEATURE_WATERMARK_GENERAL_TAB: "false";
 	PUBLIC_BASE_URL: "https://ai-persona.celinestudio.workers.dev";
 	GEMINI_BASE_URL: "https://gateway.ai.cloudflare.com/v1/9c6afe4e0eba6dd76aa29776ef86c203/ai-persona/google-ai-studio";

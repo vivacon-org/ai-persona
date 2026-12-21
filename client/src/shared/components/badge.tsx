@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentPropsWithoutRef, JSX } from "react";
 import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 
@@ -7,7 +7,7 @@ export type BadgeTone =
 
 type BadgeProps = ComponentPropsWithoutRef<"span"> & { tone?: BadgeTone; status?: boolean };
 
-export function Badge({ tone = "neutral", status, className, ...props }: BadgeProps) {
+export function Badge({ tone = "neutral", status, className, ...props }: BadgeProps): JSX.Element {
   return (
     <span
       {...props}

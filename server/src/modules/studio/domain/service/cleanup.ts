@@ -7,6 +7,7 @@ import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { PublicationUsage } from "@/modules/studio/domain/port/publication-usage";
 import type { ResultRepo } from "@/modules/studio/domain/port/result-repo";
 import { quietLog } from "@/modules/shared/domain/port/logger";
+import type { FlowResult } from "@/modules/studio/index";
 
 /** Deletes Flow images nobody needs any more, so the disk (Mac) or R2 (Cloudflare) does not fill up. */
 export class CleanupService {
@@ -23,15 +24,15 @@ export class CleanupService {
   /** Discarded images (or images of a discarded idea) older than KEEP_DAYS, unless a post uses them. */
   async discardedImages(log: Log = quietLog): Promise<number> {
     const before: number = this.clock.now() - CleanupService.KEEP_DAYS * DAY;
-    const [all, ideas, used]: [
-      import("@/modules/studio/index").FlowResult[],
-      import("@/modules/studio/index").Candidate[],
-      Set<string>,
-    ] = await Promise.all([this.resultRepo.list(), this.candidateRepo.list(), this.publicationUsage.usedResultIds()]);
+    const [all, ideas, used] = await Promise.all([
+      this.resultRepo.list(),
+      this.candidateRepo.list(),
+      this.publicationUsage.usedResultIds(),
+    ]);
     const goneIdeas: Set<string> = new Set(
       ideas.filter((candidate) => candidate.status === CandidateStatus.DISCARDED).map((candidate) => candidate.id),
     );
-    const goneResults: import("@/modules/studio/index").FlowResult[] = all.filter(
+    const goneResults: FlowResult[] = all.filter(
       (result) =>
         (result.status === ResultStatus.DISCARDED ||
           (result.candidateId !== null && goneIdeas.has(result.candidateId))) &&
@@ -53,13 +54,8 @@ export class CleanupService {
    */
   async staleImages(maxAgeDays: number, log: Log = quietLog): Promise<number> {
     const before: number = this.clock.now() - maxAgeDays * DAY;
-    const [all, waiting]: [import("@/modules/studio/index").FlowResult[], Set<string>] = await Promise.all([
-      this.resultRepo.list(),
-      this.publicationUsage.pendingResultIds(),
-    ]);
-    const stale: import("@/modules/studio/index").FlowResult[] = all.filter(
-      (result) => result.createdAt <= before && !waiting.has(result.id),
-    );
+    const [all, waiting] = await Promise.all([this.resultRepo.list(), this.publicationUsage.pendingResultIds()]);
+    const stale: FlowResult[] = all.filter((result) => result.createdAt <= before && !waiting.has(result.id));
     if (stale.length) {
       await Promise.allSettled(stale.map((result) => this.mediaStore.remove(result.file)));
       await this.resultRepo.removeMany(stale.map((result) => result.id));

@@ -3,7 +3,7 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import type { MediaItem } from "@/shared/types";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { ResultStatus } from "@/shared/enums";
-import { useEffect } from "react";
+import { useEffect, type JSX } from "react";
 import { typing } from "@/shared/utils";
 import type { CandidateView, FlowResult } from "@/features/studio/types";
 import { ComparisonGrid, IgImage, Modal, ModalHeader, ResultMedia } from "@/shared/components";
@@ -24,7 +24,7 @@ export function Compare({
   onMove: (resultId: string) => void;
   onClose: () => void;
   onStatus: (resultId: string, status: FlowResult["status"]) => void;
-}) {
+}): JSX.Element | null {
   const currentIndex: number = Math.max(
     0,
     candidate.results.findIndex((item) => item.id === resultId),

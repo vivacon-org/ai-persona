@@ -1,6 +1,7 @@
 import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { ProgressBar } from "./progress-bar";
+import type { JSX } from "react";
 
 export function Meter({
   label,
@@ -14,7 +15,7 @@ export function Meter({
   max: number;
   unit?: string;
   onClick?: () => void;
-}) {
+}): JSX.Element {
   const percent: number = Math.min(100, (used / max) * 100);
   const level: string = percent >= 90 ? classes.bad : percent >= 75 ? classes.warn : "";
   return (

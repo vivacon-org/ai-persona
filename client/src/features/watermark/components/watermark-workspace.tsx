@@ -4,7 +4,16 @@ import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import { uploadOneFile } from "@/features/watermark/api/upload-file";
 import type { State, TabProps } from "@/shared/types";
 import { canStartWatermarkItem } from "@/features/watermark/types";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type JSX,
+  type RefObject,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { api } from "@/shared/api";
 import type {
   WatermarkItemView,
@@ -30,8 +39,9 @@ import { ActivityPanel } from "./activity-panel";
 import { PreviewModal } from "./preview-modal";
 import { ManageScriptsModal } from "./manage-scripts-modal";
 import { useAntigravity } from "@/features/watermark/hooks/use-antigravity";
+import { errorMessage } from "@/shared/utils";
 
-export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mode: WatermarkMode }) {
+export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mode: WatermarkMode }): JSX.Element {
   const isCustom: boolean = mode === "custom";
   const endpoint: "/api/watermark/custom" | "/api/watermark" = isCustom ? "/api/watermark/custom" : "/api/watermark";
   const [scriptId, setScriptId]: State<string> = useState<string>(CUSTOM_WATERMARK_SCRIPTS[0]?.id ?? "");
@@ -48,10 +58,10 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
   const [decidingItemId, setDecidingItemId]: State<string | null> = useState<string | null>(null);
   const [updatingVersionItemId, setUpdatingVersionItemId]: State<string | null> = useState<string | null>(null);
 
-  const selectedRef: import("react").RefObject<string | null> = useRef<string | null>(null);
-  const logCursor: import("react").RefObject<{ itemId: string; offset: number }> = useRef({ itemId: "", offset: 0 });
-  const statusRequest: import("react").RefObject<number> = useRef(0);
-  const appliedStatus: import("react").RefObject<number> = useRef(0);
+  const selectedRef: RefObject<string | null> = useRef<string | null>(null);
+  const logCursor: RefObject<{ itemId: string; offset: number }> = useRef({ itemId: "", offset: 0 });
+  const statusRequest: RefObject<number> = useRef(0);
+  const appliedStatus: RefObject<number> = useRef(0);
 
   const selectItem: (id: string | null) => void = useCallback((id: string | null) => {
     selectedRef.current = id;
@@ -111,7 +121,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
         }
       } catch (error) {
         if (isStale()) return;
-        const message: string = (error as Error).message;
+        const message: string = errorMessage(error);
         if (message.includes("404") || message.toLowerCase().includes("not found")) {
           setApiError(tr(I18N_KEYS.WATERMARK_API_NOT_LOADED));
         }
@@ -169,9 +179,9 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
     account: AntigravityAccountStatus | null;
     models: AntigravityModel[];
     modelId: string;
-    setModelId: import("react").Dispatch<import("react").SetStateAction<string>>;
+    setModelId: Dispatch<SetStateAction<string>>;
     effort: string;
-    setEffort: import("react").Dispatch<import("react").SetStateAction<string>>;
+    setEffort: Dispatch<SetStateAction<string>>;
     efforts: string[];
     authBusy: boolean;
     modeBusy: boolean;
@@ -207,7 +217,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
         added += 1;
         lastId = item.id;
       } catch (error) {
-        notify(`${file.name}: ${(error as Error).message}`, "error");
+        notify(`${file.name}: ${errorMessage(error)}`, "error");
       }
     }
     setUploadPct(null);
@@ -230,7 +240,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
       await loadStatus();
       notify(tr(I18N_KEYS.ITEM_REMOVED));
     } catch (error) {
-      notify((error as Error).message, "error");
+      notify(errorMessage(error), "error");
     }
   };
 
@@ -239,7 +249,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
       const reordered: WatermarkItemView[] = await api<WatermarkItemView[]>(`${endpoint}/reorder`, { json: { ids } });
       setStatus((prev) => (prev ? { ...prev, items: reordered } : prev));
     } catch (error) {
-      notify((error as Error).message, "error");
+      notify(errorMessage(error), "error");
     }
   };
 
@@ -260,7 +270,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
       }
       await loadStatus(targetId ?? selectedRef.current);
     } catch (error) {
-      notify((error as Error).message, "error");
+      notify(errorMessage(error), "error");
     } finally {
       setStarting(false);
     }
@@ -273,7 +283,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
       await api(path, { method: "POST" });
       await loadStatus();
     } catch (error) {
-      notify((error as Error).message, "error");
+      notify(errorMessage(error), "error");
     }
   };
 
@@ -294,7 +304,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
       );
       await loadStatus(itemId);
     } catch (e) {
-      notify((e as Error).message, "error");
+      notify(errorMessage(e), "error");
     } finally {
       setDecidingItemId(null);
     }
@@ -318,7 +328,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
       );
       await loadStatus(itemId);
     } catch (e) {
-      notify((e as Error).message, "error");
+      notify(errorMessage(e), "error");
     } finally {
       setUpdatingVersionItemId(null);
     }

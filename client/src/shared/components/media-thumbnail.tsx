@@ -1,7 +1,7 @@
 import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
-import { useContext, type ReactNode } from "react";
+import { useContext, type ReactNode, type JSX } from "react";
 import type { MediaSelection, PreviewMedia } from "@/shared/types";
 import { MediaPopupContext } from "./media-popup-context";
 import { MediaPoster } from "./media-poster";
@@ -16,7 +16,7 @@ export function MediaThumbnail({
 }: MediaSelection & {
   className?: string;
   children?: ReactNode;
-}) {
+}): JSX.Element | null {
   const open: (selection: MediaSelection) => void = useContext(MediaPopupContext);
   const item: PreviewMedia | undefined = items[index];
   if (!item) return null;

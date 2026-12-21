@@ -3,6 +3,7 @@ import type { InsightsFeed } from "@/modules/publishing/domain/port/insights-fee
 import type { MediaMetrics } from "@/modules/publishing/domain/valueobject/media-metrics";
 import type { InsightsApiResponse } from "./model/insights-api-response";
 import type { MediaListResponse } from "./model/media-list-response";
+import type { MetaPayload } from "@/modules/shared/infra/client/model/meta-payload";
 
 /** Insights of her own Instagram posts. */
 export class MetaInsights implements InsightsFeed {
@@ -10,10 +11,7 @@ export class MetaInsights implements InsightsFeed {
 
   async metrics(mediaId: string): Promise<MediaMetrics> {
     const out: MediaMetrics = { reach: null, likes: null, comments: null, saved: null, shares: null, views: null };
-    const mediaInfo: import("@/modules/shared/infra/client/model/meta-payload").MetaPayload = await this.metaClient.get(
-      mediaId,
-      { fields: "like_count,comments_count" },
-    );
+    const mediaInfo: MetaPayload = await this.metaClient.get(mediaId, { fields: "like_count,comments_count" });
     out.likes = mediaInfo.like_count ?? null;
     out.comments = mediaInfo.comments_count ?? null;
     for (const metric of ["reach,saved,shares,views", "reach,saved"]) {

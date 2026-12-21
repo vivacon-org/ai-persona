@@ -1,4 +1,4 @@
-import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
+import type { D1Database, D1PreparedStatement, D1Result } from "@cloudflare/workers-types";
 import type { Database, SqlRow, SqlValue } from "./model/database";
 
 /** Cloudflare D1: same SQL as local. */
@@ -20,8 +20,11 @@ export class CloudflareD1Provider implements Database {
   async exec(sql: string): Promise<void> {
     await this.db.prepare(sql).run();
   }
-  async batch(statements: { sql: string; params?: SqlValue[] }[]): Promise<void> {
-    if (!statements.length) return;
-    await this.db.batch(statements.map((statement) => this.stmt(statement.sql, statement.params ?? [])));
+  async batch(statements: { sql: string; params?: SqlValue[] }[]): Promise<number[]> {
+    if (!statements.length) return [];
+    const results: D1Result[] = await this.db.batch(
+      statements.map((statement) => this.stmt(statement.sql, statement.params ?? [])),
+    );
+    return results.map((result) => Number(result.meta.changes ?? 0));
   }
 }

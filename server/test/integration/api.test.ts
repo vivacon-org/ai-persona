@@ -1,4 +1,4 @@
-import type { JsonValue } from "@/modules/shared/domain/valueobject/json-value";
+import type { JsonValue, JsonObject } from "@/modules/shared/domain/valueobject/json-value";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import { buildContainer, type Container } from "@/app/build";
 import { localRuntime } from "@/app/container";
 import type { Runtime } from "@/app/runtime";
 import { readJson, testConfig } from "../support/helpers";
+import type { Hono } from "hono";
 
 describe("api", () => {
   const root: string = mkdtempSync(join(tmpdir(), "aip-"));
@@ -27,9 +28,7 @@ describe("api", () => {
     await c.tuningService.load();
     raw = makeApp(c);
     cont = c;
-    const empty: import("@/modules/shared/domain/valueobject/json-value").JsonObject = await readJson(
-      await raw.request("/api/auth/status"),
-    );
+    const empty: JsonObject = await readJson(await raw.request("/api/auth/status"));
     expect(empty.needsSetup).toBe(true);
     await c.authService.setAccount("Owner@Example.com", "correct horse"); // what npm run account does
     const res: Response = await raw.request("/api/auth/login", {
@@ -100,9 +99,7 @@ describe("api", () => {
         body: JSON.stringify({ text }),
         headers: { "Content-Type": "application/json" },
       });
-    const r: import("@/modules/shared/domain/valueobject/json-value").JsonObject = await readJson(
-      await put("- **Name:** Celine Melita\n- Style: soft"),
-    );
+    const r: JsonObject = await readJson(await put("- **Name:** Celine Melita\n- Style: soft"));
     expect(r.name).toBe("Celine Melita");
     expect(await cont.personaRepo.profile()).toContain("Style: soft");
     expect((await put("x".repeat(20_001))).status).toBe(400);
@@ -171,15 +168,13 @@ describe("api", () => {
   });
 
   it("status says auto-publish is off without a public media URL", async () => {
-    const s: import("@/modules/shared/domain/valueobject/json-value").JsonObject = await readJson(
-      await app.request("/api/status"),
-    );
+    const s: JsonObject = await readJson(await app.request("/api/status"));
     expect(s.autoPublish).toBe(false);
   });
 
   it("adding a new source immediately triggers onFetch for that source", async () => {
     const queued: string[][] = [];
-    const customApp: import("hono").Hono = makeApp(cont, {
+    const customApp: Hono = makeApp(cont, {
       onFetch: async (ids) => (queued.push(ids), { queued: ids.length }),
     });
     const add: Response = await customApp.request("/api/sources", {
@@ -200,16 +195,7 @@ describe("api", () => {
       app.request("/api/posts/view"),
       app.request("/api/setup"),
     ]);
-    const [
-      status,
-      today,
-      trends,
-      studio,
-      posts,
-      setup,
-    ]: import("@/modules/shared/domain/valueobject/json-value").JsonObject[] = await Promise.all(
-      res.map((r) => readJson(r)),
-    );
+    const [status, today, trends, studio, posts, setup]: JsonObject[] = await Promise.all(res.map((r) => readJson(r)));
     expect(status?.counts).toMatchObject({
       needPrompt: 0,
       needImages: 0,
@@ -256,10 +242,10 @@ describe("api", () => {
         throw new Error("SQLITE_ERROR: secret_table leaked");
       },
     };
-    const failingApp: import("hono").Hono = makeApp(failingContainer);
+    const failingApp: Hono = makeApp(failingContainer);
     const res: Response = await failingApp.request("/api/health");
     expect(res.status).toBe(500);
-    const payload: import("@/modules/shared/domain/valueobject/json-value").JsonObject = await readJson(res);
+    const payload: JsonObject = await readJson(res);
     expect(payload.error).toBe("Internal server error");
     expect(payload.code).toBe("INTERNAL_SERVER_ERROR");
     expect(typeof payload.requestId).toBe("string");

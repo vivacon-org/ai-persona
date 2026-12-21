@@ -1,17 +1,25 @@
 import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
 import type { WatermarkClassificationMatch } from "./model/watermark-classification-match";
 import type { ScriptCheckResult } from "./model/script-check-result";
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess, type ChildProcessByStdio } from "node:child_process";
 import { existsSync } from "node:fs";
-import { createInterface } from "node:readline";
+import { createInterface, type Interface } from "node:readline";
 import { sanitizeLogLine, whichBin } from "./bin";
-import { parseCustomWatermarkStep, watermarkScriptVersions } from "@/modules/watermark/domain/custom-scripts";
+import {
+  parseCustomWatermarkStep,
+  watermarkScriptVersions,
+  type CustomWatermarkLogStep,
+  type CustomWatermarkScript,
+} from "@/modules/watermark/domain/custom-scripts";
 import {
   DEFAULT_REPO_ROOT,
   getCustomWatermarkScript,
   listCustomWatermarkScripts,
   resolveScriptAbsolutePath,
 } from "./custom-scripts-node";
+import type { WatermarkScriptVersion } from "@/modules/watermark/domain/valueobject/watermark-script-version";
+import type { Readable } from "node:stream";
+import { errorMessage } from "@/modules/shared/domain/util/error-message";
 
 function scriptEnv(workDir: string): NodeJS.ProcessEnv {
   const ffmpeg: string | null = process.env.FFMPEG_PATH || whichBin("ffmpeg");
@@ -59,16 +67,16 @@ export async function checkCustomWatermarkScript(options: {
     return { code: 1, status: "error", message: `Script file not found: ${options.scriptPath}` };
   }
 
-  const child: import("node:child_process").ChildProcessByStdio<
-    null,
-    import("node:stream").Readable,
-    import("node:stream").Readable
-  > = spawn(process.execPath, [options.scriptPath, options.inputPath, "--check-only", "--json"], {
-    detached: process.platform !== "win32",
-    windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"],
-    env: scriptEnv(options.workDir),
-  });
+  const child: ChildProcessByStdio<null, Readable, Readable> = spawn(
+    process.execPath,
+    [options.scriptPath, options.inputPath, "--check-only", "--json"],
+    {
+      detached: process.platform !== "win32",
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: scriptEnv(options.workDir),
+    },
+  );
 
   let timedOut: boolean = false;
   const timeout: NodeJS.Timeout = setTimeout(() => {
@@ -163,11 +171,11 @@ export async function classifyWatermarkWithScripts(options: {
     id: string;
     name: string;
     source?: "builtin" | "exported";
-    versions?: readonly import("@/modules/watermark/domain/valueobject/watermark-script-version").WatermarkScriptVersion[];
+    versions?: readonly WatermarkScriptVersion[];
     description?: string;
     createdAt?: string | null;
     updatedAt?: string | null;
-    logCollapses: readonly import("@/modules/watermark/domain/custom-scripts").CustomWatermarkLogStep[];
+    logCollapses: readonly CustomWatermarkLogStep[];
   }[] = listCustomWatermarkScripts(repoRoot).flatMap((script) =>
     watermarkScriptVersions(script).map((version) => ({ ...script, ...version })),
   );
@@ -197,7 +205,7 @@ export async function classifyWatermarkWithScripts(options: {
       options.onLog?.(`No match for ${script.name}${res.message ? ` (${res.message})` : ""}.`);
     } catch (err) {
       if (options.signal.aborted) throw err;
-      const msg: string = err instanceof Error ? err.message : String(err);
+      const msg: string = errorMessage(err);
       options.onLog?.(`Static check warning (${script.name}): ${sanitizeLogLine(msg)}`);
     }
   }
@@ -216,18 +224,17 @@ export async function runCustomWatermarkScript(options: {
   onLog: (message: string) => void;
 }): Promise<void> {
   const repoRoot: string = options.repoRoot ?? DEFAULT_REPO_ROOT;
-  const script: import("@/modules/watermark/domain/custom-scripts").CustomWatermarkScript | undefined =
-    getCustomWatermarkScript(options.scriptId, repoRoot, options.scriptVersion);
+  const script: CustomWatermarkScript | undefined = getCustomWatermarkScript(
+    options.scriptId,
+    repoRoot,
+    options.scriptVersion,
+  );
   if (!script) throw new Error("Unsupported watermark type or version.");
   const scriptPath: string | null = resolveScriptAbsolutePath(script.scriptFile, repoRoot);
   if (!scriptPath || !existsSync(scriptPath)) throw new Error(`${script.name} watermark script is missing.`);
   options.signal.throwIfAborted();
 
-  const child: import("node:child_process").ChildProcessByStdio<
-    null,
-    import("node:stream").Readable,
-    import("node:stream").Readable
-  > = spawn(
+  const child: ChildProcessByStdio<null, Readable, Readable> = spawn(
     process.execPath,
     [scriptPath, options.inputPath, options.outputPath, "--overwrite", "--json", "--progress"],
     {
@@ -243,7 +250,7 @@ export async function runCustomWatermarkScript(options: {
   child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
     output += chunk;
   });
-  const activity: import("node:readline").Interface = createInterface({ input: child.stderr });
+  const activity: Interface = createInterface({ input: child.stderr });
   activity.on("line", (raw) => {
     const event: { id: string; message: string } | null = parseCustomWatermarkStep(raw);
     if (event && script.logCollapses.some((step) => step.id === event.id))

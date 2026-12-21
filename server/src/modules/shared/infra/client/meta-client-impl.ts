@@ -4,7 +4,7 @@ import type { MetaClient } from "./model/meta-client";
 import type { MetaPayload } from "./model/meta-payload";
 import type { UsageStore } from "./model/usage-store";
 
-const HOUR: 3600000 = 3_600_000;
+const HOUR = 3_600_000;
 type Fetch = typeof fetch;
 
 /**
@@ -21,7 +21,7 @@ export class MetaClientImpl implements MetaClient {
   constructor(
     private token: string,
     readonly igUserId: string,
-    private version: string = "v21.0",
+    private version: string = "v26.0",
     private http: Fetch = ((input, init) => fetch(input, init)) as Fetch, // wrapped: Workers reject a detached fetch
     private now: () => number = Date.now,
     private shared?: UsageStore,

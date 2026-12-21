@@ -2,7 +2,7 @@ import type { CallLogRepo } from "@/modules/shared/domain/port/call-log-repo";
 import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
 import type { QuotaLimiter } from "./model/quota-limiter";
 
-const MINUTE: 60000 = 60_000;
+const MINUTE = 60_000;
 const PACIFIC_FORMATTER: Intl.DateTimeFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Los_Angeles",
   year: "numeric",

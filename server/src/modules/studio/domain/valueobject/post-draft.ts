@@ -1,7 +1,7 @@
 import { normalizeName } from "@/modules/shared/domain/util/instagram-name-utils";
 
 /** Instagram limits for one post. */
-export const LIMITS: { readonly images: 10; readonly caption: 2200; readonly hashtags: 30 } = {
+export const LIMITS = {
   images: 10,
   caption: 2200,
   hashtags: 30,

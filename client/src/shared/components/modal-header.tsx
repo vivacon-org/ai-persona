@@ -1,5 +1,5 @@
 import classes from "@/shared/styles/classes";
-import type { ReactNode } from "react";
+import type { ReactNode, JSX } from "react";
 import { CloseButton } from "./close-button";
 
 export function ModalHeader({
@@ -16,7 +16,7 @@ export function ModalHeader({
   onClose: () => void;
   closeLabel?: string;
   closeDisabled?: boolean;
-}) {
+}): JSX.Element {
   return (
     <header className={classes.bar}>
       <h2>{heading}</h2>

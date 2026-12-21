@@ -2,7 +2,7 @@ import type { KVNamespace } from "@cloudflare/workers-types";
 import { CloudMediaStore } from "./cloud-media-store";
 
 /** Days a Flow image is kept when it lives in KV (1 GB): 15 images a day of 10 MB at most stay under 1 GB. */
-export const KV_MAX_AGE_DAYS: 5 = 5;
+export const KV_MAX_AGE_DAYS = 5;
 
 /**
  * Cloudflare Workers KV (free plan: 1 GB, 1,000 writes and 1,000 deletes a day, 25 MB per value; no card needed).

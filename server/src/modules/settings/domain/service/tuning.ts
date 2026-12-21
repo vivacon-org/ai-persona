@@ -2,6 +2,7 @@ import type { Config } from "@/modules/shared/domain/valueobject/config";
 import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
 import { AuthError } from "@/modules/settings/domain/valueobject/auth-error";
 import type { TuningDef } from "@/modules/settings/domain/valueobject/tuning-def";
+import type { TuningEntry } from "@/modules/settings/domain/valueobject/tuning-entry";
 
 const hours: { value: string; label: string }[] = [
   ["0", "Off (only the Refresh button)"],
@@ -148,7 +149,7 @@ export class TuningService {
   }
 
   /** One database read for all settings. */
-  async load() {
+  async load(): Promise<void> {
     const saved: Record<string, string> = await this.settingsRepo.list("tune.");
     const values: { [x: string]: string } = { ...this.defaults };
     for (const def of TUNING) {
@@ -160,7 +161,7 @@ export class TuningService {
   }
 
   /** Reloads when older than maxAgeMs: a change made in one copy of the app reaches the others (Cloudflare runs several). */
-  async refresh(maxAgeMs = 30_000) {
+  async refresh(maxAgeMs = 30_000): Promise<void> {
     if (this.now() - this.loadedAt >= maxAgeMs) await this.load();
   }
 
@@ -168,7 +169,7 @@ export class TuningService {
     return fromConfig(this.config);
   }
 
-  list(models: string[]) {
+  list(models: string[]): TuningEntry[] {
     const values: TuningValues = this.values();
     return TUNING.map((def) => ({
       ...def,
@@ -187,7 +188,7 @@ export class TuningService {
   }
 
   /** models: the model names Gemini offers right now (empty when that could not be read). */
-  async set(key: string, raw: string, models: string[]) {
+  async set(key: string, raw: string, models: string[]): Promise<void> {
     const def: TuningDef | undefined = TUNING.find((item) => item.key === key);
     if (!def) throw new AuthError("Unknown setting", 400);
     const value: string = String(raw).trim();

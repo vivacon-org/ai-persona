@@ -15,6 +15,7 @@ import type {
   WatermarkRunner,
   WatermarkScriptDecision,
   WatermarkStatusView,
+  AntigravityModel,
 } from "./types";
 import type { StartWatermarkOptions } from "./valueobject/start-watermark-options";
 
@@ -238,9 +239,7 @@ export class WatermarkService {
     if (!account.available) {
       throw new DomainError(account.blocked || account.error || "Antigravity is not ready.", "invalid");
     }
-    const chosen: import("./types").AntigravityModel | undefined = account.models.find(
-      (candidateModel) => candidateModel.id === model,
-    );
+    const chosen: AntigravityModel | undefined = account.models.find((candidateModel) => candidateModel.id === model);
     if (!chosen) {
       throw new DomainError("The selected Antigravity model is not available on this account.", "invalid");
     }

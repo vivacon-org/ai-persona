@@ -1,6 +1,6 @@
 import type { LocalWatermarkRunnerOptions } from "./model/local-watermark-runner-options";
 import { canStartWatermarkItem, WatermarkItemStatus } from "@/modules/watermark/domain/types";
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -11,6 +11,7 @@ import {
   renameSync,
   statSync,
   writeFileSync,
+  type Stats,
 } from "node:fs";
 import { extname, join, resolve } from "node:path";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
@@ -44,15 +45,19 @@ import { runGeminiApiRemoval } from "./gemini-removal";
 import type { AntigravityRemovalResult } from "./model/antigravity-removal-result";
 import type { ProbeMeta } from "./model/probe-meta";
 import type { QueueEntry } from "./model/queue-entry";
+import type { WatermarkClassificationMatch } from "./model/watermark-classification-match";
+import type { AutoExportScriptResult } from "./model/auto-export-script-result";
+import type { PreparedWatermarkScript } from "./model/prepared-watermark-script";
+import { errorMessage } from "@/modules/shared/domain/util/error-message";
 
 const MAX_URL_BYTES: number = 500 * 1024 * 1024;
-const ACCOUNT_CACHE_MS: 30000 = 30_000;
-const LOG_PAGE_SIZE: 1000 = 1000;
+const ACCOUNT_CACHE_MS = 30_000;
+const LOG_PAGE_SIZE = 1000;
 
 function probeMedia(filePath: string): ProbeMeta {
   const ffprobe: string | null = whichBin("ffprobe");
   if (!ffprobe) return { width: null, height: null, durationSec: null };
-  const result: import("node:child_process").SpawnSyncReturns<string> = spawnSync(
+  const result: SpawnSyncReturns<string> = spawnSync(
     ffprobe,
     [
       "-v",
@@ -95,7 +100,7 @@ function buildThumbnail(
   if (!ffmpeg) return kind === "image" ? sourcePath : null;
   if (kind === "video") {
     const seek: "0" | "0.5" = durationSec && durationSec > 1.2 ? "0.5" : "0";
-    const result: import("node:child_process").SpawnSyncReturns<string> = spawnSync(
+    const result: SpawnSyncReturns<string> = spawnSync(
       ffmpeg,
       [
         "-nostdin",
@@ -118,7 +123,7 @@ function buildThumbnail(
     );
     if (result.status === 0 && existsSync(outPath) && statSync(outPath).size > 0) return outPath;
     // Fallback to very first frame
-    const fallbackResult: import("node:child_process").SpawnSyncReturns<string> = spawnSync(
+    const fallbackResult: SpawnSyncReturns<string> = spawnSync(
       ffmpeg,
       [
         "-nostdin",
@@ -140,7 +145,7 @@ function buildThumbnail(
     if (fallbackResult.status === 0 && existsSync(outPath) && statSync(outPath).size > 0) return outPath;
     return null;
   }
-  const result: import("node:child_process").SpawnSyncReturns<string> = spawnSync(
+  const result: SpawnSyncReturns<string> = spawnSync(
     ffmpeg,
     [
       "-nostdin",
@@ -180,7 +185,7 @@ function extFromContentType(contentType: string): string | null {
 
 function filenameFromUrl(url: string, fallbackExt: string): string {
   try {
-    const parsedUrl: import("node:url").URL = new URL(url);
+    const parsedUrl: URL = new URL(url);
     const segment: string = decodeURIComponent(parsedUrl.pathname.split("/").pop() ?? "")
       .replace(/[<>:"|?*\x00-\x1f]/g, "_")
       .trim();
@@ -207,7 +212,7 @@ function extractOgMediaUrl(html: string, baseUrl: string): string | null {
     const match: RegExpExecArray | null = pattern.exec(html);
     if (!match?.[1]) continue;
     try {
-      const resolved: import("node:url").URL = new URL(match[1].replace(/&amp;/g, "&"), baseUrl);
+      const resolved: URL = new URL(match[1].replace(/&amp;/g, "&"), baseUrl);
       if (resolved.protocol === "http:" || resolved.protocol === "https:") return resolved.toString();
     } catch {}
   }
@@ -264,7 +269,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     try {
       return renameRegisteredWatermarkScript(scriptId, name, this.repoRoot);
     } catch (err) {
-      const msg: string = err instanceof Error ? err.message : String(err);
+      const msg: string = errorMessage(err);
       if (/not found/i.test(msg)) throw new DomainError(msg, "not_found");
       if (/already exists/i.test(msg)) throw new DomainError(msg, "conflict");
       throw new DomainError(msg, "invalid");
@@ -843,15 +848,14 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       } else {
         // Feature #1: Classify media against existing static scripts before launching an AI session.
         entry.logs.push("PHASE Reading media and classifying watermark type");
-        const match: import("./model/watermark-classification-match").WatermarkClassificationMatch | null =
-          await classifyFn({
-            inputPath: entry.sourcePath,
-            workDir: runFolder,
-            signal: controller.signal,
-            repoRoot: this.repoRoot,
-            mediaSize: { width: entry.media.width, height: entry.media.height },
-            onLog: (msg) => entry.logs.push(msg),
-          });
+        const match: WatermarkClassificationMatch | null = await classifyFn({
+          inputPath: entry.sourcePath,
+          workDir: runFolder,
+          signal: controller.signal,
+          repoRoot: this.repoRoot,
+          mediaSize: { width: entry.media.width, height: entry.media.height },
+          onLog: (msg) => entry.logs.push(msg),
+        });
         controller.signal.throwIfAborted();
 
         let useStaticScript: CustomWatermarkScript | null = null;
@@ -911,26 +915,24 @@ export class LocalWatermarkRunner implements WatermarkRunner {
           // Feature #2: For a novel watermark type, auto-export a reusable static script in the local script registry.
           if (!match) {
             try {
-              const exported: import("./model/auto-export-script-result").AutoExportScriptResult = await exportScriptFn(
-                {
-                  sourcePath: entry.sourcePath,
-                  cleanPath: outPath,
-                  kind: entry.media.kind,
-                  workDir: runFolder,
-                  mediaSize: { width: entry.media.width, height: entry.media.height },
-                  nameHint: repairResult?.agentSummary || entry.media.name,
-                  ...(repairResult?.repairScript !== undefined ? { repairScript: repairResult?.repairScript } : {}),
-                  ...(repairResult?.sourceExt !== undefined ? { sourceExt: repairResult.sourceExt } : {}),
-                  ...(repairResult?.candidateName !== undefined ? { candidateName: repairResult.candidateName } : {}),
-                  repoRoot: this.repoRoot,
-                  signal: controller.signal,
-                  onPhase: (phase) => {
-                    this.setPhase(entry, phase);
-                    entry.logs.push(`PHASE ${phase}`);
-                  },
-                  onLog: (msg) => entry.logs.push(msg),
+              const exported: AutoExportScriptResult = await exportScriptFn({
+                sourcePath: entry.sourcePath,
+                cleanPath: outPath,
+                kind: entry.media.kind,
+                workDir: runFolder,
+                mediaSize: { width: entry.media.width, height: entry.media.height },
+                nameHint: repairResult?.agentSummary || entry.media.name,
+                ...(repairResult?.repairScript !== undefined ? { repairScript: repairResult?.repairScript } : {}),
+                ...(repairResult?.sourceExt !== undefined ? { sourceExt: repairResult.sourceExt } : {}),
+                ...(repairResult?.candidateName !== undefined ? { candidateName: repairResult.candidateName } : {}),
+                repoRoot: this.repoRoot,
+                signal: controller.signal,
+                onPhase: (phase) => {
+                  this.setPhase(entry, phase);
+                  entry.logs.push(`PHASE ${phase}`);
                 },
-              );
+                onLog: (msg) => entry.logs.push(msg),
+              });
               if (exported.exported && exported.script) {
                 entry.exportedScript = {
                   id: exported.script.id,
@@ -940,35 +942,33 @@ export class LocalWatermarkRunner implements WatermarkRunner {
               }
             } catch (exportErr) {
               if (controller.signal.aborted) throw exportErr;
-              const em: string = exportErr instanceof Error ? exportErr.message : String(exportErr);
+              const em: string = errorMessage(exportErr);
               entry.logs.push(`Auto-export warning: ${sanitizeLogLine(em)}`);
             }
           } else {
             // Prepare a verified version after the user chooses AI over a matched script.
             try {
-              const prepared: import("./model/prepared-watermark-script").PreparedWatermarkScript =
-                await prepareScriptFn({
-                  sourcePath: entry.sourcePath,
-                  cleanPath: outPath,
-                  kind: entry.media.kind,
-                  workDir: runFolder,
-                  mediaSize: { width: entry.media.width, height: entry.media.height },
-                  nameHint: repairResult?.agentSummary || entry.media.name,
-                  nameOverride: match.script.name,
-                  targetVersion:
-                    (getCustomWatermarkScript(match.script.id, this.repoRoot)?.version ?? match.script.version ?? 1) +
-                    1,
-                  ...(repairResult?.repairScript !== undefined ? { repairScript: repairResult?.repairScript } : {}),
-                  ...(repairResult?.sourceExt !== undefined ? { sourceExt: repairResult.sourceExt } : {}),
-                  ...(repairResult?.candidateName !== undefined ? { candidateName: repairResult.candidateName } : {}),
-                  preferAiRepair: true,
-                  signal: controller.signal,
-                  onPhase: (phase) => {
-                    this.setPhase(entry, phase);
-                    entry.logs.push(`PHASE ${phase}`);
-                  },
-                  onLog: (msg) => entry.logs.push(msg),
-                });
+              const prepared: PreparedWatermarkScript = await prepareScriptFn({
+                sourcePath: entry.sourcePath,
+                cleanPath: outPath,
+                kind: entry.media.kind,
+                workDir: runFolder,
+                mediaSize: { width: entry.media.width, height: entry.media.height },
+                nameHint: repairResult?.agentSummary || entry.media.name,
+                nameOverride: match.script.name,
+                targetVersion:
+                  (getCustomWatermarkScript(match.script.id, this.repoRoot)?.version ?? match.script.version ?? 1) + 1,
+                ...(repairResult?.repairScript !== undefined ? { repairScript: repairResult?.repairScript } : {}),
+                ...(repairResult?.sourceExt !== undefined ? { sourceExt: repairResult.sourceExt } : {}),
+                ...(repairResult?.candidateName !== undefined ? { candidateName: repairResult.candidateName } : {}),
+                preferAiRepair: true,
+                signal: controller.signal,
+                onPhase: (phase) => {
+                  this.setPhase(entry, phase);
+                  entry.logs.push(`PHASE ${phase}`);
+                },
+                onLog: (msg) => entry.logs.push(msg),
+              });
               if (prepared.ok && prepared.scriptSource) {
                 entry.versionCandidate = {
                   scriptSource: prepared.scriptSource,
@@ -996,7 +996,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
               }
             } catch (prepErr) {
               if (controller.signal.aborted) throw prepErr;
-              const em: string = prepErr instanceof Error ? prepErr.message : String(prepErr);
+              const em: string = errorMessage(prepErr);
               entry.logs.push(`Script version preparation warning: ${sanitizeLogLine(em)}`);
               entry.versionUpdate = {
                 scriptId: match.script.id,
@@ -1012,7 +1012,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       }
 
       controller.signal.throwIfAborted();
-      const outStats: import("node:fs").Stats = statSync(outPath);
+      const outStats: Stats = statSync(outPath);
       entry.outputPath = outPath;
       entry.result = {
         name: outName,
@@ -1024,7 +1024,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       this.setPhase(entry, "Complete", WatermarkItemStatus.COMPLETED);
       entry.logs.push(`Remove watermark successfully · ${outName}`);
     } catch (err) {
-      const msg: string = err instanceof Error ? err.message : String(err);
+      const msg: string = errorMessage(err);
       if (entry.cancel || this.batchCancel) {
         this.setPhase(entry, "Stopped", WatermarkItemStatus.CANCELLED);
         entry.logs.push("Job stopped by user.");

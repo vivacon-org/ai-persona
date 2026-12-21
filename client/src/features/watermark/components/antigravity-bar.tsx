@@ -3,6 +3,7 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { Surface, Button, Badge } from "@/shared/components";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import type { AntigravityAccountStatus, AntigravityAuthMode } from "@/features/watermark/types";
+import type { JSX } from "react";
 
 type Props = {
   account: AntigravityAccountStatus | null;
@@ -19,7 +20,7 @@ type Props = {
 };
 
 /** Shows the Gemini API connection status and model count for Watermark removal. */
-export function AntigravityBar({ account, busy, modeBusy, onRefresh, onOpenSettings }: Props) {
+export function AntigravityBar({ account, busy, modeBusy, onRefresh, onOpenSettings }: Props): JSX.Element {
   const pending: boolean = modeBusy || Boolean(account?.authPending);
   const badgeClass: "failed" | "scheduled" | "published" =
     pending || !account ? "scheduled" : account.available ? "published" : "failed";

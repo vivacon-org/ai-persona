@@ -11,6 +11,7 @@ export { LogService } from "./domain/service/logs";
 export { SystemStatusService } from "./domain/service/system-status";
 export { TuningService } from "./domain/service/tuning";
 export type { TuningDef } from "./domain/valueobject/tuning-def";
+export type { TuningEntry } from "./domain/valueobject/tuning-entry";
 export { keyList, testKeys } from "./domain/service/keys";
 export { PERSONA_MAX, KEY_DEFS, type KeyGroup, type KeyInfo } from "./domain/valueobject/key-info";
 export type { KeyTestDeps } from "./domain/port/key-test-deps";

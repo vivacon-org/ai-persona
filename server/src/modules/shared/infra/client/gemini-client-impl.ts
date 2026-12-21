@@ -6,7 +6,7 @@ import type { SchemaNode } from "./model/schema-node";
 
 type Fetch = typeof fetch;
 
-const DEFAULT_GEMINI_BASE: "https://generativelanguage.googleapis.com" = "https://generativelanguage.googleapis.com";
+const DEFAULT_GEMINI_BASE = "https://generativelanguage.googleapis.com";
 
 export class GeminiClientImpl implements GeminiClient {
   constructor(

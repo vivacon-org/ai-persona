@@ -7,12 +7,11 @@ import type { PostStatus } from "@/modules/trends/domain/valueobject/post-status
 import type { Snapshot } from "@/modules/trends/domain/valueobject/snapshot";
 import { RATE_GAP_MS } from "@/modules/trends/domain/service/scoring";
 
-const UPDATE_POST_FIELDS: "ON CONFLICT(id) DO UPDATE SET\n  username=excluded.username, permalink=excluded.permalink, media_type=excluded.media_type, product_type=excluded.product_type,\n  caption=excluded.caption, likes=excluded.likes, comments=excluded.comments, last_seen_at=excluded.last_seen_at," = `ON CONFLICT(id) DO UPDATE SET
+const UPDATE_POST_FIELDS = `ON CONFLICT(id) DO UPDATE SET
   username=excluded.username, permalink=excluded.permalink, media_type=excluded.media_type, product_type=excluded.product_type,
   caption=excluded.caption, likes=excluded.likes, comments=excluded.comments, last_seen_at=excluded.last_seen_at,`;
-const INSERT_SNAPSHOT: "INSERT OR REPLACE INTO trend_post_snapshots VALUES (?,?,?,?)" =
-  "INSERT OR REPLACE INTO trend_post_snapshots VALUES (?,?,?,?)";
-const TRIM_SNAPSHOTS: "DELETE FROM trend_post_snapshots WHERE post_id = ? AND at < (SELECT MAX(at) FROM trend_post_snapshots WHERE post_id = ?\n  AND at <= (SELECT MAX(at) FROM trend_post_snapshots WHERE post_id = ?) - ?)" = `DELETE FROM trend_post_snapshots WHERE post_id = ? AND at < (SELECT MAX(at) FROM trend_post_snapshots WHERE post_id = ?
+const INSERT_SNAPSHOT = "INSERT OR REPLACE INTO trend_post_snapshots VALUES (?,?,?,?)";
+const TRIM_SNAPSHOTS = `DELETE FROM trend_post_snapshots WHERE post_id = ? AND at < (SELECT MAX(at) FROM trend_post_snapshots WHERE post_id = ?
   AND at <= (SELECT MAX(at) FROM trend_post_snapshots WHERE post_id = ?) - ?)`;
 const FETCHED_POST_COLUMNS: string = [
   "id",
@@ -35,10 +34,10 @@ const FETCHED_POST_COLUMNS: string = [
 const WRITE_FETCHED_POSTS: string = `INSERT INTO trend_posts SELECT ${FETCHED_POST_COLUMNS} FROM json_each(?) WHERE true
   ${UPDATE_POST_FIELDS} media=CASE WHEN excluded.media = '[]' THEN trend_posts.media ELSE excluded.media END
   WHERE excluded.last_seen_at >= trend_posts.last_seen_at`;
-const WRITE_FETCHED_SNAPSHOTS: "INSERT OR REPLACE INTO trend_post_snapshots\n  SELECT json_extract(value, '$.id'), json_extract(value, '$.lastSeenAt'), json_extract(value, '$.likes'), json_extract(value, '$.comments')\n  FROM json_each(?)" = `INSERT OR REPLACE INTO trend_post_snapshots
+const WRITE_FETCHED_SNAPSHOTS = `INSERT OR REPLACE INTO trend_post_snapshots
   SELECT json_extract(value, '$.id'), json_extract(value, '$.lastSeenAt'), json_extract(value, '$.likes'), json_extract(value, '$.comments')
   FROM json_each(?)`;
-const TRIM_FETCHED_SNAPSHOTS: "DELETE FROM trend_post_snapshots WHERE post_id IN (SELECT value FROM json_each(?))\n  AND at < (SELECT MAX(older.at) FROM trend_post_snapshots older WHERE older.post_id = trend_post_snapshots.post_id\n    AND older.at <= (SELECT MAX(newest.at) FROM trend_post_snapshots newest WHERE newest.post_id = trend_post_snapshots.post_id) - ?)" = `DELETE FROM trend_post_snapshots WHERE post_id IN (SELECT value FROM json_each(?))
+const TRIM_FETCHED_SNAPSHOTS = `DELETE FROM trend_post_snapshots WHERE post_id IN (SELECT value FROM json_each(?))
   AND at < (SELECT MAX(older.at) FROM trend_post_snapshots older WHERE older.post_id = trend_post_snapshots.post_id
     AND older.at <= (SELECT MAX(newest.at) FROM trend_post_snapshots newest WHERE newest.post_id = trend_post_snapshots.post_id) - ?)`;
 
@@ -149,7 +148,7 @@ export class PostRepoImpl implements PostRepo {
     return out;
   }
   async prune(olderThan: number): Promise<number> {
-    const where: "(posted_at < ? AND status != 'picked') OR (status = 'new' AND source_id NOT IN (SELECT id FROM trend_sources))" = `(posted_at < ? AND status != 'picked') OR (status = 'new' AND source_id NOT IN (SELECT id FROM trend_sources))`;
+    const where = `(posted_at < ? AND status != 'picked') OR (status = 'new' AND source_id NOT IN (SELECT id FROM trend_sources))`;
     const count: number = Number(
       (await this.db.get(`SELECT COUNT(*) AS n FROM trend_posts WHERE ${where}`, olderThan))?.n ?? 0,
     );

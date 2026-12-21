@@ -1,6 +1,6 @@
 import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
-import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject, type JSX } from "react";
 
 export function Modal({
   title,
@@ -20,7 +20,7 @@ export function Modal({
   style?: CSSProperties;
   dismissible?: boolean;
   onEscape?: () => void;
-}) {
+}): JSX.Element {
   const box: RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
   const escapeRef: RefObject<() => void> = useRef(onEscape);
   escapeRef.current = () => {

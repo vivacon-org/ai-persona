@@ -10,7 +10,7 @@ export type AuthRoutesDeps = {
 };
 
 /** Login, logout and the guard that protects /api and /media. Must be registered before the other routes. */
-export function authRoutes(app: Hono, container: AuthRoutesDeps) {
+export function authRoutes(app: Hono, container: AuthRoutesDeps): void {
   // Login. Everything under /api and /media needs it, except these /api/auth routes.
   // There is no route to create an account: the one account is made with npm run account on the server.
   const login: (ctx: Context, cookie: string) => void = (ctx: Context, cookie: string) =>
@@ -39,7 +39,8 @@ export function authRoutes(app: Hono, container: AuthRoutesDeps) {
       return ctx.json({ ok: true });
     },
   );
-  app.post("/api/auth/logout", (ctx) => {
+  app.post("/api/auth/logout", async (ctx) => {
+    await container.authService.logout(getCookie(ctx, SESSION_COOKIE));
     deleteCookie(ctx, SESSION_COOKIE, { path: "/" });
     return ctx.json({ ok: true });
   });

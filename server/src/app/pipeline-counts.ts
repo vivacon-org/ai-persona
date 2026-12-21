@@ -1,7 +1,5 @@
 import type { PostsService } from "@/modules/publishing";
-import type { CandidatesService, FlowResult } from "@/modules/studio";
-
-type CandidateView = Awaited<ReturnType<CandidatesService["list"]>>[number];
+import type { CandidatesService } from "@/modules/studio";
 
 export type PipelineCounts = {
   needPrompt: number;
@@ -18,11 +16,7 @@ export async function computeCounts(container: {
   candidatesService: CandidatesService;
   postsService: PostsService;
 }): Promise<PipelineCounts> {
-  const [candidates, results, publications]: [
-    CandidateView[],
-    FlowResult[],
-    Awaited<ReturnType<PostsService["list"]>>,
-  ] = await Promise.all([
+  const [candidates, results, publications] = await Promise.all([
     container.candidatesService.list(),
     container.candidatesService.listResults(),
     container.postsService.list(),

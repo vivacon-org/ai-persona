@@ -1,5 +1,5 @@
 import classes from "@/shared/styles/classes";
-import type { ReactNode } from "react";
+import type { ReactNode, JSX } from "react";
 
 export function PageHeader({
   title,
@@ -9,7 +9,7 @@ export function PageHeader({
   title: string;
   description?: ReactNode;
   children?: ReactNode;
-}) {
+}): JSX.Element {
   return (
     <header className={classes.bar}>
       <h1>{title}</h1>

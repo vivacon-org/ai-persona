@@ -7,5 +7,6 @@ export interface Database {
   get(sql: string, ...params: SqlValue[]): Promise<SqlRow | undefined>;
   run(sql: string, ...params: SqlValue[]): Promise<void>;
   exec(sql: string): Promise<void>;
-  batch(statements: { sql: string; params?: SqlValue[] }[]): Promise<void>;
+  /** Runs the statements in one transaction (all or nothing) and returns how many rows each one changed, in order. */
+  batch(statements: { sql: string; params?: SqlValue[] }[]): Promise<number[]>;
 }

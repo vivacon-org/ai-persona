@@ -1,7 +1,7 @@
 import { I18N_KEYS, tr } from "@/shared/i18n";
-const MAX_FRAME_DIM: 768 = 768;
-const LOAD_TIMEOUT_MS: 10000 = 10_000;
-const SEEK_TIMEOUT_MS: 4000 = 4_000;
+const MAX_FRAME_DIM = 768;
+const LOAD_TIMEOUT_MS = 10_000;
+const SEEK_TIMEOUT_MS = 4_000;
 
 /** Evenly spaced timestamps across a video (avoiding 0% and 100% fade frames). */
 export function frameTimestamps(durationSec: number, count = 5): number[] {

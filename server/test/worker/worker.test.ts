@@ -1,25 +1,26 @@
 import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Miniflare } from "miniflare";
+import { Miniflare, type Response as MiniflareResponse } from "miniflare";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { D1Database } from "@cloudflare/workers-types";
 import { CloudflareD1Provider } from "@/modules/shared/infra/persistence/cloudflare-d1-provider.ts";
 import { loadMigrations } from "@/modules/shared/infra/persistence/sqlite-provider";
 import { PASSWORD_ROUNDS } from "@/modules/shared/infra/config/secrets";
 import { CandidateRepoImpl } from "@/modules/studio";
-import { PublicationRepoImpl } from "@/modules/publishing";
+import { PublicationRepoImpl, type PublicationRepo } from "@/modules/publishing";
 import { SettingsRepoImpl } from "@/modules/settings";
 import { PublicationStatus, type Publication } from "@/modules/publishing";
 import type { Candidate } from "@/modules/studio";
 import { Auth } from "@/modules/settings";
+import type { Platform, PublishMode, PublicationFormat, PlatformResult } from "@/modules/publishing/index";
 
 // The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, KV and a queue.
 // This checks what the Node tests cannot: D1's SQL, KV, the cron and queue handlers, and the migration files on D1.
 // Nothing leaves this machine: every outside request (Meta, Gemini) is recorded and answered with 599.
 
 const WEB: string = join(import.meta.dirname, "../../..");
-const SECRET: "worker-test-secret" = "worker-test-secret";
+const SECRET = "worker-test-secret";
 const outbound: string[] = [];
 /** The Worker's console lines (Workers Logs in production), parsed when they are JSON. */
 const consoleLines: JsonObject[] = [];
@@ -27,10 +28,7 @@ let mf: Miniflare;
 let db: D1Database;
 let cookie: string = "";
 
-const call: (path: string, init?: RequestInit) => Promise<import("miniflare").Response> = (
-  path: string,
-  init: RequestInit = {},
-) =>
+const call: (path: string, init?: RequestInit) => Promise<MiniflareResponse> = (path: string, init: RequestInit = {}) =>
   mf.dispatchFetch("https://app.test" + path, {
     ...init,
     headers: { cookie, "Content-Type": "application/json", ...(init.headers as Record<string, string>) },
@@ -82,7 +80,7 @@ beforeAll(async () => {
             GEMINI_API_KEY: text("test-key"),
             META_IG_USER_ID: text("1"),
             META_PAGE_ID: text("2"),
-            META_GRAPH_VERSION: text("v21.0"),
+            META_GRAPH_VERSION: text("v26.0"),
             TIKTOK_CLIENT_KEY: text("test-tiktok-client"),
             TIKTOK_CLIENT_SECRET: text("test-tiktok-secret"),
             TIKTOK_REFRESH_TOKEN: text("test-tiktok-refresh"),
@@ -150,7 +148,7 @@ beforeAll(async () => {
     Date.now,
     PASSWORD_ROUNDS.cloudflare,
   ).setAccount("owner@example.com", "correct horse");
-  const res: import("miniflare").Response = await call("/api/auth/login", {
+  const res: MiniflareResponse = await call("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }),
   });
@@ -164,7 +162,7 @@ beforeEach(() => void (outbound.length = 0));
 describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   it("verifies a TikTok refresh token and saves the rotated grant in D1", async () => {
     const headers: Record<string, string> = { origin: "https://app.test" };
-    const verified: import("miniflare").Response = await call("/api/connections/tiktok/verify-token", {
+    const verified: MiniflareResponse = await call("/api/connections/tiktok/verify-token", {
       method: "POST",
       headers,
     });
@@ -185,9 +183,7 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   });
 
   it("claims a publication atomically in D1", async () => {
-    const publicationRepo: import("@/modules/publishing").PublicationRepo = new PublicationRepoImpl(
-      new CloudflareD1Provider(db),
-    );
+    const publicationRepo: PublicationRepo = new PublicationRepoImpl(new CloudflareD1Provider(db));
     const draft: Publication = {
       id: "d1-claim",
       resultIds: [],
@@ -204,6 +200,7 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
       publishedAt: null,
       createdAt: 1,
       updatedAt: 1,
+      version: 0,
     };
     await publicationRepo.save(draft);
     const publishing: {
@@ -216,16 +213,36 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
       altText: string;
       locationId: string | null;
       collaborators: string[];
-      platforms: import("@/modules/publishing/index").Platform[];
-      mode: import("@/modules/publishing/index").PublishMode;
-      format?: import("@/modules/publishing/index").PublicationFormat;
+      platforms: Platform[];
+      mode: PublishMode;
+      format?: PublicationFormat;
       scheduledAt: number | null;
-      results: import("@/modules/publishing/index").PlatformResult[];
+      results: PlatformResult[];
       publishedAt: number | null;
       createdAt: number;
+      version: number;
     } = { ...draft, status: PublicationStatus.PUBLISHING, updatedAt: 2 };
-    expect(await publicationRepo.saveIfUnchanged(draft, publishing)).toBe(true);
-    expect(await publicationRepo.saveIfUnchanged(draft, publishing)).toBe(false);
+    expect(await publicationRepo.saveIfUnchanged(draft, publishing)).toEqual({ ...publishing, version: 1 });
+    expect(await publicationRepo.saveIfUnchanged(draft, publishing)).toBeNull();
+    expect((await publicationRepo.find(draft.id))?.version).toBe(1);
+    // D1 batch: guarded child writes (INSERT ... SELECT ... WHERE EXISTS ... ON CONFLICT) apply only with the right version.
+    const posted: Publication = {
+      ...publishing,
+      version: 1,
+      status: PublicationStatus.PUBLISHED,
+      results: [{ platform: "instagram", ok: true, id: "ig-d1" }],
+    };
+    expect(await publicationRepo.saveIfUnchanged(draft, posted)).toBeNull();
+    expect((await publicationRepo.find(draft.id))?.results).toEqual([]);
+    expect(await publicationRepo.saveIfUnchanged({ ...publishing, version: 1 }, posted)).toEqual({
+      ...posted,
+      version: 2,
+    });
+    expect((await publicationRepo.find(draft.id))?.results).toEqual(posted.results);
+    expect(
+      await db.prepare("SELECT post_id FROM social_posts WHERE publication_id = ?").bind(draft.id).first("post_id"),
+    ).toBe("ig-d1");
+    await db.prepare("DELETE FROM social_posts WHERE publication_id = ?").bind(draft.id).run();
     await publicationRepo.remove(draft.id);
   });
 
@@ -249,7 +266,7 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     ["/terms-of-service/", "Terms of Service"],
     ["/privacy-policy/", "Privacy Policy"],
   ])("serves %s without a session", async (path, title) => {
-    const response: import("miniflare").Response = await mf.dispatchFetch(`https://app.test${path}`);
+    const response: MiniflareResponse = await mf.dispatchFetch(`https://app.test${path}`);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
     expect(await response.text()).toContain(`<h1>${title}</h1>`);
@@ -323,13 +340,13 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     const bucket: Awaited<ReturnType<Miniflare["getKVNamespace"]>> = await mf.getKVNamespace("MEDIA_KV");
     await bucket.put("results/a.jpg", new Uint8Array([1, 2, 3]).buffer);
     await bucket.put("refs/private.jpg", new Uint8Array([9]).buffer);
-    const res: import("miniflare").Response = await mf.dispatchFetch("https://app.test/pub/results/a.jpg");
+    const res: MiniflareResponse = await mf.dispatchFetch("https://app.test/pub/results/a.jpg");
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/jpeg");
     expect(res.headers.get("cache-control")).toMatch(/max-age/);
     expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([1, 2, 3]);
     expect((await mf.dispatchFetch("https://app.test/pub/results/missing.jpg")).status).toBe(404);
-    const other: import("miniflare").Response = await mf.dispatchFetch("https://app.test/pub/refs/private.jpg"); // not a Flow result: never read from the store
+    const other: MiniflareResponse = await mf.dispatchFetch("https://app.test/pub/refs/private.jpg"); // not a Flow result: never read from the store
     expect(other.headers.get("content-type")).not.toBe("image/jpeg");
     expect([...new Uint8Array(await other.arrayBuffer())]).not.toEqual([9]);
   });
@@ -338,17 +355,17 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     const bucket: Awaited<ReturnType<Miniflare["getKVNamespace"]>> = await mf.getKVNamespace("MEDIA_KV");
     await bucket.put("results/v.mp4", new Uint8Array([0, 0, 0, 0x18]).buffer);
     await bucket.put("results/v.mov", new Uint8Array([1]).buffer);
-    const mp4: import("miniflare").Response = await mf.dispatchFetch("https://app.test/pub/results/v.mp4");
+    const mp4: MiniflareResponse = await mf.dispatchFetch("https://app.test/pub/results/v.mp4");
     expect(mp4.status).toBe(200);
     expect(mp4.headers.get("content-type")).toBe("video/mp4");
     expect([...new Uint8Array(await mp4.arrayBuffer())]).toEqual([0, 0, 0, 0x18]);
-    const range: import("miniflare").Response = await mf.dispatchFetch("https://app.test/pub/results/v.mp4", {
+    const range: MiniflareResponse = await mf.dispatchFetch("https://app.test/pub/results/v.mp4", {
       headers: { Range: "bytes=2-" },
     });
     expect(range.status).toBe(206);
     expect(range.headers.get("content-range")).toBe("bytes 2-3/4");
     expect([...new Uint8Array(await range.arrayBuffer())]).toEqual([0, 0x18]);
-    const head: import("miniflare").Response = await mf.dispatchFetch("https://app.test/pub/results/v.mp4", {
+    const head: MiniflareResponse = await mf.dispatchFetch("https://app.test/pub/results/v.mp4", {
       method: "HEAD",
     });
     expect(head.headers.get("content-length")).toBe("4");
@@ -405,7 +422,7 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     } as object as Candidate);
     consoleLines.length = 0;
     const image: Uint8Array<ArrayBuffer> = new Uint8Array(200_000).fill(7);
-    const res: import("miniflare").Response = await call("/api/candidates/idea-w/results?w=1080&h=1350", {
+    const res: MiniflareResponse = await call("/api/candidates/idea-w/results?w=1080&h=1350", {
       method: "POST",
       body: image,
       headers: { "Content-Type": "image/jpeg" },
@@ -419,7 +436,7 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     expect(r).toMatchObject({ width: 1080, bytes: image.length });
     const kv: Awaited<ReturnType<Miniflare["getKVNamespace"]>> = await mf.getKVNamespace("MEDIA_KV");
     expect((await kv.get(r.file, "arrayBuffer"))?.byteLength).toBe(image.length);
-    const pub: import("miniflare").Response = await mf.dispatchFetch("https://app.test/pub/" + r.file);
+    const pub: MiniflareResponse = await mf.dispatchFetch("https://app.test/pub/" + r.file);
     expect((await pub.arrayBuffer()).byteLength).toBe(image.length);
     await new Promise((ok) => setTimeout(ok, 300));
     expect(consoleLines).toEqual(

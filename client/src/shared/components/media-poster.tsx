@@ -1,9 +1,9 @@
 import classes from "@/shared/styles/classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, PreviewMedia } from "@/shared/types";
-import { useState } from "react";
+import { useState, type JSX } from "react";
 
-export function MediaPoster({ item }: { item: PreviewMedia }) {
+export function MediaPoster({ item }: { item: PreviewMedia }): JSX.Element {
   const [failed, setFailed]: State<boolean> = useState(false);
   const poster: string | null = item.type === "VIDEO" ? item.thumbnailUrl : (item.url ?? item.thumbnailUrl);
   return (

@@ -25,26 +25,30 @@ export type TrendsModule = {
   trendStatsService: TrendStatsService;
 };
 
+/** What the trends module needs from the rest of the app. */
+export type TrendsModuleDeps = {
+  database: Database;
+  metaClient: MetaClient;
+  clock: Clock;
+  /** Shared with the services and updated in place when a setting changes. */
+  trendOptions: TrendOptions;
+};
+
 /** Wires watched sources, trend fetching, ranking, hashtag budget, and follower growth. */
-export function buildTrendsModule(
-  database: Database,
-  metaClient: MetaClient,
-  clock: Clock,
-  trendOptions: TrendOptions,
-): TrendsModule {
+export function buildTrendsModule({ database, metaClient, clock, trendOptions }: TrendsModuleDeps): TrendsModule {
   const sourceRepo: SourceRepo = new SourceRepoImpl(database);
   const postRepo: PostRepo = new PostRepoImpl(database);
   const hashtagCache: HashtagCache = new HashtagCacheImpl(database);
   const sourceStatsRepo: SourceStatsRepo = new SourceStatsRepoImpl(database);
   const trendFeed: TrendFeed = new MetaTrendFeed(metaClient, hashtagCache);
-  const trendFetchService: TrendFetcher = new TrendFetcher(
+  const trendFetchService: TrendFetcher = new TrendFetcher({
     sourceRepo,
     postRepo,
     trendFeed,
     clock,
-    trendOptions,
+    opts: trendOptions,
     sourceStatsRepo,
-  );
+  });
   const sourcesService: SourcesService = new SourcesService(sourceRepo, postRepo, clock);
   const trendsService: TrendsService = new TrendsService(sourceRepo, postRepo, clock, trendOptions);
   const trendStatsService: TrendStatsService = new TrendStatsService(hashtagCache, sourceStatsRepo);

@@ -6,7 +6,7 @@ import type { State, Notify } from "@/shared/types";
 import { MediaThumbnail, Modal, ModalHeader, Working, Button, NativeSelect } from "@/shared/components";
 import { publicationPreviews, isVideoFile } from "@/shared/utils";
 import { PublicationFormat, PublicationStatus } from "@/shared/enums";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type JSX } from "react";
 import { api } from "@/shared/api";
 import type { FlowResult } from "@/features/studio";
 import { fullCaption } from "@/features/publishing/utils/full-caption";
@@ -51,7 +51,7 @@ export function PostModal({
   notify: Notify;
   onClose: (changed: boolean) => void;
   bestHours: number[];
-}) {
+}): JSX.Element {
   const [publication, setPublicationState]: State<Publication> = useState(pub);
   const [savedKey, setSavedKey]: State<string> = useState(editableOf(pub)); // what the server has
   const [checks, setChecks]: State<Check[] | null> = useState<Check[] | null>(null);

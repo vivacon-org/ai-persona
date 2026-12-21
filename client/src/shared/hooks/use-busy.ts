@@ -1,18 +1,17 @@
 import { useState } from "react";
+import { errorMessage } from "@/shared/utils";
 
-export function useBusy() {
-  const [busy, setBusy]: [string | null, import("react").Dispatch<import("react").SetStateAction<string | null>>] =
-    useState<string | null>(null);
-  const run: (key: string, action: () => Promise<void>, onError: (message: string) => void) => Promise<void> = async (
-    key: string,
-    action: () => Promise<void>,
-    onError: (message: string) => void,
-  ) => {
+export function useBusy(): readonly [
+  string | null,
+  (key: string, action: () => Promise<void>, onError: (message: string) => void) => Promise<void>,
+] {
+  const [busy, setBusy] = useState<string | null>(null);
+  const run = async (key: string, action: () => Promise<void>, onError: (message: string) => void) => {
     setBusy(key);
     try {
       await action();
     } catch (error) {
-      onError((error as Error).message);
+      onError(errorMessage(error));
     } finally {
       setBusy(null);
     }

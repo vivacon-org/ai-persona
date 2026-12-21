@@ -44,6 +44,11 @@ import {
 import { perHour } from "@/modules/trends";
 import type { Post, Snapshot } from "@/modules/trends";
 import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
+import type { FetchedPost, FeedPage } from "@/modules/trends/index";
+import type { PlatformResult } from "@/modules/publishing/index";
+import type * as SecretsModule from "@/modules/shared/infra/config/secrets";
+import type { Signer as SecretsSigner } from "@/modules/shared/infra/config/secrets";
+import type { webcrypto } from "node:crypto";
 
 describe("config", () => {
   it("parses quotes, comments, export and values with spaces", () => {
@@ -57,7 +62,7 @@ describe("config", () => {
 
 describe("meta parsing", () => {
   it("expands carousels, keeps reels without media_url, and reads hidden likes as null", () => {
-    const carousel: import("@/modules/trends/index").FetchedPost = parsePost(
+    const carousel: FetchedPost = parsePost(
       {
         id: 1,
         media_type: "CAROUSEL_ALBUM",
@@ -78,7 +83,7 @@ describe("meta parsing", () => {
     ]);
     expect(carousel.likes).toBeNull();
     expect(carousel.postedAt).toBe(Date.UTC(2026, 11, 8, 11, 11, 36));
-    const reel: import("@/modules/trends/index").FetchedPost = parsePost(
+    const reel: FetchedPost = parsePost(
       { id: 2, media_type: "VIDEO", media_product_type: "REELS", thumbnail_url: "t", like_count: 5 },
       "tina",
     );
@@ -90,14 +95,9 @@ function fakeHttp(routes: [RegExp, JsonValue][], calls: string[] = []) {
   return (async (url: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? "GET"} ${url} ${init?.body ?? ""}`);
     const hit: [RegExp, JsonValue] | undefined = routes.find(([re]) => re.test(url + " " + (init?.body ?? "")));
-    const body:
-      | string
-      | number
-      | boolean
-      | import("@/modules/shared/domain/valueobject/json-value").JsonObject
-      | JsonValue[]
-      | { error: { message: string } }
-      | null = hit ? hit[1] : { error: { message: "no route" } };
+    const body: string | number | boolean | JsonObject | JsonValue[] | { error: { message: string } } | null = hit
+      ? hit[1]
+      : { error: { message: "no route" } };
     return new Response(JSON.stringify(body), {
       status: hit ? 200 : 400,
       headers: { "x-app-usage": '{"call_count":12}' },
@@ -136,7 +136,7 @@ describe("Meta video publishing", () => {
       ],
       calls,
     );
-    const publisher: Publisher = new InstagramPublisher(new MetaClientImpl("token", "ig", "v21.0", http));
+    const publisher: Publisher = new InstagramPublisher(new MetaClientImpl("token", "ig", "v26.0", http));
     expect(await publisher.publish({ ...post, format })).toMatchObject({ ok: true, id: "published" });
     expect(calls[0]!.includes("caption=")).toBe(format !== PublicationFormat.STORY);
     expect(calls[0]).not.toContain("alt_text=");
@@ -147,8 +147,8 @@ describe("Meta video publishing", () => {
     [PublicationFormat.STORY, "video_stories"],
   ] as const)("uses the Page token for Facebook's hosted %s transfer", async (format, edge) => {
     const http: typeof fetch = (async (input: string, init?: RequestInit) => {
-      const url: import("node:url").URL = new URL(input);
-      const body: import("node:url").URLSearchParams = new URLSearchParams(String(init?.body ?? ""));
+      const url: URL = new URL(input);
+      const body: URLSearchParams = new URLSearchParams(String(init?.body ?? ""));
       if (url.pathname.endsWith("/page")) return Response.json({ access_token: "page-token" });
       if (url.hostname === "rupload.facebook.com") {
         expect(init?.headers).toEqual({ Authorization: "OAuth page-token", file_url: video.url });
@@ -163,7 +163,7 @@ describe("Meta video publishing", () => {
       }
       return Response.json({ permalink_url: "https://example.test/reel" });
     }) as typeof fetch;
-    const publisher: Publisher = new FacebookPublisher(new MetaClientImpl("token", "ig", "v21.0", http), "page");
+    const publisher: Publisher = new FacebookPublisher(new MetaClientImpl("token", "ig", "v26.0", http), "page");
     expect(await publisher.publish({ ...post, format })).toMatchObject({ ok: true, id: "clip" });
   });
 
@@ -173,7 +173,7 @@ describe("Meta video publishing", () => {
       [/page\/photos .*published=false/, { id: "photo" }],
       [/page\/photo_stories photo_id=photo/, { post_id: "story" }],
     ]);
-    const publisher: Publisher = new FacebookPublisher(new MetaClientImpl("token", "ig", "v21.0", http), "page");
+    const publisher: Publisher = new FacebookPublisher(new MetaClientImpl("token", "ig", "v26.0", http), "page");
     expect(await publisher.publish({ ...post, media: [image], format: PublicationFormat.STORY })).toMatchObject({
       ok: true,
       id: "story",
@@ -190,7 +190,7 @@ describe("meta client", () => {
       auth = (init?.headers as Record<string, string>).Authorization ?? "";
       return new Response(JSON.stringify({ username: "x" }), { headers: { "x-app-usage": '{"call_count":91}' } });
     }) as object as typeof fetch;
-    const meta: MetaClientImpl = new MetaClientImpl("SECRET", "1", "v21.0", http);
+    const meta: MetaClientImpl = new MetaClientImpl("SECRET", "1", "v26.0", http);
     await meta.get("1", { fields: "username" });
     expect(calls[0]).not.toContain("SECRET");
     expect(auth).toBe("Bearer SECRET");
@@ -204,7 +204,7 @@ describe("meta client", () => {
     const meta: MetaClientImpl = new MetaClientImpl(
       "t",
       "1",
-      "v21.0",
+      "v26.0",
       fakeHttp(
         [
           [/ig_hashtag_search/, { data: [{ id: "h1" }] }],
@@ -221,7 +221,7 @@ describe("meta client", () => {
     );
     const now: number = Date.now();
     const feed: TrendFeed = new MetaTrendFeed(meta, cache, () => now);
-    const first: import("@/modules/trends/index").FeedPage = await feed.hashtag("ootd", 5);
+    const first: FeedPage = await feed.hashtag("ootd", 5);
     expect(first.posts).toHaveLength(1);
     expect(first.next).toBe("c2");
     await feed.hashtag("ootd", 5, "c2");
@@ -238,7 +238,7 @@ describe("meta client", () => {
       let n: number = 0;
       const asked: Set<string> = new Set<string>();
       const http: typeof fetch = (async (url: string, init?: RequestInit) => {
-        calls.push(`${init?.method} ${url.replace(/.*v21.0\//, "")} ${init?.body ?? ""}`);
+        calls.push(`${init?.method} ${url.replace(/.*v26.0\//, "")} ${init?.body ?? ""}`);
         let body: JsonValue = {};
         if (init?.method === "POST" && url.endsWith("/media")) body = { id: "c" + ++n };
         else if (url.includes("fields=status_code")) {
@@ -250,8 +250,8 @@ describe("meta client", () => {
         else if (url.includes("fields=permalink")) body = { permalink: "https://instagram.com/p/z" };
         return new Response(JSON.stringify(body));
       }) as object as typeof fetch;
-      const pub: Publisher = new InstagramPublisher(new MetaClientImpl("t", "ig", "v21.0", http), async () => {});
-      const r: import("@/modules/publishing/index").PlatformResult = await pub.publish({
+      const pub: Publisher = new InstagramPublisher(new MetaClientImpl("t", "ig", "v26.0", http), async () => {});
+      const r: PlatformResult = await pub.publish({
         format: PublicationFormat.CAROUSEL,
         media: [
           { url: "u1", kind: "image" },
@@ -286,7 +286,7 @@ describe("meta client", () => {
     let now: number = 1_000_000;
     const http: typeof fetch = (async () =>
       new Response("{}", { headers: { "x-app-usage": '{"call_count":95}' } })) as object as typeof fetch;
-    const meta: MetaClientImpl = new MetaClientImpl("t", "1", "v21.0", http, () => now);
+    const meta: MetaClientImpl = new MetaClientImpl("t", "1", "v26.0", http, () => now);
     await meta.get("1");
     await expect(meta.get("1")).rejects.toThrow("Paused until");
     now += 61 * 60_000;
@@ -299,7 +299,7 @@ describe("meta client", () => {
     const saved: { usage: number; at: number }[] = [];
     const http: typeof fetch = (async () =>
       new Response("{}", { headers: { "x-app-usage": `{"call_count":${pct}}` } })) as object as typeof fetch;
-    const meta: MetaClientImpl = new MetaClientImpl("t", "1", "v21.0", http, () => now, {
+    const meta: MetaClientImpl = new MetaClientImpl("t", "1", "v26.0", http, () => now, {
       load: async () => null,
       save: async (v) => {
         saved.push(v);
@@ -348,7 +348,7 @@ describe("meta client", () => {
         return new Response(JSON.stringify({ data: [{ id: "m9", permalink: "https://www.instagram.com/p/abc/" }] }));
       return new Response(JSON.stringify({ like_count: 30, comments_count: 2 }));
     }) as object as typeof fetch;
-    const ins: InsightsFeed = new MetaInsights(new MetaClientImpl("t", "ig", "v21.0", http));
+    const ins: InsightsFeed = new MetaInsights(new MetaClientImpl("t", "ig", "v26.0", http));
     expect(await ins.metrics("m9")).toEqual({
       reach: 120,
       likes: 30,
@@ -429,7 +429,7 @@ describe("test safety", () => {
 });
 
 describe("secrets", async () => {
-  const { Signer, hashPassword, verifyPassword }: typeof import("@/modules/shared/infra/config/secrets") =
+  const { Signer, hashPassword, verifyPassword }: typeof SecretsModule =
     await import("@/modules/shared/infra/config/secrets");
   it("hashes passwords with a salt and the APP_SECRET pepper", async () => {
     const h: string = await hashPassword("pass word 1", "pepper");
@@ -440,10 +440,9 @@ describe("secrets", async () => {
     expect((await verifyPassword("pass word 1", h, "other secret")).ok).toBe(false); // the database alone is not enough
   });
   it("still accepts an old hash made without the pepper, and asks to rehash it", async () => {
-    const { b64u }: typeof import("@/modules/shared/infra/config/secrets") =
-      await import("@/modules/shared/infra/config/secrets");
+    const { b64u }: typeof SecretsModule = await import("@/modules/shared/infra/config/secrets");
     const salt: Uint8Array<ArrayBuffer> = new Uint8Array(16);
-    const key: import("node:crypto").webcrypto.CryptoKey = await crypto.subtle.importKey(
+    const key: webcrypto.CryptoKey = await crypto.subtle.importKey(
       "raw",
       new TextEncoder().encode("old pw 123"),
       "PBKDF2",
@@ -459,8 +458,8 @@ describe("secrets", async () => {
     });
   });
   it("signs cookies; another secret cannot", async () => {
-    const v: import("@/modules/shared/infra/config/secrets").Signer = new Signer("one"),
-      other: import("@/modules/shared/infra/config/secrets").Signer = new Signer("two");
+    const v: SecretsSigner = new Signer("one"),
+      other: SecretsSigner = new Signer("two");
     const sig: string = await v.sign("a.b");
     expect(await v.verify("a.b", sig)).toBe(true);
     expect(await v.verify("a.c", sig)).toBe(false);
@@ -469,7 +468,7 @@ describe("secrets", async () => {
 });
 
 describe("snapshots: only what the ranking needs is kept", () => {
-  const MIN: 60000 = 60_000;
+  const MIN = 60_000;
   const post: (id: string) => Post = (id: string): Post => ({
     id,
     sourceId: "account:a",
@@ -539,7 +538,7 @@ describe("snapshots: only what the ranking needs is kept", () => {
 });
 
 describe("housekeeping: tables that grow are pruned", () => {
-  const DAY: 86400000 = 86_400_000;
+  const DAY = 86_400_000;
   it("api_calls: rows older than the cut go, the limiter's window stays", async () => {
     const db: Database = await openNodeSql(":memory:");
     const calls: CallLogRepo = new CallLogRepoImpl(db);
@@ -689,6 +688,7 @@ describe("housekeeping: tables that grow are pruned", () => {
       publishedAt: t0 + 10_000,
       createdAt: t0,
       updatedAt: t0 + 10_000,
+      version: 0,
     };
     await pubRepo.save(savedPub);
     await dashRepo.record(
@@ -850,6 +850,7 @@ describe("housekeeping: tables that grow are pruned", () => {
       publishedAt: t0 + 120_000,
       createdAt: t0,
       updatedAt: t0 + 120_000,
+      version: 0,
     };
     await db.run(
       "INSERT INTO studio_publications (id, data, status, created_at, scheduled_at, updated_at) VALUES (?,?,?,?,?,?)",
@@ -872,8 +873,8 @@ describe("housekeeping: tables that grow are pruned", () => {
     expect(await repo.list()).toEqual([carousel]);
 
     const updated: Publication = { ...carousel, status: "failed", updatedAt: t0 + 200_000 };
-    expect(await repo.saveIfUnchanged(carousel, updated)).toBe(true);
-    expect(await repo.saveIfUnchanged(carousel, updated)).toBe(false);
+    expect(await repo.saveIfUnchanged(carousel, updated)).toEqual({ ...updated, version: 1 });
+    expect(await repo.saveIfUnchanged(carousel, updated)).toBeNull();
 
     await repo.remove("pub-carousel");
     expect(await repo.find("pub-carousel")).toBeNull();

@@ -13,7 +13,7 @@ export class FileSink implements LogSink {
   ) {
     mkdirSync(dir, { recursive: true });
   }
-  write(entry: LogEntry) {
+  write(entry: LogEntry): void {
     const day: string = stamp(entry.at).slice(0, 10);
     if (day !== this.day) {
       this.day = day;
