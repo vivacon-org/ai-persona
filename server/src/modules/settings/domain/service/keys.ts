@@ -6,6 +6,9 @@ import { KEY_DEFS, type KeyGroup, type KeyInfo } from "@/modules/settings/domain
 export function keyList(config: Config): KeyInfo[] {
   const values: Record<string, string> = {
     YOUTUBE_ACCESS_TOKEN: config.youtube.token,
+    YOUTUBE_CLIENT_ID: config.youtube.clientId ?? "",
+    YOUTUBE_CLIENT_SECRET: config.youtube.clientSecret ?? "",
+    YOUTUBE_REFRESH_TOKEN: config.youtube.refreshToken ?? "",
     META_ACCESS_TOKEN: config.meta.token,
     META_IG_USER_ID: config.meta.igUserId,
     META_PAGE_ID: config.meta.pageId,

@@ -19,9 +19,22 @@ const METRIC_COLUMNS: readonly (keyof AnalyticsCounts)[] = [
 export class AnalyticsRepo {
   constructor(private database: Database) {}
 
-  async record(platform: AnalyticsPlatform, posts: AnalyticsPost[], now: number): Promise<void> {
+  async record(
+    platform: AnalyticsPlatform,
+    posts: AnalyticsPost[],
+    now: number,
+    mode: "merge" | "replace" = "merge",
+  ): Promise<void> {
     const bucket: number = Math.floor(now / 3_600_000);
     const statements: { sql: string; params: SqlValue[] }[] = [];
+    // Replace only the provider cache in the same transaction as the fresh rows.
+    // Studio owns linked posts. Metrics are retained separately for chart history.
+    if (mode === "replace") {
+      statements.push({
+        sql: "DELETE FROM social_posts WHERE platform = ? AND publication_id IS NULL",
+        params: [platform],
+      });
+    }
     for (const post of posts) {
       statements.push({
         sql: `INSERT INTO social_posts (platform, post_id, publication_id, permalink, title, thumbnail_url, published_at, first_seen_at, last_seen_at)

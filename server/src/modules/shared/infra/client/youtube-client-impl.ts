@@ -1,3 +1,5 @@
+import type { Config } from "../../domain/valueobject/config";
+import { YoutubeAccess } from "./youtube-access";
 import type { JsonObject, JsonValue } from "../../domain/valueobject/json-value";
 
 import type { YoutubeClient } from "./model/youtube-client";
@@ -12,13 +14,17 @@ import {
 } from "./social-urls";
 
 export class YoutubeClientImpl implements YoutubeClient {
+  private access: YoutubeAccess;
+
   constructor(
-    private token: string,
+    credentials: string | Config["youtube"],
     private http: typeof fetch = (input, init) => fetch(input, init),
-  ) {}
+  ) {
+    this.access = new YoutubeAccess(typeof credentials === "string" ? { token: credentials } : credentials, http);
+  }
 
   get configured(): boolean {
-    return !!this.token;
+    return this.access.configured;
   }
 
   async channel(): Promise<{ title: string; uploads: string }> {
@@ -78,29 +84,38 @@ export class YoutubeClientImpl implements YoutubeClient {
     body?: string | Blob,
     headers: Record<string, string> = {},
   ): Promise<Response> {
-    if (!this.configured) throw new YoutubeError("Set YOUTUBE_ACCESS_TOKEN in the server environment.");
     const url: URL = new URL(endpoint);
     for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
-    let response: Response;
-    try {
-      response = await this.http(url.href, {
-        method,
-        headers: {
-          Authorization: "Bearer " + this.token,
-          ...headers,
-          ...(body !== undefined
-            ? { "Content-Type": typeof body === "string" ? "application/json; charset=UTF-8" : body.type }
-            : {}),
-        },
-        ...(body !== undefined ? { body } : {}),
-        redirect: "manual",
-        signal: AbortSignal.timeout(method === "PUT" ? 300_000 : 10_000),
-      });
-    } catch {
-      throw new YoutubeError("Could not reach YouTube. Try again shortly.");
+    const send: (token: string) => Promise<Response> = async (token) => {
+      try {
+        return await this.http(url.href, {
+          method,
+          headers: {
+            Authorization: "Bearer " + token,
+            ...headers,
+            ...(body !== undefined
+              ? { "Content-Type": typeof body === "string" ? "application/json; charset=UTF-8" : body.type }
+              : {}),
+          },
+          ...(body !== undefined ? { body } : {}),
+          redirect: "manual",
+          signal: AbortSignal.timeout(method === "PUT" ? 300_000 : 10_000),
+        });
+      } catch {
+        throw new YoutubeError("Could not reach YouTube. Try again shortly.");
+      }
+    };
+    const token: string = await this.access.get();
+    let response: Response = await send(token);
+    if (response.status === 401 && this.access.canRefresh) {
+      await response.body?.cancel().catch(() => {});
+      response = await send(await this.access.get(token));
     }
-    if (response.status === 401)
+    if (response.status === 401) {
+      if (this.access.canRefresh)
+        throw new YoutubeError("YouTube rejected the renewed access token. Reauthorize the channel.");
       throw new YoutubeError("YouTube access token is invalid or expired. Replace YOUTUBE_ACCESS_TOKEN.");
+    }
     if (response.status === 403 || response.status === 429) {
       const payload: JsonValue = (await response.json().catch(() => null)) as JsonValue;
       const error: JsonObject = object(object(payload).error);

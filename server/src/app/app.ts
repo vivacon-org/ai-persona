@@ -28,10 +28,6 @@ export type AppOptions = {
   /** Starts a trend fetch in the background (Node: in process; Cloudflare: a queue). */
   onFetch?: (ids: string[]) => Promise<FetchSummary | { queued: number } | { started: boolean }>;
   fetchProgress?: () => FetchProgress | null;
-  /** Starts an analytics sync for one platform in the background (Node: in process; Cloudflare: a queue). */
-  onAnalyticsRefresh?: (
-    platform: import("@/modules/publishing/domain/valueobject/analytics-post").AnalyticsPlatform,
-  ) => Promise<{ queued: number } | { started: boolean }>;
   /** Told the matched route pattern of each request (e.g. /api/candidates/:id/results), for request timing logs. */
   onRoute?: (route: string, request?: Request) => void;
 };
@@ -139,7 +135,7 @@ export function makeApp(container: Container, options: AppOptions = {}) {
   app.get("/api/counts", async (ctx) => ctx.json(await computeCounts(container)));
   studioRoutes(app, container);
   postRoutes(app, container);
-  analyticsRoutes(app, container.analyticsService, options.onAnalyticsRefresh);
+  analyticsRoutes(app, container.analyticsService);
   container.watermark?.mount(app);
   app.all("/api/*", (context) => context.json({ error: "Not found" }, 404));
   return app;
