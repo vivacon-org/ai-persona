@@ -170,7 +170,6 @@ export const CREATE_POST: TranslationKey = "Create post";
 export const CUSTOM: TranslationKey = "Custom";
 export const CUSTOM_VIDEO_WATERMARK_REMOVAL: TranslationKey =
   "Custom video watermark removal is available on the local web server.";
-export const DAILY_PT: TranslationKey = "Daily PT";
 export const DARK: TranslationKey = "Dark";
 export const DASHBOARD: TranslationKey = "Dashboard";
 export const DASHBOARD_COMMENTS: TranslationKey = "Comments";
@@ -494,6 +493,8 @@ export const NO_POST_DUE_NEW: TranslationKey = "No post is due for a new reading
 export const NO_PREVIEW: TranslationKey = "No preview";
 export const NO_PROBLEMS_LAST_7: TranslationKey = "No problems in the last 7 days.";
 export const NO_PROMPT_FOR_IMAGE: TranslationKey = "No prompt for image";
+export const NO_READING: TranslationKey = "No reading";
+export const NO_READINGS_BEFORE_DATE: TranslationKey = "No readings before {{date}}";
 export const NO_READY_FAILED_STOPPED: TranslationKey =
   "No ready, failed, or stopped media with an available source file.";
 export const NO_STATIC_WATERMARK_SCRIPTS: TranslationKey = "No static watermark scripts registered yet.";

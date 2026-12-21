@@ -1,6 +1,5 @@
 {
   "Details": "Details",
-  "Daily PT": "Daily PT",
   "Dashboard": "Dashboard",
   "Uploads": "Uploads",
   "No TikTok posts yet.": "No TikTok posts yet.",
@@ -11,6 +10,8 @@
   "Untitled post": "Untitled post",
   "Chart metric": "Chart metric",
   "No metric readings yet.": "No metric readings yet.",
+  "No readings before {{date}}": "No readings before {{date}}",
+  "No reading": "No reading",
   "Likes": "Likes",
   "Reactions": "Reactions",
   "Comments": "Comments",
