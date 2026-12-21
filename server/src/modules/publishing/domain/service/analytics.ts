@@ -85,9 +85,9 @@ export class AnalyticsService {
     };
   }
 
-  async sync(platform: AnalyticsPlatform, cursor?: string): Promise<{ synced: number }> {
-    const { posts }: AnalyticsPage = await this.analyticsClient.page(platform, cursor);
-    await this.snapshotsRepo.record(platform, posts, this.clock.now());
+  async sync(platform: AnalyticsPlatform, mode: "merge" | "replace" = "merge"): Promise<{ synced: number }> {
+    const { posts }: AnalyticsPage = await this.analyticsClient.page(platform, undefined);
+    await this.snapshotsRepo.record(platform, posts, this.clock.now(), mode);
     return { synced: posts.length };
   }
 }

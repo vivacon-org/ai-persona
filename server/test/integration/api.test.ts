@@ -118,6 +118,9 @@ describe("api", () => {
       ["META_IG_USER_ID", false],
       ["META_PAGE_ID", false],
       ["YOUTUBE_ACCESS_TOKEN", false],
+      ["YOUTUBE_CLIENT_ID", false],
+      ["YOUTUBE_CLIENT_SECRET", false],
+      ["YOUTUBE_REFRESH_TOKEN", false],
       ["GEMINI_API_KEY", false],
       ...(cont.config.features.watermarkGeneralTab ? [["ANTIGRAVITY_API_KEY", false]] : []),
     ];

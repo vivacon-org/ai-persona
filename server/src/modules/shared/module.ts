@@ -71,7 +71,7 @@ export function buildSharedModule(
     mediaStore,
     clock,
     log,
-    youtubeClient: new YoutubeClientImpl(config.youtube.token),
+    youtubeClient: new YoutubeClientImpl(config.youtube),
     metaClient,
     geminiClient,
     quotaLimiter,
