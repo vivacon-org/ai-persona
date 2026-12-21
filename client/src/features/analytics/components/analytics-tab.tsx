@@ -188,6 +188,16 @@ export function AnalyticsTab({
           </div>
         </>
       )}
+      {isRefreshing && (
+        <div className={sharedClasses.progress}>
+          <ProgressBar
+            label={tr(I18N_KEYS.REFRESHING)}
+            value={null}
+            indeterminatePercent={35}
+            fillClassName={styles.refreshFill}
+          />
+        </div>
+      )}
       {platforms.map((platform) => (
         <div
           key={platform}
@@ -251,7 +261,6 @@ function PlatformPosts({
     useApiView<AnalyticsPage>(url, active, notifyError, refreshError === "" ? REFRESH_FRESH_MS : 0);
 
   const [syncing, setSyncing]: State<boolean> = useState(false);
-  const [syncProgress, setSyncProgress]: State<number> = useState(0);
   const [initialError, setSyncError]: State<string> = useState("");
   const syncError: string = refreshError ?? initialError;
   const initialSyncRequested: { current: boolean } = useRef(false);
@@ -270,12 +279,10 @@ function PlatformPosts({
     initialSyncRequested.current = true;
     setSyncError("");
     setSyncing(true);
-    setSyncProgress(15);
     try {
       await api(refreshUrl, { method: "POST", signal: controller.signal });
       if (controller.signal.aborted) return;
       clearOtherPages(client, platform, url);
-      setSyncProgress(75);
       await refetch({ throwOnError: true });
     } catch (err) {
       if (!controller.signal.aborted) {
@@ -286,7 +293,6 @@ function PlatformPosts({
     } finally {
       refreshController.current = null;
       setSyncing(false);
-      setSyncProgress(0);
     }
   };
 
@@ -308,12 +314,6 @@ function PlatformPosts({
 
   return (
     <>
-      {syncing && (
-        <div className={sharedClasses.progress}>
-          <ProgressBar label={tr(I18N_KEYS.FETCHING)} value={syncProgress} max={100} indeterminatePercent={3} />
-          <span className={joinClasses(sharedClasses.small, sharedClasses.muted)}>{syncProgress}%</span>
-        </div>
-      )}
       {isPending && !error && <StatusMessage tone="loading" />}
       {error && <StatusMessage tone="error">{platformError(platform, error.message)}</StatusMessage>}
       {data?.historyError && <StatusMessage tone="error">{platformError(platform, data.historyError)}</StatusMessage>}

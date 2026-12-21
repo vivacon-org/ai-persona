@@ -1,6 +1,5 @@
 {
   "Details": "Chi tiết",
-  "Daily PT": "Hằng ngày (PT)",
   "Dashboard": "Bảng điều khiển",
   "Uploads": "Video đã tải lên",
   "No TikTok posts yet.": "Chưa có bài đăng TikTok.",
@@ -11,6 +10,8 @@
   "Untitled post": "Bài đăng không có tiêu đề",
   "Chart metric": "Chỉ số biểu đồ",
   "No metric readings yet.": "Chưa có dữ liệu chỉ số.",
+  "No readings before {{date}}": "Chưa có dữ liệu trước ngày {{date}}",
+  "No reading": "Không có dữ liệu",
   "Likes": "Lượt thích",
   "Reactions": "Lượt bày tỏ cảm xúc",
   "Comments": "Bình luận",

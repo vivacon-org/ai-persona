@@ -41,6 +41,7 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
             {
               id: older ? "ig-older" : "ig-1",
               caption: "Instagram post",
+              timestamp: "2024-11-21T06:38:27+0000",
               like_count: likes,
               comments_count: 0,
               ...(allowInsights ? { insights: { data: [{ name: "views", values: [{ value: likes * 10 }] }] } } : {}),
@@ -60,6 +61,7 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
           {
             id: "fb-1",
             message: "Facebook post",
+            created_time: "2024-12-09T17:16:17+0000",
             like_reactions: { summary: { total_count: 5 } },
             reactions: { summary: { total_count: 9 } },
             insights: { data: [{ name: "post_media_view", total_value: { value: 0 } }] },
@@ -155,6 +157,7 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
   expect((await load("facebook")).posts.map((item) => item.id)).toEqual(["obsolete"]);
   const missing: Record<string, null> = { reach: null, saved: null, reactions: null, shares: null };
   const first: AnalyticsView = await load("instagram");
+  expect(first.posts[0]?.publishedAt).toBe(Date.UTC(2024, 10, 21, 6, 38, 27));
   expect(first.posts[0]?.history).toEqual([
     { at: clock.now(), counts: { ...missing, likes: 3, comments: 0, views: 30 } },
   ]);
@@ -184,7 +187,9 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
   await refresh("facebook");
   const youtube: Response = await app.request(`${base}/youtube/refresh`, { method: "POST", headers });
   expect(await youtube.json()).toEqual({ synced: 1 });
-  expect((await load("facebook")).posts[0]?.history[0]?.counts).toEqual({
+  const facebook: AnalyticsView = await load("facebook");
+  expect(facebook.posts[0]?.publishedAt).toBe(Date.UTC(2024, 11, 9, 17, 16, 17));
+  expect(facebook.posts[0]?.history[0]?.counts).toEqual({
     ...missing,
     likes: 5,
     reactions: 9,

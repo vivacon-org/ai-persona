@@ -1,50 +1,8 @@
 import { useState } from "react";
-import { locale } from "@/shared/i18n";
+import { I18N_KEYS, locale, tr } from "@/shared/i18n";
 import { compact } from "@/shared/utils";
 import styles from "@/features/analytics/styles/analytics.module.scss";
-import type { MetricReading } from "@/features/analytics/types";
-
-type DayPoint = { day: number; value: number | null };
-const dayMs: number = 86_400_000;
-
-/** Represent local calendar dates on a UTC scale so daylight saving never changes day spacing. */
-function calendarDay(at: number): number {
-  const date: Date = new Date(at);
-  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-export function dailyPoints(
-  readings: MetricReading[],
-  publishedAt: number | null,
-  now: number,
-  daily = false,
-): DayPoint[] {
-  // YouTube reports use Pacific calendar dates. Their ISO day labels are encoded as UTC midnight.
-  const dayOf: (at: number) => number = daily ? pacificDay : calendarDay;
-  const latest: Map<number, MetricReading> = new Map();
-  const last: number = dayOf(now);
-  let firstReading: number = last;
-  for (const reading of readings) {
-    const day: number = daily ? reading.at : calendarDay(reading.at);
-    if ((latest.get(day)?.at ?? -Infinity) <= reading.at) latest.set(day, reading);
-    firstReading = Math.min(firstReading, day);
-  }
-  const first: number = Math.min(last, publishedAt === null ? firstReading : dayOf(publishedAt));
-  return Array.from({ length: (last - first) / dayMs + 1 }, (_, index) => {
-    const day: number = first + index * dayMs;
-    return { day, value: latest.get(day)?.value ?? null };
-  });
-}
-
-const pacific: Intl.DateTimeFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Los_Angeles",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-function pacificDay(at: number): number {
-  return Date.parse(pacific.format(at));
-}
+import type { DayPoint } from "./daily-points";
 
 const CHART_W: number = 360;
 const CHART_H: number = 156;
@@ -56,19 +14,8 @@ const PAD: { top: number; right: number; bottom: number; left: number } = {
 };
 
 /** Lightweight, zero-dependency inline SVG line chart for daily post metrics. */
-export default function PostChart({
-  readings,
-  daily,
-  publishedAt,
-  label,
-}: {
-  daily: boolean;
-  readings: MetricReading[];
-  publishedAt: number | null;
-  label: string;
-}) {
+export default function PostChart({ points, label }: { points: DayPoint[]; label: string }) {
   const [hovered, setHovered]: [number | null, (index: number | null) => void] = useState<number | null>(null);
-  const points: DayPoint[] = dailyPoints(readings, publishedAt, Date.now(), daily);
   const language: string = locale();
   const showYear: boolean = points.length > 365;
   const shortDate: Intl.DateTimeFormat = new Intl.DateTimeFormat(language, {
@@ -91,25 +38,19 @@ export default function PostChart({
     points.length <= 1 ? PAD.left + plotW / 2 : PAD.left + (index / (points.length - 1)) * plotW;
   const yOf: (value: number) => number = (value) => PAD.top + plotH - (value / maxVal) * plotH;
 
-  // Build connected polyline segments across consecutive non-null points.
-  const segments: string[] = [];
-  let current: string[] = [];
+  const line: string[] = [];
   points.forEach((point, index) => {
-    if (point.value === null) {
-      if (current.length) {
-        segments.push(current.join(" "));
-        current = [];
-      }
-      return;
-    }
-    current.push(`${current.length ? "L" : "M"}${xOf(index).toFixed(1)},${yOf(point.value).toFixed(1)}`);
+    if (point.value === null) return;
+    line.push(`${line.length ? "L" : "M"}${xOf(index).toFixed(1)},${yOf(point.value).toFixed(1)}`);
   });
-  if (current.length) segments.push(current.join(" "));
 
   const yTicks: number[] = [0, Math.round(maxVal / 2), maxVal].filter((v, i, arr) => arr.indexOf(v) === i);
   const firstDay: number | undefined = points[0]?.day;
   const lastDay: number | undefined = points.at(-1)?.day;
   const activePoint: DayPoint | undefined = hovered === null ? undefined : points[hovered];
+  const firstSample: number = points.findIndex((point) => point.value !== null);
+  const tickStep: number = Math.max(1, Math.ceil((points.length - 1) / 30));
+  const middle: number = Math.floor((points.length - 1) / 2);
 
   return (
     <figure className={styles.chart} aria-label={label}>
@@ -120,8 +61,17 @@ export default function PostChart({
         role="img"
         aria-label={label}
         style={{ display: "block", overflow: "visible" }}
-        onMouseLeave={() => setHovered(null)}
       >
+        {firstSample > 0 && (
+          <rect
+            x={PAD.left}
+            y={PAD.top}
+            width={xOf(firstSample) - PAD.left}
+            height={plotH}
+            fill="var(--muted)"
+            opacity={0.09}
+          />
+        )}
         {yTicks.map((tick) => {
           const y: number = yOf(tick);
           return (
@@ -140,8 +90,41 @@ export default function PostChart({
             </g>
           );
         })}
+        <g fill="var(--muted)" fontSize={11}>
+          <line
+            x1={PAD.left}
+            x2={CHART_W - PAD.right}
+            y1={PAD.top + plotH}
+            y2={PAD.top + plotH}
+            stroke="currentColor"
+            strokeOpacity={0.35}
+          />
+          {points.map(({ day }, index) =>
+            index % tickStep === 0 || index === points.length - 1 ? (
+              <line
+                key={day}
+                x1={xOf(index)}
+                x2={xOf(index)}
+                y1={PAD.top + plotH}
+                y2={PAD.top + plotH + 5}
+                stroke="var(--muted)"
+              />
+            ) : null,
+          )}
+          {points.length >= 3 && points[middle] && (
+            <text x={xOf(middle)} y={CHART_H - 4} textAnchor="middle">
+              {shortDate.format(points[middle].day)}
+            </text>
+          )}
+        </g>
         {firstDay !== undefined && (
-          <text x={PAD.left} y={CHART_H - 4} textAnchor="start" fill="var(--muted)" fontSize={11}>
+          <text
+            x={xOf(0)}
+            y={CHART_H - 4}
+            textAnchor={points.length === 1 ? "middle" : "start"}
+            fill="var(--muted)"
+            fontSize={11}
+          >
             {shortDate.format(firstDay)}
           </text>
         )}
@@ -150,39 +133,64 @@ export default function PostChart({
             {shortDate.format(lastDay)}
           </text>
         )}
-        {segments.map((d, idx) => (
+        {line.length > 0 && (
           <path
-            key={idx}
             className="post-chart-line"
-            d={d}
+            d={line.join(" ")}
             fill="none"
             stroke="var(--accent)"
             strokeWidth={2}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-        ))}
+        )}
         {points.map((point, index) => {
-          if (point.value === null) return null;
+          if (point.value === null || point.carried) return null;
           const cx: number = xOf(index);
           const cy: number = yOf(point.value);
           return (
-            <g key={point.day} onMouseEnter={() => setHovered(index)}>
-              <circle cx={cx} cy={cy} r={hovered === index ? 4.5 : 3} fill="var(--accent)">
-                <title>
-                  {longDate.format(point.day)}: {point.value.toLocaleString(language)}
-                </title>
-              </circle>
-              <circle cx={cx} cy={cy} r={10} fill="var(--color-transparent)" />
-            </g>
+            <circle key={point.day} cx={cx} cy={cy} r={hovered === index ? 4.5 : 3} fill="var(--accent)">
+              <title>
+                {longDate.format(point.day)}: {point.value.toLocaleString(language)}
+              </title>
+            </circle>
           );
         })}
+        {activePoint && hovered !== null && (
+          <line
+            x1={xOf(hovered)}
+            x2={xOf(hovered)}
+            y1={PAD.top}
+            y2={PAD.top + plotH}
+            stroke="var(--muted)"
+            strokeDasharray="3 3"
+          />
+        )}
+        <rect
+          x={PAD.left}
+          y={PAD.top}
+          width={plotW}
+          height={plotH + 6}
+          fill="var(--color-transparent)"
+          onPointerMove={(event) => {
+            const bounds: DOMRect = event.currentTarget.getBoundingClientRect();
+            if (!bounds.width) return;
+            const fraction: number = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+            setHovered(Math.round(fraction * (points.length - 1)));
+          }}
+          onPointerLeave={() => setHovered(null)}
+        />
       </svg>
-      {activePoint && activePoint.value !== null && (
-        <figcaption style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
-          {longDate.format(activePoint.day)} · <b>{activePoint.value.toLocaleString(language)}</b>
-        </figcaption>
-      )}
+      <figcaption className={styles.timelineCaption}>
+        {activePoint ? (
+          <>
+            {longDate.format(activePoint.day)} ·{" "}
+            <b>{activePoint.value === null ? tr(I18N_KEYS.NO_READING) : activePoint.value.toLocaleString(language)}</b>
+          </>
+        ) : firstSample > 0 && points[firstSample] ? (
+          tr(I18N_KEYS.NO_READINGS_BEFORE_DATE, { date: longDate.format(points[firstSample].day) })
+        ) : null}
+      </figcaption>
     </figure>
   );
 }

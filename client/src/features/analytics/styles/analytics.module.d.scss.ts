@@ -17,8 +17,12 @@ declare const styles: {
   postDetails: string;
   postHeading: string;
   posts: string;
+  "refresh-slide": string;
+  refreshFill: string;
+  refreshSlide: string;
   switchTrack: string;
   tabs: string;
+  timelineCaption: string;
   toolbar: string;
 };
 
