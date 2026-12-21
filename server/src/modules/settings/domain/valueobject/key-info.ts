@@ -1,4 +1,6 @@
 export const PERSONA_MAX = 4000;
+/** Her look for the image model: short on purpose, image models read short prompts best. */
+export const PERSONA_LOOK_MAX = 2000;
 
 export const KEY_DEFS: readonly Omit<KeyInfo, "set" | "hint">[] = [
   { name: "META_ACCESS_TOKEN", label: "Meta access token", secret: true, group: "meta" },

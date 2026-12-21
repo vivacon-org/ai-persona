@@ -92,7 +92,7 @@ describe("api", () => {
   });
 
   it("persona: empty at first, saved in the database, name read from the Name: line", async () => {
-    expect(await (await app.request("/api/persona")).json()).toEqual({ text: "", name: null });
+    expect(await (await app.request("/api/persona")).json()).toEqual({ text: "", look: "", name: null });
     const put: (text: JsonValue) => Response | Promise<Response> = (text: JsonValue) =>
       app.request("/api/persona", {
         method: "PUT",
@@ -104,6 +104,14 @@ describe("api", () => {
     expect(await cont.personaRepo.profile()).toContain("Style: soft");
     expect((await put("x".repeat(20_001))).status).toBe(400);
     expect((await put(5)).status).toBe(400);
+    // Her look for the image model is saved on its own and leaves the profile alone.
+    const look: Response = await app.request("/api/persona", {
+      method: "PUT",
+      body: JSON.stringify({ look: "Long dark wavy hair, green eyes" }),
+      headers: { "Content-Type": "application/json" },
+    });
+    expect(await look.json()).toMatchObject({ look: "Long dark wavy hair, green eyes", name: "Celine Melita" });
+    expect(await cont.personaRepo.profile()).toContain("Style: soft");
   });
 
   it("API keys: read-only, from the environment, hints only", async () => {

@@ -30,6 +30,8 @@ export type Idea = {
   prompt: string;
   draft: PostDraft | null;
   at: number;
+  /** The style preset (Persona tab) the prompt was written with. */
+  presetId?: string;
 };
 
 export type Candidate = {

@@ -18,8 +18,6 @@ declare const styles: {
   logMsg: string;
   "ok-text": string;
   okText: string;
-  "persona-text": string;
-  personaText: string;
   "provider-keys": string;
   "provider-limits": string;
   "provider-split": string;

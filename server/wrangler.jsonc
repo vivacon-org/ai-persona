@@ -30,6 +30,8 @@
     "producers": [{ "binding": "FETCH_QUEUE", "queue": "ai-persona-fetch" }],
     "consumers": [{ "queue": "ai-persona-fetch", "max_batch_size": 1, "max_retries": 2 }],
   },
+  // Workers AI: the image model behind Studio "Generate" and the Persona tab (FLUX.2 klein).
+  "ai": { "binding": "AI" },
   "triggers": { "crons": ["0 * * * *", "* * * * *"] },
   // Workers Observability (Logs, Traces, Issue Detection). Free plan: 0.5 GB/day ingestion, kept 7 days.
   "observability": {

@@ -17,6 +17,7 @@ flowchart LR
     D1["D1 (server/migrations)"]
     Media["KV by default, optional R2"]
     Gateway["Cloudflare AI Gateway"]
+    WorkersAI["Workers AI (AI binding)"]
     Hourly["Hourly cron"]
     Minute["Every-minute cron"]
     Queue["ai-persona-fetch queue"]
@@ -28,6 +29,7 @@ flowchart LR
   Browser -. "Use prompt and upload result" .-> Flow
   Worker --> D1
   Worker --> Media
+  Worker -->|"Generate persona images (FLUX.2)"| WorkersAI
   Worker -->|"Generate prompt and draft"| Gateway
   Gateway --> Gemini
   Worker -->|"Publish now or collect insights manually"| Meta
@@ -46,6 +48,8 @@ flowchart LR
 | Flow | Where work happens |
 | --- | --- |
 | Generate a prompt | `POST /api/candidates/:id/prompt` awaits Gemini and returns the prompt and draft in the same response. The Cloudflare deployment routes Gemini requests through AI Gateway. |
+| Define the persona | The Persona tab saves the profile and the short look (`settings`), a gallery of up to 24 images (`persona_media`, images only, files under `persona/` in the media store) and style presets (`style_presets`, seeded with starters). Up to 4 pinned gallery images are the identity references. |
+| Generate an image | `POST /api/candidates/:id/generate-image` (Studio step 2) and `POST /api/persona/render` (Persona tab, free idea) both go through `PersonaRenderService`: pinned references + look + style preset + scene, one Workers AI call per request. On Cloudflare it uses the `AI` binding; locally the REST API with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Studio saves the picture as a result to review; the Persona tab returns it without storing it. |
 | Refresh trends | The API or hourly cron enqueues one message per source. A consumer fetches one Meta page, reads existing IDs in one query, and writes posts and trimmed snapshots in one D1 batch. |
 | Watermark removal | Local Node.js / Solare only (`server/src/modules/watermark/`). Runs custom static scripts (FFmpeg/FFprobe) to clean generated images and videos before publishing. Hidden on Cloudflare (`CF_BUILD=1`). |
 | Publish | The API publishes a draft immediately. The every-minute cron queues due scheduled posts and the consumer publishes them. Both paths claim the post in D1 and save each platform result so retries skip completed platforms. Meta downloads finished media via `/pub/results/*` on both Cloudflare and Node.js. |
@@ -71,7 +75,7 @@ Old drafts infer the format from their media. Explicit Story selection is requir
 
 `client/` and `server/` are **100% standalone** apps with separate `package.json`, `tsconfig.json`, `vitest.config.ts`, `src/`, and `test/` folders (zero cross-imports between `client/` and `server/`). Enforced by `architecture.test.ts` in both apps:
 
-- **Client (`client/src/`):** Feature-based React + Vite (`app/`, `features/{today,trends,studio,publishing,analytics,settings,watermark}/`, `shared/`).
+- **Client (`client/src/`):** Feature-based React + Vite (`app/`, `features/{today,trends,persona,studio,publishing,analytics,settings,watermark}/`, `shared/`).
   - Each feature organizes code into subfolders (`api/`, `components/`, `styles/`, `types/`, `utils/`) with a barrel `index.ts`.
   - `shared/` never imports `features/` or `app/`.
   - `features/<name>/` never imports `app/` or another feature's internals (only `@/features/<other>` barrels).
@@ -80,7 +84,7 @@ Old drafts infer the format from their media. Explicit Story selection is requir
   - `app/`: HTTP app (`app.ts`), DI composition root (`build.ts`), runtime contract (`runtime.ts`, `watermark-feature.ts`, `container.ts`)
   - `cli/`: admin & ops CLIs (`init-master-account.ts`, `fetch.ts`, `cf-migrate.ts`, `cf-secrets.ts`, `wrangler.ts`)
   - `node/` & `worker/`: local Node/Solare and Cloudflare Worker entrypoints
-  - `modules/<name>/` (`trends`, `studio`, `publishing`, `settings`, `shared`, `watermark`):
+  - `modules/<name>/` (`trends`, `persona`, `studio`, `publishing`, `settings`, `shared`, `watermark`):
     - `domain/` has no I/O, no `node:*` imports, and never imports `infra/`, `routes.ts`, or outer `server/src/`.
     - Cross-module imports go only through `server/src/modules/<other>/index.ts`, with an acyclic dependency graph.
     - Pure infra DTOs/models live in `infra/**/model/` subfolders; one class/interface/enum per file across all of `server/src/`.
@@ -95,7 +99,7 @@ The server uses plain TypeScript factory functions instead of a reflection-based
 - **Compile-time safety:** Missing or mismatched dependencies fail in `tsc --noEmit` rather than at runtime.
 - **Pure `domain/` layer:** Domain services have zero framework/decorator imports (`@injectable`, `reflect-metadata`).
 - **Cloudflare Workers performance:** Zero reflection/graph-resolution overhead on cold starts under the 10 ms free-plan CPU budget.
-- **Modular & isolated:** Each feature module exposes a `module.ts` builder (`buildSharedModule`, `buildSettingsModule`, `buildTrendsModule`, `buildStudioModule`, `buildPublishingModule`), `buildContainer` composes them, routes accept narrow `*RoutesDeps`, and each entrypoint (`node.ts`, `worker/index.ts`) caches one container instance while tests create isolated in-memory containers.
+- **Modular & isolated:** Each feature module exposes a `module.ts` builder (`buildSharedModule`, `buildSettingsModule`, `buildTrendsModule`, `buildPersonaModule`, `buildStudioModule`, `buildPublishingModule`), `buildContainer` composes them, routes accept narrow `*RoutesDeps`, and each entrypoint (`node.ts`, `worker/index.ts`) caches one container instance while tests create isolated in-memory containers.
 
 ## Related docs
 

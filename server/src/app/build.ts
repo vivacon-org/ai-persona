@@ -15,6 +15,7 @@ import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import { DbSink } from "@/modules/shared/infra/logging/db-sink";
 import { buildSharedModule, type SharedModule } from "@/modules/shared/module";
+import { buildPersonaModule, type PersonaModule } from "@/modules/persona";
 import {
   buildStudioModule,
   CandidateRepoImpl,
@@ -32,7 +33,8 @@ export type Container = ReturnType<typeof buildContainer>;
 /**
  * How long rows are kept (housekeeping, hourly on both runtimes). Every table that grows is listed here or trimmed on write:
  * trend_post_snapshots (PostRepoImpl.addSnapshot), trend_posts (TrendFetcher.prune). Kept for good: trend_sources, studio_ideas, studio_idea_assets in use,
- * studio_publications and their insights (social_post_metrics where source = 'insights_job'), settings, hashtag_quota (30 per week at most).
+ * studio_publications and their insights (social_post_metrics where source = 'insights_job'), settings, hashtag_quota (30 per week at most),
+ * and the Persona tab's gallery and style presets (persona_media, style_presets: hand-made lists, capped on write by PERSONA_LIMITS).
  */
 const RETENTION_DAYS: { logs: number; apiCalls: number; sourceStats: number; analytics: number } = {
   logs: DbSink.KEEP_DAYS,
@@ -92,6 +94,14 @@ export function buildContainer(config: Config, runtime: Runtime) {
     clock: shared.clock,
     trendOptions,
   });
+  const persona: PersonaModule = buildPersonaModule({
+    database: shared.database,
+    mediaStore: shared.mediaStore,
+    personaProvider: settings.personaRepo,
+    clock: shared.clock,
+    imageGenerator: runtime.imageGenerator ?? null,
+    folderRefStore: runtime.personaRefStore ?? null,
+  });
   const studio: StudioModule = buildStudioModule({
     database: shared.database,
     mediaStore: shared.mediaStore,
@@ -104,6 +114,8 @@ export function buildContainer(config: Config, runtime: Runtime) {
     clock: shared.clock,
     candidateRepo,
     resultRepo,
+    personaRenderService: persona.personaRenderService,
+    personaLibraryService: persona.personaLibraryService,
   });
   const publishing: PublishingModule = buildPublishingModule({
     database: shared.database,
@@ -167,6 +179,8 @@ export function buildContainer(config: Config, runtime: Runtime) {
     socialOAuthService: settings.socialOAuthService,
     tuningService: settings.tuningService,
     personaRepo: settings.personaRepo,
+    personaLibraryService: persona.personaLibraryService,
+    personaRenderService: persona.personaRenderService,
     logService: settings.logService,
     systemStatusService,
     sourcesService: trends.sourcesService,

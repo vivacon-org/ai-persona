@@ -2,7 +2,7 @@ import classes from "@/features/studio/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, Notify, Tab, PreviewMedia, MediaItem } from "@/shared/types";
-import { CloseButton, MediaThumbnail, Modal, Working, Button, ButtonLink } from "@/shared/components";
+import { CloseButton, MediaThumbnail, Modal, Working, Button, ButtonLink, NativeSelect } from "@/shared/components";
 import {
   errorMessage,
   postPreviews,
@@ -28,6 +28,14 @@ import { Steps } from "./steps";
 import type { Step } from "./steps";
 import { stepOf } from "./steps";
 import { PostModal, bestHoursOf, type MetricsRow, type Publication } from "@/features/publishing";
+import {
+  IMAGE_SIZES,
+  parseImageSize,
+  PresetPicker,
+  usePersonaLibrary,
+  type PersonaLibrary,
+  type StylePreset,
+} from "@/features/persona";
 
 /** One post idea in a large window: reference on the left, the chosen step on the right. */
 export function StudioWindow({
@@ -66,7 +74,16 @@ export function StudioWindow({
   const [review, setReview]: State<string | null> = useState<string | null>(null);
   const [editing, setEditing]: State<{ publication: Publication; results: FlowResult[]; bestHours: number[] } | null> =
     useState<{ publication: Publication; results: FlowResult[]; bestHours: number[] } | null>(null);
+  const [imageSize, setImageSize]: State<string> = useState("1080x1350");
+  const [imageCount, setImageCount]: State<number> = useState(1);
+  const [direction, setDirection]: State<string> = useState("");
+  // The Persona tab: her style presets, how many reference images are pinned, and whether an image model is connected.
+  const { data: library }: { data: PersonaLibrary | undefined } = usePersonaLibrary(true, notify);
+  const presets: StylePreset[] = library?.presets ?? [];
   const idea: Idea | null = candidate.ideas[candidate.mediaIndex] ?? null;
+  // The preset the prompt was written with stays chosen for the image, until another one is picked.
+  const [presetId, setPresetId]: State<string | null> = useState<string | null>(idea?.presetId ?? null);
+  useEffect(() => setPresetId(idea?.presetId ?? null), [candidate.id, candidate.mediaIndex, idea?.presetId]);
   // A Reel gets a video prompt (older ideas have no kind: they were written as image prompts)
   const isVideo: boolean = idea ? idea.kind === "video" : candidate.media[candidate.mediaIndex]?.type === "VIDEO";
   const [prompt, setPrompt]: State<string> = useState(idea?.prompt ?? "");
@@ -97,7 +114,8 @@ export function StudioWindow({
       const pressedKey: string = event.key.toLowerCase();
       if (pressedKey === "j" && onNext) onNext();
       else if (pressedKey === "k" && onPrev) onPrev();
-      else if (pressedKey === "1" || pressedKey === "2" || pressedKey === "3") setStep(Number(pressedKey) as Step);
+      else if (pressedKey === "1" || pressedKey === "2" || pressedKey === "3" || pressedKey === "4")
+        setStep(Number(pressedKey) as Step);
       else return;
       event.preventDefault();
     };
@@ -162,7 +180,7 @@ export function StudioWindow({
             frameCount = 0; // CORS or codec issue: server falls back to the Reel's cover image
           }
         }
-        await api(`/api/candidates/${candidate.id}/prompt`, { json: { note, frameCount, durationSec } });
+        await api(`/api/candidates/${candidate.id}/prompt`, { json: { note, frameCount, durationSec, presetId } });
         await onChanged();
         notify(tr(I18N_KEYS.PROMPT_AND_CAPTION_READY));
       },
@@ -217,9 +235,9 @@ export function StudioWindow({
       notifyError,
     );
 
-  // Ctrl+V paste images directly in Step 2 (e.g. Copy image from Google Flow).
+  // Ctrl+V paste images directly in Step 3 (e.g. Copy image from Google Flow).
   useEffect(() => {
-    if (step !== 2) return;
+    if (step !== 3) return;
     const onPaste: (event: ClipboardEvent) => void = (event: ClipboardEvent) => {
       const target: HTMLElement | null = event.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
@@ -244,8 +262,32 @@ export function StudioWindow({
       notify(tr(I18N_KEYS.OPENED_GOOGLE_FLOW_COPY));
     }
     window.open(FLOW_URL, "_blank", "noopener,noreferrer");
-    setStep(2);
+    setStep(3);
   };
+
+  const generateWithCloudflare: () => Promise<void> = () =>
+    run(
+      "generate",
+      async () => {
+        const { width, height }: { width: number; height: number } = parseImageSize(imageSize);
+        // One image per request, one after the other: each is saved as soon as it is made.
+        let made: number = 0;
+        try {
+          for (let i: number = 0; i < imageCount; i++) {
+            await api<FlowResult>(`/api/candidates/${candidate.id}/generate-image`, {
+              json: { prompt, width, height, presetId, direction },
+            });
+            made++;
+          }
+        } finally {
+          if (made) await onChanged();
+        }
+        notify(
+          made > 1 ? tr(I18N_KEYS.VALUE1_IMAGES_GENERATED, { value1: made }) : tr(I18N_KEYS.CLOUDFLARE_IMAGE_GENERATED),
+        );
+      },
+      notifyError,
+    );
 
   const sendToWatermark: (result: FlowResult) => Promise<void> = (result: FlowResult) =>
     run(
@@ -338,7 +380,9 @@ export function StudioWindow({
         </Button>
         <Steps stage={stage} current={step} onStep={setStep} />
         <div className={classes.grow} />
-        <span className={joinClasses(classes.small, classes.muted, classes.keys)}>{tr(I18N_KEYS.KEYS_1_2_3)}</span>
+        <span className={joinClasses(classes.small, classes.muted, classes.keys)}>
+          {tr(I18N_KEYS.SHORTCUTS_1_4_STEPS)}
+        </span>
         <Button
           variant="danger-quiet"
           disabled={!!busy || stage === "posted"}
@@ -439,7 +483,7 @@ export function StudioWindow({
                       {tr(I18N_KEYS.COPY_PROMPT)}
                     </Button>
                     <div className={classes.grow} />
-                    <Button onClick={() => setStep(2)}>{tr(I18N_KEYS.NEXT_FLOW_IMAGES)}</Button>
+                    <Button onClick={() => setStep(2)}>{tr(I18N_KEYS.NEXT_GENERATE)}</Button>
                   </div>
                   {idea.draft && (
                     <details>
@@ -458,6 +502,14 @@ export function StudioWindow({
                   {tr(I18N_KEYS.NO_PROMPT_FOR_IMAGE)} {candidate.mediaIndex + 1} {tr(I18N_KEYS.YET)}
                   {mediaCount > 1 ? " " + tr(I18N_KEYS.CHOOSE_ANOTHER_IMAGE_LEFT) : ""}
                 </p>
+              )}
+              {presets.length > 0 && !working && (
+                <div className={classes.col}>
+                  <span className={joinClasses(classes.small, classes.muted)}>
+                    {tr(I18N_KEYS.STYLE_PRESET_PROMPT_KEEPS)}
+                  </span>
+                  <PresetPicker presets={presets} value={presetId} onChange={setPresetId} />
+                </div>
               )}
               <div className={classes.row}>
                 <input
@@ -481,7 +533,107 @@ export function StudioWindow({
           {step === 2 && (
             <>
               <div className={classes.row}>
-                <h2 style={{ margin: 0 }}>{tr(I18N_KEYS.NUMBER_2_FLOW_IMAGES)}</h2>
+                <h2 style={{ margin: 0 }}>{tr(I18N_KEYS.NUMBER_2_GENERATE_IMAGE)}</h2>
+                <span className={classes.grow} />
+                <NativeSelect<string>
+                  aria-label={tr(I18N_KEYS.IMAGE_SIZE)}
+                  disabled={busy === "generate"}
+                  value={imageSize}
+                  onChange={setImageSize}
+                  options={IMAGE_SIZES}
+                />
+                <NativeSelect<number>
+                  aria-label={tr(I18N_KEYS.NUMBER_OF_IMAGES)}
+                  disabled={busy === "generate"}
+                  value={imageCount}
+                  onChange={setImageCount}
+                  options={[1, 2, 3, 4].map((count) => ({ value: count, label: "×" + count }))}
+                />
+              </div>
+              {library && (
+                <div className={classes.row}>
+                  <span
+                    className={joinClasses(
+                      classes.small,
+                      library.generation.references ? classes.muted : classes.errorText,
+                    )}
+                  >
+                    {library.generation.references > 0
+                      ? tr(I18N_KEYS.REFERENCE_IMAGES_SENT_PROMPT, { value1: library.generation.references })
+                      : tr(I18N_KEYS.NO_REFERENCE_IMAGE_PINNED)}
+                    {!library.generation.enabled ? ` · ${tr(I18N_KEYS.CLOUDFLARE_AI_NOT_CONFIGURED)}` : ""}
+                  </span>
+                  <Button
+                    variant="link"
+                    onClick={() => {
+                      onClose();
+                      go("persona");
+                    }}
+                  >
+                    {tr(I18N_KEYS.EDIT_CHARACTER_AND_PRESETS)}
+                  </Button>
+                </div>
+              )}
+              {presets.length > 0 && <PresetPicker presets={presets} value={presetId} onChange={setPresetId} />}
+              {!idea ? (
+                <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.TIP_WRITE_PROMPT_FIRST)}</p>
+              ) : (
+                <>
+                  <textarea
+                    rows={10}
+                    value={prompt}
+                    aria-label={tr(I18N_KEYS.FLOW_PROMPT)}
+                    onChange={(event) => setPrompt(event.target.value)}
+                    onBlur={() => prompt !== idea.prompt && patchCandidate({ prompt })}
+                  />
+                  <input
+                    disabled={busy === "generate"}
+                    value={direction}
+                    maxLength={600}
+                    placeholder={tr(I18N_KEYS.EXTRA_DIRECTION_PICTURE_OPTIONAL)}
+                    onChange={(event) => setDirection(event.target.value)}
+                  />
+                  {busy === "generate" ? (
+                    <Working
+                      hint={tr(I18N_KEYS.USUALLY_2_10_S)}
+                      steps={[[tr(I18N_KEYS.GENERATE_IMAGE_CLOUDFLARE), 30]]}
+                    />
+                  ) : (
+                    <div className={classes.row}>
+                      <Button
+                        variant="primary"
+                        disabled={!!busy || (library !== undefined && !library.generation.enabled)}
+                        onClick={() => void generateWithCloudflare()}
+                      >
+                        {tr(I18N_KEYS.GENERATE_IMAGE_CLOUDFLARE)}
+                      </Button>
+                      <div className={classes.grow} />
+                      <Button onClick={() => setStep(3)}>{tr(I18N_KEYS.NEXT_FLOW_IMAGES)}</Button>
+                    </div>
+                  )}
+                </>
+              )}
+              {candidate.results.length > 0 && (
+                <div className={classes.results}>
+                  {candidate.results.map((result, index) => (
+                    <figure key={result.id} className={joinClasses(classes.result, classes[result.status])}>
+                      <MediaThumbnail items={results} index={index} />
+                      <figcaption className={classes.col} style={{ gap: 6 }}>
+                        <Button type="button" onClick={() => setReview(result.id)}>
+                          {tr(I18N_KEYS.COMPARE_WITH_REFERENCE)}
+                        </Button>
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
+          {step === 3 && (
+            <>
+              <div className={classes.row}>
+                <h2 style={{ margin: 0 }}>{tr(I18N_KEYS.NUMBER_3_FLOW_IMAGES)}</h2>
                 <span className={classes.grow} />
                 {idea && (
                   <Button type="button" onClick={() => copy(prompt).then(() => notify(tr(I18N_KEYS.PROMPT_COPIED)))}>
@@ -547,7 +699,7 @@ export function StudioWindow({
               {approvedResults.length > 0 && (
                 <div className={classes.row}>
                   <div className={classes.grow} />
-                  <Button variant="primary" onClick={() => setStep(3)}>
+                  <Button variant="primary" onClick={() => setStep(4)}>
                     {tr(I18N_KEYS.NEXT_POST)}
                   </Button>
                 </div>
@@ -555,9 +707,9 @@ export function StudioWindow({
             </>
           )}
 
-          {step === 3 && (
+          {step === 4 && (
             <>
-              <h2>{tr(I18N_KEYS.NUMBER_3_POST)}</h2>
+              <h2>{tr(I18N_KEYS.NUMBER_4_POST)}</h2>
               {approvedResults.length === 0 ? (
                 <p className={classes.muted}>{tr(I18N_KEYS.NO_APPROVED_IMAGE_YET)}</p>
               ) : (

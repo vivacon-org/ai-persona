@@ -806,6 +806,8 @@ describe("housekeeping: tables that grow are pruned", () => {
       post_copy_draft: null,
     });
 
+    // The repo reads today's schema (0023 adds studio_idea_slides.preset_id), so bring the database up to date first.
+    await migrate(db, migrations);
     const repo: CandidateRepoImpl = new CandidateRepoImpl(db);
     expect(await repo.find("idea-1")).toEqual(legacyCandidate);
     expect(await repo.list()).toEqual([legacyCandidate]);

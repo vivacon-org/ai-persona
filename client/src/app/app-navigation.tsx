@@ -9,6 +9,7 @@ import { ThemeSelect } from "./theme-select";
 
 const WORKFLOW_TABS: readonly (readonly [Tab, TranslationKey])[] = [
   ["today", I18N_KEYS.TODAY],
+  ["persona", I18N_KEYS.PERSONA],
   ["trends", I18N_KEYS.TRENDS],
   ["candidates", I18N_KEYS.STUDIO],
   ["watermark", I18N_KEYS.WATERMARK],

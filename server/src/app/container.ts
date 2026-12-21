@@ -9,7 +9,9 @@ import { ConsoleSink } from "@/modules/shared/infra/logging/console-sink";
 import { FileSink } from "@/modules/shared/infra/logging/file-sink";
 import { openNodeSql } from "@/modules/shared/infra/persistence/sqlite-provider";
 import { PASSWORD_ROUNDS } from "@/modules/shared/infra/config/secrets";
+import { CloudflareImageGenerator } from "@/modules/persona";
 import { buildContainer, type Container } from "./build";
+import { LocalPersonaRefStore } from "./local-persona-ref-store";
 import type { Runtime, WatermarkFeature } from "./runtime";
 
 export type { Container };
@@ -51,6 +53,7 @@ async function loadLocalWatermark(config: Config): Promise<((log: Log) => Waterm
 /** The local runtime: SQLite file, media folder, logs to the console and ~/ai-persona/logs/app-<day>.log. */
 export async function localRuntime(config: Config, dbPath?: string): Promise<Runtime> {
   mkdirSync(config.dataDir, { recursive: true });
+  const imageGen: Config["imageGen"] = config.imageGen;
   return {
     name: "local",
     database: await openNodeSql(dbPath ?? join(config.dataDir, "app.sqlite")),
@@ -59,6 +62,12 @@ export async function localRuntime(config: Config, dbPath?: string): Promise<Run
     passwordRounds: PASSWORD_ROUNDS.local,
     mediaMaxAgeDays: null, // the disk is big: keep images
     watermark: await loadLocalWatermark(config),
+    // Cloudflare Workers AI over REST: CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN in .env.
+    imageGenerator:
+      imageGen?.accountId && imageGen.apiToken
+        ? new CloudflareImageGenerator({ rest: { accountId: imageGen.accountId, apiToken: imageGen.apiToken } })
+        : null,
+    personaRefStore: new LocalPersonaRefStore(imageGen?.refDir || "D:\\celine"),
   };
 }
 
