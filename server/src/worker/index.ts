@@ -206,7 +206,6 @@ function honoApp(env: CloudflareEnv, origin: string): Promise<CachedApp> {
       appContainer,
       app: makeApp(appContainer, {
         onFetch: (ids) => enqueueFetch(env, ids),
-        onAnalyticsRefresh: async (platform) => enqueueJobs(env, [{ analyticsPlatform: platform }]),
         onRoute: (route, request) => {
           if (request) routeCallbacks.get(request)?.(route);
         },

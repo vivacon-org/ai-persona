@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { AnalyticsTab } from "@/features/analytics";
+import type { Notify } from "@/shared/types";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -147,6 +148,98 @@ it("loads an empty YouTube dashboard through the app once and reuses saved uploa
   await user.selectOptions(screen.getByRole("combobox", { name: "Chart metric" }), "views");
   expect(screen.getByRole("figure", { name: "Views" })).toBeTruthy();
   expect(refreshes).toBe(1);
+  client.clear();
+});
+
+it.each([true, false])(
+  "updates all platform caches with one request despite a provider error (embedded=%s)",
+  async (embedded) => {
+    const client: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const user: ReturnType<typeof userEvent.setup> = userEvent.setup();
+    const oldPage: string[] = ["api", "/api/analytics/facebook?cursor=12"];
+    const notify: Notify = vi.fn();
+    const failedPage: string[] = ["api", "/api/analytics/youtube?daily=1"];
+    client.setQueryData(oldPage, { posts: [{ id: "old" }] });
+    client.setQueryData(failedPage, { posts: [{ id: "saved" }] });
+    const posts: string[] = [];
+    const reads: string[] = [];
+    let finish: () => void = () => {};
+    const pending: Promise<void> = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    vi.stubGlobal("fetch", async (path: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        posts.push(path);
+        await pending;
+        const page: object = { posts: [], next: null };
+        return Response.json({
+          results: [
+            {
+              platform: "instagram",
+              page: {
+                posts: [
+                  {
+                    id: "new",
+                    title: "Updated",
+                    url: "https://example.test/post",
+                    thumbnail: null,
+                    publishedAt: null,
+                    counts: { likes: 1 },
+                    history: [],
+                  },
+                ],
+                next: null,
+              },
+            },
+            { platform: "facebook", page },
+            { platform: "youtube", error: "YouTube quota exceeded" },
+            { platform: "tiktok", error: "TikTok: Permission denied" },
+          ],
+        });
+      }
+      reads.push(path);
+      return Response.json({ posts: [], next: path.endsWith("instagram") ? "12" : null });
+    });
+    render(
+      createElement(QueryClientProvider, { client }, createElement(AnalyticsTab, { active: true, embedded, notify })),
+    );
+    const button: HTMLButtonElement = await screen.findByRole("button", { name: "Refresh all" });
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    await waitFor(() => expect(button.disabled).toBe(false));
+    expect(reads).toEqual(["/api/analytics/instagram", "/api/analytics/instagram?cursor=12"]);
+    reads.length = 0;
+    await user.click(button);
+    expect(button.disabled).toBe(true);
+    await user.click(button);
+    finish();
+    expect(await screen.findByRole("link", { name: "Updated" })).toBeTruthy();
+    expect(button.disabled).toBe(false);
+    expect(posts).toEqual(["/api/analytics/refresh"]);
+    expect(reads).toEqual([]);
+    expect(client.getQueryData(oldPage)).toBeUndefined();
+    expect(client.getQueryData(["api", "/api/analytics/instagram?cursor=12"])).toBeUndefined();
+    expect(client.getQueryData(failedPage)).toBeTruthy();
+    expect(client.getQueryData(["api", "/api/analytics/facebook"])).toEqual({ posts: [], next: null });
+    expect(notify).toHaveBeenCalledWith("YouTube: quota exceeded\nTikTok: Permission denied", "error");
+    await user.click(screen.getByRole("tab", { name: "YouTube" }));
+    expect(await screen.findByText("YouTube: quota exceeded")).toBeTruthy();
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(posts).toEqual(["/api/analytics/refresh"]);
+    client.clear();
+  },
+);
+
+it("identifies the affected Meta platform in dashboard messages and notifications", async () => {
+  const client: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const notify: Notify = vi.fn();
+  const user: ReturnType<typeof userEvent.setup> = userEvent.setup();
+  vi.stubGlobal("fetch", async () => Response.json({ error: "Meta: (#100) Invalid field" }, { status: 502 }));
+  render(createElement(QueryClientProvider, { client }, createElement(AnalyticsTab, { active: true, notify })));
+  expect(await screen.findByText("Instagram: (#100) Invalid field")).toBeTruthy();
+  expect(notify).toHaveBeenCalledWith("Instagram: (#100) Invalid field", "error");
+  await user.click(screen.getByRole("tab", { name: "Facebook" }));
+  expect(await screen.findByText("Facebook: (#100) Invalid field")).toBeTruthy();
+  expect(notify).toHaveBeenCalledWith("Facebook: (#100) Invalid field", "error");
   client.clear();
 });
 

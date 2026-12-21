@@ -18,6 +18,8 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
   const runtime: Runtime = await localRuntime(config, ":memory:");
   const container: Container = buildContainer(config, runtime);
   const clock: FakeClock = new FakeClock();
+  let emptyInstagram: boolean = false;
+  let failYoutube: boolean = false;
   let denyReport: boolean = false;
   let likes: number = 3;
   let allowInsights: boolean = true;
@@ -29,6 +31,7 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
       const url: URL = new URL(String(input));
       const fields: string = url.searchParams.get("fields") ?? "";
       if (url.pathname.endsWith("/ig-account/media")) {
+        if (emptyInstagram) return Response.json({ data: [] });
         if (!allowInsights && fields.includes("insights"))
           return Response.json({ error: { message: "Missing insights permission" } }, { status: 403 });
         if (allowInsights) expect(fields).toContain("insights.metric(views,reach,saved,shares)");
@@ -49,13 +52,15 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
       if (url.pathname.endsWith("/fb-page")) return Response.json({ access_token: "page-test-token" });
       expect(url.pathname).toMatch(/\/fb-page\/published_posts$/);
       expect(fields).toContain("insights.metric(post_media_view)");
+      expect(fields).toContain("reactions.type(LIKE).limit(0).summary(true).as(like_reactions)");
+      expect(fields).not.toContain(".as(likes)");
       expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer page-test-token");
       return Response.json({
         data: [
           {
             id: "fb-1",
             message: "Facebook post",
-            likes: { summary: { total_count: 5 } },
+            like_reactions: { summary: { total_count: 5 } },
             reactions: { summary: { total_count: 9 } },
             insights: { data: [{ name: "post_media_view", total_value: { value: 0 } }] },
           },
@@ -85,6 +90,7 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
         });
       }
       if (url.pathname.endsWith("/channels")) {
+        if (failYoutube) throw new Error("private failure");
         expect(url.searchParams.get("mine")).toBe("true");
         return Response.json({ items: [{ contentDetails: { relatedPlaylists: { uploads: "uploads" } } }] });
       }
@@ -117,7 +123,8 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
       });
     },
   );
-  container.analyticsService = new AnalyticsService(analyticsClient, new AnalyticsRepo(runtime.database), clock, 90);
+  const repo: AnalyticsRepo = new AnalyticsRepo(runtime.database);
+  container.analyticsService = new AnalyticsService(analyticsClient, repo, clock, 90);
   await container.authService.setAccount("owner@example.com", "correct horse");
   const app: ReturnType<typeof makeApp> = makeApp(container);
   const base: string = "/api/analytics";
@@ -133,7 +140,19 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
   // DB-only read before first sync returns empty (no live platform call)
   expect(await load("instagram")).toEqual({ posts: [], next: null });
 
+  const cached: AnalyticsPost = {
+    id: "obsolete",
+    title: "Old post",
+    url: null,
+    thumbnail: null,
+    publishedAt: null,
+    counts: { likes: 1 },
+  };
+  await repo.record("instagram", [cached], clock.now());
+  await repo.record("facebook", [cached], clock.now());
   await refresh("instagram");
+  expect((await load("instagram")).posts.map((item) => item.id)).toEqual(["ig-1"]);
+  expect((await load("facebook")).posts.map((item) => item.id)).toEqual(["obsolete"]);
   const missing: Record<string, null> = { reach: null, saved: null, reactions: null, shares: null };
   const first: AnalyticsView = await load("instagram");
   expect(first.posts[0]?.history).toEqual([
@@ -163,10 +182,7 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
   expect(post?.history.map((point) => point.counts.views)).toEqual([40, 60, null]);
 
   await refresh("facebook");
-  const backgroundApp: ReturnType<typeof makeApp> = makeApp(container, {
-    onAnalyticsRefresh: async () => ({ queued: 1 }),
-  });
-  const youtube: Response = await backgroundApp.request(`${base}/youtube/refresh`, { method: "POST", headers });
+  const youtube: Response = await app.request(`${base}/youtube/refresh`, { method: "POST", headers });
   expect(await youtube.json()).toEqual({ synced: 1 });
   expect((await load("facebook")).posts[0]?.history[0]?.counts).toEqual({
     ...missing,
@@ -195,6 +211,51 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
   expect(await load("tiktok")).toEqual({ posts: [], next: null });
   await refresh("tiktok");
   const tiktok: AnalyticsView = await load("tiktok");
+  const batchUrl: string = base + "/refresh";
+  expect((await app.request(batchUrl, { method: "POST" })).status).toBe(401);
+  await repo.record("instagram", [cached], clock.now());
+  await repo.record("tiktok", [cached], clock.now());
+  likes = 11;
+  denyReport = false;
+  const batch: Response = await app.request(batchUrl + "?daily=1", { method: "POST", headers });
+  expect(await batch.json()).toMatchObject({
+    results: [
+      { platform: "instagram", page: { posts: [{ counts: { likes: 11 } }] } },
+      { platform: "facebook", page: { posts: [{ id: "fb-1" }] } },
+      { platform: "youtube", page: { posts: [{ id: "video-1", daily: details.posts[0]?.daily }] } },
+      { platform: "tiktok", page: { posts: [{ id: "tt-1" }] } },
+    ],
+  });
+  expect((await load("instagram")).posts.map((item) => item.id)).toEqual(["ig-1"]);
+  expect((await load("tiktok")).posts.map((item) => item.id)).toEqual(["tt-1"]);
+  failYoutube = true;
+  const partial: Response = await app.request(batchUrl, { method: "POST", headers });
+  expect(await partial.json()).toMatchObject({
+    results: [
+      { platform: "instagram", page: expect.any(Object) },
+      { platform: "facebook", page: expect.any(Object) },
+      { platform: "youtube", error: "Could not reach YouTube. Try again shortly." },
+      { platform: "tiktok", page: expect.any(Object) },
+    ],
+  });
+  expect((await load("youtube")).posts[0]?.id).toBe("video-1");
+  emptyInstagram = true;
+  await refresh("instagram");
+  expect(await load("instagram")).toEqual({ posts: [], next: null });
+  emptyInstagram = false;
+  await refresh("instagram");
+  expect((await load("instagram")).posts[0]?.history[0]?.counts.likes).toBe(4);
+  await runtime.database.run(
+    "INSERT INTO social_posts (platform, post_id, publication_id, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?)",
+    "instagram",
+    "studio-post",
+    "publication",
+    clock.now(),
+    clock.now(),
+  );
+  emptyInstagram = true;
+  await refresh("instagram");
+  expect((await load("instagram")).posts.map((item) => item.id)).toEqual(["studio-post"]);
   expect(tiktok.posts[0]?.publishedAt).toBe(1700000000000);
   expect(tiktok.posts[0]?.counts).toEqual({ ...missing, views: 10, likes: 2, comments: 0, shares: 1 });
 });

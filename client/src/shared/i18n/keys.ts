@@ -642,6 +642,7 @@ export const REFERENCE_REEL_SO_PROMPT: TranslationKey =
 export const REFERENCE_TREND_POST: TranslationKey = "Reference (trend post)";
 export const REFRESH: TranslationKey = "Refresh";
 export const REFRESHING: TranslationKey = "Refreshing…";
+export const REFRESH_ALL: TranslationKey = "Refresh all";
 export const REFRESH_MODELS: TranslationKey = "Refresh models";
 export const REMOVE: TranslationKey = "Remove";
 export const REMOVED_POSTS_TRENDS: TranslationKey = "Removed, with {{value1}} posts from Trends";
