@@ -21,7 +21,6 @@ export function tenantConfig(base: Config, keys: TenantKeys, legacy: boolean): C
       clientSecret: keys.YOUTUBE_CLIENT_SECRET ?? "",
       refreshToken: keys.YOUTUBE_REFRESH_TOKEN ?? "",
     },
-    tiktok: { token: keys.TIKTOK_ACCESS_TOKEN ?? "" },
     // The TikTok, Google and Meta OAuth apps (client, secret, callback) are the operator's; each tenant links its own
     // accounts with them. A tenant's own YouTube credentials above take precedence over a linked channel; a linked
     // Meta Page is saved as the tenant's Meta keys above.

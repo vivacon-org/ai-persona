@@ -13,3 +13,6 @@ export type Growth = {
   before: number | null;
   beforeAt: number | null;
 };
+
+export type { Integration } from "./integration";
+export type { SocialConnection } from "./social-connection";

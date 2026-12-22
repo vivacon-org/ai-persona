@@ -3,13 +3,7 @@ import type { Log } from "@/modules/shared/domain/port/logger";
 import { AuthError } from "@/modules/shared/domain/valueobject/auth-error";
 import type { SecretCipher } from "@/modules/accounts/domain/port/secret-cipher";
 import type { TenantKeyRepo } from "@/modules/accounts/domain/port/tenant-key-repo";
-import {
-  isTenantKeyName,
-  TENANT_KEY_DEFS,
-  TENANT_KEY_MAX,
-  type TenantKeyDef,
-  type TenantKeyName,
-} from "@/modules/accounts/domain/valueobject/tenant-key-def";
+import { TENANT_KEY_MAX, type TenantKeyDef } from "@/modules/accounts/domain/valueobject/tenant-key-def";
 import type { TenantKeyInfo } from "@/modules/accounts/domain/valueobject/tenant-key-info";
 import type { TenantKeys } from "@/modules/accounts/domain/valueobject/tenant-keys";
 
@@ -20,12 +14,14 @@ export class TenantKeyService {
     private cipher: SecretCipher,
     private clock: Clock,
     private log: Log,
+    /** The keys a tenant may store (every plugin's credential fields). */
+    private defs: readonly TenantKeyDef[],
   ) {}
 
   /** Hints for Settings: never the secret itself. */
   async list(tenantId: string): Promise<TenantKeyInfo[]> {
     const values: TenantKeys = await this.values(tenantId);
-    return TENANT_KEY_DEFS.map((def) => {
+    return this.defs.map((def) => {
       const value: string = values[def.name] ?? "";
       return {
         name: def.name,
@@ -43,7 +39,7 @@ export class TenantKeyService {
   async values(tenantId: string): Promise<TenantKeys> {
     const stored: Record<string, string> = await this.tenantKeyRepo.list(tenantId);
     const out: TenantKeys = {};
-    for (const def of TENANT_KEY_DEFS) {
+    for (const def of this.defs) {
       const encrypted: string | undefined = stored[def.name];
       if (!encrypted) continue;
       try {
@@ -56,7 +52,7 @@ export class TenantKeyService {
   }
 
   async set(tenantId: string, name: string, raw: string): Promise<void> {
-    const def: TenantKeyDef = requireDef(name);
+    const def: TenantKeyDef = this.requireDef(name);
     await this.tenantKeyRepo.set(tenantId, def.name, await this.encrypt(tenantId, def, raw), this.clock.now());
   }
 
@@ -64,7 +60,7 @@ export class TenantKeyService {
   async update(tenantId: string, values: Record<string, string | null>): Promise<void> {
     const changes: Record<string, string | null> = {};
     for (const [name, raw] of Object.entries(values)) {
-      const def: TenantKeyDef = requireDef(name);
+      const def: TenantKeyDef = this.requireDef(name);
       changes[def.name] = raw === null ? null : await this.encrypt(tenantId, def, raw);
     }
     await this.tenantKeyRepo.update(tenantId, changes, this.clock.now());
@@ -79,18 +75,16 @@ export class TenantKeyService {
   }
 
   async remove(tenantId: string, name: string): Promise<void> {
-    await this.tenantKeyRepo.remove(tenantId, requireDef(name).name);
+    await this.tenantKeyRepo.remove(tenantId, this.requireDef(name).name);
+  }
+
+  private requireDef(name: string): TenantKeyDef {
+    const def: TenantKeyDef | undefined = this.defs.find((item) => item.name === name);
+    if (!def) throw new AuthError("Unknown key", 404);
+    return def;
   }
 }
 
-function requireDef(name: string): TenantKeyDef {
-  const def: TenantKeyDef | undefined = isTenantKeyName(name)
-    ? TENANT_KEY_DEFS.find((item) => item.name === name)
-    : undefined;
-  if (!def) throw new AuthError("Unknown key", 404);
-  return def;
-}
-
-function context(tenantId: string, name: TenantKeyName | string): string {
+function context(tenantId: string, name: string): string {
   return `tenant-key:${tenantId}:${name}`;
 }

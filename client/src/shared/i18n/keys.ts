@@ -117,7 +117,9 @@ export const CLOSE: TranslationKey = "Close";
 export const CLOSE_AND_SAVE: TranslationKey = "Close and save";
 export const CLOSE_MEDIA_PREVIEW: TranslationKey = "Close media preview";
 export const CLOSE_PREVIEW: TranslationKey = "Close preview";
+export const CLOUDFLARE_ACCOUNT_ID: TranslationKey = "Cloudflare account ID";
 export const CLOUDFLARE_AI_NOT_CONFIGURED: TranslationKey = "Cloudflare AI is not configured";
+export const CLOUDFLARE_API_TOKEN_WORKERS: TranslationKey = "Cloudflare API token (Workers AI)";
 export const CLOUDFLARE_IMAGE_GENERATED: TranslationKey = "Cloudflare image generated";
 export const CLOUDFLARE_IMAGE_GENERATION_NOT: TranslationKey =
   "Cloudflare image generation is not set up: add your Cloudflare account ID and API token in Settings → Connections.";
@@ -133,6 +135,8 @@ export const COMPLETED: TranslationKey = "Completed.";
 export const CONNECTED: TranslationKey = "connected";
 export const CONNECTING_FILLS_META_KEYS: TranslationKey =
   "Connecting fills in the Meta keys below. Or paste your own token and IDs instead.";
+export const CONNECTING_RENEWS_ACCESS_AUTOMATICALLY: TranslationKey =
+  "Connecting renews access automatically. A pasted access token expires after 24 hours.";
 export const CONNECTIONS_AND_LIMITS: TranslationKey = "Connections and limits";
 export const CONNECTIONS_OPEN_SETTINGS: TranslationKey = "Connections: open Settings";
 export const CONNECTION_NOT_AVAILABLE_YET: TranslationKey = "This connection is not available yet.";
@@ -185,6 +189,7 @@ export const DAY_S: TranslationKey = "{{value1}} → {{value2}} in {{value3}} da
 export const DEFAULT: TranslationKey = "· default";
 export const DELETE: TranslationKey = "Delete";
 export const DELETE_FILE_PERMANENTLY: TranslationKey = "Delete file permanently";
+export const DELETE_INTEGRATION_S_KEYS: TranslationKey = "Delete this integration's keys and linked account?";
 export const DESCRIBE_ANY_SCENE_PICK: TranslationKey =
   "Describe any scene, pick a preset and see her in it. Nothing is posted or kept: add a good picture to the gallery to use it as a reference.";
 export const DETAILS: TranslationKey = "Details →";
@@ -201,7 +206,9 @@ export const DISCARD_PUBLISHED_RECORD_RETURN: TranslationKey =
 export const DISCARD_RETURN_TRENDS: TranslationKey = "Discard and return to Trends";
 export const DISCONNECT: TranslationKey = "Disconnect";
 export const DISCONNECTED: TranslationKey = "Disconnected.";
+export const DISCONNECT_AND_DELETE_KEYS: TranslationKey = "Disconnect and delete keys";
 export const DISCONNECT_THIS_ACCOUNT: TranslationKey = "Disconnect this account?";
+export const DOCS: TranslationKey = "Docs";
 export const DONE: TranslationKey = "Done";
 export const DONE_UPPERCASE: TranslationKey = "DONE";
 export const DOWNLOAD: TranslationKey = "Download ↓";
@@ -311,6 +318,8 @@ export const GENERAL: TranslationKey = "General";
 export const GENERATE: TranslationKey = "Generate";
 export const GENERATED_CLEAN_OUTPUT_ALSO: TranslationKey = "Its generated clean output will also be removed.";
 export const GENERATED_PICTURE: TranslationKey = "Generated picture";
+export const GENERATES_IMAGES_PERSONA_NEEDS: TranslationKey =
+  "Generates images of your persona. Needs a Cloudflare account ID and an API token with Workers AI access.";
 export const GENERATE_IMAGE_CLOUDFLARE: TranslationKey = "Generate image (Cloudflare)";
 export const GENERATING_IMAGE: TranslationKey = "Generating image…";
 export const GETTING_IMAGE_INSTAGRAM: TranslationKey = "Getting image {{value1}} from Instagram";
@@ -366,6 +375,11 @@ export const INSTAGRAM_NEEDS_4_5: TranslationKey = "Instagram needs 4:5 to 1.91:
 export const INSTAGRAM_NEEDS_SHAPE_BETWEEN: TranslationKey =
   "{{value1}} is {{value2}}. Instagram needs a shape between 4:5 (tall) and 1.91:1 (wide).";
 export const INSTAGRAM_USER_ID: TranslationKey = "Instagram user ID";
+export const INTEGRATIONS: TranslationKey = "Integrations";
+export const INTEGRATION_IS_OFF: TranslationKey = "This integration is turned off.";
+export const INTEGRATION_ON: TranslationKey = "On";
+export const INTEGRATION_TURNED_OFF: TranslationKey = "Integration turned off.";
+export const INTEGRATION_TURNED_ON: TranslationKey = "Integration turned on.";
 export const IN_A_POST: TranslationKey = "In a post";
 export const IN_A_POST_LOWERCASE: TranslationKey = "in a post";
 export const IN_PROGRESS: TranslationKey = "In progress";
@@ -642,6 +656,8 @@ export const PROMPT_S_WAITING_FLOW: TranslationKey = "prompt(s) waiting for Flow
 export const PUBLISHED: TranslationKey = "Published";
 export const PUBLISHED_LOWERCASE: TranslationKey = "published";
 export const PUBLISHING: TranslationKey = "publishing";
+export const PUBLISH_INSTAGRAM_FACEBOOK_PAGE: TranslationKey =
+  "Publish to Instagram and a Facebook Page, read insights, and follow hashtags and accounts.";
 export const QUEUED: TranslationKey = "Queued";
 export const RANKED_GROWTH_PER_HOUR: TranslationKey =
   "Ranked by growth per hour compared with each source's usual. Last fetch:";
@@ -654,8 +670,12 @@ export const READS_POSTS_DUE_NOW: TranslationKey = "Reads posts that are due now
 export const READY: TranslationKey = "Ready";
 export const READY_LOWERCASE: TranslationKey = "ready";
 export const READY_TO_POST: TranslationKey = "Ready to post";
+export const READ_CHANNEL_S_VIDEOS: TranslationKey =
+  "Read your channel's videos and analytics; upload videos with your own Google credentials.";
 export const READ_INSIGHTS_NOW: TranslationKey = "Read insights now";
 export const READ_INSIGHTS_POST_S: TranslationKey = "Read insights of {{value1}} post(s)";
+export const READ_TIKTOK_VIDEOS_VIEWS: TranslationKey =
+  "Read your TikTok videos and their views, likes, comments and shares.";
 export const REEL: TranslationKey = "Reel";
 export const REELS: TranslationKey = "REELS";
 export const REEL_NEEDS_ONE_VIDEO: TranslationKey = "A Reel needs one video.";
@@ -742,6 +762,7 @@ export const SEND_RESET_LINK: TranslationKey = "Send reset link";
 export const SET: TranslationKey = "set";
 export const SETTING: TranslationKey = "Setting";
 export const SETTINGS: TranslationKey = "Settings";
+export const SET_CLOUDFLARE_ACCOUNT_ID: TranslationKey = "Set the Cloudflare account ID and API token";
 export const SHAPE_NOT_ALLOWED_INSTAGRAM: TranslationKey = "· shape not allowed on Instagram";
 export const SHARES: TranslationKey = "Shares";
 export const SHORTCUTS_1_4_STEPS: TranslationKey = "Shortcuts: 1-4 steps · J/K next/previous · Esc close";
@@ -821,9 +842,12 @@ export const TRENDS: TranslationKey = "Trends";
 export const TREND_FETCHING: TranslationKey = "Trend fetching";
 export const TREND_POST_S_OWN: TranslationKey = "The trend post's own caption and hashtags. No AI call.";
 export const TRY_A_LOOK: TranslationKey = "Try a look";
+export const TURN_SERVICES_USE_SERVICE: TranslationKey =
+  "Turn on the services you use. A service that is off is not used, and its keys are kept.";
 export const TWO_PASSWORDS_NOT_SAME: TranslationKey = "The two passwords are not the same.";
 export const UNDO: TranslationKey = "Undo";
 export const UNDO_CHANGES: TranslationKey = "Undo changes";
+export const UNKNOWN_INTEGRATION: TranslationKey = "Unknown integration";
 export const UNPIN: TranslationKey = "Unpin";
 export const UNPIN_ANOTHER_IMAGE_FIRST: TranslationKey = "Unpin another image first";
 export const UNSAVED_CHANGES_SAVED_WHEN: TranslationKey = "unsaved changes (saved when you close)";
@@ -923,6 +947,8 @@ export const WHO_SHE_WHAT_SHE: TranslationKey =
   "Who she is, what she looks like and the styles you shoot her in. Studio uses all of it.";
 export const WORKFLOW: TranslationKey = "Workflow";
 export const WORKING: TranslationKey = "Working…";
+export const WRITES_CAPTIONS_IDEAS_ANALYZES: TranslationKey =
+  "Writes captions and ideas, and analyzes trends. Get a key at aistudio.google.com.";
 export const WRITES_PROMPTS_CAPTIONS_FAST: TranslationKey =
   "Writes prompts and captions. A fast, cheap model is best here.";
 export const WRITE_NEW: TranslationKey = "✨ Write new";

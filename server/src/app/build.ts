@@ -15,14 +15,10 @@ import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import { DbSink } from "@/modules/shared/infra/logging/db-sink";
 import { TenantMediaStore } from "@/modules/shared/infra/storage/tenant-media-store";
-import { buildSharedModule, type SharedModule } from "@/modules/shared/module";
-import type { TenantKeyInfo } from "@/modules/accounts";
-import {
-  buildPersonaModule,
-  CloudflareImageGenerator,
-  type ImageGenerator,
-  type PersonaModule,
-} from "@/modules/persona";
+import { buildSharedModule, tenantQuotaLimiter, type SharedModule } from "@/modules/shared/module";
+import type { QuotaLimiter } from "@/modules/shared/infra/client/model/quota-limiter";
+import type { TenantKeyInfo, TenantKeys } from "@/modules/accounts";
+import { buildPersonaModule, type ImageGenerator, type PersonaModule } from "@/modules/persona";
 import {
   buildStudioModule,
   CandidateRepoImpl,
@@ -33,6 +29,7 @@ import {
   type StudioModule,
 } from "@/modules/studio";
 import { buildTrendsModule, type TrendsModule } from "@/modules/trends";
+import { buildIntegrations, type Integrations } from "./integrations";
 import type { Runtime } from "./runtime";
 
 export type Container = ReturnType<typeof buildContainer>;
@@ -65,6 +62,12 @@ export type TenantScope = {
     /** Several keys in one transaction (null removes one). */
     update(values: Record<string, string | null>): Promise<void>;
   };
+  /** The tenant's decrypted keys, handed to its plugins (each gets only its own fields). */
+  keyValues: TenantKeys;
+  /** Plugins the tenant turned off on the Integrations page. */
+  disabledPlugins: ReadonlySet<string>;
+  /** Turns a plugin on or off (rebuilds the container). */
+  setPluginEnabled(pluginId: string, enabled: boolean): Promise<void>;
 };
 
 /**
@@ -100,19 +103,23 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     onTuningChange: syncTrends,
     tenantKeys: tenant.keys,
   });
+  const quotaLimiter: QuotaLimiter = tenantQuotaLimiter(runtime.database, tenantId, config);
+  // Every third-party service is a plugin (server/src/plugins/): built from the tenant's own keys and linked accounts.
+  const integrations: Integrations = buildIntegrations({
+    keys: tenant.keyValues,
+    disabled: tenant.disabledPlugins,
+    linkedAccounts: settings.socialOAuthService,
+    // The server's Workers AI binding is the operator's own: never offered to other tenants.
+    serverImageGenerator: tenant.legacy ? (runtime.imageGenerator ?? null) : null,
+    context: { tenantId, config, settingsRepo: settings.settingsRepo, quotaLimiter, clock },
+  });
   const shared: SharedModule = buildSharedModule({
-    config,
     database: runtime.database,
-    tenantId,
     mediaStore: new TenantMediaStore(runtime.media, tenantId, tenant.legacy),
     logSinks: runtime.logSinks,
-    settingsRepo: settings.settingsRepo,
     logSinkRepo: settings.logService,
-    youtubeLink: {
-      linked: () => settings.socialOAuthService.linked("youtube"),
-      token: (rejected) => settings.socialOAuthService.token("youtube", rejected),
-    },
-    tiktokTokenSource: settings.socialOAuthService,
+    quotaLimiter,
+    clients: integrations.clients,
   });
   const candidateRepo: CandidateRepo = new CandidateRepoImpl(shared.database, tenantId);
   const resultRepo: ResultRepo = new ResultRepoImpl(shared.database, tenantId);
@@ -128,15 +135,7 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     clock: shared.clock,
     trendOptions,
   });
-  // The tenant's own Cloudflare account (Workers AI over REST). The owner may fall back to the server's AI binding.
-  const imageGenerator: ImageGenerator | null =
-    config.imageGen?.accountId && config.imageGen.apiToken
-      ? new CloudflareImageGenerator({
-          rest: { accountId: config.imageGen.accountId, apiToken: config.imageGen.apiToken },
-        })
-      : tenant.legacy
-        ? (runtime.imageGenerator ?? null)
-        : null;
+  const imageGenerator: ImageGenerator | null = integrations.clients.imageGenerator;
   const persona: PersonaModule = buildPersonaModule({
     database: shared.database,
     tenantId,
@@ -178,7 +177,7 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     publicationRepo,
   });
 
-  const systemStatusService: SystemStatusService = new SystemStatusService(shared, imageGenerator);
+  const systemStatusService: SystemStatusService = new SystemStatusService(shared);
   const analyticsRepo: AnalyticsRepo = new AnalyticsRepo(shared.database, tenantId);
   const analyticsService: AnalyticsService = new AnalyticsService(
     new AnalyticsClient(shared.metaClient, config.meta.pageId, shared.youtubeClient, shared.tiktokClient),
@@ -218,6 +217,8 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     config,
     log: shared.log,
     tenantKeys: tenant.keys,
+    integrations,
+    setPluginEnabled: tenant.setPluginEnabled,
     metaClient: shared.metaClient,
     youtubeClient: shared.youtubeClient,
     tiktokClient: shared.tiktokClient,
@@ -239,7 +240,8 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     analyticsService,
     scheduledAnalytics,
     /** Hourly on both runtimes: renews linked OAuth tokens before they expire (see SocialOAuth.keepAlive). */
-    refreshConnections: (): Promise<void> => settings.socialOAuthService.keepAlive(shared.log),
+    refreshConnections: (): Promise<void> =>
+      settings.socialOAuthService.keepAlive(shared.log, (provider) => !tenant.disabledPlugins.has(provider)),
     // Local-only tools of the operator: never offered to other tenants.
     watermark: tenant.legacy ? (runtime.watermark?.(shared.log, config.gemini.apiKey) ?? null) : null,
     housekeeping,

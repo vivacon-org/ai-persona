@@ -8,8 +8,6 @@ export type Config = {
    * each tenant's own, filled in by tenantConfig from its encrypted keys (Settings → Connections). */
   meta: { token: string; igUserId: string; pageId: string; version: string };
   youtube: { token: string; clientId?: string; clientSecret?: string; refreshToken?: string };
-  /** The tenant's own pasted TikTok access token (a linked TikTok account is preferred). */
-  tiktok: { token: string };
   socialOAuth: {
     /** The operator's TikTok app; each tenant links its own TikTok account with it (OAuth). */
     tiktok: { clientId: string; clientSecret: string; redirectUri: string };

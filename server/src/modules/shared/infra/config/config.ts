@@ -55,7 +55,6 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
     localJobs: readValue("LOCAL_JOBS").toLowerCase() !== "off",
     meta: { token: "", igUserId: "", pageId: "", version: readValue("META_GRAPH_VERSION") || "v26.0" },
     youtube: { token: "" },
-    tiktok: { token: "" },
     socialOAuth: {
       tiktok: {
         clientId: readValue("TIKTOK_CLIENT_KEY"),

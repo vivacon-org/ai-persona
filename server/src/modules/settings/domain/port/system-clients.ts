@@ -1,6 +1,4 @@
 export type SystemClients = {
-  youtubeClient: { check(): Promise<string> };
-  tiktokClient: { check(): Promise<string> };
   geminiClient: { readonly configured: boolean; check(): Promise<string> };
   quotaLimiter: {
     usedToday(model: string): Promise<number>;

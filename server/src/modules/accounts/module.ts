@@ -2,11 +2,14 @@ import type { Clock } from "@/modules/shared/domain/port/clock";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import type { Mailer } from "./domain/port/mailer";
+import type { TenantIntegrationRepo } from "./domain/port/tenant-integration-repo";
 import type { TenantRepo } from "./domain/port/tenant-repo";
 import { AccountService } from "./domain/service/account-service";
 import { TenantKeyService } from "./domain/service/tenant-key-service";
 import { PasswordResetRepoImpl } from "./infra/persistence/password-reset-repo-impl";
 import { SessionRepoImpl } from "./infra/persistence/session-repo-impl";
+import type { TenantKeyDef } from "./domain/valueobject/tenant-key-def";
+import { TenantIntegrationRepoImpl } from "./infra/persistence/tenant-integration-repo-impl";
 import { TenantKeyRepoImpl } from "./infra/persistence/tenant-key-repo-impl";
 import { TenantRepoImpl } from "./infra/persistence/tenant-repo-impl";
 import { UserRepoImpl } from "./infra/persistence/user-repo-impl";
@@ -17,6 +20,7 @@ export type AccountsModule = {
   accountService: AccountService;
   tenantKeyService: TenantKeyService;
   tenantRepo: TenantRepo;
+  tenantIntegrationRepo: TenantIntegrationRepo;
 };
 
 export type AccountsModuleDeps = {
@@ -29,6 +33,8 @@ export type AccountsModuleDeps = {
   /** Password hashing cost for this runtime. */
   passwordRounds: number;
   signupOpen: boolean;
+  /** The keys a tenant may store: every plugin's credential fields (plugins/registry.ts). */
+  keyDefs: readonly TenantKeyDef[];
 };
 
 /** Wires accounts: tenants, users, sessions, password resets and each tenant's encrypted API keys. */
@@ -49,7 +55,9 @@ export function buildAccountsModule(deps: AccountsModuleDeps): AccountsModule {
       new AesSecretCipher(deps.appSecret),
       deps.clock,
       deps.log,
+      deps.keyDefs,
     ),
     tenantRepo: new TenantRepoImpl(deps.database),
+    tenantIntegrationRepo: new TenantIntegrationRepoImpl(deps.database),
   };
 }

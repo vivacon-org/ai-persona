@@ -23,7 +23,7 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 3. Forgot your password? Choose **Forgot password** on the login page and follow the emailed link (valid 30 minutes).
    Changing or resetting your password logs you out everywhere.
 
-## 3. Connect your services (Settings → Connections)
+## 3. Connect your services (Settings → Integrations)
 
 | Service                                | How to connect                                                                                                                          | Check it |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------- |
@@ -31,8 +31,10 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 | **Google Gemini**                      | Paste your API key and click **Save**.                                                                                                  | **Test** |
 | **Cloudflare Workers AI** _(optional)_ | Paste your account ID and API token.                                                                                                    | **Test** |
 | **YouTube** _(optional)_               | Click **Connect** and choose your channel (read-only access).                                                                           | **Test** |
-| **TikTok** _(optional)_                | Click **Connect** and approve access (read-only).                                                                                       | —        |
+| **TikTok** _(optional)_                | Click **Connect** and approve access (read-only).                                                                                       | **Test** |
 
+- Each service has an **On** switch. Turn off what you don't use: the app stops using it and keeps its keys, so turning it
+  back on needs no new setup. **Disconnect and delete keys** removes its keys and linked account.
 - Keys are stored encrypted; only their last 4 characters are ever shown. To replace one, paste a new value; to remove it,
   click **Remove**.
 - If **Connect** is not offered for a service yet, you can paste your own keys instead (advanced users).

@@ -3,6 +3,7 @@
 Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `docs/CLOUDFLARE.md` (deploy).
 
 ## Project Structure (Standalone `client/` & `server/`)
+
 - `client/` and `server/` are **100% standalone** apps with their own `package.json`, `tsconfig.json`, `vitest.config.ts`, `src/`, and `test/`. Never import from `server/` in `client/` or from `client/` in `server/`.
 - **Client (`client/src/`):** feature-based React + Vite (`app/`, `features/<name>/`, `shared/`). Built into `client/dist/`.
 - **Server (`server/src/`):**
@@ -13,6 +14,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
   - `modules/<name>/`: Clean Architecture modules (`trends`, `persona`, `studio`, `publishing`, `settings`, `shared`, `watermark`)
 
 ## Architecture & Code Rules
+
 - **Clean Architecture (`server/src/modules/<name>/`):**
   - `domain/` (`entity/`, `port/`, `service/`, `valueobject/`) has **no I/O**, **no `node:*` imports**, and **never imports `infra/`, `routes.ts`, or outer `server/src/`**.
   - Cross-module imports go **only** through `server/src/modules/<other>/index.ts` (and module dependencies must remain acyclic).
@@ -27,6 +29,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - **Secrets:** never print, cat, or copy `.env` or any token. A command may load it inside one command only.
 - **Real accounts:** never publish to the real Instagram / Facebook account, and never deploy, without the owner's yes.
 - **Quotas:** tests must not use the network (`server/test/no-network.ts` enforces it). Don't run live Gemini or Meta calls in loops. Meta allows 30 different hashtags per 7 days.
+- **Integrations:** every third-party service is a plugin in `server/src/plugins/<id>/` registered in `plugins/registry.ts` (`npm run plugin:new -- <id>`); modules never import plugins, plugins never import `app/` or each other. See `docs/PLUGINS.md`.
 - **Persona:** the character lives in the Persona tab (`modules/persona/`): profile and look, a gallery whose pinned images (4 at most) are the identity references for image generation, and style presets. Gallery and presets are capped on write (`PERSONA_LIMITS`). Studio generates images only through `PersonaRenderService`.
 - **Instagram content:** store links only, never image files of other people's posts. Prompts never describe the face or identity of the person in a reference post.
 - **Tenants:** every data table has `tenant_id` leading its key; repositories take `(db, tenantId)` and every query filters on it (`server/test/unit/tenant-sql.test.ts`). Mark the rare platform-wide query `/* all tenants */`. Third-party keys are per tenant (`tenant_keys`, encrypted), not read from config in modules.

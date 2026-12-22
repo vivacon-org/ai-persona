@@ -25,6 +25,8 @@ const names = {
   Comments: "DASHBOARD_COMMENTS",
   Saves: "DASHBOARD_SAVES",
   "Social accounts": "SOCIAL_ACCOUNTS",
+  "This integration is turned off.": "INTEGRATION_IS_OFF",
+  On: "INTEGRATION_ON",
   Linked: "SOCIAL_LINKED",
   Unlinked: "SOCIAL_UNLINKED",
   Connect: "SOCIAL_CONNECT",

@@ -148,6 +148,7 @@ beforeAll(async () => {
     appSecret: SECRET,
     passwordRounds: PASSWORD_ROUNDS.cloudflare,
     signupOpen: false,
+    keyDefs: [],
   }).accountService.setOwnerAccount("owner@example.com", "correct horse");
   const res: MiniflareResponse = await call("/api/auth/login", {
     method: "POST",

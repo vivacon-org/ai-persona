@@ -55,6 +55,8 @@ if (target) {
     appSecret: loadConfig().appSecret,
     passwordRounds: PASSWORD_ROUNDS.cloudflare,
     signupOpen: false,
+    // Only the account is made here: no API keys.
+    keyDefs: [],
   }).accountService;
   console.log(
     target === "remote" ? "Account of the app on Cloudflare." : "Account of the local Cloudflare test (wrangler dev).",

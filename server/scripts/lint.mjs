@@ -91,7 +91,8 @@ function check(file) {
           /^src\/modules\/shared\/infra\/(?:storage|client|logging|persistence)\/(?:model\/[^/]+|sqlite)\.ts$/.test(
             name,
           ) ||
-          name === "src/app/watermark-feature.ts") &&
+          name === "src/app/watermark-feature.ts" ||
+          /^src\/plugins\/(?:plugin|model\/[^/]+)\.ts$/.test(name)) &&
         node.members.some(
           (member) =>
             ts.isMethodSignature(member) ||

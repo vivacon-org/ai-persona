@@ -8,7 +8,6 @@ import {
   YOUTUBE_CHANNEL_URL,
   YOUTUBE_TOKEN_URL,
 } from "@/modules/shared/infra/client/social-urls";
-import type { TiktokTokenSource } from "@/modules/shared/infra/client/model/tiktok-token-source";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/json-value";
@@ -114,7 +113,7 @@ function isLoopback(url: URL): boolean {
   return url.hostname === "localhost" || url.hostname === "127.0.0.1";
 }
 
-export class SocialOAuth implements TiktokTokenSource {
+export class SocialOAuth {
   private signer: Signer;
 
   constructor(
@@ -269,13 +268,11 @@ export class SocialOAuth implements TiktokTokenSource {
     });
   }
 
+  /** TikTok: whether the linked account's grant includes video.list (false when none is linked). */
   async canReadVideos(): Promise<boolean> {
     const current: StoredConnection | null = await this.currentConnection("tiktok");
-    if (current) {
-      const grant: Grant = await this.decryptGrant("tiktok", current.grant);
-      return hasVideoScope(grant);
-    }
-    return Boolean(this.config.tiktok.token);
+    if (!current) return false;
+    return hasVideoScope(await this.decryptGrant("tiktok", current.grant));
   }
 
   /** Whether this tenant has linked an account with the server's current app (no network call). */
@@ -294,13 +291,9 @@ export class SocialOAuth implements TiktokTokenSource {
 
   async videoAccess(): Promise<string | null> {
     const grant: Grant | null = await this.access("tiktok");
-    if (grant) {
-      if (!hasVideoScope(grant))
-        throw new DomainError("Reconnect TikTok with the video.list permission.", "unavailable");
-      return grant.accessToken;
-    }
-    // No linked account: the tenant's own pasted access token, if any.
-    return this.config.tiktok.token || null;
+    if (grant && !hasVideoScope(grant))
+      throw new DomainError("Reconnect TikTok with the video.list permission.", "unavailable");
+    return grant?.accessToken ?? null;
   }
 
   private async currentConnection(provider: SocialProvider): Promise<StoredConnection | null> {
@@ -352,9 +345,10 @@ export class SocialOAuth implements TiktokTokenSource {
    * Page token once a day (it does not expire, but the user can revoke it). A grant the provider turns down is
    * flagged for Settings; network errors are only logged and retried next hour.
    */
-  async keepAlive(log: Log): Promise<void> {
+  /** include: providers whose integration is on (a turned-off one is left alone). */
+  async keepAlive(log: Log, include: (provider: SocialProvider) => boolean = () => true): Promise<void> {
     const now: number = Date.now();
-    for (const provider of socialProviders) {
+    for (const provider of socialProviders.filter(include)) {
       const current: StoredConnection | null = await this.currentConnection(provider);
       // A flagged connection is retried once a day, in case the provider's answer was a mistake.
       if (!current || (current.error && current.checkedAt && now - current.checkedAt < 24 * HOUR)) continue;

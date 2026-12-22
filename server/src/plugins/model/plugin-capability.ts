@@ -1,0 +1,2 @@
+/** What the core can ask of a plugin. The set is owned by the core; a plugin declares the ones it implements. */
+export type PluginCapability = "publish" | "analytics" | "trends" | "text-ai" | "image-ai";

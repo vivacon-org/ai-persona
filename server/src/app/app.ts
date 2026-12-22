@@ -24,6 +24,7 @@ import { postRoutes } from "@/modules/publishing/routes";
 import { analyticsRoutes } from "@/modules/publishing/analytics-routes";
 import { settingsRoutes } from "@/modules/settings/routes";
 import { socialRoutes } from "@/modules/settings/social-routes";
+import { integrationRoutes } from "./integration-routes";
 import { personaRoutes } from "@/modules/persona/routes";
 import { studioRoutes } from "@/modules/studio/routes";
 import { trendRoutes } from "@/modules/trends/routes";
@@ -163,6 +164,7 @@ export function makeTenantApp(container: Container, options: AppOptions = {}): H
   if (options.onRoute) app.use("*", routeNotifier(options.onRoute));
   app.onError(errorHandler(container.log));
   socialRoutes(app, container);
+  integrationRoutes(app, container);
   // Settings and the Meta pause may have been changed by another copy of the app (Cloudflare runs several).
   app.use("/api/*", async (_context, next) => {
     await Promise.all([container.tuningService.refresh(), container.metaClient.sync()]);
