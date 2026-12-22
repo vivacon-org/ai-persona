@@ -5,12 +5,8 @@ import { b64u, randomBytes, Signer } from "@/modules/shared/infra/config/secrets
 import { SESSION_COOKIE } from "@/modules/accounts";
 import { jsonBody } from "@/modules/shared/infra/http/request-body";
 import { expectString } from "@/modules/shared/infra/http/request-validators";
-import {
-  type SocialOAuth,
-  type SocialProvider,
-  socialCallbackPath,
-  socialProviders,
-} from "./infra/client/social-oauth";
+import { socialCallbackPath } from "@/modules/shared/infra/client/social-urls";
+import type { SocialOAuth } from "./infra/client/social-oauth";
 
 type SocialRoutesDeps = {
   socialOAuthService: SocialOAuth;
@@ -35,17 +31,17 @@ export function socialRoutes(app: Hono, { socialOAuthService, config, log, opera
   });
   app.get(base, async (ctx) => ctx.json(await socialOAuthService.status(new URL(ctx.req.url).origin, operator)));
 
-  for (const provider of socialProviders) providerRoutes(provider);
+  for (const provider of socialOAuthService.providerIds) providerRoutes(provider);
   app.put(
-    `${base}/meta/page`,
-    jsonBody((data) => ({ pageId: expectString(data, "pageId", 64) })),
+    `${base}/:provider/account`,
+    jsonBody((data) => ({ accountId: expectString(data, "accountId", 128) })),
     async (ctx) => {
-      await socialOAuthService.selectMetaPage(ctx.req.valid("json").pageId);
+      await socialOAuthService.selectAccount(ctx.req.param("provider"), ctx.req.valid("json").accountId);
       return ctx.json(await socialOAuthService.status(new URL(ctx.req.url).origin, operator));
     },
   );
 
-  function providerRoutes(provider: SocialProvider): void {
+  function providerRoutes(provider: string): void {
     const path: string = socialCallbackPath(provider);
     const name: string = `aip_oauth_${provider}`;
     app.post(`${base}/${provider}/start`, async (ctx) => {

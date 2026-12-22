@@ -9,18 +9,19 @@ import { makeApp } from "@/app/app";
 import { type Container } from "@/app/build";
 import { localRuntime } from "@/app/container";
 import type { Runtime } from "@/app/runtime";
-import { SocialOAuth, type SocialConnection, type SocialProvider } from "@/modules/settings/infra/client/social-oauth";
+import type { SocialOAuth, SocialConnection } from "@/modules/settings/infra/client/social-oauth";
 import { SettingsRepoImpl } from "@/modules/settings/infra/persistence/settings-repo-impl";
-import { isGrantRejection } from "@/modules/settings/infra/client/grant-rejection";
-import { YoutubeClientImpl } from "@/modules/shared/infra/client/youtube-client-impl";
+import { isGrantRejection } from "@/modules/shared/infra/client/grant-rejection";
+import { YoutubeClientImpl } from "@/plugins/youtube/youtube-client-impl";
 import { configFrom } from "@/modules/shared/infra/config/config";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import { readJson, testConfig } from "../support/helpers";
+import { linkedTiktok, socialOAuth } from "../support/social-oauth";
 
 describe("social account linking", () => {
   const origin: string = "https://persona.example";
-  const provider: SocialProvider = "tiktok";
+  const provider: string = "tiktok";
   it("links TikTok only from the initiating session and stores encrypted credentials", async () => {
     const prefix: string = `${origin}/api/connections`;
     const endpoint: string = `${prefix}/${provider}`;
@@ -46,7 +47,7 @@ describe("social account linking", () => {
       .mockResolvedValueOnce(
         Response.json({ data: { user: { open_id: "account-id", display_name: "Test Account" } } }),
       );
-    container.socialOAuthService = new SocialOAuth(settingsRepo, config, fetcher);
+    container.socialOAuthService = socialOAuth(settingsRepo, config, fetcher);
     await testPlatform(container).accountService.setOwnerAccount("owner@example.com", "correct horse");
     const app: Hono = makeApp(testPlatform(container));
     const session: string =
@@ -84,8 +85,8 @@ describe("social account linking", () => {
     expect(form.has("code_verifier")).toBe(false);
     expect(fetcher.mock.calls[1]?.[1]?.headers).toEqual({ Authorization: "Bearer provider-access" });
     const stored: string = (await settingsRepo.get(`connection.${provider}`)) ?? "";
-    expect(await container.socialOAuthService.canReadVideos()).toBe(true);
-    expect(await container.socialOAuthService.videoAccess()).toBe("provider-access");
+    expect(await linkedTiktok(container.socialOAuthService).canReadVideos()).toBe(true);
+    expect(await linkedTiktok(container.socialOAuthService).videoAccess()).toBe("provider-access");
     expect(stored).toContain('"grant":"v2.');
     expect(stored).not.toMatch(/provider-(access|refresh)/);
     const status: SocialConnection[] = await readJson(await app.request(prefix, { headers }));
@@ -139,21 +140,21 @@ describe("social account linking", () => {
       )
       .mockResolvedValueOnce(Response.json({ data: { user: { open_id: "account-id", display_name: "Test Account" } } }))
       .mockResolvedValueOnce(Response.json({ access_token: "second-access", refresh_token: "second-refresh" }));
-    const oauth: SocialOAuth = new SocialOAuth(settingsRepo, config, fetcher);
+    const oauth: SocialOAuth = socialOAuth(settingsRepo, config, fetcher);
     await oauth.connect(provider, "code", "state-1");
 
     const lockKey: string = `lock.connection.${provider}`;
     const lock: string = (await settingsRepo.claim(lockKey, 60_000)) ?? "";
-    await expect(oauth.videoAccess()).rejects.toThrow(/already in progress/);
+    await expect(linkedTiktok(oauth).videoAccess()).rejects.toThrow(/already in progress/);
     await settingsRepo.release(lockKey, lock);
 
-    expect(await oauth.videoAccess()).toBe("second-access");
+    expect(await linkedTiktok(oauth).videoAccess()).toBe("second-access");
     const refresh: URLSearchParams = fetcher.mock.calls[2]?.[1]?.body as URLSearchParams;
     expect(refresh.get("grant_type")).toBe("refresh_token");
     expect(refresh.get("refresh_token")).toBe("first-refresh");
     const stored: string = (await settingsRepo.get(`connection.${provider}`)) ?? "";
     expect(stored).not.toMatch(/first-|second-/);
-    expect(await oauth.canReadVideos()).toBe(true);
+    expect(await linkedTiktok(oauth).canReadVideos()).toBe(true);
   });
 
   it("links a YouTube channel through Google OAuth and uses it when the tenant has no YouTube keys", async () => {
@@ -174,7 +175,7 @@ describe("social account linking", () => {
       .mockResolvedValueOnce(Response.json({ items: [{ id: "UC123", snippet: { title: "My Channel" } }] }))
       // Google's refresh response carries no refresh token: the saved one stays.
       .mockResolvedValueOnce(Response.json({ access_token: "g-access-2", expires_in: 3600 }));
-    const oauth: SocialOAuth = new SocialOAuth(settingsRepo, config, fetcher);
+    const oauth: SocialOAuth = socialOAuth(settingsRepo, config, fetcher);
 
     const authorization: URL = new URL(await oauth.authorize("youtube", "state-1"));
     expect(authorization.origin).toBe("https://accounts.google.com");
@@ -198,7 +199,11 @@ describe("social account linking", () => {
     expect(youtube.configured).toBe(false);
     expect(await youtube.ready()).toBe(true);
 
-    expect(await oauth.token("youtube")).toEqual({ token: "g-access-2", expiresAt: expect.any(Number) });
+    expect(await oauth.token("youtube")).toEqual({
+      token: "g-access-2",
+      expiresAt: expect.any(Number),
+      scope: "yt",
+    });
     const refresh: URLSearchParams = fetcher.mock.calls[2]?.[1]?.body as URLSearchParams;
     expect(refresh.get("refresh_token")).toBe("g-refresh");
     // Still valid: no new refresh, and the kept refresh token still works later.
@@ -236,12 +241,14 @@ describe("social account linking", () => {
       .mockResolvedValueOnce(pages.clone())
       .mockResolvedValueOnce(pages.clone())
       .mockResolvedValueOnce(pages);
-    const oauth: SocialOAuth = new SocialOAuth(settingsRepo, config, fetcher, {
-      update: async (values) => {
-        for (const [name, value] of Object.entries(values)) {
-          if (value === null) keys.delete(name);
-          else keys.set(name, value);
-        }
+    const oauth: SocialOAuth = socialOAuth(settingsRepo, config, fetcher, {
+      tenantKeys: {
+        update: async (values) => {
+          for (const [name, value] of Object.entries(values)) {
+            if (value === null) keys.delete(name);
+            else keys.set(name, value);
+          }
+        },
       },
     });
 
@@ -264,12 +271,12 @@ describe("social account linking", () => {
     });
     const [meta]: SocialConnection[] = (await oauth.status(origin)).filter((c) => c.provider === "meta");
     expect(meta?.account).toEqual({ id: "p2", name: "Persona Page · @persona" });
-    expect(meta?.pages?.map((page) => page.id)).toEqual(["p1", "p2"]);
+    expect(meta?.choices?.map((page) => page.id)).toEqual(["p1", "p2"]);
     expect(await settingsRepo.get("connection.meta")).not.toMatch(/user|token/);
 
-    await oauth.selectMetaPage("p1");
+    await oauth.selectAccount("meta", "p1");
     expect(Object.fromEntries(keys)).toEqual({ META_ACCESS_TOKEN: "page-1-token", META_PAGE_ID: "p1" });
-    await expect(oauth.selectMetaPage("elsewhere")).rejects.toThrow(/not shared/);
+    await expect(oauth.selectAccount("meta", "elsewhere")).rejects.toThrow(/not shared/);
 
     await oauth.disconnect("meta");
     expect(keys.size).toBe(0);
@@ -281,10 +288,10 @@ describe("social account linking", () => {
       APP_URL: "https://persona.example/",
       META_REDIRECT_URI: "https://other.example/api/connections/meta/callback",
     });
-    expect(config.socialOAuth.tiktok.redirectUri).toBe("https://persona.example/api/connections/tiktok/callback");
-    expect(config.socialOAuth.youtube.redirectUri).toBe("https://persona.example/api/connections/youtube/callback");
-    expect(config.socialOAuth.meta.redirectUri).toBe("https://other.example/api/connections/meta/callback");
-    expect(configFrom({}).socialOAuth.tiktok.redirectUri).toBe("");
+    expect(config.socialOAuth.tiktok?.redirectUri).toBe("https://persona.example/api/connections/tiktok/callback");
+    expect(config.socialOAuth.youtube?.redirectUri).toBe("https://persona.example/api/connections/youtube/callback");
+    expect(config.socialOAuth.meta?.redirectUri).toBe("https://other.example/api/connections/meta/callback");
+    expect(configFrom({}).socialOAuth.tiktok?.redirectUri).toBe("");
   });
 
   it("renews linked tokens before they expire and flags a grant the provider turned down", async () => {
@@ -303,7 +310,7 @@ describe("social account linking", () => {
         Response.json({ access_token: "a1", refresh_token: "r1", scope: "video.list", expires_in: 86_400 }),
       )
       .mockResolvedValueOnce(Response.json({ data: { user: { open_id: "id", display_name: "Name" } } }));
-    const oauth: SocialOAuth = new SocialOAuth(settingsRepo, config, fetcher);
+    const oauth: SocialOAuth = socialOAuth(settingsRepo, config, fetcher);
     await oauth.connect("tiktok", "code", "state-1");
 
     // A day-long token is not due yet.
@@ -315,7 +322,7 @@ describe("social account linking", () => {
     fetcher.mockResolvedValueOnce(Response.json({ access_token: "a2", refresh_token: "r2", expires_in: 86_400 }));
     await oauth.keepAlive(log);
     expect((fetcher.mock.calls[2]?.[1]?.body as URLSearchParams).get("refresh_token")).toBe("r1");
-    expect(await oauth.videoAccess()).toBe("a2");
+    expect(await linkedTiktok(oauth).videoAccess()).toBe("a2");
 
     // A day later the provider turns the grant down: the connection is flagged and not retried every hour.
     vi.setSystemTime(Date.now() + 23 * 3_600_000);
@@ -376,8 +383,8 @@ describe("social account linking", () => {
       "connection.tiktok",
       JSON.stringify({ account: null, clientId: "client", grant: `v1.${b64u(iv)}.${b64u(new Uint8Array(sealed))}` }),
     );
-    const owner: SocialOAuth = new SocialOAuth(settingsRepo, config, vi.fn<typeof fetch>(), null, "owner");
-    expect(await owner.videoAccess()).toBe("old-access");
+    const owner: SocialOAuth = socialOAuth(settingsRepo, config, vi.fn<typeof fetch>());
+    expect(await linkedTiktok(owner).videoAccess()).toBe("old-access");
     // The same row under another tenant's name no longer decrypts once rewritten as v2.
     const fetcher: ReturnType<typeof vi.fn<typeof fetch>> = vi
       .fn<typeof fetch>()
@@ -385,17 +392,13 @@ describe("social account linking", () => {
         Response.json({ access_token: "new-access", refresh_token: "new-refresh", expires_in: 86_400 }),
       )
       .mockResolvedValueOnce(Response.json({ data: { user: { open_id: "id", display_name: "Name" } } }));
-    const refreshing: SocialOAuth = new SocialOAuth(settingsRepo, config, fetcher, null, "owner");
+    const refreshing: SocialOAuth = socialOAuth(settingsRepo, config, fetcher);
     expect((await refreshing.token("tiktok", "old-access"))?.token).toBe("new-access");
     expect(await settingsRepo.get("connection.tiktok")).toContain('"grant":"v2.');
-    const other: SocialOAuth = new SocialOAuth(
-      settingsRepo,
-      config,
-      vi.fn<typeof fetch>(),
-      null,
-      "t_someone_else_123456",
-    );
-    await expect(other.videoAccess()).rejects.toThrow();
+    const other: SocialOAuth = socialOAuth(settingsRepo, config, vi.fn<typeof fetch>(), {
+      tenantId: "t_someone_else_123456",
+    });
+    await expect(linkedTiktok(other).videoAccess()).rejects.toThrow();
   });
   it("uses TikTok's Desktop PKCE for a loopback callback and refuses plain-HTTP hosts that are not loopback", async () => {
     const config: Config = testConfig(mkdtempSync(join(tmpdir(), "aip-pkce-")));
@@ -408,7 +411,7 @@ describe("social account linking", () => {
         Response.json({ access_token: "a", refresh_token: "r", scope: "user.info.basic,video.list", expires_in: 3600 }),
       )
       .mockResolvedValueOnce(Response.json({ data: { user: { open_id: "id", display_name: "Local" } } }));
-    const oauth: SocialOAuth = new SocialOAuth(new SettingsRepoImpl(runtime.database, "owner"), config, fetcher);
+    const oauth: SocialOAuth = socialOAuth(new SettingsRepoImpl(runtime.database, "owner"), config, fetcher);
     expect(oauth.callback("tiktok")?.href).toBe(callback);
     const authorization: URL = new URL(await oauth.authorize("tiktok", "state-1"));
     expect(authorization.searchParams.get("code_challenge_method")).toBe("S256");
@@ -418,10 +421,18 @@ describe("social account linking", () => {
     const verifier: string = (fetcher.mock.calls[0]?.[1]?.body as URLSearchParams).get("code_verifier") ?? "";
     expect(createHash("sha256").update(verifier).digest("hex")).toBe(challenge);
     // An HTTPS callback is a web app: no PKCE.
-    config.socialOAuth.tiktok.redirectUri = "https://persona.example/api/connections/tiktok/callback";
+    config.socialOAuth.tiktok = {
+      clientId: "client",
+      clientSecret: "secret",
+      redirectUri: "https://persona.example/api/connections/tiktok/callback",
+    };
     expect(new URL(await oauth.authorize("tiktok", "s")).searchParams.has("code_challenge")).toBe(false);
     for (const host of ["localhost.example:8787", "192.168.1.10:8787", "0.0.0.0:8787"]) {
-      config.socialOAuth.tiktok.redirectUri = `http://${host}/api/connections/tiktok/callback`;
+      config.socialOAuth.tiktok = {
+        clientId: "client",
+        clientSecret: "secret",
+        redirectUri: `http://${host}/api/connections/tiktok/callback`,
+      };
       expect(oauth.callback("tiktok")).toBeNull();
     }
   });

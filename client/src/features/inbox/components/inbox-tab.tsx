@@ -2,13 +2,14 @@ import classes from "@/features/inbox/styles/classes";
 import { useInbox } from "@/features/inbox/api/use-inbox";
 import type { InboxIntent, InboxItem, InboxPlatform, InboxView } from "@/features/inbox/types";
 import { api } from "@/shared/api";
-import { Button, FilterGroup, PageHeader, StatusMessage } from "@/shared/components";
+import { Button, FeatureNotice, FilterGroup, PageHeader, StatusMessage } from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { joinClasses } from "@/shared/styles/join-classes";
 import type { State, TabProps } from "@/shared/types";
+import { featureReady, networkName } from "@/shared/utils";
 import { useState, type JSX } from "react";
-import { INTENT_NAMES, InboxCard, PLATFORM_NAMES } from "./inbox-card";
+import { INTENT_NAMES, InboxCard } from "./inbox-card";
 
 const INTENTS: readonly InboxIntent[] = ["lead", "question", "other", "spam"];
 
@@ -19,6 +20,8 @@ export function InboxTab({ notify, active, status, refresh, go }: TabProps): JSX
   const [platform, setPlatform]: State<InboxPlatform | "all"> = useState<InboxPlatform | "all">("all");
   const { data, refetch }: ReturnType<typeof useInbox> = useInbox(view, active, notify);
   const [busy, run]: ReturnType<typeof useBusy> = useBusy();
+  const nameOf: (id: InboxPlatform) => string = (id) =>
+    data?.channels.find((channel) => channel.platform === id)?.name ?? networkName(status, id);
   const changed: () => void = () => {
     void refetch();
     refresh();
@@ -31,7 +34,7 @@ export function InboxTab({ notify, active, status, refresh, go }: TabProps): JSX
           method: "POST",
         });
         const [first] = failed;
-        if (first) notify(`${tr(PLATFORM_NAMES[first.platform])}: ${first.message}`, "error");
+        if (first) notify(`${nameOf(first.platform)}: ${first.message}`, "error");
         changed();
       },
       (message) => notify(message, "error"),
@@ -53,22 +56,14 @@ export function InboxTab({ notify, active, status, refresh, go }: TabProps): JSX
         <StatusMessage tone="loading" />
       ) : (
         <>
-          <p className={joinClasses(classes.small, classes.muted)}>
-            {data.channels.length ? (
-              <>
-                {data.channels.map((channel) => tr(PLATFORM_NAMES[channel.platform])).join(" · ")}
-                {" — "}
-                {tr(data.live ? I18N_KEYS.NEW_COMMENTS_ARRIVE_WITHIN : I18N_KEYS.NEW_COMMENTS_CHECKED_EVERY)}
-              </>
-            ) : (
-              <>
-                {tr(I18N_KEYS.CONNECT_ACCOUNT_SEE_COMMENTS)}{" "}
-                <Button variant="link" onClick={() => go("setup")}>
-                  {tr(I18N_KEYS.OPEN_SETTINGS)}
-                </Button>
-              </>
-            )}
-          </p>
+          <FeatureNotice status={status} feature="inbox" go={go} />
+          {data.channels.length > 0 && (
+            <p className={joinClasses(classes.small, classes.muted)}>
+              {data.channels.map((channel) => channel.name).join(" · ")}
+              {" — "}
+              {tr(data.live ? I18N_KEYS.NEW_COMMENTS_ARRIVE_WITHIN : I18N_KEYS.NEW_COMMENTS_CHECKED_EVERY)}
+            </p>
+          )}
           <FilterGroup
             label={tr(I18N_KEYS.INBOX)}
             value={view}
@@ -101,7 +96,7 @@ export function InboxTab({ notify, active, status, refresh, go }: TabProps): JSX
               onChange={setPlatform}
               options={[
                 { value: "all", label: tr(I18N_KEYS.ALL) },
-                ...platforms.map((value) => ({ value, label: tr(PLATFORM_NAMES[value]) })),
+                ...platforms.map((value) => ({ value, label: nameOf(value) })),
               ]}
             />
           )}
@@ -115,7 +110,8 @@ export function InboxTab({ notify, active, status, refresh, go }: TabProps): JSX
                   item={item}
                   channel={data.channels.find((channel) => channel.platform === item.platform)}
                   replyLimit={data.replyLimit}
-                  aiReady={!!status?.gemini}
+                  network={nameOf(item.platform)}
+                  aiReady={featureReady(status, "text-ai")}
                   notify={notify}
                   onChanged={changed}
                 />

@@ -1,17 +1,19 @@
-import { YoutubeClientImpl } from "@/modules/shared/infra/client/youtube-client-impl";
-import type { YoutubeClient } from "@/modules/shared/infra/client/model/youtube-client";
+import { YoutubeClientImpl } from "./youtube-client-impl";
+import type { YoutubeClient } from "./youtube-client";
 import type { Plugin } from "@/plugins/plugin";
 import type { PluginContext } from "@/plugins/model/plugin-context";
 import type { PluginInstance } from "@/plugins/model/plugin-instance";
+import { YoutubeAnalyticsSource } from "./youtube-analytics-source";
+import { YoutubeOAuthProvider } from "./youtube-oauth-provider";
 import { YoutubeInboxChannel } from "./youtube-inbox-channel";
 
-/** A YouTube channel: videos and analytics (read-only when linked), uploads with the customer's own credentials. */
+/** A YouTube channel: videos, analytics and comments (read-only when linked, replies with the customer's own credentials). */
 export const youtubePlugin: Plugin = {
   manifest: {
     id: "youtube",
     name: "YouTube",
     category: "social",
-    description: "Read your channel's videos and analytics; upload videos with your own Google credentials.",
+    description: "Read your channel's videos, analytics and comments; reply with your own Google credentials.",
     docsUrl: "https://developers.google.com/youtube/v3",
     credentials: [
       { name: "YOUTUBE_ACCESS_TOKEN", label: "YouTube access token", secret: true },
@@ -20,13 +22,13 @@ export const youtubePlugin: Plugin = {
       { name: "YOUTUBE_REFRESH_TOKEN", label: "YouTube refresh token", secret: true },
     ],
     oauth: {
-      provider: "youtube",
       hint: "Or paste your own YouTube OAuth credentials below.",
     },
-    capabilities: ["analytics", "publish", "inbox"],
+    capabilities: ["analytics", "inbox"],
   },
+  oauth: () => new YoutubeOAuthProvider(),
   create(context: PluginContext): PluginInstance {
-    const { credentials, linkedAccounts } = context;
+    const { credentials, linkedAccount } = context;
     // The customer's own credentials win; otherwise the channel linked through OAuth.
     const youtubeClient: YoutubeClient = new YoutubeClientImpl(
       {
@@ -36,16 +38,15 @@ export const youtubePlugin: Plugin = {
         refreshToken: credentials.YOUTUBE_REFRESH_TOKEN ?? "",
       },
       undefined,
-      linkedAccounts
-        ? {
-            linked: () => linkedAccounts.linked("youtube"),
-            token: (rejected) => linkedAccounts.token("youtube", rejected),
-          }
-        : null,
+      linkedAccount,
     );
     return {
+      connected: () => youtubeClient.ready(),
       test: () => youtubeClient.check(),
-      adapters: { youtubeData: youtubeClient, inbox: [new YoutubeInboxChannel(youtubeClient)] },
+      adapters: {
+        analytics: [new YoutubeAnalyticsSource(youtubeClient)],
+        inbox: [new YoutubeInboxChannel(youtubeClient)],
+      },
     };
   },
 };

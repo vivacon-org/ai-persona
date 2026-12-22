@@ -14,18 +14,18 @@ export class MetricsRepoImpl implements MetricsRepo {
     if (metrics.mediaId) {
       statements.push({
         sql: `INSERT INTO social_posts (tenant_id, platform, post_id, publication_id, first_seen_at, last_seen_at)
-          VALUES (?, 'instagram', ?, ?, ?, ?)
+          VALUES (?, ?, ?, ?, ?, ?)
           ON CONFLICT (tenant_id, platform, post_id) DO UPDATE SET
             publication_id = COALESCE(social_posts.publication_id, excluded.publication_id),
             last_seen_at = MAX(social_posts.last_seen_at, excluded.last_seen_at)`,
-        params: [this.tenantId, metrics.mediaId, metrics.publicationId, metrics.at, metrics.at],
+        params: [this.tenantId, metrics.platform, metrics.mediaId, metrics.publicationId, metrics.at, metrics.at],
       });
     }
     statements.push({
       sql: `INSERT INTO social_post_metrics (
         tenant_id, platform, post_id, bucket, source, at, publication_id,
         reach, likes, comments, saved, shares, views, reactions, extra, error
-      ) VALUES (?, 'instagram', ?, ?, 'insights_job', ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)
+      ) VALUES (?, ?, ?, ?, 'insights_job', ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)
       ON CONFLICT (tenant_id, platform, post_id, bucket, source) DO UPDATE SET
         at = excluded.at,
         publication_id = excluded.publication_id,
@@ -38,6 +38,7 @@ export class MetricsRepoImpl implements MetricsRepo {
         error = excluded.error`,
       params: [
         this.tenantId,
+        metrics.platform,
         postId,
         bucket,
         metrics.at,
@@ -56,16 +57,17 @@ export class MetricsRepoImpl implements MetricsRepo {
   async list(): Promise<MetricsRow[]> {
     return (
       await this.db.all(
-        `SELECT publication_id, at, post_id, reach, likes, comments, saved, shares, views, error
+        `SELECT publication_id, platform, at, post_id, reach, likes, comments, saved, shares, views, error
          FROM social_post_metrics
          WHERE tenant_id = ? AND source = 'insights_job'
-         ORDER BY publication_id, at, post_id`,
+         ORDER BY publication_id, at, platform, post_id`,
         this.tenantId,
       )
     ).map((row) => {
       const postId: string = row.post_id as string;
       return {
         publicationId: row.publication_id as string,
+        platform: String(row.platform),
         at: row.at as number,
         mediaId: postId.startsWith("pub:") ? null : postId,
         reach: (row.reach as number | null) ?? null,

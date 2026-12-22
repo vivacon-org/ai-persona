@@ -1,4 +1,3 @@
-export type Platform = "instagram" | "facebook" | "youtube" | "tiktok";
 export type Metric = "likes" | "comments" | "reactions" | "shares" | "views" | "reach" | "saved";
 export type Counts = Record<Metric, number | null>;
 export type Reading = { at: number; counts: Counts };

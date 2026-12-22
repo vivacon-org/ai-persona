@@ -9,17 +9,18 @@ import { localRuntime } from "@/app/container";
 import { buildPlatform, type Platform } from "@/app/platform";
 import type { Runtime } from "@/app/runtime";
 import { buildInboxModule, triage, type InboxChannel, type InboxItem, type InboxMessage } from "@/modules/inbox";
-import { SocialOAuth } from "@/modules/settings/infra/client/social-oauth";
+import type { SocialOAuth } from "@/modules/settings/infra/client/social-oauth";
 import { SettingsRepoImpl } from "@/modules/settings/infra/persistence/settings-repo-impl";
-import { MetaClientImpl } from "@/modules/shared/infra/client/meta-client-impl";
-import { MetaError } from "@/modules/shared/infra/client/meta-error";
+import { MetaClientImpl } from "@/plugins/meta/meta-client-impl";
+import { MetaError } from "@/plugins/meta/meta-error";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
-import type { GeminiClient } from "@/modules/shared/infra/client/model/gemini-client";
+import type { TextAi } from "@/modules/shared/domain/port/text-ai";
 import { FacebookInboxChannel } from "@/plugins/meta/facebook-inbox-channel";
 import { InstagramInboxChannel } from "@/plugins/meta/instagram-inbox-channel";
 import { readJson, testConfig } from "../support/helpers";
+import { socialOAuth } from "../support/social-oauth";
 
 const APP_SECRET: string = "meta-app-secret";
 const VERIFY: string = "verify-me";
@@ -28,7 +29,7 @@ const silent: Log = { info: () => undefined, warn: () => undefined, error: () =>
 function configured(prefix: string): Config {
   const config: Config = testConfig(mkdtempSync(join(tmpdir(), prefix)));
   config.socialOAuth.meta = { clientId: "app", clientSecret: APP_SECRET, redirectUri: "https://app.test/cb" };
-  config.webhooks.meta.verifyToken = VERIFY;
+  config.webhooks.meta = { verifyToken: VERIFY };
   return config;
 }
 
@@ -221,11 +222,12 @@ describe("inbox: replies", () => {
     at: Date.now(),
     answered: false,
   };
-  async function setup(channel: Partial<InboxChannel>, geminiJson: () => Promise<unknown> = async () => ({})) {
+  async function setup(channel: Partial<InboxChannel>, answer: () => Promise<unknown> = async () => ({})) {
     const config: Config = testConfig(mkdtempSync(join(tmpdir(), "aip-inbox-")));
     const { database } = await localRuntime(config, ":memory:");
     const fake: InboxChannel = {
       platform: "instagram",
+      name: "Instagram",
       canReply: true,
       canHide: true,
       ready: async () => true,
@@ -240,8 +242,7 @@ describe("inbox: replies", () => {
       database,
       tenantId: "owner",
       channels: [fake],
-      geminiClient: { json: geminiJson } as unknown as GeminiClient,
-      textModels: ["m"],
+      textAi: { listModels: async () => [], json: answer } as unknown as TextAi,
       personaProvider: { profile: async () => "Celine", look: async () => "", characterName: async () => "Celine" },
       clock: { now: () => Date.now() },
     });
@@ -446,14 +447,10 @@ describe("webhook subscription when a Page is linked", () => {
         ],
       });
     };
-    const oauth: SocialOAuth = new SocialOAuth(
-      new SettingsRepoImpl(database, "owner"),
-      config,
-      fetcher,
-      { update: async () => undefined },
-      "owner",
-      { replace },
-    );
+    const oauth: SocialOAuth = socialOAuth(new SettingsRepoImpl(database, "owner"), config, fetcher, {
+      tenantKeys: { update: async () => undefined },
+      webhookAccounts: { replace },
+    });
     expect(new URL(await oauth.authorize("meta", "s")).searchParams.get("scope")).toContain(
       "instagram_manage_comments",
     );
@@ -462,7 +459,7 @@ describe("webhook subscription when a Page is linked", () => {
     expect(replace).toHaveBeenLastCalledWith("meta", ["p1", "ig1"], true);
     // Refused (permission not granted): the link still works, the inbox falls back to the hourly check.
     subscribed = false;
-    await oauth.selectMetaPage("p1");
+    await oauth.selectAccount("meta", "p1");
     expect(replace).toHaveBeenLastCalledWith("meta", ["p1", "ig1"], false);
     await oauth.disconnect("meta");
     expect(replace).toHaveBeenLastCalledWith("meta", [], false);

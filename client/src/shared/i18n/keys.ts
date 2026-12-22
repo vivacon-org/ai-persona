@@ -5,11 +5,13 @@ import type english from "./en-us.json";
 export type TranslationKey = keyof typeof english;
 
 export const ACCOUNT: TranslationKey = "Account";
-export const ACCOUNTS_CHEAP_META_ABOUT: TranslationKey = "Accounts are cheap at Meta (about 1 s each).";
 export const ACCOUNTS_MUST_BUSINESS_CREATOR: TranslationKey =
   "Accounts must be business or creator accounts. While the server runs, accounts are checked every";
+export const ACCOUNTS_QUICK_READ_ABOUT: TranslationKey = "Accounts are quick to read (about 1 s each).";
 export const ACCOUNT_FOLLOW_RANKED_HIGHER: TranslationKey = "From an account you follow: ranked higher";
+export const ACCOUNT_NOT_SHARED_APP: TranslationKey = "That account is not shared with this app.";
 export const ACCOUNT_POSTS_RANK_HIGHER: TranslationKey = "Account posts rank higher by";
+export const ACCOUNT_TO_USE: TranslationKey = "Account to use";
 export const ACTIVE: TranslationKey = "Active";
 export const ACTIVE_LOWERCASE: TranslationKey = "active";
 export const ACTIVITY_LOG_COPIED: TranslationKey = "Activity log copied";
@@ -27,6 +29,8 @@ export const AFTER: TranslationKey = "After";
 export const AI_DRAFT: TranslationKey = "AI draft";
 export const AI_MODELS_GEMINI: TranslationKey = "AI models (Gemini)";
 export const AI_PERSONA: TranslationKey = "AI Persona";
+export const AI_WRITING_NEW_CAPTION: TranslationKey = "The AI is writing a new caption, hashtags and alt text";
+export const AI_WRITING_PROMPT_CAPTION: TranslationKey = "The AI is writing the prompt and the caption";
 export const ALL: TranslationKey = "All";
 export const ALL_30_HASHTAG_SLOTS: TranslationKey =
   "All 30 hashtag slots are used this week. The next one frees up {{value1}}.";
@@ -53,10 +57,10 @@ export const APPROVED_FLOW_RESULT_VALUE1: TranslationKey = "Approved Flow result
 export const APP_SETTINGS: TranslationKey = "App settings";
 export const APP_USAGE_LAST_HOUR: TranslationKey =
   "App usage in the last hour. At 75% only accounts are read; at 90% the app pauses for an hour.";
-export const ASKING_INSTAGRAM: TranslationKey = "Asking Instagram:";
 export const AT_LEAST_8_CHARACTERS: TranslationKey = "At least 8 characters.";
 export const AUTO: TranslationKey = "auto";
 export const AUTOMATIC: TranslationKey = "Automatic";
+export const AUTOMATIC_NOW: TranslationKey = "Automatic ({{value1}})";
 export const AUTO_EXPORTED: TranslationKey = "Auto-exported";
 export const AUTO_EXPORTED_NEW_STATIC: TranslationKey = "Auto-exported new static script:";
 export const AUTO_PUBLISH: TranslationKey = "Auto-publish";
@@ -100,12 +104,15 @@ export const CHOOSE_10_PHOTOS_VIDEOS: TranslationKey = "Choose up to 10 photos o
 export const CHOOSE_2_10_ITEMS: TranslationKey = "Choose 2 to 10 items for a carousel.";
 export const CHOOSE_ANOTHER_IMAGE_LEFT: TranslationKey =
   "Choose another image on the left, or write one for this image.";
-export const CHOOSE_A_FACEBOOK_PAGE: TranslationKey = "Choose a Facebook Page.";
 export const CHOOSE_A_NEW_PASSWORD: TranslationKey = "Choose a new password";
 export const CHOOSE_COMPARE_REVIEW_RESULT: TranslationKey =
   "Choose Compare to review a result alongside its reference.";
-export const CHOOSE_INSTAGRAM_FACEBOOK_BOTH: TranslationKey = "Choose Instagram, Facebook or both.";
+export const CHOOSE_LEAST_ONE_NETWORK: TranslationKey = "Choose at least one network.";
 export const CHOOSE_MEDIA_STILL_EXISTS: TranslationKey = "Choose media that still exists.";
+export const CHOOSE_WHICH_CONNECTED_SERVICE: TranslationKey =
+  "Choose which connected service does each part of the work. Automatic uses the first one that is connected.";
+export const CHOSEN_NOT_CONNECTED: TranslationKey =
+  "{{value1}} is chosen for this but is not connected. Connect it, or choose another provider in Settings.";
 export const CLASSIFYING_WATERMARK_TYPE: TranslationKey = "Classifying watermark type";
 export const CLEAN: TranslationKey = "Clean";
 export const CLEANED_IMAGE_AFTER_WATERMARK: TranslationKey = "Cleaned image after watermark removal";
@@ -118,11 +125,7 @@ export const CLOSE_AND_SAVE: TranslationKey = "Close and save";
 export const CLOSE_MEDIA_PREVIEW: TranslationKey = "Close media preview";
 export const CLOSE_PREVIEW: TranslationKey = "Close preview";
 export const CLOUDFLARE_ACCOUNT_ID: TranslationKey = "Cloudflare account ID";
-export const CLOUDFLARE_AI_NOT_CONFIGURED: TranslationKey = "Cloudflare AI is not configured";
 export const CLOUDFLARE_API_TOKEN_WORKERS: TranslationKey = "Cloudflare API token (Workers AI)";
-export const CLOUDFLARE_IMAGE_GENERATED: TranslationKey = "Cloudflare image generated";
-export const CLOUDFLARE_IMAGE_GENERATION_NOT: TranslationKey =
-  "Cloudflare image generation is not set up: add your Cloudflare account ID and API token in Settings → Connections.";
 export const CLOUDFLARE_WORKERS_AI_IMAGES: TranslationKey = "Cloudflare Workers AI (images)";
 export const COLLABORATORS: TranslationKey = "Collaborators";
 export const COLLAPSE: TranslationKey = "Collapse";
@@ -147,8 +150,10 @@ export const CONNECTION_NOT_AVAILABLE_YET: TranslationKey = "This connection is 
 export const CONNECTION_READ_ONLY_COMMENTS: TranslationKey =
   "This connection can only read comments. Answer on the network itself.";
 export const CONNECT_ACCOUNT_AGAIN_SETTINGS: TranslationKey = "Connect this account again in Settings first.";
-export const CONNECT_ACCOUNT_SEE_COMMENTS: TranslationKey = "Connect an account to see its comments here.";
-export const CONNECT_META_FIRST: TranslationKey = "Connect Meta first.";
+export const CONNECT_IMAGE_AI_SETTINGS: TranslationKey = "Connect an image AI in Settings → Integrations first.";
+export const CONNECT_ONE_OF: TranslationKey = "To use this, connect one of these in Settings: {{value1}}.";
+export const CONNECT_SERVICE_CAN_READ: TranslationKey =
+  "Connect a service that can read trends in Settings → Integrations first.";
 export const CONNECT_YOUTUBE_SET_YOUTUBE: TranslationKey =
   "Connect YouTube or set the YouTube access token or refresh credentials in Settings → Connections.";
 export const CONTINUING_WITH_AI_SESSION: TranslationKey = "Continuing with AI session";
@@ -189,9 +194,7 @@ export const DASHBOARD_PAGINATION: TranslationKey = "Post pages";
 export const DASHBOARD_PREVIOUS_PAGE: TranslationKey = "Previous page";
 export const DASHBOARD_REACTIONS: TranslationKey = "Reactions";
 export const DASHBOARD_SAVES: TranslationKey = "Saves";
-export const DASHBOARD_TIKTOK_EMPTY: TranslationKey = "No TikTok posts yet.";
 export const DASHBOARD_UNTITLED: TranslationKey = "Untitled post";
-export const DASHBOARD_UPLOADS: TranslationKey = "Uploads";
 export const DATE_RANGE: TranslationKey = "Date range";
 export const DAY_S: TranslationKey = "{{value1}} → {{value2}} in {{value3}} day(s)";
 export const DEFAULT: TranslationKey = "· default";
@@ -207,10 +210,10 @@ export const DISCARD: TranslationKey = "Discard";
 export const DISCARDED: TranslationKey = "Discarded";
 export const DISCARD_POST: TranslationKey = "Discard post";
 export const DISCARD_POST_IDEA_RETURN: TranslationKey =
-  "Discard this post idea and return the Instagram post to Trends?";
+  "Discard this post idea and return the original post to Trends?";
 export const DISCARD_POST_RETURN_IMAGES: TranslationKey = "Discard this post and return its images to Studio?";
 export const DISCARD_PUBLISHED_RECORD_RETURN: TranslationKey =
-  "Discard this published record and return its images to Studio? (Does not delete from Instagram/Facebook.)";
+  "Discard this published record and return its images to Studio? (The post stays on the networks.)";
 export const DISCARD_RETURN_TRENDS: TranslationKey = "Discard and return to Trends";
 export const DISCONNECT: TranslationKey = "Disconnect";
 export const DISCONNECTED: TranslationKey = "Disconnected.";
@@ -278,20 +281,25 @@ export const E_G_HOME_SOFA: TranslationKey = "e.g. at home on the sofa, a mug ne
 export const E_G_OVERSIZED_KNITWEAR: TranslationKey = "e.g. oversized knitwear, thick socks";
 export const E_G_SOFT_WARM: TranslationKey = "e.g. soft, warm and unhurried";
 export const E_G_WARM_LAMP: TranslationKey = "e.g. warm lamp light, close and casual framing";
-export const FACEBOOK: TranslationKey = "Facebook";
-export const FACEBOOK_PAGE: TranslationKey = "Facebook Page";
 export const FACEBOOK_PAGE_ID: TranslationKey = "Facebook page ID";
 export const FACEBOOK_PAGE_MULTI_PHOTO: TranslationKey =
   "Facebook Page multi-photo posts accept photos only. Use Instagram for a carousel with video.";
-export const FACEBOOK_PAGE_NOT_SHARED: TranslationKey = "That Facebook Page is not shared with this app.";
 export const FAILED: TranslationKey = "Failed";
 export const FAILED_LOWERCASE: TranslationKey = "failed";
 export const FAILED_UPPERCASE: TranslationKey = "FAILED";
+export const FEATURE_ANALYTICS: TranslationKey = "Numbers of your posts";
+export const FEATURE_IMAGE_AI: TranslationKey = "Pictures of the persona (AI)";
+export const FEATURE_INBOX: TranslationKey = "Comments and mentions";
+export const FEATURE_NOT_READY: TranslationKey = "Needs a connection";
+export const FEATURE_PUBLISH: TranslationKey = "Publishing posts";
+export const FEATURE_READY: TranslationKey = "Works";
+export const FEATURE_TEXT_AI: TranslationKey = "Prompts, captions and replies (AI)";
+export const FEATURE_TRENDS: TranslationKey = "Following trends";
 export const FETCHED: TranslationKey = "fetched";
 export const FETCHING: TranslationKey = "Fetching…";
 export const FETCH_TAKING_LONGER_THAN: TranslationKey =
   "Fetch is taking longer than expected. Click Refresh again in a moment.";
-export const FEWER_POSTS_LIGHTER_META: TranslationKey = "Fewer posts = lighter on Meta's rate limit.";
+export const FEWER_POSTS_LIGHTER_NETWORK: TranslationKey = "Fewer posts = lighter on the network's rate limit.";
 export const FEW_POSTS_YET_TREAT: TranslationKey = "Few posts yet: treat this as a hint, not a rule.";
 export const FILE_DELETED: TranslationKey = "File deleted";
 export const FILE_S_FAILED: TranslationKey = "{{value1}} of {{value2}} file(s) failed: {{value3}}";
@@ -322,17 +330,15 @@ export const GEMINI: TranslationKey = "Gemini";
 export const GEMINI_API_KEY: TranslationKey = "Gemini API key";
 export const GEMINI_API_KEY_NOT: TranslationKey = "GEMINI_API_KEY is not set. Add it in Settings → Connections.";
 export const GEMINI_MODEL: TranslationKey = "Gemini model";
-export const GEMINI_WRITING_NEW_CAPTION: TranslationKey = "Gemini is writing a new caption, hashtags and alt text";
-export const GEMINI_WRITING_PROMPT_CAPTION: TranslationKey = "Gemini is writing the prompt and the caption";
 export const GENERAL: TranslationKey = "General";
 export const GENERATE: TranslationKey = "Generate";
 export const GENERATED_CLEAN_OUTPUT_ALSO: TranslationKey = "Its generated clean output will also be removed.";
 export const GENERATED_PICTURE: TranslationKey = "Generated picture";
 export const GENERATES_IMAGES_PERSONA_NEEDS: TranslationKey =
   "Generates images of your persona. Needs a Cloudflare account ID and an API token with Workers AI access.";
-export const GENERATE_IMAGE_CLOUDFLARE: TranslationKey = "Generate image (Cloudflare)";
+export const GENERATE_IMAGE: TranslationKey = "Generate image";
 export const GENERATING_IMAGE: TranslationKey = "Generating image…";
-export const GETTING_IMAGE_INSTAGRAM: TranslationKey = "Getting image {{value1}} from Instagram";
+export const GETTING_IMAGE_ORIGINAL_POST: TranslationKey = "Getting image {{value1}} of the original post";
 export const GOOD_IMAGE_S_NOT: TranslationKey = "good image(s) not in a post yet";
 export const GOOGLE_FLOW_GEMINI_TRANSLUCENT: TranslationKey =
   "Google Flow / Gemini translucent sparkle watermark in the bottom-right corner (video & image up to 4K).";
@@ -343,7 +349,7 @@ export const HASHTAG: TranslationKey = "Hashtag";
 export const HASHTAGS: TranslationKey = "Hashtags";
 export const HASHTAGS_CAN_LOOK_SPAMMY: TranslationKey =
   "{{value1}} hashtags can look spammy; 5-10 focused ones are usually enough.";
-export const HASHTAGS_SLOW_META_USE: TranslationKey = "Hashtags are slow at Meta and use the 30-per-week budget.";
+export const HASHTAGS_SLOW_READ_USE: TranslationKey = "Hashtags are slow to read and use the 30-per-week budget.";
 export const HASHTAG_BUDGET: TranslationKey = "Hashtag budget";
 export const HASHTAG_WITH_HASH: TranslationKey = "#hashtag";
 export const HAS_A_PROMPT: TranslationKey = "Has a prompt";
@@ -351,7 +357,7 @@ export const HERE_CLICK_CHOOSE: TranslationKey = "here, or click to choose";
 export const HER_APPEARANCE_FEW_LINES: TranslationKey =
   "Her appearance in a few lines: face, hair, body, signature details. It is sent to the image model with every generated picture. Left empty, the whole profile is sent instead.";
 export const HER_NAME_LOOK_STYLE: TranslationKey =
-  "Her name, look, style, voice and rules. Gemini reads this for every prompt and caption. Changes are used at once.";
+  "Her name, look, style, voice and rules. The AI reads this for every prompt and caption. Changes are used at once.";
 export const HER_POSTS: TranslationKey = "Her posts";
 export const HIDE_COMMENT: TranslationKey = "Hide comment";
 export const HIDE_COMMENT_NETWORK_ONLY: TranslationKey =
@@ -369,6 +375,7 @@ export const IMAGE: TranslationKey = "Image";
 export const IMAGES: TranslationKey = "Images";
 export const IMAGE_ALREADY_POSTED_BEFORE: TranslationKey = "An image was already posted before.";
 export const IMAGE_DISCARDED: TranslationKey = "Image discarded";
+export const IMAGE_GENERATED: TranslationKey = "Image generated";
 export const IMAGE_LOWERCASE: TranslationKey = "image";
 export const IMAGE_MOVED_STUDIO: TranslationKey = "Image {{value1}} moved to Studio";
 export const IMAGE_S: TranslationKey = "image(s)";
@@ -387,7 +394,6 @@ export const INFO_LOWERCASE: TranslationKey = "info";
 export const INSIGHTS: TranslationKey = "Insights:";
 export const INSIGHTS_READ_1_H: TranslationKey = "Insights are read 1 h, 1 day, 3 days and 7 days after posting (";
 export const INSPECT_MEDIA: TranslationKey = "Inspect media";
-export const INSTAGRAM: TranslationKey = "Instagram";
 export const INSTAGRAM_IMAGE: TranslationKey = "Instagram image";
 export const INSTAGRAM_LIMIT: TranslationKey = "Instagram limit";
 export const INSTAGRAM_NEEDS_4_5: TranslationKey = "Instagram needs 4:5 to 1.91:1";
@@ -395,7 +401,7 @@ export const INSTAGRAM_NEEDS_SHAPE_BETWEEN: TranslationKey =
   "{{value1}} is {{value2}}. Instagram needs a shape between 4:5 (tall) and 1.91:1 (wide).";
 export const INSTAGRAM_USER_ID: TranslationKey = "Instagram user ID";
 export const INSTANT_COMMENTS_OFF: TranslationKey =
-  "Instant comments are off. Set META_WEBHOOK_VERIFY_TOKEN on the server, then register this webhook address:";
+  "Instant comments are off. Set the webhook verify token on the server, then register this webhook address:";
 export const INSTANT_COMMENTS_ON: TranslationKey = "Instant comments are on. Webhook address:";
 export const INTEGRATIONS: TranslationKey = "Integrations";
 export const INTEGRATION_IS_OFF: TranslationKey = "This integration is turned off.";
@@ -442,9 +448,9 @@ export const LOADED_WATERMARK_CHOOSE_MODEL: TranslationKey =
   "Loaded into Watermark — choose a model and click Remove watermark";
 export const LOADING: TranslationKey = "Loading";
 export const LOADING_ELLIPSIS: TranslationKey = "Loading…";
-export const LOADING_MORE_FROM_INSTAGRAM: TranslationKey = "Loading more from Instagram…";
+export const LOADING_MORE_POSTS: TranslationKey = "Loading more posts…";
 export const LOADING_SCRIPTS: TranslationKey = "Loading scripts…";
-export const LOAD_MORE_FROM_INSTAGRAM: TranslationKey = "Load more from Instagram";
+export const LOAD_MORE_POSTS: TranslationKey = "Load more posts";
 export const LOCATION_ID: TranslationKey = "Location ID";
 export const LOGGED_IN_AS: TranslationKey = "Logged in as";
 export const LOGGED_OUT: TranslationKey = "Logged out";
@@ -467,9 +473,7 @@ export const MEDIA_PREVIEW: TranslationKey = "Media preview";
 export const MEDIA_TYPE: TranslationKey = "Media type";
 export const MEDIA_UNAVAILABLE: TranslationKey = "Media unavailable.";
 export const MENTION: TranslationKey = "Mention";
-export const META: TranslationKey = "Meta";
 export const META_ACCESS_TOKEN: TranslationKey = "Meta access token";
-export const META_API: TranslationKey = "Meta API";
 export const META_INSTAGRAM_FACEBOOK: TranslationKey = "Meta (Instagram + Facebook)";
 export const META_LOGIN_EXPIRED_RECONNECT: TranslationKey =
   "Meta login expired. Reconnect Meta to choose another Page.";
@@ -485,13 +489,18 @@ export const MOVED_TO_STUDIO: TranslationKey = "Moved to Studio";
 export const MUTE_SOUND: TranslationKey = "Mute sound";
 export const NAME: TranslationKey = "Name";
 export const NAME_AGE_STYLE_VOICE: TranslationKey = "- Name: …\n- Age: …\n- Style: …\n- Voice: …";
+export const NAME_NOT_CONNECTED: TranslationKey = "{{value1}} (not connected)";
 export const NEEDS_ATTENTION: TranslationKey = "Needs attention";
 export const NEEDS_PROMPT: TranslationKey = "Needs prompt";
 export const NEEDS_PUBLIC_IMAGE_LINK: TranslationKey =
   "Needs a public image link (after the move to Cloudflare). Post by hand for now.";
 export const NETWORK: TranslationKey = "Network";
+export const NETWORK_CANNOT_PUBLISHED: TranslationKey = "This network cannot be published to.";
+export const NETWORK_NOT_CONNECTED: TranslationKey = "{{value1}} is not connected yet.";
+export const NETWORK_NOT_CONNECTED_POST: TranslationKey =
+  "{{value1}} is not connected. Connect it in Settings → Integrations, or take it off this post.";
 export const NEVER: TranslationKey = "never";
-export const NEW_AI_CAPTION_USES: TranslationKey = "New AI caption (uses 1 Gemini call)";
+export const NEW_AI_CAPTION_USES: TranslationKey = "New AI caption (uses 1 AI call)";
 export const NEW_COMMENTS_ARRIVE_WITHIN: TranslationKey = "New comments arrive within seconds.";
 export const NEW_COMMENTS_CHECKED_EVERY: TranslationKey = "New comments are checked every hour. Refresh to check now.";
 export const NEW_HASHTAGS_LEFT: TranslationKey = "new hashtags left";
@@ -526,8 +535,6 @@ export const NOTHING_POSTED_YET: TranslationKey = "Nothing posted yet.";
 export const NOTHING_QUEUED_FETCH_RIGHT: TranslationKey = "Nothing queued to fetch right now.";
 export const NOTHING_SCHEDULED: TranslationKey = "Nothing scheduled.";
 export const NOTHING_WAITING_PICK_TREND: TranslationKey = "Nothing waiting. Pick a trend to start a new post.";
-export const NOT_CONNECTED_GEMINI_API: TranslationKey = "not connected (GEMINI_API_KEY is empty)";
-export const NOT_CONNECTED_META_ACCESS: TranslationKey = "not connected (META_ACCESS_TOKEN is empty)";
 export const NOT_FETCHED_YET: TranslationKey = "not fetched yet";
 export const NOT_FOUND: TranslationKey = "Not found";
 export const NOT_JPEG_AUTO_PUBLISHING: TranslationKey =
@@ -554,10 +561,10 @@ export const NO_CONTINUE_AI: TranslationKey = "No, continue AI";
 export const NO_CONTINUE_AI_SESSION: TranslationKey = "No, continue AI session";
 export const NO_DRAFTS_START_ONE: TranslationKey = "No drafts. Start one from";
 export const NO_FAILED_POSTS: TranslationKey = "No failed posts.";
-export const NO_INSIGHTS_INSTAGRAM_LINK: TranslationKey =
-  "No insights: the Instagram link was not given when it was marked as posted.";
+export const NO_INSIGHTS_POST_S: TranslationKey =
+  "No insights: the post's link was not given when it was marked as posted.";
 export const NO_INSIGHTS_YET_READ: TranslationKey =
-  "No insights yet. They are read 1 h, 1 day, 3 days and 7 days after a post (needs the Instagram link when you post by hand).";
+  "No insights yet. They are read 1 h, 1 day, 3 days and 7 days after a post (needs the post's link when you post by hand).";
 export const NO_MEDIA: TranslationKey = "No media";
 export const NO_POSTS_PRESS_REFRESH: TranslationKey = "No posts. Press Refresh, or widen the filters.";
 export const NO_POST_DUE_NEW: TranslationKey = "No post is due for a new reading yet";
@@ -580,7 +587,7 @@ export const NUMBER_2_MEDIA_LIST: TranslationKey = "2. Media list";
 export const NUMBER_3_FLOW_IMAGES: TranslationKey = "③ Flow images";
 export const NUMBER_4_POST: TranslationKey = "④ Post";
 export const NUMBER_4_SOURCES_TIME: TranslationKey =
-  "4 sources at a time; hashtags take a few seconds each at Meta. You can keep working.";
+  "4 sources at a time; hashtags take a few seconds each. You can keep working.";
 export const NUMBER_5_10_FOCUSED: TranslationKey = "· 5-10 focused ones work better";
 export const NUMBER_OF_IMAGES: TranslationKey = "Number of images";
 export const OAUTH: TranslationKey = "OAuth";
@@ -600,13 +607,13 @@ export const OPENING: TranslationKey = "Opening…";
 export const OPEN_AGAIN: TranslationKey = "Open again";
 export const OPEN_GOOGLE_FLOW: TranslationKey = "Open Google Flow";
 export const OPEN_GOOGLE_FLOW_EXTERNAL: TranslationKey = "Open Google Flow ↗";
-export const OPEN_ON_INSTAGRAM: TranslationKey = "Open on Instagram";
-export const OPEN_ON_INSTAGRAM_O: TranslationKey = "Open on Instagram (O)";
 export const OPEN_ORIGINAL: TranslationKey = "Open original";
+export const OPEN_ORIGINAL_POST_O: TranslationKey = "Open the original post (O)";
 export const OPEN_POST: TranslationKey = "Open post";
 export const OPEN_SETTINGS: TranslationKey = "Open Settings";
 export const OPEN_SOUND: TranslationKey = "Open sound";
 export const OPEN_STEP_SEE_ACTIVITY: TranslationKey = "Open a step to see its activity log.";
+export const OPEN_THE_ORIGINAL_POST: TranslationKey = "Open the original post";
 export const OPEN_TRENDS: TranslationKey = "Open Trends";
 export const OPEN_TRENDS_PICK: TranslationKey = "Open Trends to pick it";
 export const OPTIONAL_FACEBOOK_PLACE_ID: TranslationKey = "optional, Facebook place id";
@@ -686,6 +693,8 @@ export const PROMPT_COPIED: TranslationKey = "Prompt copied";
 export const PROMPT_COPIED_PASTE_GOOGLE: TranslationKey =
   "Prompt copied — paste it in Google Flow, then drop or Ctrl+V the results here";
 export const PROMPT_S_WAITING_FLOW: TranslationKey = "prompt(s) waiting for Flow images";
+export const PROVIDERS: TranslationKey = "Providers";
+export const PROVIDER_CHOICE_SAVED: TranslationKey = "Provider choice saved.";
 export const PUBLISHED: TranslationKey = "Published";
 export const PUBLISHED_LOWERCASE: TranslationKey = "published";
 export const PUBLISHING: TranslationKey = "publishing";
@@ -699,12 +708,13 @@ export const REACH_OF_THE_LAST: TranslationKey = "Reach of the last";
 export const REACH_WITH_SEPARATOR: TranslationKey = "reach ·";
 export const READING: TranslationKey = "Reading…";
 export const READINGS_SO_FAR: TranslationKey = "readings so far).";
-export const READS_POSTS_DUE_NOW: TranslationKey = "Reads posts that are due now (a few Meta calls)";
+export const READING_SOURCES: TranslationKey = "Reading sources:";
+export const READS_POSTS_DUE_NOW: TranslationKey = "Reads posts that are due now (a few calls to the networks)";
 export const READY: TranslationKey = "Ready";
 export const READY_LOWERCASE: TranslationKey = "ready";
 export const READY_TO_POST: TranslationKey = "Ready to post";
 export const READ_CHANNEL_S_VIDEOS: TranslationKey =
-  "Read your channel's videos and analytics; upload videos with your own Google credentials.";
+  "Read your channel's videos, analytics and comments; reply with your own Google credentials.";
 export const READ_INSIGHTS_NOW: TranslationKey = "Read insights now";
 export const READ_INSIGHTS_POST_S: TranslationKey = "Read insights of {{value1}} post(s)";
 export const READ_TIKTOK_VIDEOS_VIEWS: TranslationKey =
@@ -746,7 +756,7 @@ export const RENAME_WATERMARK_TYPE_VALUE1: TranslationKey = "Rename watermark ty
 export const RENDER_CLEAN_MEDIA: TranslationKey = "Render clean media";
 export const REPEAT_THE_NEW_PASSWORD: TranslationKey = "Repeat the new password";
 export const REPLACE_PROMPT_IMAGE_USES: TranslationKey =
-  "Replace the prompt for image {{value1}}{{value2}}? Uses 1 Gemini call.";
+  "Replace the prompt for image {{value1}}{{value2}}? Uses 1 AI call.";
 export const REPLY_CUT_OFF_CHECK: TranslationKey = "The reply was cut off. Check the post before sending it again.";
 export const REPLY_SENT: TranslationKey = "Reply sent.";
 export const RESET_YOUR_PASSWORD: TranslationKey = "Reset your password";
@@ -839,6 +849,8 @@ export const STILL_UPDATING_BACKGROUND_DONE: TranslationKey =
 export const STOP: TranslationKey = "Stop";
 export const STOPPED: TranslationKey = "Stopped";
 export const STOPPED_UPPERCASE: TranslationKey = "STOPPED";
+export const STOPPED_WHILE_PUBLISHING_CHECK: TranslationKey =
+  "Stopped while publishing. Check the networks before you retry.";
 export const STOPPING: TranslationKey = "Stopping";
 export const STOPPING_ELLIPSIS: TranslationKey = "Stopping…";
 export const STOP_PROCESSING_BEFORE_REMOVING: TranslationKey = "Stop processing before removing";
@@ -854,8 +866,8 @@ export const STYLE_PRESET_PROMPT_KEEPS: TranslationKey =
   "Style preset: the prompt keeps the idea of the reference and follows this style.";
 export const SUPPORTS: TranslationKey = "Supports";
 export const S_CAROUSEL: TranslationKey = "s (carousel)";
-export const S_EVERYTHING_INSTAGRAM_GIVES: TranslationKey =
-  "That's everything Instagram gives for now. Fetch again later for new posts.";
+export const S_EVERYTHING_NOW_FETCH: TranslationKey =
+  "That's everything there is for now. Fetch again later for new posts.";
 export const TEST: TranslationKey = "Test";
 export const TESTING: TranslationKey = "Testing…";
 export const TEXT_ARRIVES_NEXT_CHECK: TranslationKey = "The text arrives at the next check.";
@@ -864,7 +876,6 @@ export const THEME_DEFAULT: TranslationKey = "Default";
 export const THE_CAPTION_IS_EMPTY: TranslationKey = "The caption is empty.";
 export const THE_IMAGE: TranslationKey = "The image";
 export const TIENG_VIET: TranslationKey = "Tiếng Việt";
-export const TIKTOK: TranslationKey = "TikTok";
 export const TIKTOK_ACCESS_TOKEN: TranslationKey = "TikTok access token";
 export const TIKTOK_CLIENT_KEY: TranslationKey = "TikTok client key";
 export const TIKTOK_CLIENT_SECRET: TranslationKey = "TikTok client secret";
@@ -905,7 +916,7 @@ export const UP_TO_3_USERNAMES: TranslationKey = "up to 3 usernames";
 export const URL: TranslationKey = "URL ↗";
 export const USED_WHEN_FIRST_MODEL: TranslationKey = "Used when the first model's daily quota is used up.";
 export const USERNAME1_USERNAME2: TranslationKey = "username1, username2";
-export const USERNAME_INSTAGRAM_COM_LINK: TranslationKey = "username or instagram.com link";
+export const USERNAME_OR_PROFILE_LINK: TranslationKey = "username or profile link";
 export const USES_1_LAST_HASHTAG: TranslationKey =
   "This uses 1 of your last {{value1}} hashtag slots for 7 days. Add #{{value2}}?";
 export const USE_AS_REFERENCE: TranslationKey = "Use as reference";
@@ -1004,7 +1015,6 @@ export const YET: TranslationKey = "yet.";
 export const YET_UPLOAD_FILES_ADD: TranslationKey = "yet. Upload files or add URLs above.";
 export const YOUR_EDITS_ARE_LOST: TranslationKey = "(your edits are lost)";
 export const YOUR_REPLY: TranslationKey = "Your reply";
-export const YOUTUBE: TranslationKey = "YouTube";
 export const YOUTUBE_ACCESS_TOKEN: TranslationKey = "YouTube access token";
 export const YOUTUBE_CLIENT_ID: TranslationKey = "YouTube client ID";
 export const YOUTUBE_CLIENT_SECRET: TranslationKey = "YouTube client secret";

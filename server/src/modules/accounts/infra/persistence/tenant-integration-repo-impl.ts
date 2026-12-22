@@ -1,4 +1,5 @@
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
+import type { FeatureChoices } from "@/modules/accounts/domain/valueobject/feature-choices";
 import type { TenantIntegrationRepo } from "@/modules/accounts/domain/port/tenant-integration-repo";
 
 export class TenantIntegrationRepoImpl implements TenantIntegrationRepo {
@@ -19,6 +20,35 @@ export class TenantIntegrationRepoImpl implements TenantIntegrationRepo {
           ON CONFLICT (tenant_id, plugin_id) DO UPDATE SET enabled = excluded.enabled, updated_at = excluded.updated_at`,
         params: [tenantId, pluginId, enabled ? 1 : 0, now],
       },
+      { sql: "UPDATE tenants SET keys_version = keys_version + 1 WHERE id = ?", params: [tenantId] },
+    ]);
+  }
+
+  async choices(tenantId: string): Promise<FeatureChoices> {
+    const rows = await this.db.all(
+      "SELECT feature, plugin_id, used FROM tenant_feature_providers WHERE tenant_id = ? ORDER BY feature, plugin_id",
+      tenantId,
+    );
+    const choices: Record<string, Record<string, boolean>> = {};
+    for (const row of rows) (choices[String(row.feature)] ??= {})[String(row.plugin_id)] = row.used === 1;
+    return choices;
+  }
+
+  async setChoice(
+    tenantId: string,
+    feature: string,
+    choice: Readonly<Record<string, boolean>>,
+    now: number,
+  ): Promise<void> {
+    await this.db.batch([
+      {
+        sql: "DELETE FROM tenant_feature_providers WHERE tenant_id = ? AND feature = ?",
+        params: [tenantId, feature],
+      },
+      ...Object.entries(choice).map(([pluginId, used]) => ({
+        sql: "INSERT INTO tenant_feature_providers (tenant_id, feature, plugin_id, used, updated_at) VALUES (?, ?, ?, ?, ?)",
+        params: [tenantId, feature, pluginId, used ? 1 : 0, now],
+      })),
       { sql: "UPDATE tenants SET keys_version = keys_version + 1 WHERE id = ?", params: [tenantId] },
     ]);
   }

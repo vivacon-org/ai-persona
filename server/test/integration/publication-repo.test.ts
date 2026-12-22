@@ -234,9 +234,10 @@ describe("PublicationRepoImpl reading rows", () => {
     await db.run("UPDATE studio_publications SET hashtags = '[]', collaborators = 'nope' WHERE id = 'p1'");
     await expect(repo.find("p1")).rejects.toThrow("invalid collaborators");
     await db.run("UPDATE studio_publications SET collaborators = '[]' WHERE id = 'p1'");
+    // Which networks exist is up to the plugins, not to this table.
     await db.run(
       "UPDATE studio_publication_targets SET platform = 'myspace' WHERE publication_id = 'p1' AND platform = 'facebook'",
     );
-    await expect(repo.find("p1")).rejects.toThrow('invalid platform "myspace"');
+    await expect(repo.find("p1")).resolves.toMatchObject({ platforms: ["instagram", "myspace"] });
   });
 });

@@ -12,13 +12,14 @@ import type { FetchProgress } from "@/modules/trends/domain/valueobject/fetch-pr
 import type { FetchSummary } from "@/modules/trends/domain/valueobject/fetch-summary";
 import { DEFAULT_TREND_OPTIONS, type TrendOptions } from "@/modules/trends/domain/valueobject/trend-options";
 import type { FeedPage } from "@/modules/trends/index";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { errorMessage } from "@/modules/shared/domain/util/error-message";
 
 /** The Refresh button skips sources read less than this long ago. */
 const REFRESH_GAP: number = 15 * 60_000;
 const FETCH_PARALLEL = 4;
 
-/** Reads posts from Meta: which sources are due, paging, saving posts and their counts over time. */
+/** Reads posts from the trend provider: which sources are due, paging, saving posts and their counts over time. */
 export type TrendFetcherDeps = {
   sourceRepo: SourceRepo;
   postRepo: PostRepo;
@@ -73,7 +74,7 @@ export class TrendFetcher {
   private moreTurn: number = 0;
 
   /**
-   * The next page from Meta. With a source: that source. Without: a few sources that have more, taking turns,
+   * The next page from the provider. With a source: that source. Without: a few sources that have more, taking turns,
    * so each "load more" stays quick (a few seconds).
    */
   async loadMore(sourceId?: string): Promise<{ newPosts: number; hasMore: boolean }> {
@@ -99,7 +100,7 @@ export class TrendFetcher {
     return { newPosts: results.reduce((total, result) => total + result.newPosts, 0), hasMore: left.length > 0 };
   }
 
-  /** Asks Meta again for one post, to get fresh image links (Instagram links expire after some days). */
+  /** Asks again for one post, to get fresh image links (Instagram links expire after some days). */
   async refreshPost(postId: string): Promise<Post | null> {
     const post: Post | null = await this.postRepo.find(postId);
     const source: Source | null = post ? await this.sourceRepo.find(post.sourceId) : null;
@@ -123,7 +124,7 @@ export class TrendFetcher {
     const active: Source[] = (await this.sourceRepo.list()).filter(
       (source) => source.active && (!only || only.includes(source.id)),
     );
-    // A few sources at a time: one hashtag takes 7-15 s at Meta, so one by one is slow.
+    // A few sources at a time: one hashtag takes 7-15 s, so one by one is slow.
     let next: number = 0;
     let done: number = 0;
     progress?.({ done, total: active.length });
@@ -193,13 +194,19 @@ export class TrendFetcher {
 
   /**
    * Which sources a fetch should read. "due": the timer; "refresh": the Refresh button (skips sources read in the
-   * last 15 minutes, they would only spend Meta calls); "all": Start fresh. metaBusy (Meta usage 75%+): accounts only,
-   * because hashtag reads are the heavy calls.
+   * last 15 minutes, they would only spend calls); "all": Start fresh. While the provider is busy: accounts only.
+   * Without a connected provider the timer plans nothing, and a button says what to do.
    */
-  async fetchPlan(mode: "due" | "refresh" | "all", metaBusy = false): Promise<string[]> {
+  async fetchPlan(mode: "due" | "refresh" | "all", log: Log = quietLog): Promise<string[]> {
+    if (!(await this.trendFeed.ready())) {
+      if (mode === "due") return [];
+      throw new DomainError("Connect a service that can read trends in Settings → Integrations first.", "unavailable");
+    }
+    const busy: boolean = await this.trendFeed.busy();
+    if (busy) log.warn("The trend provider is close to its limit: this round reads accounts only");
     const now: number = this.clock.now();
     const list: Source[] = (await this.sourceRepo.list()).filter(
-      (source) => source.active && (!metaBusy || source.kind === "account"),
+      (source) => source.active && (!busy || source.kind === "account"),
     );
     if (mode === "all") return list.map((source) => source.id);
     if (mode === "due") {

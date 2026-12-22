@@ -2,6 +2,7 @@ import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value"
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PLUGINS } from "@/plugins/registry";
 
 const ROOT: string = resolve(import.meta.dirname, "../../..");
 
@@ -328,6 +329,30 @@ describe("modular monolith architecture boundaries", () => {
         return plugin !== undefined && plugin !== own && plugin !== "model";
       });
       expect(bad, `${rel} may only import the plugin contract, the core and its own folder`).toEqual([]);
+    }
+  });
+
+  it("names no provider in the core (which networks and AIs exist is up to the plugins)", () => {
+    const providers: string[] = PLUGINS.map((plugin) => plugin.manifest.id);
+    const networks: string[] = ["instagram", "facebook"];
+    const literal: RegExp = new RegExp(`["'\`](${[...providers, ...networks].join("|")})["'\`]`, "g");
+    // The hashtag budget is one network's rule and its rows say so; Cloudflare is also a place the server runs on;
+    // the operator's own Gemini gateway and model defaults are still typed in the config.
+    const allowed: ReadonlySet<string> = new Set([
+      "server/src/modules/trends/infra/persistence/hashtag-cache-impl.ts",
+      "server/src/app/runtime.ts",
+      "server/src/modules/shared/infra/config/config.ts",
+    ]);
+    for (const dir of ["server/src/modules", "server/src/app"]) {
+      for (const file of walkTs(resolve(ROOT, dir))) {
+        const rel: string = toPosix(relative(ROOT, file));
+        if (allowed.has(rel) || rel.startsWith("server/src/modules/watermark/")) continue;
+        const code: string = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+        expect(
+          [...code.matchAll(literal)].map((match) => match[1]),
+          `${rel} must not name a provider`,
+        ).toEqual([]);
+      }
     }
   });
 });

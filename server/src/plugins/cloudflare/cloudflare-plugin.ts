@@ -1,4 +1,8 @@
-import { CloudflareImageGenerator, type ImageGenerator } from "@/modules/persona";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import type { ImageGenerator } from "@/modules/persona";
+import { CloudflareImageGenerator } from "./cloudflare-image-generator";
+
+const MISSING_KEYS: string = "Set the Cloudflare account ID and API token";
 import type { Plugin } from "@/plugins/plugin";
 import type { PluginContext } from "@/plugins/model/plugin-context";
 import type { PluginInstance } from "@/plugins/model/plugin-instance";
@@ -25,13 +29,18 @@ export const cloudflarePlugin: Plugin = {
     const imageGenerator: ImageGenerator | null =
       accountId && apiToken
         ? new CloudflareImageGenerator({ rest: { accountId, apiToken } })
-        : context.serverImageGenerator;
+        : context.aiBinding
+          ? new CloudflareImageGenerator({ binding: context.aiBinding })
+          : null;
     return {
+      connected: async () => imageGenerator !== null,
       test: async () => {
-        if (!imageGenerator?.check) throw new Error("Set the Cloudflare account ID and API token");
+        if (!imageGenerator?.check) throw new Error(MISSING_KEYS);
         return imageGenerator.check();
       },
-      adapters: imageGenerator ? { imageAi: imageGenerator } : {},
+      adapters: {
+        imageAi: imageGenerator ?? { generate: () => Promise.reject(new DomainError(MISSING_KEYS, "unavailable")) },
+      },
     };
   },
 };

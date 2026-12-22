@@ -1,12 +1,13 @@
 import classes from "../styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
-import type { Notify, State } from "@/shared/types";
+import type { Notify, State, TabProps } from "@/shared/types";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject, type JSX } from "react";
 import { api, requestBlob } from "@/shared/api";
 import { useBusy } from "@/shared/hooks";
-import { Button, CloseButton, NativeSelect, Panel, Spinner } from "@/shared/components";
+import { Button, CloseButton, FeatureNotice, NativeSelect, Panel, Spinner } from "@/shared/components";
 import { useElapsed } from "@/shared/hooks";
+import { featureReady } from "@/shared/utils";
 import type { PersonaLibrary, PersonaMedia } from "../types";
 import { IMAGE_SIZES, parseImageSize } from "../utils/image-sizes";
 import { PresetPicker } from "./preset-picker";
@@ -44,10 +45,14 @@ export function ImaginePanel({
   library,
   notify,
   reload,
+  status,
+  go,
 }: {
   library: PersonaLibrary | undefined;
   notify: Notify;
   reload: () => Promise<void>;
+  status: TabProps["status"];
+  go: TabProps["go"];
 }): JSX.Element {
   const [busy, run]: ReturnType<typeof useBusy> = useBusy();
   const [scene, setScene]: State<string> = useState("");
@@ -60,7 +65,7 @@ export function ImaginePanel({
   // The pictures are browser object URLs: free them when the page goes away.
   useEffect(() => () => live.current.forEach((shot) => URL.revokeObjectURL(shot.url)), []);
   const onError: (message: string) => void = (message: string) => notify(message, "error");
-  const enabled: boolean = library?.generation.enabled ?? false;
+  const enabled: boolean = featureReady(status, "image-ai");
 
   const generate: () => Promise<void> = () =>
     run(
@@ -106,7 +111,7 @@ export function ImaginePanel({
   return (
     <Panel id="persona-imagine" title={tr(I18N_KEYS.TRY_A_LOOK)}>
       <p className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.DESCRIBE_ANY_SCENE_PICK)}</p>
-      {library && !enabled && <div className={classes.error}>{tr(I18N_KEYS.CLOUDFLARE_AI_NOT_CONFIGURED)}</div>}
+      <FeatureNotice status={status} feature="image-ai" go={go} />
       <PresetPicker presets={library?.presets ?? []} value={presetId} onChange={setPresetId} />
       <textarea
         className={classes.personaScene}

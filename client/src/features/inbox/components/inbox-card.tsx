@@ -1,5 +1,5 @@
 import classes from "@/features/inbox/styles/classes";
-import type { InboxChannel, InboxIntent, InboxItem, InboxPlatform } from "@/features/inbox/types";
+import type { InboxChannel, InboxIntent, InboxItem } from "@/features/inbox/types";
 import { api } from "@/shared/api";
 import { Badge, Button, Surface, type BadgeTone } from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
@@ -9,11 +9,6 @@ import type { Notify, State } from "@/shared/types";
 import { ago } from "@/shared/utils";
 import { useState, type JSX } from "react";
 
-export const PLATFORM_NAMES: Record<InboxPlatform, TranslationKey> = {
-  instagram: I18N_KEYS.INSTAGRAM,
-  facebook: I18N_KEYS.FACEBOOK,
-  youtube: I18N_KEYS.YOUTUBE,
-};
 export const INTENT_NAMES: Record<InboxIntent, TranslationKey> = {
   lead: I18N_KEYS.INBOX_LEAD,
   question: I18N_KEYS.INBOX_QUESTION,
@@ -31,6 +26,7 @@ const INTENT_TONES: Record<InboxIntent, BadgeTone> = {
 export function InboxCard({
   item,
   channel,
+  network,
   replyLimit,
   aiReady,
   notify,
@@ -39,6 +35,8 @@ export function InboxCard({
   item: InboxItem;
   /** The account it came from; undefined when it is no longer connected. */
   channel: InboxChannel | undefined;
+  /** The network's name. */
+  network: string;
   replyLimit: number;
   aiReady: boolean;
   notify: Notify;
@@ -84,14 +82,14 @@ export function InboxCard({
       <div className={classes.row}>
         <b>{item.author ?? tr(I18N_KEYS.SOMEONE)}</b>
         <span className={joinClasses(classes.small, classes.muted)}>
-          {tr(PLATFORM_NAMES[item.platform])} · {ago(item.receivedAt)}
+          {network} · {ago(item.receivedAt)}
         </span>
         {item.kind === "mention" && <Badge>{tr(I18N_KEYS.MENTION)}</Badge>}
         {item.intent !== "other" && <Badge tone={INTENT_TONES[item.intent]}>{tr(INTENT_NAMES[item.intent])}</Badge>}
         <span className={classes.grow} />
         {item.permalink && (
           <a className={classes.small} href={item.permalink} target="_blank" rel="noreferrer">
-            {tr(I18N_KEYS.VIEW_ON_VALUE1, { value1: tr(PLATFORM_NAMES[item.platform]) })}
+            {tr(I18N_KEYS.VIEW_ON_VALUE1, { value1: network })}
           </a>
         )}
       </div>

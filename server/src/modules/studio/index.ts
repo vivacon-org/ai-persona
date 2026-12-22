@@ -14,7 +14,7 @@ export type { PublicationUsage } from "./domain/port/publication-usage";
 export { flowPrompt } from "./domain/service/prompt";
 export { CandidatesService } from "./domain/service/candidates";
 export { CleanupService } from "./domain/service/cleanup";
-export { GeminiWriter } from "./infra/client/gemini-writer";
+export { TextAiWriter } from "./infra/client/text-ai-writer";
 export { CandidateRepoImpl } from "./infra/persistence/candidate-repo-impl";
 export { ResultRepoImpl } from "./infra/persistence/result-repo-impl";
 export { studioRoutes } from "./routes";

@@ -1,17 +1,17 @@
-import type { GeminiClient } from "./model/gemini-client";
+import type { TextAi } from "@/modules/shared/domain/port/text-ai";
 import type { ModelList } from "./model/model-list";
 
-/** Gemini's model list, read at most once an hour. Empty when it cannot be read (no key, network). */
+/** The text AI's model list, read at most once an hour. Empty when it cannot be read (not connected, network). */
 export class ModelCatalog implements ModelList {
   private cache: { at: number; list: string[] } | null = null;
   constructor(
-    private geminiClient: GeminiClient,
+    private textAi: Pick<TextAi, "listModels">,
     private now: () => number = Date.now,
   ) {}
   async list(): Promise<string[]> {
     if (this.cache && this.now() - this.cache.at < 3_600_000) return this.cache.list;
     try {
-      this.cache = { at: this.now(), list: await this.geminiClient.listModels() };
+      this.cache = { at: this.now(), list: await this.textAi.listModels() };
       return this.cache.list;
     } catch {
       this.cache = null;

@@ -7,21 +7,12 @@ import { CUSTOM_WATERMARK_SCRIPTS } from "@/features/watermark/utils/custom-scri
 import { WatermarkItemStatus, type WatermarkItemView } from "@/features/watermark/types";
 import { WatermarkTab } from "@/features/watermark/components/watermark-tab";
 import type { Status } from "@/shared/types";
+import { statusOf } from "./support/status";
 
 describe("WatermarkTab", () => {
   it("renders Custom selected and hides General when watermarkGeneralTab is disabled", () => {
     const status: Status = {
-      meta: false,
-      metaUsage: 0,
-      metaPausedUntil: null,
-      gemini: false,
-      geminiUsage: [],
-      hashtagsThisWeek: 0,
-      autoPublish: false,
-      accountEveryHours: 4,
-      hashtagEveryHours: 6,
-      accountPriority: 50,
-      quotaResetsAt: 0,
+      ...statusOf(),
       features: { watermarkGeneralTab: false, watermarkCustomAvailable: true },
     };
     const markup: string = renderToStaticMarkup(

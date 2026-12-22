@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { InboxTab, type InboxData, type InboxItem } from "@/features/inbox";
 import { queryClient } from "@/shared/api";
 import type { Status, TabProps } from "@/shared/types";
+import { feature, statusOf } from "./support/status";
 
 const item: InboxItem = {
   id: "instagram:c1",
@@ -25,8 +26,8 @@ const item: InboxItem = {
 const data: InboxData = {
   items: [item, { ...item, id: "youtube:y1", platform: "youtube", author: "viewer", text: "Nice", intent: "other" }],
   channels: [
-    { platform: "instagram", canReply: true, canHide: true },
-    { platform: "youtube", canReply: false, canHide: false },
+    { platform: "instagram", name: "Instagram", canReply: true, canHide: true },
+    { platform: "youtube", name: "YouTube", canReply: false, canHide: false },
   ],
   live: false,
   replyLimit: 1000,
@@ -38,12 +39,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderTab(fetcher: typeof fetch): TabProps {
+function renderTab(fetcher: typeof fetch, status: Status = statusOf()): TabProps {
   vi.stubGlobal("fetch", fetcher);
   const props: TabProps = {
     notify: vi.fn(),
     go: vi.fn(),
-    status: { gemini: true } as Status,
+    status,
     counts: null,
     refresh: vi.fn(),
     active: true,
@@ -84,7 +85,10 @@ it("offers no reply box for a read-only connection, and filters by kind and netw
 
 it("sends a user without accounts to Settings", async () => {
   const user: ReturnType<typeof userEvent.setup> = userEvent.setup();
-  const props: TabProps = renderTab(vi.fn(async () => Response.json({ ...data, items: [], channels: [] })));
+  const props: TabProps = renderTab(
+    vi.fn(async () => Response.json({ ...data, items: [], channels: [] })),
+    statusOf({}, [feature("inbox", { state: "not_connected" })]),
+  );
   await user.click(await screen.findByRole("button", { name: "Open Settings" }));
   expect(props.go).toHaveBeenCalledWith("setup");
 });

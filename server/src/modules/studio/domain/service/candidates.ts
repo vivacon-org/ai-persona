@@ -122,7 +122,7 @@ export class CandidatesService {
     return { key };
   }
 
-  /** Writes the prompt for the image/video shown now (one Gemini call, also gives the post draft). Other images keep their own prompt. */
+  /** Writes the prompt for the image/video shown now (one AI call, also gives the post draft). Other images keep their own prompt. */
   async writePrompt(
     id: string,
     note = "",
@@ -374,18 +374,15 @@ export class CandidatesService {
   }
 
   /**
-   * Generates an image with the image model (Cloudflare Workers AI): the Step 1 prompt as the scene, plus what the Persona
+   * Generates an image with the image AI the user connected: the Step 1 prompt as the scene, plus what the Persona
    * tab holds: her pinned reference images, her look and the chosen style preset. Saved as a result to review, like a Flow upload.
    */
   async generateImage(
     id: string,
     opts: { prompt?: string; width?: number; height?: number; presetId?: string | null; direction?: string } = {},
   ): Promise<FlowResult> {
-    if (!this.personaRenderService?.enabled()) {
-      throw new DomainError(
-        "Cloudflare image generation is not set up: add your Cloudflare account ID and API token in Settings → Connections.",
-      );
-    }
+    if (!this.personaRenderService)
+      throw new DomainError("Connect an image AI in Settings → Integrations first.", "unavailable");
     const candidate: Candidate = await this.require(id);
     const idea: Idea | null | undefined = candidate.ideas[candidate.mediaIndex];
     const scene: string = (opts.prompt ?? idea?.prompt ?? "").trim();

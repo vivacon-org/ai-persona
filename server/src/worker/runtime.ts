@@ -6,7 +6,7 @@ import { KV_MAX_AGE_DAYS, KvMediaStore } from "@/modules/shared/infra/storage/kv
 import { R2MediaStore } from "@/modules/shared/infra/storage/r2-media-store";
 import { ConsoleSink } from "@/modules/shared/infra/logging/console-sink";
 import { PASSWORD_ROUNDS } from "@/modules/shared/infra/config/secrets";
-import { CloudflareImageGenerator, type CloudflareAiBinding } from "@/modules/persona";
+import type { CloudflareAiBinding } from "@/modules/shared/infra/client/model/cloudflare-ai-binding";
 import type { Runtime } from "@/app/runtime";
 import type { MediaBindings } from "./bindings/cloudflare-env";
 
@@ -41,6 +41,6 @@ export function cloudflareRuntime(
     logSinks: [new ConsoleSink(true)],
     passwordRounds: PASSWORD_ROUNDS.cloudflare,
     watermark: null,
-    imageGenerator: env.AI ? new CloudflareImageGenerator({ binding: env.AI }) : null,
+    aiBinding: env.AI ?? null,
   };
 }

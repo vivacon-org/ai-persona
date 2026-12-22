@@ -148,7 +148,7 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
           inPost={inPost}
           notify={notify}
           go={go}
-          autoPublish={!!status?.autoPublish}
+          status={status}
           watermarkEnabled={status?.features?.watermarkGeneralTab === true}
           position={`${currentIndex + 1}/${navigationList.length}`}
           onPrev={neighborId(-1) ? () => switchPost(neighborId(-1)!) : null}

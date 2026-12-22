@@ -23,7 +23,7 @@ export type PublishingServiceDeps = {
   publicationRepo: PublicationRepo;
   resultRepo: ResultRepo;
   mediaStore: MediaStore;
-  publishers: Publisher[];
+  publishers: readonly Publisher[];
   clock: Clock;
   postLookupService: PostLookup;
 };
@@ -32,7 +32,7 @@ export class PublishingService {
   private readonly publicationRepo: PublicationRepo;
   private readonly resultRepo: ResultRepo;
   private readonly mediaStore: MediaStore;
-  private readonly publishers: Publisher[];
+  private readonly publishers: readonly Publisher[];
   private readonly clock: Clock;
   private readonly postLookupService: PostLookup;
 
@@ -102,7 +102,7 @@ export class PublishingService {
     // A post left in "publishing" (process stopped half way) would be stuck forever: give it back to the user.
     for (const publication of await this.publicationRepo.findStalePublishing(stalePublishingCutoff(now))) {
       log.warn(`Post ${publication.id} was stuck in publishing`, { publication: publication.id });
-      await this.markFailed(publication, "Stopped while publishing. Check Instagram/Facebook before you retry.", now);
+      await this.markFailed(publication, "Stopped while publishing. Check the networks before you retry.", now);
     }
     return this.publicationRepo.dueScheduledIds(now);
   }

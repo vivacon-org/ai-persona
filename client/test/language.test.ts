@@ -7,6 +7,7 @@ import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "@/app";
 import { queryClient } from "@/shared/api";
+import { statusOf } from "./support/status";
 import english from "@/shared/i18n/en-us.json";
 import vietnamese from "@/shared/i18n/vi.json";
 
@@ -28,7 +29,7 @@ it("switches languages from the collapsed sidebar and saves the preference", asy
     if (path === "/api/auth/status")
       return Response.json({ loggedIn: true, email: "owner@example.com", signupOpen: true });
     if (path === "/api/status") {
-      return Response.json({ meta: true, metaUsage: 0, gemini: true, geminiUsage: [], hashtagsThisWeek: 0 });
+      return Response.json(statusOf());
     }
     if (path === "/api/today") return Response.json({ trends: [], publications: [], insights: [] });
     if (path === "/api/trends/progress") return Response.json({ running: false, summary: null });

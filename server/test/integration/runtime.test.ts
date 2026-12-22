@@ -76,9 +76,11 @@ describe("runtime: several copies of the app (Cloudflare)", () => {
       "state.plugin.meta.usage",
       JSON.stringify({ usage: 95, at: Date.now() }),
     );
-    expect(b.metaClient.pausedUntil).toBeNull();
-    await b.metaClient.sync(true);
-    expect(b.metaClient.pausedUntil).toBeGreaterThan(Date.now());
+    const pausedUntil = async (): Promise<number | null | undefined> =>
+      (await b.integrations.services()).find((service) => service.id === "meta")?.usage?.pausedUntil;
+    expect(await pausedUntil()).toBeNull();
+    await b.integrations.sync(true);
+    expect(await pausedUntil()).toBeGreaterThan(Date.now());
   });
 
   it("hash passwords lighter on Cloudflare; the Mac upgrades such a hash at the next login", async () => {

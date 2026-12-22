@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildRenderPrompt,
-  CloudflareImageGenerator,
-  presetNote,
-  type CloudflareAiBinding,
-  type StylePreset,
-} from "@/modules/persona";
+import { buildRenderPrompt, presetNote, type StylePreset } from "@/modules/persona";
+import type { CloudflareAiBinding } from "@/modules/shared/infra/client/model/cloudflare-ai-binding";
+import { CloudflareImageGenerator } from "@/plugins/cloudflare/cloudflare-image-generator";
 
 const cozy: StylePreset = {
   id: "p1",

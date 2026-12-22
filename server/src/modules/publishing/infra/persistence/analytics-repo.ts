@@ -1,7 +1,7 @@
 import type { Database, SqlRow, SqlValue } from "@/modules/shared/infra/persistence/model/database";
+import type { Platform } from "@/modules/publishing/domain/valueobject/platform";
 import type {
   AnalyticsCounts,
-  AnalyticsPlatform,
   AnalyticsPost,
   AnalyticsReading,
 } from "@/modules/publishing/domain/valueobject/analytics-post";
@@ -23,7 +23,7 @@ export class AnalyticsRepo {
   ) {}
 
   async record(
-    platform: AnalyticsPlatform,
+    platform: Platform,
     posts: AnalyticsPost[],
     now: number,
     mode: "merge" | "replace" = "merge",
@@ -104,7 +104,7 @@ export class AnalyticsRepo {
     if (statements.length) await this.database.batch(statements);
   }
 
-  async history(platform: AnalyticsPlatform, ids: string[], since: number): Promise<Map<string, AnalyticsReading[]>> {
+  async history(platform: Platform, ids: string[], since: number): Promise<Map<string, AnalyticsReading[]>> {
     const history: Map<string, AnalyticsReading[]> = new Map();
     if (!ids.length) return history;
     const placeholders: string = ids.map(() => "?").join(",");
@@ -134,7 +134,7 @@ export class AnalyticsRepo {
   }
 
   async listPage(
-    platform: AnalyticsPlatform,
+    platform: Platform,
     limit: number,
     offset: number,
   ): Promise<{ posts: AnalyticsPost[]; nextOffset: number | null }> {

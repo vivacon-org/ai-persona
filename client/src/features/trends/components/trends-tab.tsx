@@ -3,10 +3,11 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
 import { useEffect, useRef, useState, type JSX, type RefObject } from "react";
-import { errorMessage, ago, compact, typing, HOT } from "@/shared/utils";
+import { errorMessage, featureReady, ago, compact, typing, HOT } from "@/shared/utils";
 import { api } from "@/shared/api";
 import type { RankedPost, Source } from "@/features/trends/types";
 import {
+  FeatureNotice,
   LinkButton,
   MediaViewer,
   PageHeader,
@@ -29,7 +30,7 @@ type FetchProgress = {
   summary: { posts: number; newPosts: number; errors: { source: string; error: string }[] } | null;
 };
 
-export function TrendsTab({ notify, go, active, refresh }: TabProps): JSX.Element {
+export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JSX.Element {
   const [posts, setPosts]: State<RankedPost[] | null> = useState<RankedPost[] | null>(null);
   const [sources, setSources]: State<Source[]> = useState<Source[]>([]);
   const [filter, setFilter]: State<{ source: string; type: string; days: string }> = useState({
@@ -70,7 +71,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps): JSX.Elemen
       ? !!sources.find((source) => source.id === filter.source)?.nextCursor
       : sources.some((source) => source.active && source.nextCursor);
 
-  // Next page from Instagram. Cards already on screen keep their place; new ones are added below.
+  // Next page from the network. Cards already on screen keep their place; new ones are added below.
   const loadMore: () => Promise<void> = async () => {
     setMore("loading");
     try {
@@ -98,7 +99,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps): JSX.Elemen
     }
   };
 
-  // Infinite scroll: when the bottom comes near, show more cards; when all are shown, ask Instagram for more.
+  // Infinite scroll: when the bottom comes near, show more cards; when all are shown, ask the network for more.
   const [atBottom, setAtBottom]: State<boolean> = useState(false);
   const sentinel: RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -114,8 +115,8 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps): JSX.Elemen
   useEffect(() => {
     if (!atBottom || !posts || more !== "idle" || busy === "fetch") return;
     if (shown < posts.length) setShown((currentShown) => currentShown + STEP);
-    else if (hasMore) loadMore();
-  }, [atBottom, posts, shown, more, hasMore, busy]);
+    else if (hasMore && featureReady(status, "trends")) loadMore();
+  }, [atBottom, posts, shown, more, hasMore, busy, status]);
   const pendingWatch: RefObject<boolean> = useRef(false);
   useEffect(() => {
     if (!active) return;
@@ -334,7 +335,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps): JSX.Elemen
       (message) => notify(message, "error"),
     );
 
-  // Keyboard triage: J / K next / previous card, ← → image, P pick, S skip, O open on Instagram.
+  // Keyboard triage: J / K next / previous card, ← → image, P pick, S skip, O open the original.
   const visible: RankedPost[] = posts?.slice(0, shown) ?? [];
   useEffect(() => {
     if (!active) return;
@@ -416,13 +417,14 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps): JSX.Elemen
             { value: "30", label: tr(I18N_KEYS.LAST_30_DAYS) },
           ]}
         />
-        <Button variant="primary" disabled={!!busy} onClick={fetchNow}>
+        <Button variant="primary" disabled={!!busy || !featureReady(status, "trends")} onClick={fetchNow}>
           {busy === "fetch" ? tr(I18N_KEYS.FETCHING) : tr(I18N_KEYS.REFRESH)}
         </Button>
         <span className={joinClasses(classes.small, classes.muted, classes.keys)} title={tr(I18N_KEYS.KEYBOARD)}>
           {tr(I18N_KEYS.KEYS_J_K_MOVE)}
         </span>
       </div>
+      <FeatureNotice status={status} feature="trends" go={go} />
       {progress && (
         <div className={classes.progress}>
           <ProgressBar
@@ -432,7 +434,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps): JSX.Elemen
             indeterminatePercent={3}
           />
           <span className={joinClasses(classes.small, classes.muted)} data-tick={tick}>
-            {progress.queued ? tr(I18N_KEYS.UPDATING_VIA_CLOUDFLARE_QUEUE) + " " : tr(I18N_KEYS.ASKING_INSTAGRAM) + " "}
+            {progress.queued ? tr(I18N_KEYS.UPDATING_VIA_CLOUDFLARE_QUEUE) + " " : tr(I18N_KEYS.READING_SOURCES) + " "}
             {progress.done}/{progress.total || "?"} {tr(I18N_KEYS.SOURCES)}{" "}
             {Math.max(0, Math.round((Date.now() - progress.startedAt) / 1000))} {tr(I18N_KEYS.S)}
             {progress.queued ? " " + tr(I18N_KEYS.CHECKING_EVERY_5_S) : " " + tr(I18N_KEYS.NUMBER_4_SOURCES_TIME)}
@@ -471,7 +473,7 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps): JSX.Elemen
       <div ref={sentinel} className={joinClasses(classes.moreRow, classes.small, classes.muted)}>
         {!posts ? null : more === "loading" ? (
           <>
-            <Spinner /> {tr(I18N_KEYS.LOADING_MORE_FROM_INSTAGRAM)}
+            <Spinner /> {tr(I18N_KEYS.LOADING_MORE_POSTS)}
           </>
         ) : shown < posts.length ? null : more === "paused" && hasMore ? (
           <Button
@@ -480,10 +482,10 @@ export function TrendsTab({ notify, go, active, refresh }: TabProps): JSX.Elemen
               loadMore();
             }}
           >
-            {tr(I18N_KEYS.LOAD_MORE_FROM_INSTAGRAM)}
+            {tr(I18N_KEYS.LOAD_MORE_POSTS)}
           </Button>
         ) : hasMore ? null : posts.length ? (
-          tr(I18N_KEYS.S_EVERYTHING_INSTAGRAM_GIVES)
+          tr(I18N_KEYS.S_EVERYTHING_NOW_FETCH)
         ) : null}
       </div>
       <p className={joinClasses(classes.muted, classes.small)}>
@@ -583,8 +585,8 @@ function TrendCard({
             href={post.permalink}
             target="_blank"
             rel="noreferrer"
-            aria-label={tr(I18N_KEYS.OPEN_ON_INSTAGRAM)}
-            title={tr(I18N_KEYS.OPEN_ON_INSTAGRAM_O)}
+            aria-label={tr(I18N_KEYS.OPEN_THE_ORIGINAL_POST)}
+            title={tr(I18N_KEYS.OPEN_ORIGINAL_POST_O)}
           >
             ↗
           </a>

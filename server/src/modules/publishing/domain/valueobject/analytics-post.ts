@@ -1,5 +1,5 @@
-export type AnalyticsPlatform = "instagram" | "facebook" | "youtube" | "tiktok";
-export const analyticsPlatforms: readonly AnalyticsPlatform[] = ["instagram", "facebook", "youtube", "tiktok"];
+import type { JsonValue } from "@/modules/shared/domain/valueobject/json-value";
+
 export type AnalyticsMetric = "likes" | "comments" | "shares" | "reactions" | "views" | "reach" | "saved";
 export type AnalyticsCounts = Partial<Record<AnalyticsMetric, number>>;
 export type DisplayCounts = Record<AnalyticsMetric, number | null>;
@@ -35,3 +35,14 @@ export type AnalyticsView = {
   next: string | null;
   historyError?: string;
 };
+
+/** Keeps the whole, non-negative numbers of a provider's answer (a number or a string of digits). */
+export function parseCounts(values: Partial<Record<AnalyticsMetric, JsonValue | undefined>>): AnalyticsCounts {
+  const result: AnalyticsCounts = {};
+  for (const [key, value] of Object.entries(values)) {
+    const count: number =
+      typeof value === "number" || (typeof value === "string" && /^\d+$/.test(value)) ? Number(value) : Number.NaN;
+    if (Number.isSafeInteger(count) && count >= 0) result[key as AnalyticsMetric] = count;
+  }
+  return result;
+}

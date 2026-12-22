@@ -1,22 +1,17 @@
 import classes from "@/features/publishing/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
-import { type TranslationKey, I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
+import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import { translatePostCheck } from "@/features/publishing/utils/translate-post-check";
-import type { State, Notify } from "@/shared/types";
-import { MediaThumbnail, Modal, ModalHeader, Working, Button, NativeSelect } from "@/shared/components";
-import { publicationPreviews, isVideoFile } from "@/shared/utils";
+import type { Network, Notify, State, Status, TabProps } from "@/shared/types";
+import { FeatureNotice, MediaThumbnail, Modal, ModalHeader, Working, Button, NativeSelect } from "@/shared/components";
+import { featureOf, featureReady, isVideoFile, networkName, publicationPreviews } from "@/shared/utils";
 import { PublicationFormat, PublicationStatus } from "@/shared/enums";
 import { useEffect, useState, type JSX } from "react";
 import { api } from "@/shared/api";
 import type { FlowResult } from "@/features/studio";
 import { fullCaption } from "@/features/publishing/utils/full-caption";
-import { type Check, type Platform, type Publication, type PublishMode } from "@/features/publishing/types";
+import { type Check, type Publication, type PublishMode } from "@/features/publishing/types";
 import { useBusy } from "@/shared/hooks";
-
-const PLATFORMS: [Platform, TranslationKey][] = [
-  ["instagram", I18N_KEYS.INSTAGRAM],
-  ["facebook", I18N_KEYS.FACEBOOK_PAGE],
-];
 
 const EDITABLE: readonly [
   "resultIds",
@@ -39,7 +34,8 @@ export function PostModal({
   pub,
   results,
   ready,
-  autoPublish,
+  status,
+  go,
   notify,
   onClose,
   bestHours,
@@ -47,7 +43,8 @@ export function PostModal({
   pub: Publication;
   results: FlowResult[];
   ready: FlowResult[];
-  autoPublish: boolean;
+  status: Status | null;
+  go: TabProps["go"];
   notify: Notify;
   onClose: (changed: boolean) => void;
   bestHours: number[];
@@ -79,6 +76,15 @@ export function PostModal({
     string | null,
     (key: string, action: () => Promise<void>, onError: (message: string) => void) => Promise<void>,
   ] = useBusy();
+  const autoPublish: boolean = !!status?.autoPublish;
+  const offered: Network[] = featureOf(status, "publish")?.networks ?? [];
+  // A network that was disconnected or left out since can still be taken off the post.
+  const networks: Network[] = [
+    ...offered,
+    ...publication.platforms
+      .filter((id) => !offered.some((network) => network.id === id))
+      .map((id) => ({ id, name: networkName(status, id), connected: false })),
+  ];
   const isLocked: boolean = !["draft", "failed"].includes(publication.status);
   const fileOf: (resultId: string) => string | undefined = (resultId: string) =>
     results.find((result) => result.id === resultId)?.file;
@@ -117,6 +123,10 @@ export function PostModal({
         if (confirm(tr(I18N_KEYS.COULD_NOT_SAVE_CLOSE, { value1: message }))) onClose(true);
       },
     );
+  };
+  const leaveTo: TabProps["go"] = (tab) => {
+    handleClose();
+    go(tab);
   };
   const notifyError: (message: string) => void = (message: string) => notify(message, "error");
   const moveMedia: (index: number, delta: number) => void = (index: number, delta: number) => {
@@ -263,6 +273,7 @@ export function PostModal({
           )}
           <details>
             <summary className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.NEW_AI_CAPTION_USES)}</summary>
+            <FeatureNotice status={status} feature="text-ai" go={leaveTo} />
             <div className={classes.row}>
               <input
                 className={classes.grow}
@@ -272,7 +283,7 @@ export function PostModal({
                 onChange={(event) => setNote(event.target.value)}
               />
               <Button
-                disabled={isLocked || !!busy}
+                disabled={isLocked || !!busy || !featureReady(status, "text-ai")}
                 onClick={() =>
                   run(
                     "ai",
@@ -291,7 +302,7 @@ export function PostModal({
             </div>
           </details>
           {busy === "ai" && (
-            <Working hint={tr(I18N_KEYS.USUALLY_2_10_S)} steps={[[tr(I18N_KEYS.GEMINI_WRITING_NEW_CAPTION), 30]]} />
+            <Working hint={tr(I18N_KEYS.USUALLY_2_10_S)} steps={[[tr(I18N_KEYS.AI_WRITING_NEW_CAPTION), 30]]} />
           )}
           <label>
             {tr(I18N_KEYS.CAPTION)}{" "}
@@ -389,8 +400,9 @@ export function PostModal({
             </div>
           </div>
           <label>{tr(I18N_KEYS.POST_TO)}</label>
+          <FeatureNotice status={status} feature="publish" go={leaveTo} />
           <div className={classes.row}>
-            {PLATFORMS.map(([platformId, label]) => (
+            {networks.map(({ id: platformId, name, connected }) => (
               <label key={platformId} className={classes.check}>
                 <input
                   type="checkbox"
@@ -404,7 +416,7 @@ export function PostModal({
                     })
                   }
                 />
-                {tr(label)}
+                {connected ? name : tr(I18N_KEYS.NAME_NOT_CONNECTED, { value1: name })}
               </label>
             ))}
           </div>
@@ -458,7 +470,7 @@ export function PostModal({
               {tr(I18N_KEYS.LAST_TRY_FAILED)}{" "}
               {publication.results
                 .filter((result) => !result.ok)
-                .map((result) => `${result.platform}: ${result.error}`)
+                .map((result) => `${networkName(status, result.platform)}: ${result.error}`)
                 .join("; ")}
             </div>
           )}

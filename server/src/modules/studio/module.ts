@@ -2,7 +2,7 @@ import type { PublicationUsage } from "./domain/port/publication-usage";
 import type { Clock } from "@/modules/shared/domain/port/clock";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
-import type { GeminiClient } from "@/modules/shared/infra/client/model/gemini-client";
+import type { TextAi } from "@/modules/shared/domain/port/text-ai";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import type { PersonaLibraryService, PersonaRenderService } from "@/modules/persona";
 import type { PostRepo } from "@/modules/trends";
@@ -12,7 +12,7 @@ import type { CandidateRepo } from "./domain/port/candidate-repo";
 import type { ResultRepo } from "./domain/port/result-repo";
 import { CandidatesService } from "./domain/service/candidates";
 import { CleanupService } from "./domain/service/cleanup";
-import { GeminiWriter } from "./infra/client/gemini-writer";
+import { TextAiWriter } from "./infra/client/text-ai-writer";
 import { CandidateRepoImpl } from "./infra/persistence/candidate-repo-impl";
 import { ResultRepoImpl } from "./infra/persistence/result-repo-impl";
 
@@ -30,9 +30,7 @@ export type StudioModuleDeps = {
   /** Every repository reads and writes this tenant's rows only. */
   tenantId: string;
   mediaStore: MediaStore;
-  geminiClient: GeminiClient;
-  /** Gemini text models, in the order tried. */
-  textModels: string[];
+  textAi: TextAi;
   personaProvider: PersonaProvider;
   postRepo: PostRepo;
   postRefresher: PostRefresher;
@@ -51,8 +49,7 @@ export function buildStudioModule(deps: StudioModuleDeps): StudioModule {
   const {
     database,
     mediaStore,
-    geminiClient,
-    textModels,
+    textAi,
     personaProvider,
     postRepo,
     postRefresher,
@@ -61,7 +58,7 @@ export function buildStudioModule(deps: StudioModuleDeps): StudioModule {
   }: StudioModuleDeps = deps;
   const candidateRepo: CandidateRepo = deps.candidateRepo ?? new CandidateRepoImpl(database, deps.tenantId);
   const resultRepo: ResultRepo = deps.resultRepo ?? new ResultRepoImpl(database, deps.tenantId);
-  const aiWriter: AiWriter = new GeminiWriter(geminiClient, textModels);
+  const aiWriter: AiWriter = new TextAiWriter(textAi);
   const candidatesService: CandidatesService = new CandidatesService({
     candidateRepo,
     postRepo,

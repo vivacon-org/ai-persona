@@ -20,7 +20,6 @@ export { SourcesService } from "./domain/service/sources";
 export { TrendsService } from "./domain/service/trends";
 export { TrendFetcher } from "./domain/service/trend-fetcher";
 export { TrendStatsService } from "./domain/service/trend-stats";
-export { MetaTrendFeed, parsePost } from "./infra/client/meta-trends";
 export { SourceRepoImpl } from "./infra/persistence/source-repo-impl";
 export { PostRepoImpl } from "./infra/persistence/post-repo-impl";
 export { HashtagCacheImpl } from "./infra/persistence/hashtag-cache-impl";

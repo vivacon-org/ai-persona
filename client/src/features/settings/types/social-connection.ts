@@ -4,7 +4,8 @@ export type SocialConnection = {
   configured: boolean;
   canRemove: boolean;
   account: { id: string; name: string } | null;
-  pages?: { id: string; name: string }[];
+  /** The accounts this sign-in can use, when there is more than one to pick from. */
+  choices?: { id: string; name: string }[];
   callbackUrl: string | null;
   error: string | null;
 };

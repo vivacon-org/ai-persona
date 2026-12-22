@@ -10,7 +10,10 @@ import type { Clock } from "@/modules/shared/domain/port/clock";
 import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
 import type { PostRepo, Post } from "@/modules/trends";
 import type { PublicationRepo } from "@/modules/publishing/domain/port/publication-repo";
-import { LIMITS, cleanDraft, type Issue } from "./post-rules";
+import type { Publisher } from "@/modules/publishing/domain/port/publisher";
+import type { Issue } from "@/modules/publishing/domain/valueobject/issue";
+import type { Platform } from "@/modules/publishing/domain/valueobject/platform";
+import { LIMITS, cleanDraft } from "./post-rules";
 import type { PostLookup } from "./post-lookup";
 import type { PublicationPatch } from "@/modules/publishing/domain/valueobject/publication-patch";
 
@@ -24,6 +27,8 @@ export type PostsServiceDeps = {
   personaProvider: PersonaProvider;
   clock: Clock;
   postLookupService: PostLookup;
+  /** The networks a post can go to. */
+  publishers: readonly Publisher[];
 };
 
 export class PostsService {
@@ -35,6 +40,7 @@ export class PostsService {
   private readonly personaProvider: PersonaProvider;
   private readonly clock: Clock;
   private readonly postLookupService: PostLookup;
+  private readonly publishers: readonly Publisher[];
 
   constructor(deps: PostsServiceDeps) {
     this.publicationRepo = deps.publicationRepo;
@@ -45,6 +51,7 @@ export class PostsService {
     this.personaProvider = deps.personaProvider;
     this.clock = deps.clock;
     this.postLookupService = deps.postLookupService;
+    this.publishers = deps.publishers;
   }
 
   list(): Promise<Publication[]> {
@@ -67,7 +74,7 @@ export class PostsService {
       altText: draft?.altText ?? "",
       locationId: null,
       collaborators: [],
-      platforms: ["instagram"],
+      platforms: await this.defaultPlatforms(),
       mode: "manual",
       scheduledAt: null,
       status: PublicationStatus.DRAFT,
@@ -86,6 +93,11 @@ export class PostsService {
     if (patch.resultIds) await this.checkImages(patch.resultIds);
     if (patch.format != null && !Object.values(PublicationFormat).includes(patch.format))
       throw new DomainError("Invalid post format.");
+    const unknown: Platform | undefined = patch.platforms?.find(
+      (platform) =>
+        !publication.platforms.includes(platform) && !this.publishers.some((one) => one.platform === platform),
+    );
+    if (unknown !== undefined) throw new DomainError("This network cannot be published to.");
     const hashtags: string[] | undefined = patch.hashtags?.map((tag) => normalizeName("hashtag", tag)).filter(Boolean);
     const { format: patchFormat, hashtags: _ignored, ...restPatch }: PublicationPatch = patch;
     const format: PublicationFormat | undefined =
@@ -108,7 +120,7 @@ export class PostsService {
     return saved;
   }
 
-  /** A new AI draft of caption, hashtags and alt text (one Gemini call). Only when you ask for a new one. */
+  /** A new AI draft of caption, hashtags and alt text (one AI call). Only when you ask for a new one. */
   async draftCaption(id: string, note = ""): Promise<Publication> {
     const publication: Publication = await this.postLookupService.requireEditable(id);
     const source: {
@@ -159,6 +171,12 @@ export class PostsService {
     if (publication.status === PublicationStatus.PUBLISHING)
       throw new DomainError("Cannot discard while publishing is in progress", "conflict");
     await this.publicationRepo.remove(id);
+  }
+
+  /** The first network with a connected account; with none connected, the first one offered (for posting by hand). */
+  private async defaultPlatforms(): Promise<Platform[]> {
+    for (const publisher of this.publishers) if (await publisher.ready()) return [publisher.platform];
+    return this.publishers.slice(0, 1).map((publisher) => publisher.platform);
   }
 
   private async checkImages(ids: string[]) {

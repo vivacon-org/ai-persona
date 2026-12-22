@@ -1,11 +1,10 @@
 import type { Hono } from "hono";
 import type { TenantKeyInfo } from "@/modules/accounts";
-import type { SocialConnection, SocialProvider } from "@/modules/settings";
+import type { SocialConnection } from "@/modules/settings";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { jsonBody } from "@/modules/shared/infra/http/request-body";
 import { expectBoolean } from "@/modules/shared/infra/http/request-validators";
 import type { Plugin } from "@/plugins/plugin";
-import { findPlugin, PLUGINS } from "@/plugins/registry";
 import type { Integrations } from "./integrations";
 import type { IntegrationView } from "./integration-view";
 import { webhookPath, webhookSecrets } from "./webhook-routes";
@@ -21,7 +20,7 @@ export type IntegrationRoutesDeps = {
   };
   socialOAuthService: {
     status(origin: string, operator: boolean): Promise<SocialConnection[]>;
-    disconnect(provider: SocialProvider): Promise<void>;
+    disconnect(provider: string): Promise<void>;
   };
   setPluginEnabled(pluginId: string, enabled: boolean): Promise<void>;
 };
@@ -36,7 +35,7 @@ export function integrationRoutes(app: Hono, deps: IntegrationRoutesDeps): void 
     await next();
   });
   const requirePlugin: (id: string) => Plugin = (id: string) => {
-    const plugin: Plugin | undefined = findPlugin(id);
+    const plugin: Plugin | undefined = deps.integrations.plugins.find(({ manifest }) => manifest.id === id);
     if (!plugin) throw new DomainError("Unknown integration", "not_found");
     return plugin;
   };
@@ -47,7 +46,7 @@ export function integrationRoutes(app: Hono, deps: IntegrationRoutesDeps): void 
       deps.tenantKeys.list(),
       deps.socialOAuthService.status(new URL(ctx.req.url).origin, deps.operator),
     ]);
-    const views: IntegrationView[] = PLUGINS.map(({ manifest, webhook }) => ({
+    const views: IntegrationView[] = deps.integrations.plugins.map(({ manifest, webhook }) => ({
       id: manifest.id,
       name: manifest.name,
       category: manifest.category,
@@ -56,7 +55,7 @@ export function integrationRoutes(app: Hono, deps: IntegrationRoutesDeps): void 
       capabilities: manifest.capabilities,
       enabled: deps.integrations.enabled(manifest.id),
       keys: keys.filter((key) => key.group === manifest.id),
-      connection: connections.find((connection) => connection.provider === manifest.oauth?.provider) ?? null,
+      connection: connections.find((connection) => connection.provider === manifest.id) ?? null,
       connectHint: manifest.oauth?.hint ?? null,
       webhook:
         webhook && deps.operator
@@ -86,7 +85,7 @@ export function integrationRoutes(app: Hono, deps: IntegrationRoutesDeps): void 
 
   app.delete("/api/integrations/:id/connection", async (ctx) => {
     const { manifest }: Plugin = requirePlugin(ctx.req.param("id"));
-    if (manifest.oauth) await deps.socialOAuthService.disconnect(manifest.oauth.provider);
+    if (manifest.oauth) await deps.socialOAuthService.disconnect(manifest.id);
     if (manifest.credentials.length)
       await deps.tenantKeys.update(Object.fromEntries(manifest.credentials.map((field) => [field.name, null])));
     return ctx.json({ ok: true });

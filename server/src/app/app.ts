@@ -11,9 +11,7 @@ import { AuthError } from "@/modules/shared/domain/valueobject/auth-error";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { MAX_UPLOAD_BYTES } from "@/modules/shared/domain/valueobject/media-item";
 import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
-import { YoutubeError } from "@/modules/shared/infra/client/youtube-error";
-import { TiktokError } from "@/modules/shared/infra/client/tiktok-error";
-import { MetaError } from "@/modules/shared/infra/client/meta-error";
+import { ProviderError } from "@/modules/shared/domain/valueobject/provider-error";
 import { parseBody } from "@/modules/shared/infra/http/request-body";
 import { expectOptionalNonNegInt } from "@/modules/shared/infra/http/request-validators";
 import type { FetchProgress, FetchSummary } from "@/modules/trends";
@@ -25,6 +23,7 @@ import { postRoutes } from "@/modules/publishing/routes";
 import { analyticsRoutes } from "@/modules/publishing/analytics-routes";
 import { settingsRoutes } from "@/modules/settings/routes";
 import { socialRoutes } from "@/modules/settings/social-routes";
+import { featureRoutes } from "./feature-routes";
 import { integrationRoutes } from "./integration-routes";
 import { inboxRoutes } from "@/modules/inbox";
 import { personaRoutes } from "@/modules/persona/routes";
@@ -62,9 +61,8 @@ function errorHandler(log: Log): (error: Error, context: Context) => Response {
       return context.json({ error: error.message }, status);
     }
     if (error instanceof QuotaExhausted) return context.json({ error: `AI quota used up: ${error.message}` }, 429);
-    if (error instanceof YoutubeError) return context.json({ error: error.message }, 502);
-    if (error instanceof TiktokError) return context.json({ error: error.message }, 502);
-    if (error instanceof MetaError) return context.json({ error: `Meta: ${error.message}` }, 502);
+    if (error instanceof ProviderError)
+      return context.json({ error: error.service ? `${error.service}: ${error.message}` : error.message }, 502);
     if (error instanceof AuthError) return context.json({ error: error.message }, error.status);
     const reqId: string | undefined = context.res.headers.get("x-request-id") ?? undefined;
     log.error("Unhandled API exception", {
@@ -169,9 +167,10 @@ export function makeTenantApp(container: Container, options: AppOptions = {}): H
   app.onError(errorHandler(container.log));
   socialRoutes(app, container);
   integrationRoutes(app, container);
-  // Settings and the Meta pause may have been changed by another copy of the app (Cloudflare runs several).
+  featureRoutes(app, container);
+  // Settings and a provider's pause may have been changed by another copy of the app (Cloudflare runs several).
   app.use("/api/*", async (_context, next) => {
-    await Promise.all([container.tuningService.refresh(), container.metaClient.sync()]);
+    await Promise.all([container.tuningService.refresh(), container.integrations.sync()]);
     await next();
   });
   settingsRoutes(app, container);

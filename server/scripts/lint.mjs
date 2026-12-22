@@ -92,7 +92,7 @@ function check(file) {
             name,
           ) ||
           name === "src/app/watermark-feature.ts" ||
-          /^src\/plugins\/(?:plugin|model\/[^/]+)\.ts$/.test(name)) &&
+          /^src\/plugins\/(?:plugin|model\/[^/]+|[^/]+\/[^/]+)\.ts$/.test(name)) &&
         node.members.some(
           (member) =>
             ts.isMethodSignature(member) ||

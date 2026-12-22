@@ -145,17 +145,15 @@ async function handleCron(event: { cron: string }, env: CloudflareEnv): Promise<
 
 /** One tenant's hourly work: queue its due sources, insights and analytics, then prune its old data. */
 async function planHour(tenant: Container, env: CloudflareEnv): Promise<void> {
-  await tenant.metaClient.sync(true);
+  await tenant.integrations.sync(true);
   const [sourceIds, insightIds] = await Promise.all([
-    tenant.metaClient.configured
-      ? tenant.trendFetchService.fetchPlan("due", tenant.metaClient.usage >= 75)
-      : Promise.resolve([]),
+    tenant.trendFetchService.fetchPlan("due", tenant.log),
     tenant.insightsService.dueIds(),
   ]);
   const work: QueueWork[] = [
     ...sourceIds.map((id) => ({ sourceId: id })),
     ...insightIds.map((id) => ({ insightPubId: id })),
-    ...(await tenant.scheduledAnalytics()).map((analyticsPlatform) => ({ analyticsPlatform })),
+    ...(await tenant.analyticsService.readyPlatforms()).map((analyticsPlatform) => ({ analyticsPlatform })),
     { inboxSync: true },
   ];
   await enqueueJobs(
@@ -164,10 +162,11 @@ async function planHour(tenant: Container, env: CloudflareEnv): Promise<void> {
   );
   await tenant.refreshConnections().catch((error: Error) => tenant.log.warn(`Connections: ${error.message}`));
   await tenant.housekeeping();
-  if (work.length)
-    tenant.log.info(
-      `Hourly: ${sourceIds.length} source(s) queued, ${insightIds.length} insight(s) queued, Meta usage ${tenant.metaClient.usage}%`,
-    );
+  const usage: string = (await tenant.integrations.services())
+    .filter((service) => service.connected && service.usage?.percent != null)
+    .map((service) => `, ${service.name} usage ${service.usage?.percent}%`)
+    .join("");
+  tenant.log.info(`Hourly: ${sourceIds.length} source(s) queued, ${insightIds.length} insight(s) queued${usage}`);
 }
 
 async function handleQueue(batch: { messages: { body: QueueJob; ack(): void }[] }, env: CloudflareEnv) {
@@ -209,13 +208,7 @@ async function runJob(tenant: Container, job: QueueJob, env: CloudflareEnv): Pro
     await tenant.inboxService.sync(tenant.log);
   } else if ("hourly" in job) {
     await planHour(tenant, env);
-  } else if (
-    "analyticsPlatform" in job &&
-    (job.analyticsPlatform === "instagram" ||
-      job.analyticsPlatform === "facebook" ||
-      (job.analyticsPlatform === "tiktok" && (await tenant.tiktokClient.configured())) ||
-      (job.analyticsPlatform === "youtube" && (await tenant.youtubeClient.ready())))
-  ) {
+  } else if ((await tenant.analyticsService.readyPlatforms()).includes(job.analyticsPlatform)) {
     await tenant.analyticsService.sync(job.analyticsPlatform);
   }
 }

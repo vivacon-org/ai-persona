@@ -1,9 +1,11 @@
+import type { Feature } from "./feature";
+import type { Service } from "./service";
+
 export type Status = {
-  meta: boolean;
-  metaUsage: number;
-  metaPausedUntil: number | null;
-  gemini: boolean;
-  geminiUsage: { model: string; used: number; limit: { rpm: number; rpd: number } | null }[];
+  /** The integrations that are turned on. */
+  services: Service[];
+  /** What the app can do with them. */
+  capabilities: Feature[];
   hashtagsThisWeek: number;
   autoPublish: boolean;
   accountEveryHours: number;

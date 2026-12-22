@@ -1,4 +1,5 @@
 import type { Clock } from "@/modules/shared/domain/port/clock";
+import type { OAuthProvider } from "@/modules/shared/domain/port/oauth-provider";
 import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
@@ -31,9 +32,13 @@ export type SettingsModuleDeps = {
   clock: Clock;
   /** Called after the tuning settings are loaded or saved. */
   onTuningChange: () => void;
-  /** The tenant's encrypted API keys: a linked Meta Page is saved there. */
+  /** The tenant's encrypted API keys: an account that works through keys is saved there. */
   tenantKeys?: TenantKeyWriter;
   webhookAccounts?: WebhookAccountWriter;
+  /** Every provider a user can link an account of, from the plugins. */
+  oauthProviders: readonly OAuthProvider[];
+  /** The tenant's saved keys. */
+  keys: Readonly<Partial<Record<string, string>>>;
 };
 
 /** Wires one tenant's settings, persona text, tuning, connections and app log. */
@@ -45,6 +50,8 @@ export function buildSettingsModule({
   onTuningChange,
   tenantKeys,
   webhookAccounts,
+  oauthProviders,
+  keys,
 }: SettingsModuleDeps): SettingsModule {
   const settingsRepo: SettingsRepoImpl = new SettingsRepoImpl(database, tenantId);
   const logRepo: LogRepo = new LogRepoImpl(database, tenantId);
@@ -56,13 +63,14 @@ export function buildSettingsModule({
     personaRepo,
     tuningService,
     logService,
-    socialOAuthService: new SocialOAuth(
+    socialOAuthService: new SocialOAuth({
       settingsRepo,
       config,
-      undefined,
-      tenantKeys ?? null,
+      providers: oauthProviders,
       tenantId,
-      webhookAccounts ?? null,
-    ),
+      tenantKeys: tenantKeys ?? null,
+      webhookAccounts: webhookAccounts ?? null,
+      keys,
+    }),
   };
 }

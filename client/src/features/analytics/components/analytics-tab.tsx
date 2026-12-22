@@ -1,47 +1,40 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type JSX } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api";
-import { Button, LinkButton, PageHeader, ProgressBar, StatusMessage } from "@/shared/components";
+import { Button, FeatureNotice, LinkButton, PageHeader, ProgressBar, StatusMessage } from "@/shared/components";
 import { useApiView } from "@/shared/hooks";
-import { I18N_KEYS, tr, translateExternalText, type TranslationKey } from "@/shared/i18n";
-import type { State, TabProps } from "@/shared/types";
+import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
+import type { Feature, Network, State, TabProps } from "@/shared/types";
 import sharedClasses from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { AnalyticsPost } from "./analytics-post";
 import styles from "@/features/analytics/styles/analytics.module.scss";
-import type { AnalyticsPage, Platform } from "@/features/analytics/types";
-import { errorMessage } from "@/shared/utils";
+import type { AnalyticsPage } from "@/features/analytics/types";
+import { errorMessage, featureOf, networkName } from "@/shared/utils";
 
 const ANALYTICS_URL: string = "/api/analytics/";
 // Returning to page one should use the batch response without an immediate GET.
 const REFRESH_FRESH_MS: number = 1000;
-const platformLabels: Record<Platform, TranslationKey> = {
-  instagram: I18N_KEYS.INSTAGRAM,
-  facebook: I18N_KEYS.FACEBOOK,
-  youtube: I18N_KEYS.YOUTUBE,
-  tiktok: I18N_KEYS.TIKTOK,
-};
-const platforms: readonly Platform[] = Object.keys(platformLabels) as Platform[];
 
-function platformError(platform: Platform, message: string): string {
-  const label: string = tr(platformLabels[platform]);
-  const text: string = translateExternalText(message.replace(/^Meta:\s*/i, "")).trim();
-  const detail: string = text.replace(new RegExp("^" + platform + "(?:\\s*:\\s*|\\s+)", "i"), "");
-  return `${label}: ${detail}`;
+/** The network's name before the message, once, whatever the server already put there. */
+function platformError(id: string, name: string, message: string): string {
+  const text: string = translateExternalText(message.replace(/^[A-Z]\w*:\s*/, "")).trim();
+  const prefix: string | undefined = [name, id].find((word) => text.toLowerCase().startsWith(word.toLowerCase()));
+  return `${name}: ${prefix ? text.slice(prefix.length).replace(/^\s*:?\s*/, "") : text}`;
 }
 
-type RefreshResult = { platform: Platform } & ({ page: AnalyticsPage } | { error: string });
-type PageStacks = Partial<Record<Platform, string[]>>;
-type RefreshErrors = Partial<Record<Platform, string>>;
+type RefreshResult = { platform: string } & ({ page: AnalyticsPage } | { error: string });
+type PageStacks = Partial<Record<string, string[]>>;
+type RefreshErrors = Partial<Record<string, string>>;
 
-function pageUrl(platform: Platform, cursor: string | undefined, details: boolean): string {
+function pageUrl(platform: string, cursor: string | undefined, details: boolean): string {
   const params: URLSearchParams = new URLSearchParams();
   if (cursor) params.set("cursor", cursor);
-  if (details && platform === "youtube") params.set("daily", "1");
+  if (details) params.set("daily", "1");
   return ANALYTICS_URL + platform + (params.size ? "?" + params : "");
 }
 
-function clearOtherPages(client: QueryClient, platform: Platform, keep: string): void {
+function clearOtherPages(client: QueryClient, platform: string, keep: string): void {
   const base: string = ANALYTICS_URL + platform;
   client.removeQueries({
     queryKey: ["api"],
@@ -63,7 +56,15 @@ export function AnalyticsTab({
   go?: TabProps["go"] | undefined;
   embedded?: boolean;
 }): JSX.Element {
-  const [selected, setSelected]: State<Platform> = useState<Platform>("instagram");
+  const feature: Feature | undefined = featureOf(status, "analytics");
+  const networks: Network[] = feature?.networks ?? [];
+  const [picked, setSelected]: State<string | null> = useState<string | null>(null);
+  // Until the user picks one: the first connected network.
+  const selected: string | undefined = (
+    networks.find((network) => network.id === picked) ??
+    networks.find((network) => network.connected) ??
+    networks[0]
+  )?.id;
   const [details, setDetails]: State<boolean> = useState(false);
   const client: QueryClient = useQueryClient();
   const [pages, setPages]: State<PageStacks> = useState({});
@@ -86,7 +87,7 @@ export function AnalyticsTab({
         const { platform }: RefreshResult = result;
         if ("error" in result) {
           errors[platform] = result.error;
-          messages.push(platformError(platform, result.error));
+          messages.push(platformError(platform, networkName(status, platform), result.error));
         } else {
           const url: string = pageUrl(platform, undefined, details);
           clearOtherPages(client, platform, url);
@@ -103,22 +104,22 @@ export function AnalyticsTab({
       setRefreshingAll(false);
     }
   }
-  const [busy, setBusy]: State<Partial<Record<Platform, boolean>>> = useState({});
-  const onFetchingChange: (platform: Platform, fetching: boolean) => void = useCallback(
-    (platform: Platform, fetching: boolean) => {
+  const [busy, setBusy]: State<Partial<Record<string, boolean>>> = useState({});
+  const onFetchingChange: (platform: string, fetching: boolean) => void = useCallback(
+    (platform: string, fetching: boolean) => {
       setBusy((previous) => (previous[platform] === fetching ? previous : { ...previous, [platform]: fetching }));
     },
     [],
   );
   const isRefreshing: boolean = refreshingAll || Object.values(busy).some(Boolean);
   const refreshButton: React.JSX.Element = (
-    <Button disabled={isRefreshing} onClick={() => void refreshAll()}>
+    <Button disabled={isRefreshing || feature?.state !== "ready"} onClick={() => void refreshAll()}>
       {tr(isRefreshing ? I18N_KEYS.REFRESHING : I18N_KEYS.REFRESH_ALL)}
     </Button>
   );
 
   function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number): void {
-    const last: number = platforms.length - 1;
+    const last: number = networks.length - 1;
     const movement: Record<string, number> = {
       ArrowLeft: index === 0 ? last : index - 1,
       ArrowRight: index === last ? 0 : index + 1,
@@ -126,7 +127,7 @@ export function AnalyticsTab({
       End: last,
     };
     const next: number | undefined = movement[event.key];
-    const platform: Platform | undefined = next === undefined ? undefined : platforms[next];
+    const platform: string | undefined = next === undefined ? undefined : networks[next]?.id;
     if (!platform) return;
     event.preventDefault();
     setSelected(platform);
@@ -152,7 +153,7 @@ export function AnalyticsTab({
       role="tablist"
       aria-label={tr(I18N_KEYS.SOCIAL_ACCOUNTS)}
     >
-      {platforms.map((platform, index) => (
+      {networks.map(({ id: platform, name }, index) => (
         <Button
           key={platform}
           id={`analytics-tab-${platform}`}
@@ -163,7 +164,7 @@ export function AnalyticsTab({
           onClick={() => setSelected(platform)}
           onKeyDown={(event) => moveTab(event, index)}
         >
-          {tr(platformLabels[platform])}
+          {name}
         </Button>
       ))}
     </div>
@@ -184,11 +185,13 @@ export function AnalyticsTab({
           <PageHeader title={tr(I18N_KEYS.DASHBOARD)}>{detailsSwitch}</PageHeader>
           {platformTabs}
           <div className={styles.toolbar}>
-            <p>{tr(selected === "youtube" ? I18N_KEYS.DASHBOARD_UPLOADS : I18N_KEYS.POSTS)}</p>
+            <p>{tr(I18N_KEYS.POSTS)}</p>
             {refreshButton}
           </div>
         </>
       )}
+      {!status && <StatusMessage tone="loading" />}
+      <FeatureNotice status={status} feature="analytics" go={go} />
       {isRefreshing && (
         <div className={sharedClasses.progress}>
           <ProgressBar
@@ -199,7 +202,7 @@ export function AnalyticsTab({
           />
         </div>
       )}
-      {platforms.map((platform) => (
+      {networks.map(({ id: platform, name, connected }) => (
         <div
           key={platform}
           id={`analytics-panel-${platform}`}
@@ -210,9 +213,11 @@ export function AnalyticsTab({
         >
           <PlatformPosts
             platform={platform}
+            name={name}
+            connected={connected}
+            quiet={feature?.state !== "ready"}
             active={active && selected === platform}
             notify={notify}
-            status={status}
             go={go}
             details={details}
             pages={pages[platform] ?? []}
@@ -229,9 +234,11 @@ export function AnalyticsTab({
 
 function PlatformPosts({
   platform,
+  name,
+  connected,
+  quiet,
   active,
   notify,
-  status,
   go,
   details,
   pages,
@@ -240,23 +247,26 @@ function PlatformPosts({
   refreshError,
   onFetchingChange,
 }: Pick<TabProps, "active" | "notify"> & {
-  platform: Platform;
-  status?: TabProps["status"] | undefined;
+  platform: string;
+  name: string;
+  connected: boolean;
+  /** Nothing is connected at all: the notice above already says so. */
+  quiet: boolean;
   go?: TabProps["go"] | undefined;
   details: boolean;
   pages: string[];
   setPages: (pages: string[]) => void;
   refreshingAll: boolean;
   refreshError: string | undefined;
-  onFetchingChange: (platform: Platform, fetching: boolean) => void;
+  onFetchingChange: (platform: string, fetching: boolean) => void;
 }) {
   const client: QueryClient = useQueryClient();
   const cursor: string | undefined = pages.at(-1);
   const refreshUrl: string = ANALYTICS_URL + platform + "/refresh";
   const url: string = pageUrl(platform, cursor, details);
   const notifyError: TabProps["notify"] = useCallback(
-    (message: string) => notify(platformError(platform, message), "error"),
-    [platform, notify],
+    (message: string) => notify(platformError(platform, name, message), "error"),
+    [platform, name, notify],
   );
   const { data, error, isPending, isFetching, refetch }: ReturnType<typeof useApiView<AnalyticsPage>> =
     useApiView<AnalyticsPage>(url, active, notifyError, refreshError === "" ? REFRESH_FRESH_MS : 0);
@@ -303,7 +313,7 @@ function PlatformPosts({
       !active ||
       refreshingAll ||
       refreshError !== undefined ||
-      ((platform === "instagram" || platform === "facebook") && !status?.meta) ||
+      !connected ||
       cursor ||
       isFetching ||
       error ||
@@ -311,32 +321,25 @@ function PlatformPosts({
     )
       return;
     if (!initialSyncRequested.current) void triggerRefresh();
-  }, [platform, active, cursor, isFetching, error, data, status?.meta, refreshingAll, refreshError]);
+  }, [platform, active, cursor, isFetching, error, data, connected, refreshingAll, refreshError]);
 
   return (
     <>
       {isPending && !error && <StatusMessage tone="loading" />}
-      {error && <StatusMessage tone="error">{platformError(platform, error.message)}</StatusMessage>}
-      {data?.historyError && <StatusMessage tone="error">{platformError(platform, data.historyError)}</StatusMessage>}
+      {error && <StatusMessage tone="error">{platformError(platform, name, error.message)}</StatusMessage>}
+      {data?.historyError && (
+        <StatusMessage tone="error">{platformError(platform, name, data.historyError)}</StatusMessage>
+      )}
       {syncError && !error && (
         <StatusMessage tone="error">
-          {platformError(platform, syncError)}{" "}
+          {platformError(platform, name, syncError)}{" "}
           {go && <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>}
         </StatusMessage>
       )}
-      {data && !data.posts.length && !syncing && !syncError && !error && (
+      {!quiet && data && !data.posts.length && !syncing && !syncError && !error && (
         <StatusMessage>
-          {(platform === "instagram" || platform === "facebook") && status && !status.meta ? (
-            <>
-              Not connected to {platform === "instagram" ? tr(I18N_KEYS.INSTAGRAM) : tr(I18N_KEYS.FACEBOOK)} yet.{" "}
-              {go && <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>}
-            </>
-          ) : (
-            <>
-              {tr(platform === "tiktok" ? I18N_KEYS.DASHBOARD_TIKTOK_EMPTY : I18N_KEYS.DASHBOARD_EMPTY)}{" "}
-              {go && <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>}
-            </>
-          )}
+          {connected ? tr(I18N_KEYS.DASHBOARD_EMPTY) : tr(I18N_KEYS.NETWORK_NOT_CONNECTED, { value1: name })}{" "}
+          {go && <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>}
         </StatusMessage>
       )}
       <div className={joinClasses(styles.posts, details && styles.detailsGrid)}>

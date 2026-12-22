@@ -1,13 +1,14 @@
-import type { ReactNode, JSX } from "react";
+import type { JSX } from "react";
 import classes from "@/features/settings/styles/classes";
 import type { Integration, SocialConnection } from "@/features/settings/types";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr, translateExternalText, type TranslationKey } from "@/shared/i18n";
-import type { State, KeyInfo, TabProps } from "@/shared/types";
+import type { State, KeyInfo, LimitItem, TabProps } from "@/shared/types";
 import { useEffect, useState } from "react";
 import { api } from "@/shared/api";
 import { useApiView, useBusy } from "@/shared/hooks";
-import { Badge, Panel, Button, SelectField, Surface } from "@/shared/components";
+import { Badge, LimitRow, Panel, Button, SelectField, Surface } from "@/shared/components";
+import { limitItems } from "@/shared/utils";
 
 const INTEGRATIONS_URL: string = "/api/integrations";
 const CONNECTIONS_URL: string = "/api/connections";
@@ -118,14 +119,16 @@ function KeyRow({
 /**
  * Every integration the server offers (its plugins), generated from GET /api/integrations: an on/off switch, the
  * Connect button for OAuth, the keys to paste (stored encrypted, shown as a hint only), Test, and Disconnect.
- * `limits` adds a plugin's usage limits next to its keys (e.g. Meta and Gemini).
+ * The usage limits a connected plugin reports are shown next to its keys.
  */
 export function IntegrationsPanel({
   notify,
   active,
-  limits = {},
-}: Pick<TabProps, "notify" | "active"> & { limits?: Record<string, ReactNode> }): JSX.Element {
+  status,
+  refresh,
+}: Pick<TabProps, "notify" | "active" | "status" | "refresh">): JSX.Element {
   const integrations: ReturnType<typeof useApiView<Integration[]>> = useApiView(INTEGRATIONS_URL, active, notify);
+  const limits: LimitItem[] = status ? limitItems(status) : [];
   const [tests, setTests]: State<Record<string, TestResult | undefined>> = useState<
     Record<string, TestResult | undefined>
   >({});
@@ -140,6 +143,7 @@ export function IntegrationsPanel({
         await action();
         setTests({});
         await integrations.refetch();
+        refresh(); // what the app can do now
       },
       (message) => notify(message, "error"),
     );
@@ -183,9 +187,9 @@ export function IntegrationsPanel({
       notify(tr(I18N_KEYS.DISCONNECTED));
     });
   };
-  const choosePage: (pageId: string) => void = (pageId) =>
-    void act("page", async () => {
-      await api(`${CONNECTIONS_URL}/meta/page`, { method: "PUT", json: { pageId } });
+  const chooseAccount: (provider: string, accountId: string) => void = (provider, accountId) =>
+    void act("account", async () => {
+      await api(`${CONNECTIONS_URL}/${provider}/account`, { method: "PUT", json: { accountId } });
     });
   const saveKey: (name: string, value: string) => Promise<boolean> = async (name, value) => {
     let saved: boolean = false;
@@ -223,7 +227,7 @@ export function IntegrationsPanel({
         {(integrations.data ?? []).map((integration) => {
           const { id, connection } = integration;
           const testResult: TestResult | undefined = tests[id];
-          const extra: ReactNode = limits[id];
+          const usage: LimitItem[] = limits.filter((item) => item.service === id);
           const hasSomething: boolean = integration.keys.some((key) => key.set) || !!connection?.canRemove;
           return (
             <Surface key={id} style={{ padding: 16 }}>
@@ -262,7 +266,13 @@ export function IntegrationsPanel({
                 </span>
                 {integration.enabled ? (
                   <div className={classes.providerSplit}>
-                    {extra && <div className={joinClasses(classes.limitList, classes.providerLimits)}>{extra}</div>}
+                    {usage.length > 0 && (
+                      <div className={joinClasses(classes.limitList, classes.providerLimits)}>
+                        {usage.map((item) => (
+                          <LimitRow key={item.name} item={item} detailed />
+                        ))}
+                      </div>
+                    )}
                     <div className={joinClasses(classes.col, classes.providerKeys)}>
                       {connection && (
                         <>
@@ -272,13 +282,13 @@ export function IntegrationsPanel({
                             onConnect={connect}
                             onDisconnect={unlink}
                           />
-                          {connection.account && connection.pages && connection.pages.length > 1 && (
+                          {connection.account && connection.choices && connection.choices.length > 1 && (
                             <SelectField
-                              label={tr(I18N_KEYS.FACEBOOK_PAGE)}
+                              label={tr(I18N_KEYS.ACCOUNT_TO_USE)}
                               value={connection.account.id}
                               disabled={!!busy}
-                              onChange={choosePage}
-                              options={connection.pages.map((page) => ({ value: page.id, label: page.name }))}
+                              onChange={(accountId) => chooseAccount(connection.provider, accountId)}
+                              options={connection.choices.map((choice) => ({ value: choice.id, label: choice.name }))}
                             />
                           )}
                           {integration.connectHint && (connection.configured || connection.canRemove) && (

@@ -111,20 +111,18 @@ export function AppNavigation({
           title={tr(I18N_KEYS.OPEN_SETTINGS)}
           onClick={() => go("setup")}
         >
-          <span>
-            <i
-              className={joinClasses(
-                classes.dot,
-                status ? (status.meta && !status.metaPausedUntil ? classes.on : classes.off) : "",
-              )}
-            />
-            {tr(I18N_KEYS.META)}
-            {status?.metaPausedUntil ? " " + tr(I18N_KEYS.PAUSED_UPPERCASE) : ""}
-          </span>
-          <span>
-            <i className={joinClasses(classes.dot, status ? (status.gemini ? classes.on : classes.off) : "")} />
-            {tr(I18N_KEYS.GEMINI)}
-          </span>
+          {status?.services.map((service) => (
+            <span key={service.id}>
+              <i
+                className={joinClasses(
+                  classes.dot,
+                  service.connected ? (service.usage?.pausedUntil ? classes.off : classes.on) : "",
+                )}
+              />
+              {service.name}
+              {service.usage?.pausedUntil ? " " + tr(I18N_KEYS.PAUSED_UPPERCASE) : ""}
+            </span>
+          ))}
           <span>
             <i className={joinClasses(classes.dot, status?.autoPublish ? classes.on : "")} />
             {tr(I18N_KEYS.AUTO_PUBLISH)}{" "}

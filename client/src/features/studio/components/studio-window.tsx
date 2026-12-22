@@ -1,10 +1,20 @@
 import classes from "@/features/studio/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
-import type { State, Notify, Tab, PreviewMedia, MediaItem } from "@/shared/types";
-import { CloseButton, MediaThumbnail, Modal, Working, Button, ButtonLink, NativeSelect } from "@/shared/components";
+import type { State, Notify, Status, Tab, PreviewMedia, MediaItem } from "@/shared/types";
+import {
+  CloseButton,
+  FeatureNotice,
+  MediaThumbnail,
+  Modal,
+  Working,
+  Button,
+  ButtonLink,
+  NativeSelect,
+} from "@/shared/components";
 import {
   errorMessage,
+  featureReady,
   postPreviews,
   resultPreview,
   mediaUrl,
@@ -44,7 +54,7 @@ export function StudioWindow({
   inPost,
   notify,
   go,
-  autoPublish,
+  status,
   watermarkEnabled,
   position,
   onPrev,
@@ -57,7 +67,7 @@ export function StudioWindow({
   inPost: Set<string>;
   notify: Notify;
   go: (tab: Tab) => void;
-  autoPublish: boolean;
+  status: Status | null;
   watermarkEnabled: boolean;
   position: string;
   onPrev: (() => void) | null;
@@ -90,6 +100,10 @@ export function StudioWindow({
   useEffect(() => setPrompt(idea?.prompt ?? ""), [idea?.prompt, candidate.mediaIndex]);
   const notifyError: (message: string) => void = (message: string) => notify(message, "error");
   const working: boolean = busy === "prompt";
+  const leaveTo: (tab: Tab) => void = (tab: Tab) => {
+    onClose();
+    go(tab);
+  };
   const mediaCount: number = candidate.media.length;
   const approvedResults: FlowResult[] = candidate.results.filter((result) => result.status === ResultStatus.GOOD);
   const unpostedApprovedResults: FlowResult[] = approvedResults.filter((result) => !inPost.has(result.id));
@@ -265,7 +279,7 @@ export function StudioWindow({
     setStep(3);
   };
 
-  const generateWithCloudflare: () => Promise<void> = () =>
+  const generateImages: () => Promise<void> = () =>
     run(
       "generate",
       async () => {
@@ -282,9 +296,7 @@ export function StudioWindow({
         } finally {
           if (made) await onChanged();
         }
-        notify(
-          made > 1 ? tr(I18N_KEYS.VALUE1_IMAGES_GENERATED, { value1: made }) : tr(I18N_KEYS.CLOUDFLARE_IMAGE_GENERATED),
-        );
+        notify(made > 1 ? tr(I18N_KEYS.VALUE1_IMAGES_GENERATED, { value1: made }) : tr(I18N_KEYS.IMAGE_GENERATED));
       },
       notifyError,
     );
@@ -454,10 +466,10 @@ export function StudioWindow({
                     [
                       isVideo
                         ? tr(I18N_KEYS.SAMPLING_5_FRAMES_REEL)
-                        : tr(I18N_KEYS.GETTING_IMAGE_INSTAGRAM, { value1: candidate.mediaIndex + 1 }),
+                        : tr(I18N_KEYS.GETTING_IMAGE_ORIGINAL_POST, { value1: candidate.mediaIndex + 1 }),
                       2.5,
                     ],
-                    [tr(I18N_KEYS.GEMINI_WRITING_PROMPT_CAPTION), 30],
+                    [tr(I18N_KEYS.AI_WRITING_PROMPT_CAPTION), 30],
                   ]}
                 />
               ) : idea ? (
@@ -511,6 +523,7 @@ export function StudioWindow({
                   <PresetPicker presets={presets} value={presetId} onChange={setPresetId} />
                 </div>
               )}
+              <FeatureNotice status={status} feature="text-ai" go={leaveTo} />
               <div className={classes.row}>
                 <input
                   className={classes.grow}
@@ -519,7 +532,11 @@ export function StudioWindow({
                   value={note}
                   onChange={(event) => setNote(event.target.value)}
                 />
-                <Button className={idea ? "" : classes.primary} disabled={!!busy} onClick={writePrompt}>
+                <Button
+                  className={idea ? "" : classes.primary}
+                  disabled={!!busy || !featureReady(status, "text-ai")}
+                  onClick={writePrompt}
+                >
                   {idea
                     ? tr(I18N_KEYS.REWRITE_PROMPT)
                     : mediaCount > 1
@@ -561,19 +578,13 @@ export function StudioWindow({
                     {library.generation.references > 0
                       ? tr(I18N_KEYS.REFERENCE_IMAGES_SENT_PROMPT, { value1: library.generation.references })
                       : tr(I18N_KEYS.NO_REFERENCE_IMAGE_PINNED)}
-                    {!library.generation.enabled ? ` · ${tr(I18N_KEYS.CLOUDFLARE_AI_NOT_CONFIGURED)}` : ""}
                   </span>
-                  <Button
-                    variant="link"
-                    onClick={() => {
-                      onClose();
-                      go("persona");
-                    }}
-                  >
+                  <Button variant="link" onClick={() => leaveTo("persona")}>
                     {tr(I18N_KEYS.EDIT_CHARACTER_AND_PRESETS)}
                   </Button>
                 </div>
               )}
+              <FeatureNotice status={status} feature="image-ai" go={leaveTo} />
               {presets.length > 0 && <PresetPicker presets={presets} value={presetId} onChange={setPresetId} />}
               {!idea ? (
                 <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.TIP_WRITE_PROMPT_FIRST)}</p>
@@ -594,18 +605,15 @@ export function StudioWindow({
                     onChange={(event) => setDirection(event.target.value)}
                   />
                   {busy === "generate" ? (
-                    <Working
-                      hint={tr(I18N_KEYS.USUALLY_2_10_S)}
-                      steps={[[tr(I18N_KEYS.GENERATE_IMAGE_CLOUDFLARE), 30]]}
-                    />
+                    <Working hint={tr(I18N_KEYS.USUALLY_2_10_S)} steps={[[tr(I18N_KEYS.GENERATE_IMAGE), 30]]} />
                   ) : (
                     <div className={classes.row}>
                       <Button
                         variant="primary"
-                        disabled={!!busy || (library !== undefined && !library.generation.enabled)}
-                        onClick={() => void generateWithCloudflare()}
+                        disabled={!!busy || !featureReady(status, "image-ai")}
+                        onClick={() => void generateImages()}
                       >
-                        {tr(I18N_KEYS.GENERATE_IMAGE_CLOUDFLARE)}
+                        {tr(I18N_KEYS.GENERATE_IMAGE)}
                       </Button>
                       <div className={classes.grow} />
                       <Button onClick={() => setStep(3)}>{tr(I18N_KEYS.NEXT_FLOW_IMAGES)}</Button>
@@ -764,7 +772,8 @@ export function StudioWindow({
           pub={editing.publication}
           results={editing.results}
           ready={editing.results.filter((result) => !inPost.has(result.id))}
-          autoPublish={autoPublish}
+          status={status}
+          go={leaveTo}
           notify={notify}
           bestHours={editing.bestHours}
           onClose={async () => {

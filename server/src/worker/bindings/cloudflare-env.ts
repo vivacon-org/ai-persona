@@ -1,6 +1,6 @@
 import type { D1Database, Fetcher, KVNamespace, Queue, R2Bucket } from "@cloudflare/workers-types";
-import type { CloudflareAiBinding } from "../../modules/persona";
-import type { AnalyticsPlatform } from "../../modules/publishing";
+import type { CloudflareAiBinding } from "../../modules/shared/infra/client/model/cloudflare-ai-binding";
+import type { Platform } from "../../modules/publishing";
 
 /**
  * Mapping between `server/wrangler.jsonc` bindings and their official `@cloudflare/workers-types` types.
@@ -17,7 +17,7 @@ export type QueueWork =
   | { sourceId: string }
   | { insightPubId: string }
   | { publishId: string }
-  | { analyticsPlatform: AnalyticsPlatform }
+  | { analyticsPlatform: Platform }
   | { inboxSync: true }
   | { hourly: true };
 

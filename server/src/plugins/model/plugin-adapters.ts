@@ -1,20 +1,26 @@
 import type { InboxChannel } from "@/modules/inbox";
 import type { ImageGenerator } from "@/modules/persona";
-import type { GeminiClient } from "@/modules/shared/infra/client/model/gemini-client";
-import type { MetaClient } from "@/modules/shared/infra/client/model/meta-client";
-import type { TiktokClient } from "@/modules/shared/infra/client/model/tiktok-client";
-import type { YoutubeClient } from "@/modules/shared/infra/client/model/youtube-client";
+import type { AnalyticsSource, InsightsFeed, Publisher } from "@/modules/publishing";
+import type { TextAi } from "@/modules/shared/domain/port/text-ai";
+import type { TrendFeed } from "@/modules/trends";
 
 /**
- * What a plugin hands to the core. textAi and imageAi are generic: any plugin may provide them (the first enabled one
- * wins). The social adapters are the clients the core's platform features use today (Instagram and Facebook
- * publishing, YouTube uploads, analytics per platform). inbox is a list, and every enabled plugin's channels are used.
+ * What a plugin hands to the core: implementations of the core's ports, never a provider's client. The core does not
+ * know which service is behind one. Each field belongs to a capability (see plugin-capability.ts).
  */
 export type PluginAdapters = {
-  textAi?: GeminiClient;
+  /** "text-ai" */
+  textAi?: TextAi;
+  /** "image-ai" */
   imageAi?: ImageGenerator;
-  metaGraph?: MetaClient;
-  youtubeData?: YoutubeClient;
-  tiktokVideos?: TiktokClient;
+  /** "trends" */
+  trends?: TrendFeed;
+  /** "publish": one per network. */
+  publishers?: readonly Publisher[];
+  /** "analytics": one per network. */
+  analytics?: readonly AnalyticsSource[];
+  /** "analytics": numbers of single posts made with the app, for networks that report them. */
+  insights?: readonly InsightsFeed[];
+  /** "inbox": one per network. */
   inbox?: readonly InboxChannel[];
 };

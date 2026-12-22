@@ -15,3 +15,4 @@ export { LEGACY_TENANT_ID, LEGACY_USER_ID } from "./domain/valueobject/legacy-te
 export { SESSION_COOKIE, SESSION_DAYS } from "./domain/valueobject/session-settings";
 export { LogMailer } from "./infra/mail/log-mailer";
 export { ResendMailer } from "./infra/mail/resend-mailer";
+export type { FeatureChoices } from "./domain/valueobject/feature-choices";

@@ -64,8 +64,6 @@ export async function localRuntime(config: Config, dbPath?: string): Promise<Run
     passwordRounds: PASSWORD_ROUNDS.local,
     mediaMaxAgeDays: null, // the disk is big: keep images
     watermark: await loadLocalWatermark(config),
-    // Each tenant uses its own Cloudflare keys (Settings → Connections).
-    imageGenerator: null,
     personaRefStore: config.imageGen?.refDir ? new LocalPersonaRefStore(config.imageGen.refDir) : null,
   };
 }

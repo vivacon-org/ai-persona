@@ -11,8 +11,6 @@ export type { StylePresetInput } from "./domain/valueobject/style-preset-input";
 export { PersonaLibraryService } from "./domain/service/persona-library";
 export { buildRenderPrompt, presetNote } from "./domain/service/persona-prompt";
 export { PersonaRenderService } from "./domain/service/persona-render";
-export { CloudflareImageGenerator, DEFAULT_CF_IMAGE_MODEL } from "./infra/client/cloudflare-image-generator";
-export type { CloudflareAiBinding, CloudflareAiRestConfig } from "./infra/client/model/cloudflare-ai-binding";
 export { personaRoutes } from "./routes";
 export { buildPersonaModule, type PersonaModule, type PersonaModuleDeps } from "./module";
 export { PersonaMediaRepoImpl } from "./infra/persistence/persona-media-repo-impl";

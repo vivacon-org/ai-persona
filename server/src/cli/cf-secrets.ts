@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "@/modules/shared/infra/config/config";
+import { isProviderEnv } from "@/modules/shared/infra/config/provider-env";
 import { projectRoot } from "@/modules/shared/infra/config/config-node";
 import { wrangler } from "./wrangler";
 
@@ -25,7 +26,8 @@ const NAMES: string[] = [
 ];
 
 const env: Record<string, string> = parseEnv(readFileSync(join(projectRoot(), ".env"), "utf8"));
-for (const name of NAMES) {
+// Plus the apps and webhooks of any other provider (OAUTH_<ID>_..., WEBHOOK_<ID>_VERIFY_TOKEN).
+for (const name of [...NAMES, ...Object.keys(env).filter(isProviderEnv)]) {
   if (!env[name]) {
     console.log(`${name}: empty in .env, skipped`);
     continue;

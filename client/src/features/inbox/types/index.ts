@@ -1,4 +1,5 @@
-export type InboxPlatform = "instagram" | "facebook" | "youtube";
+/** A network's id. Which ones exist is up to the server's plugins. */
+export type InboxPlatform = string;
 export type InboxIntent = "lead" | "question" | "spam" | "other";
 export type InboxView = "open" | "done" | "hidden";
 
@@ -18,7 +19,7 @@ export type InboxItem = {
   receivedAt: number;
 };
 
-export type InboxChannel = { platform: InboxPlatform; canReply: boolean; canHide: boolean };
+export type InboxChannel = { platform: InboxPlatform; name: string; canReply: boolean; canHide: boolean };
 
 export type InboxData = {
   items: InboxItem[];

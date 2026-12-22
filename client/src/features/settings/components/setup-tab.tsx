@@ -8,18 +8,9 @@ import { ago, limitItems } from "@/shared/utils";
 import { api } from "@/shared/api";
 import type { Source } from "@/features/trends";
 import type { Growth, HashtagSlot } from "@/features/settings/types";
-import {
-  Panel,
-  LimitRow,
-  Meter,
-  TableScroll,
-  PageHeader,
-  Badge,
-  Button,
-  NativeSelect,
-  StatusMessage,
-} from "@/shared/components";
+import { Panel, LimitRow, Meter, TableScroll, PageHeader, Badge, Button, NativeSelect } from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
+import { FeaturesPanel } from "./features-panel";
 import { IntegrationsPanel } from "./integrations-panel";
 import { TuningPanel } from "./tuning-panel";
 import { GrowthCell } from "./growth-cell";
@@ -108,9 +99,7 @@ export function SetupTab({ notify, status, active, refresh }: TabProps): JSX.Ele
           />
           <input
             className={classes.grow}
-            placeholder={
-              kind === "account" ? tr(I18N_KEYS.USERNAME_INSTAGRAM_COM_LINK) : tr(I18N_KEYS.HASHTAG_WITH_HASH)
-            }
+            placeholder={kind === "account" ? tr(I18N_KEYS.USERNAME_OR_PROFILE_LINK) : tr(I18N_KEYS.HASHTAG_WITH_HASH)}
             value={name}
             onChange={(event) => setName(event.target.value)}
             onKeyDown={(event) => event.key === "Enter" && name && !busy && add(kind, name)}
@@ -274,36 +263,15 @@ export function SetupTab({ notify, status, active, refresh }: TabProps): JSX.Ele
         {status && (
           <div className={classes.limitList} style={{ marginBottom: 14 }}>
             {limitItems(status)
-              .filter(
-                (item) =>
-                  item.name !== tr(I18N_KEYS.HASHTAGS) &&
-                  !item.name.toLowerCase().includes("meta") &&
-                  !item.name.toLowerCase().includes("gemini"),
-              )
+              .filter((item) => !item.service && !item.feature && item.name !== tr(I18N_KEYS.HASHTAGS))
               .map((item) => (
                 <LimitRow key={item.name} item={item} detailed />
               ))}
           </div>
         )}
       </TuningPanel>
-      <IntegrationsPanel
-        notify={notify}
-        active={active}
-        limits={{
-          meta: status ? (
-            limitItems(status)
-              .filter((item) => item.name.toLowerCase().includes("meta"))
-              .map((item) => <LimitRow key={item.name} item={item} detailed />)
-          ) : (
-            <StatusMessage tone="loading" />
-          ),
-          gemini: status
-            ? limitItems(status)
-                .filter((item) => item.name.toLowerCase().includes("gemini"))
-                .map((item) => <LimitRow key={item.name} item={item} detailed />)
-            : null,
-        }}
-      />
+      <FeaturesPanel notify={notify} status={status} refresh={refresh} />
+      <IntegrationsPanel notify={notify} active={active} status={status} refresh={refresh} />
       <LogsPanel notify={notify} active={active} />
       <AccountPanel notify={notify} active={active} />
     </section>

@@ -1,2 +1,2 @@
-/** Networks whose comments the inbox can hold. */
-export type InboxPlatform = "instagram" | "facebook" | "youtube";
+/** A network's id. Which ones exist is decided by the connected plugins. */
+export type InboxPlatform = string;
