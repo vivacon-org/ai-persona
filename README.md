@@ -9,8 +9,11 @@ Built with a standalone React + Vite client (`client/`) and Hono API (`server/`)
 1. **Trends** — Track Instagram sources and automatically fetch and rank high-performing posts on a schedule.
 2. **Studio** — Generate persona-ready prompts and drafts via Gemini, attach or generate media.
 3. **Watermark** — Strip watermarks from generated images and videos before publishing.
-4. **Publish** — Schedule or immediately publish Photos, Reels, Stories, Carousels to Instagram / Facebook / Youtube / Tiktok.
-5. **Analytics & Insights** — Track post performance of the connected accounts at 1h, 1d, 3d, and 7d via a unified social dashboard for all platforms.
+4. **Publish** — Schedule or immediately publish Photos, Reels, Stories, Carousels to Instagram and a Facebook Page.
+5. **Inbox** — Answer Instagram, Facebook and YouTube comments in one list, with AI drafts you approve before they are sent.
+6. **Analytics & Insights** — Follow Instagram, Facebook, YouTube and TikTok in one dashboard; posts made with the app are measured after 1 hour, 1 day, 3 days and 7 days.
+
+Anyone can sign up. One account can run up to 10 **personas**: separate workspaces, each with its own character, social accounts, posts and data. Outside services are **plugins**, connected per persona.
 
 ## Quick start (Node.js 24+)
 
@@ -41,7 +44,10 @@ PROD:
 
 ## Documentation
 
+- [User guide](docs/USER-GUIDE.md)
 - [Architecture and rules](docs/ARCHITECTURE.md)
+- [Integration plugins](docs/PLUGINS.md)
+- [Personas and plugins in pictures](docs/multi-tenant-and-plugins.html) (open in a browser)
 - [Agent & contributor rules](AGENTS.md)
 - [Deployment: Cloudflare and Node.js hosts](docs/CLOUDFLARE.md)
 - [Database ERD](docs/ERD.md)

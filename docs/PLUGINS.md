@@ -1,7 +1,7 @@
 # Integration plugins
 
 Every third-party service in AI Persona is a **plugin**: one folder under `server/src/plugins/<id>/` and one line in
-`server/src/plugins/registry.ts`. The Integrations page in Settings, the list of keys a customer may store, the Test
+`server/src/plugins/registry.ts`. The cards in Settings → Connections, the list of keys a customer may store, the Test
 button and the on/off switch all come from the plugins, so adding a service needs no change to the core, the client or
 the database.
 
@@ -28,9 +28,9 @@ the persona's provider for it:
 | `inbox`     | many           | `InboxChannel`, one per network                                                  |
 
 - **A provider is connected** when its plugin is on and has keys or a linked account.
-- **One:** the customer picks a provider in Settings → Providers, or leaves it on Automatic (the first connected one, in
+- **One:** the customer picks a provider in Settings → Connections (Providers), or leaves it on Automatic (the first connected one, in
   `registry.ts` order). **Many:** every connected provider takes part unless the customer unticks it.
-- **None connected:** the part answers "Connect a provider in Settings → Integrations to use this: …" (HTTP 503) and the
+- **None connected:** the part answers "Connect a provider in Settings → Connections to use this: …" (HTTP 503) and the
   screen says so with a link to Settings.
 - **The chosen provider is not connected:** the part stops and says which one to connect. The app never switches to another
   provider on its own, because that would spend another account's quota.
@@ -58,8 +58,8 @@ flowchart LR
   I --> F[feature-providers.ts]
   F -->|ports| Core[core modules]
   P -->|key names| A[accounts: persona_keys]
-  FR[feature-routes.ts] -->|GET/PUT /api/features| Choice[Settings → Providers]
-  IR -->|GET/PUT /api/integrations| Client[Settings → Integrations]
+  FR[feature-routes.ts] -->|GET/PUT /api/features| Choice[Settings → Connections: Providers]
+  IR -->|GET/PUT /api/integrations| Client[Settings → Connections: Integrations]
 ```
 
 - **platform.ts** reads the persona's decrypted keys (`persona_keys`), switches (`persona_integrations`) and provider choices; the key names a
