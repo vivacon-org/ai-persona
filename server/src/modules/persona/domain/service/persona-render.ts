@@ -19,16 +19,14 @@ export class PersonaRenderService {
     private imageGenerator: ImageGenerator | null,
   ) {}
 
-  /** False when no image model is connected (no Cloudflare AI binding or token). */
-  enabled(): boolean {
-    return this.imageGenerator !== null;
+  /** False while no image AI is connected. */
+  async enabled(): Promise<boolean> {
+    return this.imageGenerator !== null && ((await this.imageGenerator.ready?.()) ?? true);
   }
 
   async render(request: RenderRequest): Promise<GeneratedImage> {
     if (!this.imageGenerator) {
-      throw new DomainError(
-        "Cloudflare image generation is not set up: add your Cloudflare account ID and API token in Settings → Connections.",
-      );
+      throw new DomainError("Connect an image AI in Settings → Integrations first.", "unavailable");
     }
     const scene: string = request.scene.trim().slice(0, PERSONA_LIMITS.scene);
     const preset: StylePreset | null = request.presetId

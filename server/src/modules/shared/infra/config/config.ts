@@ -1,4 +1,4 @@
-import { socialCallbackPath } from "@/modules/shared/infra/client/social-urls";
+import { oauthApps, webhookTokens } from "./provider-env";
 export function parseEnv(text: string): Record<string, string> {
   const entries: Record<string, string> = {};
   for (const raw of text.split(/\r?\n/)) {
@@ -45,35 +45,15 @@ function parseBoolFlag(raw: string, fallback: boolean): boolean {
 export function configFrom(values: Record<string, string | undefined>, root = ""): Config {
   const readValue: (key: string) => string = (key: string) => String(values[key] ?? "").trim();
   const appUrl: string = (readValue("APP_URL") || readValue("PUBLIC_BASE_URL")).replace(/\/$/, "");
-  // OAuth callbacks default to APP_URL + /api/connections/<provider>/callback; a *_REDIRECT_URI overrides one.
-  const redirect: (key: string, provider: string) => string = (key, provider) =>
-    readValue(key) || (appUrl ? appUrl + socialCallbackPath(provider) : "");
+  const names: string[] = Object.keys(values);
   return {
     root,
     dataDir: root ? root + "/web-data" : "",
     port: readValue("WEB_PORT") ? Number(readValue("WEB_PORT")) : 8787,
     localJobs: readValue("LOCAL_JOBS").toLowerCase() !== "off",
-    meta: { token: "", igUserId: "", pageId: "", version: readValue("META_GRAPH_VERSION") || "v26.0" },
-    youtube: { token: "" },
-    socialOAuth: {
-      tiktok: {
-        clientId: readValue("TIKTOK_CLIENT_KEY"),
-        clientSecret: readValue("TIKTOK_CLIENT_SECRET"),
-        redirectUri: redirect("TIKTOK_REDIRECT_URI", "tiktok"),
-      },
-      youtube: {
-        clientId: readValue("YOUTUBE_OAUTH_CLIENT_ID"),
-        clientSecret: readValue("YOUTUBE_OAUTH_CLIENT_SECRET"),
-        redirectUri: redirect("YOUTUBE_REDIRECT_URI", "youtube"),
-      },
-      meta: {
-        clientId: readValue("META_APP_ID"),
-        clientSecret: readValue("META_APP_SECRET"),
-        redirectUri: redirect("META_REDIRECT_URI", "meta"),
-        ...(readValue("META_LOGIN_CONFIG_ID") ? { loginConfigId: readValue("META_LOGIN_CONFIG_ID") } : {}),
-      },
-    },
-    webhooks: { meta: { verifyToken: readValue("META_WEBHOOK_VERIFY_TOKEN") } },
+    meta: { version: readValue("META_GRAPH_VERSION") || "v26.0" },
+    socialOAuth: oauthApps(names, readValue, appUrl),
+    webhooks: webhookTokens(names, readValue),
     // Order tried. flash-lite first: measured about 2 s per call, flash took 11-20 s on the free tier.
     gemini: {
       apiKey: "",
@@ -83,8 +63,6 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
       limits: structuredClone(DEFAULT_LIMITS),
     },
     imageGen: {
-      accountId: "",
-      apiToken: "",
       refDir: readValue("PERSONA_REF_DIR"),
     },
     features: { watermarkGeneralTab: parseBoolFlag(readValue("FEATURE_WATERMARK_GENERAL_TAB"), false) },

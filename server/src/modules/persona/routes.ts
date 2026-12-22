@@ -77,7 +77,7 @@ export function personaRoutes(app: Hono, container: PersonaRoutesDeps): void {
     return ctx.json({
       media,
       presets,
-      generation: { enabled: container.personaRenderService.enabled(), references },
+      generation: { enabled: await container.personaRenderService.enabled(), references },
       limits: {
         media: PERSONA_LIMITS.media,
         references: PERSONA_LIMITS.references,

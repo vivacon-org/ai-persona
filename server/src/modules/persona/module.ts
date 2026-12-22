@@ -22,7 +22,7 @@ export type PersonaModuleDeps = {
   mediaStore: MediaStore;
   personaProvider: PersonaProvider;
   clock: Clock;
-  /** The image model; null when none is connected (no Cloudflare AI binding or token). */
+  /** The image model; null when there is none. */
   imageGenerator?: ImageGenerator | null;
   /** Local folder of reference images, used while no image is pinned in the Persona tab. */
   folderRefStore?: PersonaRefStore | null;

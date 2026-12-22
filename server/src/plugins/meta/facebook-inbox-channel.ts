@@ -1,13 +1,14 @@
 import type { InboxChannel, InboxFetch, InboxItem, InboxMessage } from "@/modules/inbox";
 import { asJsonObject } from "@/modules/shared/domain/util/json-object";
 import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
-import { MetaError } from "@/modules/shared/infra/client/meta-error";
-import type { MetaClient } from "@/modules/shared/infra/client/model/meta-client";
+import { MetaError } from "./meta-error";
+import type { MetaClient } from "./meta-client";
 import { INBOX_PAGE, rowsOf, sendReply, stringOf } from "./meta-comment-payload";
 
 /** Comments on the tenant's Facebook Page. */
 export class FacebookInboxChannel implements InboxChannel {
   readonly platform: "facebook" = "facebook" as const;
+  readonly name: string = "Facebook";
   readonly canReply: boolean = true;
   readonly canHide: boolean = true;
   private token: string | null = null;

@@ -201,6 +201,10 @@ describe("tenants: accounts and isolation", () => {
     const alice: Session = await register("carol@example.com", "carol password");
     const bob: Session = await register("dave@example.com", "dave password");
     const list = async (cookie: string): Promise<View[]> => readJson<View[]>(await get("/api/integrations", cookie));
+    const textAiState = async (): Promise<string | undefined> =>
+      (await (await platform.tenantContainer(alice.tenantId)).integrations.features()).find(
+        ({ id }) => id === "text-ai",
+      )?.state;
     const first: Response = await get("/api/integrations", alice.cookie);
     expect(first.status, await first.clone().text()).toBe(200);
     const ids: string[] = (await list(alice.cookie)).map((view) => view.id);
@@ -216,13 +220,13 @@ describe("tenants: accounts and isolation", () => {
     expect((await list(alice.cookie)).find((view) => view.id === "gemini")?.enabled).toBe(false);
     expect((await list(bob.cookie)).find((view) => view.id === "gemini")?.enabled).toBe(true);
     // Off: the core gets no Gemini key, and the key itself is kept.
-    expect((await platform.tenantContainer(alice.tenantId)).integrations.clients.geminiClient.configured).toBe(false);
+    expect(await textAiState()).toBe("not_connected");
     expect(await readJson(await json("/api/integrations/gemini/test", {}, alice.cookie))).toEqual({
       ok: false,
       message: "This integration is turned off.",
     });
     expect((await json("/api/integrations/gemini", { enabled: true }, alice.cookie, "PUT")).status).toBe(200);
-    expect((await platform.tenantContainer(alice.tenantId)).integrations.clients.geminiClient.configured).toBe(true);
+    expect(await textAiState()).toBe("ready");
 
     expect(
       (

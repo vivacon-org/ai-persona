@@ -1,41 +1,35 @@
 import { I18N_KEYS, locale, tr } from "@/shared/i18n";
-import type { Status, LimitItem } from "@/shared/types";
+import type { LimitItem, Service, Status } from "@/shared/types";
+import { FEATURE_NAMES, featureProblem } from "./features";
+
+function levelOf(used: number, max: number): LimitItem["level"] {
+  return used / max >= 0.9 ? "bad" : used / max >= 0.75 ? "warn" : "ok";
+}
 
 /** Connections and quotas in one list, used by Today (only the ones that need attention) and Settings (all). */
 export function limitItems(status: Status): LimitItem[] {
-  const levelOf: (used: number, max: number) => LimitItem["level"] = (used: number, max: number): LimitItem["level"] =>
-    used / max >= 0.9 ? "bad" : used / max >= 0.75 ? "warn" : "ok";
   const resetTime: string = new Date(status.quotaResetsAt).toLocaleTimeString(locale(), {
     hour: "2-digit",
     minute: "2-digit",
   });
   return [
-    {
-      name: tr(I18N_KEYS.META_API),
-      short: tr(I18N_KEYS.META),
-      unit: "%",
-      used: status.metaUsage,
-      max: 100,
-      level: !status.meta || status.metaPausedUntil ? "bad" : levelOf(status.metaUsage, 100),
-      state: !status.meta
-        ? tr(I18N_KEYS.NOT_CONNECTED_META_ACCESS)
-        : status.metaPausedUntil
-          ? tr(I18N_KEYS.PAUSED_UNTIL_VALUE1, { value1: new Date(status.metaPausedUntil).toLocaleTimeString(locale()) })
-          : tr(I18N_KEYS.CONNECTED),
-      note: tr(I18N_KEYS.APP_USAGE_LAST_HOUR),
-    },
-    ...status.geminiUsage.map((usage): LimitItem => ({
-      name: usage.model,
-      short: usage.model.replace("gemini-", ""),
-      used: usage.used,
-      ...(usage.limit ? { max: usage.limit.rpd } : {}),
-      level: !status.gemini ? "bad" : usage.limit ? levelOf(usage.used, usage.limit.rpd) : "ok",
-      state: !status.gemini ? tr(I18N_KEYS.NOT_CONNECTED_GEMINI_API) : tr(I18N_KEYS.CONNECTED),
-      note: tr(I18N_KEYS.CALLS_TODAY_RESETS_MIDNIGHT, {
-        value1: usage.limit ? tr(I18N_KEYS.MAX_VALUE1_PER_MINUTE, { value1: usage.limit.rpm }) : "",
-        value2: resetTime,
-      }),
-    })),
+    ...status.capabilities.flatMap((feature): LimitItem[] => {
+      const problem: string | null = featureProblem(feature);
+      const name: string = tr(FEATURE_NAMES[feature.id]);
+      return problem
+        ? [
+            {
+              name,
+              short: name,
+              level: "bad",
+              state: tr(I18N_KEYS.FEATURE_NOT_READY),
+              note: problem,
+              feature: feature.id,
+            },
+          ]
+        : [];
+    }),
+    ...status.services.flatMap((service) => serviceItems(service, resetTime)),
     {
       name: tr(I18N_KEYS.HASHTAGS),
       short: tr(I18N_KEYS.HASHTAGS),
@@ -54,4 +48,37 @@ export function limitItems(status: Status): LimitItem[] {
       note: status.autoPublish ? tr(I18N_KEYS.SCHEDULED_POSTS_SENT_APP) : tr(I18N_KEYS.NEEDS_PUBLIC_IMAGE_LINK),
     },
   ];
+}
+
+/** How much of one connected integration's limits is used. */
+function serviceItems({ id, name, connected, usage }: Service, resetTime: string): LimitItem[] {
+  if (!connected || !usage) return [];
+  const items: LimitItem[] = usage.models.map((model): LimitItem => ({
+    service: id,
+    name: model.model,
+    short: model.model,
+    used: model.used,
+    ...(model.limit ? { max: model.limit.rpd } : {}),
+    level: model.limit ? levelOf(model.used, model.limit.rpd) : "ok",
+    state: tr(I18N_KEYS.CONNECTED),
+    note: tr(I18N_KEYS.CALLS_TODAY_RESETS_MIDNIGHT, {
+      value1: model.limit ? tr(I18N_KEYS.MAX_VALUE1_PER_MINUTE, { value1: model.limit.rpm }) : "",
+      value2: resetTime,
+    }),
+  }));
+  if (usage.percent !== null)
+    items.unshift({
+      service: id,
+      name,
+      short: name,
+      unit: "%",
+      used: usage.percent,
+      max: 100,
+      level: usage.pausedUntil ? "bad" : levelOf(usage.percent, 100),
+      state: usage.pausedUntil
+        ? tr(I18N_KEYS.PAUSED_UNTIL_VALUE1, { value1: new Date(usage.pausedUntil).toLocaleTimeString(locale()) })
+        : tr(I18N_KEYS.CONNECTED),
+      note: tr(I18N_KEYS.APP_USAGE_LAST_HOUR),
+    });
+  return items;
 }

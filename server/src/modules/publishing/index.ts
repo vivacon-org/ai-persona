@@ -14,21 +14,27 @@ export type { MetricsRepo } from "./domain/port/metrics-repo";
 export type { PublicationPatch } from "./domain/valueobject/publication-patch";
 export { PostsService } from "./domain/service/posts";
 export { PostLookup } from "./domain/service/post-lookup";
-export { LIMITS, cleanDraft, checkPost, fullCaptionOf, mergeResults, type Issue } from "./domain/service/post-rules";
+export { LIMITS, cleanDraft, checkPost, fullCaptionOf, mergeResults } from "./domain/service/post-rules";
 export { PublishingService } from "./domain/service/publishing";
 export { STALE_PUBLISHING_MS, stalePublishingCutoff } from "./domain/valueobject/stale-publishing";
 export type { PublicationAssetFilter } from "./domain/valueobject/publication-asset-filter";
 export { InsightsService } from "./domain/service/insights";
 export { publicationFormatOf } from "./domain/service/publication-format-resolver";
-export { InstagramPublisher } from "./infra/client/instagram-publisher";
-export { FacebookPublisher } from "./infra/client/facebook-publisher";
-export { MetaInsights } from "./infra/client/meta-insights";
 export { PublicationRepoImpl } from "./infra/persistence/publication-repo-impl";
 export { PublicationScheduleImpl } from "./infra/persistence/publication-schedule-impl";
 export { MetricsRepoImpl } from "./infra/persistence/metrics-repo-impl";
 export { postRoutes } from "./routes";
 export { buildPublishingModule, type PublishingModule } from "./module";
-export { analyticsPlatforms, type AnalyticsPlatform } from "./domain/valueobject/analytics-post";
+export type { AnalyticsSource } from "./domain/port/analytics-source";
+export {
+  completeCounts,
+  parseCounts,
+  type AnalyticsPage,
+  type AnalyticsPost,
+  type DailyActivity,
+} from "./domain/valueobject/analytics-post";
+export type { ImageFacts } from "./domain/valueobject/image-facts";
+export type { Issue } from "./domain/valueobject/issue";
+export type { PostFacts } from "./domain/valueobject/post-facts";
 export { AnalyticsService } from "./domain/service/analytics";
-export { AnalyticsClient } from "./infra/client/analytics-client";
 export { AnalyticsRepo } from "./infra/persistence/analytics-repo";

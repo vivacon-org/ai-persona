@@ -7,10 +7,11 @@ import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value"
 import type { PluginWebhook } from "@/plugins/model/plugin-webhook";
 import type { WebhookDelivery } from "@/plugins/model/webhook-delivery";
 import type { WebhookSecrets } from "@/plugins/model/webhook-secrets";
-import { findPlugin } from "@/plugins/registry";
+import type { Plugin } from "@/plugins/plugin";
 
 export type WebhookRoutesDeps = {
   config: Config;
+  plugins: readonly Plugin[];
   log: Log;
   /** Hands verified events to the tenants that linked each account. Throws when one could not be saved. */
   receiveWebhook(pluginId: string, deliveries: readonly WebhookDelivery[]): Promise<void>;
@@ -25,10 +26,9 @@ export function webhookPath(pluginId: string): string {
 
 /** The operator's secrets for a plugin's webhook, or null while it is not set up. */
 export function webhookSecrets(config: Config, pluginId: string): WebhookSecrets | null {
-  if (pluginId !== "meta") return null;
   const secrets: WebhookSecrets = {
-    signingSecret: config.socialOAuth.meta.clientSecret,
-    verifyToken: config.webhooks.meta.verifyToken,
+    signingSecret: config.socialOAuth[pluginId]?.clientSecret ?? "",
+    verifyToken: config.webhooks[pluginId]?.verifyToken ?? "",
   };
   return secrets.signingSecret && secrets.verifyToken ? secrets : null;
 }
@@ -45,9 +45,9 @@ function parsePayload(body: Uint8Array): JsonObject | null {
  * Events pushed by providers. No login: the provider's signature is the proof, checked on the raw body before anything
  * is read. A failure to save answers 500, so the provider sends the events again (saving twice is harmless).
  */
-export function webhookRoutes(app: Hono, { config, log, receiveWebhook }: WebhookRoutesDeps): void {
+export function webhookRoutes(app: Hono, { config, plugins, log, receiveWebhook }: WebhookRoutesDeps): void {
   const setUp = (pluginId: string): { webhook: PluginWebhook; secrets: WebhookSecrets } | null => {
-    const webhook: PluginWebhook | undefined = findPlugin(pluginId)?.webhook;
+    const webhook: PluginWebhook | undefined = plugins.find(({ manifest }) => manifest.id === pluginId)?.webhook;
     const secrets: WebhookSecrets | null = webhookSecrets(config, pluginId);
     return webhook && secrets ? { webhook, secrets } : null;
   };

@@ -8,11 +8,12 @@ import { useEffect, useState, type JSX } from "react";
 import { api } from "@/shared/api";
 import type { FlowResult } from "@/features/studio";
 import type { MetricsRow, Publication } from "@/features/publishing/types";
-import { publicationPreviews } from "@/shared/utils";
+import { networkName, publicationPreviews } from "@/shared/utils";
 import {
   LinkButton,
   PageHeader,
   Button,
+  FeatureNotice,
   Card,
   FilterGroup,
   MediaPoster,
@@ -122,6 +123,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps): J
           {tr(I18N_KEYS.NEW_POST_WITH_PLUS)}
         </Button>
       </PageHeader>
+      <FeatureNotice status={status} feature="publish" go={go} />
       <FilterGroup label={tr(I18N_KEYS.POSTS)} options={filters} value={view} onChange={setView} />
       {!publications ? (
         <StatusMessage tone="loading" />
@@ -130,6 +132,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps): J
           list={filteredPublications}
           fileOf={fileOf}
           latest={latest}
+          nameOf={(id) => networkName(status, id)}
           metrics={metrics}
           busy={busy}
           onCollect={() =>
@@ -216,13 +219,14 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps): J
                     )}
                   </div>
                   <div className={joinClasses(classes.small, classes.muted)}>
-                    {publication.platforms.join(" + ")} · {publication.resultIds.length} {tr(I18N_KEYS.IMAGE_S)}
+                    {publication.platforms.map((id) => networkName(status, id)).join(" + ")} ·{" "}
+                    {publication.resultIds.length} {tr(I18N_KEYS.IMAGE_S)}
                   </div>
                   {publication.status === PublicationStatus.FAILED && (
                     <div className={joinClasses(classes.small, classes.errorText)}>
                       {publication.results
                         .filter((result) => !result.ok)
-                        .map((result) => `${result.platform}: ${result.error}`)
+                        .map((result) => `${networkName(status, result.platform)}: ${result.error}`)
                         .join("; ")}
                     </div>
                   )}
@@ -297,7 +301,8 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps): J
           pub={editing}
           results={results}
           ready={readyResults}
-          autoPublish={!!status?.autoPublish}
+          status={status}
+          go={go}
           notify={notify}
           bestHours={bestHoursOf(allPublications, metrics)}
           onClose={async (changed) => {

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { AnalyticsTab } from "@/features/analytics";
 import type { Notify } from "@/shared/types";
+import { statusOf } from "./support/status";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -28,7 +29,7 @@ it("starts in overview, shows the metric line in Details, and switches to the em
       disconnect(): void {}
     },
   );
-  const fetcher: ReturnType<typeof vi.fn<typeof fetch>> = vi.fn<typeof fetch>().mockResolvedValue(
+  const fetcher: ReturnType<typeof vi.fn<typeof fetch>> = vi.fn<typeof fetch>().mockImplementation(async () =>
     Response.json({
       posts: [
         {
@@ -51,7 +52,11 @@ it("starts in overview, shows the metric line in Details, and switches to the em
   const client: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const user: ReturnType<typeof userEvent.setup> = userEvent.setup();
   render(
-    createElement(QueryClientProvider, { client }, createElement(AnalyticsTab, { active: true, notify: vi.fn() })),
+    createElement(
+      QueryClientProvider,
+      { client },
+      createElement(AnalyticsTab, { active: true, status: statusOf(), notify: vi.fn() }),
+    ),
   );
   expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
     "Instagram",
@@ -85,9 +90,11 @@ it("starts in overview, shows the metric line in Details, and switches to the em
   );
   await user.click(screen.getByRole("tab", { name: "TikTok" }));
   expect(
-    await within(screen.getByRole("tabpanel", { name: "TikTok" })).findByText("No TikTok posts yet."),
+    await within(screen.getByRole("tabpanel", { name: "TikTok" })).findByText("No posts on this page."),
   ).toBeTruthy();
   expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+    "/api/analytics/instagram",
+    "/api/analytics/instagram?daily=1",
     "/api/analytics/instagram",
     "/api/analytics/tiktok",
     "/api/analytics/tiktok/refresh",
@@ -138,7 +145,7 @@ it("loads an empty YouTube dashboard through the app once and reuses saved uploa
     createElement(
       QueryClientProvider,
       { client },
-      createElement(AnalyticsTab, { active: true, embedded: true, notify: vi.fn() }),
+      createElement(AnalyticsTab, { active: true, status: statusOf(), embedded: true, notify: vi.fn() }),
     ),
   );
   expect(refreshes).toBe(0);
@@ -225,10 +232,18 @@ it.each([true, false])(
         });
       }
       reads.push(path);
-      return Response.json({ posts: [], next: path.endsWith("instagram") ? "12" : null });
+      const saved: object = { id: "saved", title: "Saved", url: null, thumbnail: null, publishedAt: null, counts: {} };
+      return Response.json({
+        posts: path.includes("instagram") ? [{ ...saved, history: [], daily: [] }] : [],
+        next: path.endsWith("instagram") ? "12" : null,
+      });
     });
     render(
-      createElement(QueryClientProvider, { client }, createElement(AnalyticsTab, { active: true, embedded, notify })),
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(AnalyticsTab, { active: true, status: statusOf(), embedded, notify }),
+      ),
     );
     const button: HTMLButtonElement = await screen.findByRole("button", { name: "Refresh all" });
     await user.click(screen.getByRole("button", { name: "Next page" }));
@@ -264,7 +279,13 @@ it("identifies the affected Meta platform in dashboard messages and notification
   const notify: Notify = vi.fn();
   const user: ReturnType<typeof userEvent.setup> = userEvent.setup();
   vi.stubGlobal("fetch", async () => Response.json({ error: "Meta: (#100) Invalid field" }, { status: 502 }));
-  render(createElement(QueryClientProvider, { client }, createElement(AnalyticsTab, { active: true, notify })));
+  render(
+    createElement(
+      QueryClientProvider,
+      { client },
+      createElement(AnalyticsTab, { active: true, status: statusOf(), notify }),
+    ),
+  );
   expect(await screen.findByText("Instagram: (#100) Invalid field")).toBeTruthy();
   expect(notify).toHaveBeenCalledWith("Instagram: (#100) Invalid field", "error");
   await user.click(screen.getByRole("tab", { name: "Facebook" }));
@@ -300,7 +321,11 @@ it.each(["Instagram", "Facebook", "YouTube", "TikTok"])(
       }),
     );
     render(
-      createElement(QueryClientProvider, { client }, createElement(AnalyticsTab, { active: true, notify: vi.fn() })),
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(AnalyticsTab, { active: true, status: statusOf(), notify: vi.fn() }),
+      ),
     );
     await user.click(screen.getByRole("tab", { name: platform }));
     await user.click(screen.getByRole("switch", { name: "Details" }));

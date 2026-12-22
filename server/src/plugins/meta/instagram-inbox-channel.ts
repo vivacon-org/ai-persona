@@ -1,12 +1,13 @@
 import type { InboxChannel, InboxFetch, InboxItem, InboxMessage } from "@/modules/inbox";
 import { asJsonObject } from "@/modules/shared/domain/util/json-object";
 import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
-import type { MetaClient } from "@/modules/shared/infra/client/model/meta-client";
+import type { MetaClient } from "./meta-client";
 import { INBOX_PAGE, rowsOf, sendReply, stringOf } from "./meta-comment-payload";
 
 /** Comments and mentions of the tenant's Instagram professional account. */
 export class InstagramInboxChannel implements InboxChannel {
   readonly platform: "instagram" = "instagram" as const;
+  readonly name: string = "Instagram";
   readonly canReply: boolean = true;
   readonly canHide: boolean = true;
 

@@ -9,10 +9,6 @@ import { youtubePlugin } from "./youtube/youtube-plugin";
 /** Every plugin compiled into the app, in the order the Integrations page shows them. Add a new plugin here. */
 export const PLUGINS: readonly Plugin[] = [metaPlugin, youtubePlugin, tiktokPlugin, geminiPlugin, cloudflarePlugin];
 
-export function findPlugin(id: string): Plugin | undefined {
-  return PLUGINS.find((plugin) => plugin.manifest.id === id);
-}
-
 /** The keys a tenant may store: every plugin's credential fields, grouped by plugin id. */
 export function pluginKeyDefs(plugins: readonly Plugin[] = PLUGINS): TenantKeyDef[] {
   return plugins.flatMap((plugin) =>

@@ -19,11 +19,13 @@ export const templatePlugin: Plugin = {
   create(context: PluginContext): PluginInstance {
     const apiKey: string = context.credentials.TEMPLATE_API_KEY ?? "";
     return {
+      connected: async () => apiKey !== "",
       // Replace with a free, read-only call (e.g. "who am I" or "list models") and say what it found.
       test: async () => {
         if (!apiKey) throw new Error("Set the Example API key");
         return "Key is set";
       },
+      // One entry per capability in the manifest, e.g. { textAi: new ExampleTextAi(apiKey) }.
       adapters: {},
     };
   },

@@ -41,9 +41,9 @@ export class InboxService {
   }
 
   /** The networks connected now and what can be done on each. */
-  async channels(): Promise<{ platform: InboxPlatform; canReply: boolean; canHide: boolean }[]> {
+  async channels(): Promise<{ platform: InboxPlatform; name: string; canReply: boolean; canHide: boolean }[]> {
     const ready: InboxChannel[] = await this.readyChannels();
-    return ready.map(({ platform, canReply, canHide }) => ({ platform, canReply, canHide }));
+    return ready.map(({ platform, name, canReply, canHide }) => ({ platform, name, canReply, canHide }));
   }
 
   /** Webhook events for one provider account. Events for an account that is no longer the connected one are dropped. */

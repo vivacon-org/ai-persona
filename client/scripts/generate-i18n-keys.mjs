@@ -11,9 +11,23 @@ const vietnamese = JSON.parse(await readFile(new URL("vi.json", catalogDirectory
 const names = {
   Details: "DASHBOARD_DETAILS",
   Dashboard: "DASHBOARD",
-  Uploads: "DASHBOARD_UPLOADS",
-  "No TikTok posts yet.": "DASHBOARD_TIKTOK_EMPTY",
   "No posts on this page.": "DASHBOARD_EMPTY",
+  "Prompts, captions and replies (AI)": "FEATURE_TEXT_AI",
+  "Pictures of the persona (AI)": "FEATURE_IMAGE_AI",
+  "Following trends": "FEATURE_TRENDS",
+  "Publishing posts": "FEATURE_PUBLISH",
+  "Numbers of your posts": "FEATURE_ANALYTICS",
+  "Comments and mentions": "FEATURE_INBOX",
+  "Automatic ({{value1}})": "AUTOMATIC_NOW",
+  "{{value1}} (not connected)": "NAME_NOT_CONNECTED",
+  Works: "FEATURE_READY",
+  "Needs a connection": "FEATURE_NOT_READY",
+  "To use this, connect one of these in Settings: {{value1}}.": "CONNECT_ONE_OF",
+  "{{value1}} is chosen for this but is not connected. Connect it, or choose another provider in Settings.":
+    "CHOSEN_NOT_CONNECTED",
+  "{{value1}} is not connected yet.": "NETWORK_NOT_CONNECTED",
+  "{{value1}} is not connected. Connect it in Settings → Integrations, or take it off this post.":
+    "NETWORK_NOT_CONNECTED_POST",
   "Post pages": "DASHBOARD_PAGINATION",
   "Previous page": "DASHBOARD_PREVIOUS_PAGE",
   "Next page": "DASHBOARD_NEXT_PAGE",
@@ -53,7 +67,7 @@ const names = {
   "This connection can only read comments. Answer on the network itself.": "CONNECTION_READ_ONLY_COMMENTS",
   "comment(s) to answer": "COMMENT_S_ANSWER",
   "Instant comments are on. Webhook address:": "INSTANT_COMMENTS_ON",
-  "Instant comments are off. Set META_WEBHOOK_VERIFY_TOKEN on the server, then register this webhook address:":
+  "Instant comments are off. Set the webhook verify token on the server, then register this webhook address:":
     "INSTANT_COMMENTS_OFF",
   "✓ All good.": "ALL_GOOD_WITH_CHECK",
   "approved Flow result {{value1}}": "APPROVED_FLOW_RESULT_LOWERCASE",

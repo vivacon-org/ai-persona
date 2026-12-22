@@ -1,5 +1,6 @@
-import { GeminiClientImpl } from "@/modules/shared/infra/client/gemini-client-impl";
-import type { GeminiClient } from "@/modules/shared/infra/client/model/gemini-client";
+import { GeminiClientImpl } from "./gemini-client-impl";
+import type { GeminiClient } from "./gemini-client";
+import type { TextAi } from "@/modules/shared/domain/port/text-ai";
 import type { Plugin } from "@/plugins/plugin";
 import type { PluginContext } from "@/plugins/model/plugin-context";
 import type { PluginInstance } from "@/plugins/model/plugin-instance";
@@ -25,6 +26,24 @@ export const geminiPlugin: Plugin = {
       gemini.baseUrl,
       gemini.gatewayToken,
     );
-    return { test: () => geminiClient.check(), adapters: { textAi: geminiClient } };
+    const textAi: TextAi = {
+      listModels: () => geminiClient.listModels(),
+      json: ({ system, text, images, schema, temperature }) =>
+        geminiClient.json([...gemini.textModels], system, text, images, schema, temperature),
+    };
+    return {
+      connected: async () => geminiClient.configured,
+      test: () => geminiClient.check(),
+      usage: async () => {
+        const used: Record<string, number> = await context.quotaLimiter.usedTodayAll();
+        const models = gemini.textModels.map((model) => ({
+          model,
+          used: used[model] ?? 0,
+          limit: gemini.limits[model] ?? null,
+        }));
+        return { percent: null, pausedUntil: null, models };
+      },
+      adapters: { textAi },
+    };
   },
 };

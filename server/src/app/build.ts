@@ -1,8 +1,5 @@
 import {
   buildPublishingModule,
-  analyticsPlatforms,
-  type AnalyticsPlatform,
-  AnalyticsClient,
   AnalyticsService,
   AnalyticsRepo,
   PublicationRepoImpl,
@@ -11,15 +8,15 @@ import {
   type PublishingModule,
 } from "@/modules/publishing";
 import { buildInboxModule, type InboxModule } from "@/modules/inbox";
-import { buildSettingsModule, SystemStatusService, type SettingsModule } from "@/modules/settings";
+import { buildSettingsModule, type SettingsModule } from "@/modules/settings";
 import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import { DbSink } from "@/modules/shared/infra/logging/db-sink";
 import { TenantMediaStore } from "@/modules/shared/infra/storage/tenant-media-store";
 import { buildSharedModule, tenantQuotaLimiter, type SharedModule } from "@/modules/shared/module";
 import type { QuotaLimiter } from "@/modules/shared/infra/client/model/quota-limiter";
-import type { TenantKeyInfo, TenantKeys } from "@/modules/accounts";
-import { buildPersonaModule, type ImageGenerator, type PersonaModule } from "@/modules/persona";
+import type { FeatureChoices, TenantKeyInfo, TenantKeys } from "@/modules/accounts";
+import { buildPersonaModule, type PersonaModule } from "@/modules/persona";
 import {
   buildStudioModule,
   CandidateRepoImpl,
@@ -29,7 +26,10 @@ import {
   type ResultRepo,
   type StudioModule,
 } from "@/modules/studio";
-import { buildTrendsModule, type TrendsModule } from "@/modules/trends";
+import { buildTrendsModule, HashtagCacheImpl, type HashtagCache, type TrendsModule } from "@/modules/trends";
+import type { PluginConfig } from "@/plugins/model/plugin-config";
+import type { Plugin } from "@/plugins/plugin";
+import { PLUGINS } from "@/plugins/registry";
 import { buildIntegrations, type Integrations } from "./integrations";
 import type { Runtime } from "./runtime";
 
@@ -82,6 +82,10 @@ export type TenantScope = {
   disabledPlugins: ReadonlySet<string>;
   /** Turns a plugin on or off (rebuilds the container). */
   setPluginEnabled(pluginId: string, enabled: boolean): Promise<void>;
+  /** Which providers the tenant chose for each part of the app. */
+  featureChoices: FeatureChoices;
+  /** Saves one feature's choice (rebuilds the container). */
+  setFeatureChoice(feature: string, choice: Readonly<Record<string, boolean>>): Promise<void>;
 };
 
 /**
@@ -109,6 +113,12 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
   };
   syncTrends();
 
+  const plugins: readonly Plugin[] = runtime.plugins ?? PLUGINS;
+  const pluginConfig: PluginConfig = {
+    metaGraphVersion: config.meta.version,
+    // The same model list and limits objects the settings change in place, so a plugin always reads the current ones.
+    gemini: config.gemini,
+  };
   const settings: SettingsModule = buildSettingsModule({
     database: runtime.database,
     tenantId,
@@ -117,36 +127,37 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     onTuningChange: syncTrends,
     tenantKeys: tenant.keys,
     webhookAccounts: tenant.webhookAccounts,
+    oauthProviders: plugins.flatMap((plugin) => plugin.oauth?.(pluginConfig) ?? []),
+    keys: tenant.keyValues,
   });
   const quotaLimiter: QuotaLimiter = tenantQuotaLimiter(runtime.database, tenantId, config);
   // Every third-party service is a plugin (server/src/plugins/): built from the tenant's own keys and linked accounts.
+  const hashtagCache: HashtagCache = new HashtagCacheImpl(runtime.database, tenantId);
   const integrations: Integrations = buildIntegrations({
+    plugins,
     keys: tenant.keyValues,
     disabled: tenant.disabledPlugins,
+    choices: tenant.featureChoices,
     linkedAccounts: settings.socialOAuthService,
-    // The server's Workers AI binding is the operator's own: never offered to other tenants.
-    serverImageGenerator: tenant.legacy ? (runtime.imageGenerator ?? null) : null,
     settingsRepo: settings.settingsRepo,
     context: {
       tenantId,
-      config: {
-        metaGraphVersion: config.meta.version,
-        gemini: {
-          ...(config.gemini.baseUrl ? { baseUrl: config.gemini.baseUrl } : {}),
-          ...(config.gemini.gatewayToken ? { gatewayToken: config.gemini.gatewayToken } : {}),
-        },
-      },
+      config: pluginConfig,
       quotaLimiter,
+      hashtagCache,
+      // The server's Workers AI binding is the operator's own: never offered to other tenants.
+      aiBinding: tenant.legacy ? (runtime.aiBinding ?? null) : null,
       clock,
     },
   });
+  const { adapters }: Integrations = integrations;
   const shared: SharedModule = buildSharedModule({
     database: runtime.database,
     mediaStore: new TenantMediaStore(runtime.media, tenantId, tenant.legacy),
     logSinks: runtime.logSinks,
     logSinkRepo: settings.logService,
     quotaLimiter,
-    clients: integrations.clients,
+    textAi: adapters.textAi,
   });
   const candidateRepo: CandidateRepo = new CandidateRepoImpl(shared.database, tenantId);
   const resultRepo: ResultRepo = new ResultRepoImpl(shared.database, tenantId);
@@ -158,18 +169,18 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
   const trends: TrendsModule = buildTrendsModule({
     database: shared.database,
     tenantId,
-    metaClient: shared.metaClient,
+    trendFeed: adapters.trendFeed,
+    hashtagCache,
     clock: shared.clock,
     trendOptions,
   });
-  const imageGenerator: ImageGenerator | null = integrations.clients.imageGenerator;
   const persona: PersonaModule = buildPersonaModule({
     database: shared.database,
     tenantId,
     mediaStore: shared.mediaStore,
     personaProvider: settings.personaRepo,
     clock: shared.clock,
-    imageGenerator,
+    imageGenerator: adapters.imageGenerator,
     // A folder on the server's disk: the operator's own pictures, never offered to other tenants.
     folderRefStore: tenant.legacy ? (runtime.personaRefStore ?? null) : null,
   });
@@ -177,8 +188,7 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     database: shared.database,
     tenantId,
     mediaStore: shared.mediaStore,
-    geminiClient: shared.geminiClient,
-    textModels: config.gemini.textModels,
+    textAi: adapters.textAi,
     personaProvider: settings.personaRepo,
     postRepo: trends.postRepo,
     postRefresher: trends.trendFetchService,
@@ -193,8 +203,8 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     database: shared.database,
     tenantId,
     mediaStore: shared.mediaStore,
-    metaClient: shared.metaClient,
-    pageId: config.meta.pageId,
+    publishers: adapters.publishers,
+    insightsFeeds: adapters.insightsFeeds,
     aiWriter: studio.aiWriter,
     personaProvider: settings.personaRepo,
     postRepo: trends.postRepo,
@@ -207,31 +217,19 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
   const { inboxService }: InboxModule = buildInboxModule({
     database: shared.database,
     tenantId,
-    channels: integrations.clients.inboxChannels,
-    geminiClient: shared.geminiClient,
-    textModels: config.gemini.textModels,
+    channels: adapters.inboxChannels,
+    textAi: adapters.textAi,
     personaProvider: settings.personaRepo,
     clock: shared.clock,
   });
 
-  const systemStatusService: SystemStatusService = new SystemStatusService(shared);
   const analyticsRepo: AnalyticsRepo = new AnalyticsRepo(shared.database, tenantId);
   const analyticsService: AnalyticsService = new AnalyticsService(
-    new AnalyticsClient(shared.metaClient, config.meta.pageId, shared.youtubeClient, shared.tiktokClient),
+    adapters.analyticsSources,
     analyticsRepo,
     shared.clock,
     RETENTION_DAYS.analytics,
   );
-
-  async function scheduledAnalytics(): Promise<AnalyticsPlatform[]> {
-    const tiktok: boolean = await shared.tiktokClient.configured().catch(() => false);
-    const youtube: boolean = await shared.youtubeClient.ready().catch(() => false);
-    return analyticsPlatforms.filter((platform) => {
-      if (platform === "tiktok") return tiktok;
-      if (platform === "youtube") return youtube;
-      return true;
-    });
-  }
 
   /** Hourly on both runtimes, per tenant: old trend posts, discarded Flow images (all images past mediaMaxAgeDays on KV), rows past RETENTION_DAYS. The app log is pruned for all tenants at once (platform housekeeping). */
   async function housekeeping(): Promise<void> {
@@ -257,16 +255,14 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     tenantKeys: tenant.keys,
     integrations,
     setPluginEnabled: tenant.setPluginEnabled,
-    metaClient: shared.metaClient,
-    youtubeClient: shared.youtubeClient,
-    tiktokClient: shared.tiktokClient,
+    setFeatureChoice: tenant.setFeatureChoice,
+    modelList: shared.modelList,
     socialOAuthService: settings.socialOAuthService,
     tuningService: settings.tuningService,
     personaRepo: settings.personaRepo,
     personaLibraryService: persona.personaLibraryService,
     personaRenderService: persona.personaRenderService,
     logService: settings.logService,
-    systemStatusService,
     sourcesService: trends.sourcesService,
     trendFetchService: trends.trendFetchService,
     trendsService: trends.trendsService,
@@ -278,7 +274,6 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     analyticsService,
     inboxService,
     inboxLive: tenant.webhookAccounts.live,
-    scheduledAnalytics,
     /** Hourly on both runtimes: renews linked OAuth tokens before they expire (see SocialOAuth.keepAlive). */
     refreshConnections: (): Promise<void> =>
       settings.socialOAuthService.keepAlive(shared.log, (provider) => !tenant.disabledPlugins.has(provider)),

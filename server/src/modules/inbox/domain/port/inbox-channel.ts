@@ -5,6 +5,7 @@ import type { InboxPlatform } from "@/modules/inbox/domain/valueobject/inbox-pla
 /** One connected account's comments on one network. A plugin provides one per network it covers. */
 export interface InboxChannel {
   readonly platform: InboxPlatform;
+  readonly name: string;
   /** The connection may post replies; false when it can only read (the user then answers on the network). */
   readonly canReply: boolean;
   readonly canHide: boolean;

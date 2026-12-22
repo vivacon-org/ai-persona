@@ -74,7 +74,7 @@ const TUNING: TuningDef[] = [
     group: "trends",
     kind: "choice",
     choices: hours,
-    help: "Accounts are cheap at Meta (about 1 s each).",
+    help: "Accounts are quick to read (about 1 s each).",
   },
   {
     key: "hashtagEveryHours",
@@ -82,7 +82,7 @@ const TUNING: TuningDef[] = [
     group: "trends",
     kind: "choice",
     choices: hours,
-    help: "Hashtags are slow at Meta and use the 30-per-week budget.",
+    help: "Hashtags are slow to read and use the 30-per-week budget.",
   },
   {
     key: "accountPage",
@@ -90,7 +90,7 @@ const TUNING: TuningDef[] = [
     group: "trends",
     kind: "choice",
     choices: numberChoices(6, 8, 10, 12, 15, 20, 25),
-    help: "Fewer posts = lighter on Meta's rate limit.",
+    help: "Fewer posts = lighter on the network's rate limit.",
   },
   {
     key: "hashtagPage",
@@ -98,7 +98,7 @@ const TUNING: TuningDef[] = [
     group: "trends",
     kind: "choice",
     choices: numberChoices(4, 6, 8, 10, 15, 20, 25),
-    help: "Fewer posts = lighter on Meta's rate limit.",
+    help: "Fewer posts = lighter on the network's rate limit.",
   },
   {
     key: "accountPriority",

@@ -4,6 +4,7 @@ import {
   LogMailer,
   ResendMailer,
   type AccountsModule,
+  type FeatureChoices,
   type Mailer,
   type TenantKeyInfo,
   type TenantKeys,
@@ -20,11 +21,18 @@ import { buildContainer, RETENTION_DAYS, type Container } from "./build";
 import type { Runtime } from "./runtime";
 import { tenantConfig } from "./tenant-config";
 import type { WebhookDelivery } from "@/plugins/model/webhook-delivery";
+import type { Plugin } from "@/plugins/plugin";
 import { PLUGINS, pluginKeyDefs } from "@/plugins/registry";
 
 export type Platform = ReturnType<typeof buildPlatform>;
 
-/** Tenant containers kept per copy of the app (each holds a few clients; rebuilt on a key change). */
+/**
+ * How many tenants' containers stay in memory, per copy of the app. Not a limit on customers: any number can sign up,
+ * and a tenant that fell out is rebuilt on its next request (it reads its keys, switches and settings again).
+ * There is a bound because a container holds that tenant's clients and decrypted keys, and the hourly jobs touch every
+ * tenant: without one, memory would grow with the number of customers. 32 is a starting guess, not a measurement:
+ * raise it when more tenants than that are active at once and the server has memory to spare.
+ */
 const MAX_CACHED_TENANTS = 32;
 
 type CachedTenant = { keysVersion: number; container: Promise<Container> };
@@ -38,6 +46,7 @@ export function buildPlatform(config: Config, runtime: Runtime) {
   if (!config.appSecret)
     throw new Error("APP_SECRET is empty: add it to ~/ai-persona/.env (Mac) or run npm run cf:secrets (Cloudflare)");
   const clock: Clock = { now: () => Date.now() };
+  const plugins: readonly Plugin[] = runtime.plugins ?? PLUGINS;
   const platformLogRepo: LogRepoImpl = new LogRepoImpl(runtime.database, null);
   /** Platform lines: console / file / Workers Logs, and the database without a tenant (never shown to tenants). */
   const log: Log = new AppLogger([...runtime.logSinks, new DbSink(platformLogRepo)], clock.now);
@@ -55,9 +64,11 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     appSecret: config.appSecret,
     passwordRounds: runtime.passwordRounds,
     signupOpen: config.signupOpen,
-    keyDefs: pluginKeyDefs(),
+    keyDefs: pluginKeyDefs(plugins),
   });
   const cache: Map<string, CachedTenant> = new Map();
+  /** Log lines of containers that left the cache, until written. */
+  const leaving: Set<Promise<void>> = new Set();
 
   function invalidate(tenantId: string): void {
     cache.delete(tenantId);
@@ -66,14 +77,15 @@ export function buildPlatform(config: Config, runtime: Runtime) {
 
   async function build(tenantId: string): Promise<Container> {
     const legacy: boolean = tenantId === LEGACY_TENANT_ID;
-    const [keys, disabledIds]: [TenantKeys, string[]] = await Promise.all([
+    const [keys, disabledIds, featureChoices]: [TenantKeys, string[], FeatureChoices] = await Promise.all([
       accounts.tenantKeyService.values(tenantId),
       accounts.tenantIntegrationRepo.disabled(tenantId),
+      accounts.tenantIntegrationRepo.choices(tenantId),
     ]);
     const disabledPlugins: ReadonlySet<string> = new Set(disabledIds);
     // A plugin that is off gives the core none of its keys (Meta's page ID, the Gemini key, ...).
     const enabledKeys: TenantKeys = { ...keys };
-    for (const plugin of PLUGINS)
+    for (const plugin of plugins)
       if (disabledPlugins.has(plugin.manifest.id))
         for (const field of plugin.manifest.credentials) delete enabledKeys[field.name];
     const container: Container = buildContainer(tenantConfig(config, enabledKeys, legacy), runtime, {
@@ -83,6 +95,11 @@ export function buildPlatform(config: Config, runtime: Runtime) {
       disabledPlugins,
       setPluginEnabled: async (pluginId: string, enabled: boolean): Promise<void> => {
         await accounts.tenantIntegrationRepo.setEnabled(tenantId, pluginId, enabled, clock.now());
+        invalidate(tenantId);
+      },
+      featureChoices,
+      setFeatureChoice: async (feature, choice): Promise<void> => {
+        await accounts.tenantIntegrationRepo.setChoice(tenantId, feature, choice, clock.now());
         invalidate(tenantId);
       },
       webhookAccounts: {
@@ -138,7 +155,14 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     while (cache.size > MAX_CACHED_TENANTS) {
       const oldest: string | undefined = cache.keys().next().value;
       if (oldest === undefined) break;
+      const evicted: CachedTenant | undefined = cache.get(oldest);
       cache.delete(oldest);
+      if (!evicted) continue;
+      const written: Promise<void> = evicted.container
+        .then((container) => container.log.flush?.())
+        .catch(() => undefined)
+        .finally(() => leaving.delete(written));
+      leaving.add(written);
     }
     return entry.container;
   }
@@ -194,6 +218,7 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     );
     await Promise.all([
       log.flush?.(),
+      ...leaving,
       ...containers.map((result) => (result.status === "fulfilled" ? result.value.log.flush?.() : undefined)),
     ]);
   }
@@ -201,6 +226,7 @@ export function buildPlatform(config: Config, runtime: Runtime) {
   return {
     runtime: runtime.name,
     config,
+    plugins,
     log,
     accountService: accounts.accountService,
     tenantKeyService: accounts.tenantKeyService,

@@ -1,7 +1,6 @@
 import type { Clock } from "@/modules/shared/domain/port/clock";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
-import type { MetaClient } from "@/modules/shared/infra/client/model/meta-client";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import type { AiWriter, CandidateRepo, ResultRepo } from "@/modules/studio";
 import type { PostRepo } from "@/modules/trends";
@@ -13,9 +12,6 @@ import { InsightsService } from "./domain/service/insights";
 import { PostLookup } from "./domain/service/post-lookup";
 import { PostsService } from "./domain/service/posts";
 import { PublishingService } from "./domain/service/publishing";
-import { FacebookPublisher } from "./infra/client/facebook-publisher";
-import { InstagramPublisher } from "./infra/client/instagram-publisher";
-import { MetaInsights } from "./infra/client/meta-insights";
 import { MetricsRepoImpl } from "./infra/persistence/metrics-repo-impl";
 import { PublicationRepoImpl } from "./infra/persistence/publication-repo-impl";
 
@@ -32,9 +28,9 @@ export type PublishingModuleDeps = {
   /** Every repository reads and writes this tenant's rows only. */
   tenantId: string;
   mediaStore: MediaStore;
-  metaClient: MetaClient;
-  /** Facebook Page that receives the Facebook copy of each post. */
-  pageId: string;
+  /** The networks posts can go to, and the ones whose numbers can be read: from the enabled plugins. */
+  publishers: readonly Publisher[];
+  insightsFeeds: readonly InsightsFeed[];
   aiWriter: AiWriter;
   personaProvider: PersonaProvider;
   postRepo: PostRepo;
@@ -45,13 +41,13 @@ export type PublishingModuleDeps = {
   publicationRepo?: PublicationRepo;
 };
 
-/** Wires post drafts, Instagram/Facebook publishing, and insights collection. */
+/** Wires post drafts, publishing and insights collection. */
 export function buildPublishingModule(deps: PublishingModuleDeps): PublishingModule {
   const {
     database,
     mediaStore,
-    metaClient,
-    pageId,
+    publishers,
+    insightsFeeds,
     aiWriter,
     personaProvider,
     postRepo,
@@ -61,9 +57,7 @@ export function buildPublishingModule(deps: PublishingModuleDeps): PublishingMod
   }: PublishingModuleDeps = deps;
   const publicationRepo: PublicationRepo = deps.publicationRepo ?? new PublicationRepoImpl(database, deps.tenantId);
   const metricsRepo: MetricsRepo = new MetricsRepoImpl(database, deps.tenantId);
-  const publishers: Publisher[] = [new InstagramPublisher(metaClient), new FacebookPublisher(metaClient, pageId)];
-  const insightsFeed: InsightsFeed = new MetaInsights(metaClient);
-  const postLookupService: PostLookup = new PostLookup(publicationRepo, resultRepo);
+  const postLookupService: PostLookup = new PostLookup(publicationRepo, resultRepo, publishers);
   const postsService: PostsService = new PostsService({
     publicationRepo,
     resultRepo,
@@ -73,6 +67,7 @@ export function buildPublishingModule(deps: PublishingModuleDeps): PublishingMod
     personaProvider,
     clock,
     postLookupService,
+    publishers,
   });
   const publishingService: PublishingService = new PublishingService({
     publicationRepo,
@@ -82,7 +77,7 @@ export function buildPublishingModule(deps: PublishingModuleDeps): PublishingMod
     clock,
     postLookupService,
   });
-  const insightsService: InsightsService = new InsightsService(publicationRepo, insightsFeed, metricsRepo, clock);
+  const insightsService: InsightsService = new InsightsService(publicationRepo, insightsFeeds, metricsRepo, clock);
   return {
     publicationRepo,
     postsService,

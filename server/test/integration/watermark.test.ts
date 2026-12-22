@@ -247,10 +247,9 @@ describe("watermark domain rules", () => {
       dataDir: string;
       port: number;
       localJobs: boolean;
-      meta: { token: string; igUserId: string; pageId: string; version: string };
-      youtube: { token: string };
+      meta: { version: string };
       socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
-      webhooks: { meta: { verifyToken: string } };
+      webhooks: ReturnType<typeof testConfig>["webhooks"];
       gemini: {
         apiKey: string;
         baseUrl?: string;
@@ -544,10 +543,9 @@ it("records General and Custom image phases in the global logs", async ({ onTest
     dataDir: string;
     port: number;
     localJobs: boolean;
-    meta: { token: string; igUserId: string; pageId: string; version: string };
-    youtube: { token: string };
+    meta: { version: string };
     socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
-    webhooks: { meta: { verifyToken: string } };
+    webhooks: ReturnType<typeof testConfig>["webhooks"];
     gemini: {
       apiKey: string;
       baseUrl?: string;
@@ -659,10 +657,9 @@ describe("watermark API routes", () => {
       dataDir: string;
       port: number;
       localJobs: boolean;
-      meta: { token: string; igUserId: string; pageId: string; version: string };
-      youtube: { token: string };
+      meta: { version: string };
       socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
-      webhooks: { meta: { verifyToken: string } };
+      webhooks: ReturnType<typeof testConfig>["webhooks"];
       gemini: {
         apiKey: string;
         baseUrl?: string;
@@ -1234,10 +1231,9 @@ describe("General static-script classification, pause prompt, and auto-export", 
       dataDir: string;
       port: number;
       localJobs: boolean;
-      meta: { token: string; igUserId: string; pageId: string; version: string };
-      youtube: { token: string };
+      meta: { version: string };
       socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
-      webhooks: { meta: { verifyToken: string } };
+      webhooks: ReturnType<typeof testConfig>["webhooks"];
       gemini: {
         apiKey: string;
         baseUrl?: string;

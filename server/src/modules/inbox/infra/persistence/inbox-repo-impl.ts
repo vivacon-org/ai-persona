@@ -176,7 +176,7 @@ export class InboxRepoImpl implements InboxRepo {
 function toItem(row: SqlRow): InboxItem {
   return {
     id: String(row.id),
-    platform: platformOf(row.platform),
+    platform: String(row.platform),
     kind: row.kind === "mention" ? "mention" : "comment",
     externalId: String(row.external_id),
     parentId: textOrNull(row.parent_id),
@@ -197,11 +197,6 @@ function toItem(row: SqlRow): InboxItem {
 
 function textOrNull(value: SqlValue | undefined): string | null {
   return typeof value === "string" ? value : null;
-}
-
-function platformOf(value: SqlValue | undefined): InboxPlatform {
-  if (value === "instagram" || value === "facebook" || value === "youtube") return value;
-  throw new Error("Unknown inbox platform");
 }
 
 function intentOf(value: SqlValue | undefined): InboxIntent {

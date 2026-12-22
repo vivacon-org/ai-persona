@@ -3,11 +3,12 @@ import { PublicationFormat } from "@/modules/publishing/domain/valueobject/publi
 import type { PlatformResult } from "@/modules/publishing/domain/valueobject/platform-result";
 import type { Publication } from "@/modules/publishing/domain/entity/publication";
 import { cleanDraft, LIMITS } from "@/modules/studio";
+import type { Publisher } from "@/modules/publishing/domain/port/publisher";
+import type { ImageFacts } from "@/modules/publishing/domain/valueobject/image-facts";
+import type { Issue } from "@/modules/publishing/domain/valueobject/issue";
 import { publicationFormatOf } from "./publication-format-resolver";
 
 export { LIMITS, cleanDraft };
-
-export type Issue = { level: "error" | "warn"; text: string };
 
 /** Caption and hashtags as they are posted. */
 export function fullCaptionOf(publication: Pick<Publication, "caption" | "hashtags">): string {
@@ -21,19 +22,16 @@ export function mergeResults(old: PlatformResult[], add: PlatformResult[]): Plat
   return [...old.filter((result) => result.ok && !add.some((added) => added.platform === result.platform)), ...add];
 }
 
-/** What a post check needs to know about each image. */
-export type ImageFacts = {
-  file: string;
-  width?: number | null;
-  height?: number | null;
-  bytes?: number | null;
-};
-
 /**
- * Checks before posting (pure: no I/O). "error" blocks auto-publishing (Instagram would reject it or it would hurt
- * the account); "warn" is advice. Manual posting is never blocked.
+ * Checks before posting (pure: no I/O): the app's own rules, then the rules of each chosen network, which only its
+ * publisher knows. "error" blocks auto-publishing; "warn" is advice. Manual posting is never blocked.
  */
-export function checkPost(publication: Publication, images: (ImageFacts | null)[], postedBefore: Set<string>): Issue[] {
+export function checkPost(
+  publication: Publication,
+  images: (ImageFacts | null)[],
+  postedBefore: Set<string>,
+  publishers: readonly Pick<Publisher, "platform" | "check">[],
+): Issue[] {
   const out: Issue[] = [];
   const format: PublicationFormat = publicationFormatOf(
     publication,
@@ -44,11 +42,6 @@ export function checkPost(publication: Publication, images: (ImageFacts | null)[
   if (!count || images.some((media) => !media)) out.push({ level: "error", text: "Choose media that still exists." });
   if (format === PublicationFormat.CAROUSEL) {
     if (count < 2 || count > LIMITS.images) out.push({ level: "error", text: "Choose 2 to 10 items for a carousel." });
-    if (videoCount && publication.platforms.includes("facebook"))
-      out.push({
-        level: "error",
-        text: "Facebook Page multi-photo posts accept photos only. Use Instagram for a carousel with video.",
-      });
   } else if (count !== 1) {
     out.push({ level: "error", text: "This format needs exactly one media item." });
   }
@@ -61,32 +54,12 @@ export function checkPost(publication: Publication, images: (ImageFacts | null)[
       level: "warn",
       text: "Story publishing uses the media only. Put any text into the image or video itself.",
     });
-  const ratios: number[] = [];
-  images.forEach((image, index) => {
-    if (!image) return;
-    if (isVideoFile(image.file)) return;
-    const label: string = publication.resultIds.length > 1 ? `Image ${index + 1}` : "The image";
-    if (!/\.jpe?g$/i.test(image.file))
-      out.push({ level: "error", text: `${label} is not a JPEG. Auto-publishing requires JPEG for photos.` });
-    if (image.bytes && image.bytes > 8 * 1024 * 1024)
-      out.push({ level: "error", text: `${label} is over 8 MB (Instagram's limit).` });
-    if (image.width && image.height) {
-      const ratio: number = image.width / image.height;
-      ratios.push(ratio);
-      if (format !== PublicationFormat.STORY && (ratio < 0.8 - 0.01 || ratio > 1.91 + 0.01)) {
-        out.push({
-          level: "error",
-          text: `${label} is ${image.width}×${image.height}. Instagram needs a shape between 4:5 (tall) and 1.91:1 (wide).`,
-        });
-      }
-    }
-  });
-  if (ratios.length > 1 && Math.max(...ratios) - Math.min(...ratios) > 0.02) {
-    out.push({
-      level: "warn",
-      text: "Carousel images have different shapes; Instagram crops them all to the first image's shape.",
-    });
-  }
+  const media: ImageFacts[] = images.filter((image): image is ImageFacts => image !== null);
+  const { caption, hashtags }: Publication = publication;
+  // Two networks may share a rule: said once.
+  for (const publisher of publishers.filter(({ platform }) => publication.platforms.includes(platform)))
+    for (const issue of publisher.check({ format, caption, hashtags, media }))
+      if (!out.some(({ text }) => text === issue.text)) out.push(issue);
   if (publication.resultIds.some((resultId) => postedBefore.has(resultId)))
     out.push({ level: "error", text: "An image was already posted before." });
   if (!publication.caption.trim()) out.push({ level: "warn", text: "The caption is empty." });
@@ -97,13 +70,6 @@ export function checkPost(publication: Publication, images: (ImageFacts | null)[
       level: "warn",
       text: `${publication.hashtags.length} hashtags can look spammy; 5-10 focused ones are usually enough.`,
     });
-  if (!publication.platforms.length) out.push({ level: "error", text: "Choose Instagram, Facebook or both." });
-  const text: string = (publication.caption + " " + publication.hashtags.join(" ")).toLowerCase();
-  if (!/\b(ai|aiart|aigenerated|aiinfluencer|aimodel|madewithai|virtualinfluencer)\b/.test(text.replace(/#/g, " "))) {
-    out.push({
-      level: "warn",
-      text: "No AI disclosure. Meta asks to label realistic AI images: add e.g. #aigenerated, or turn on the AI label in the Instagram app.",
-    });
-  }
+  if (!publication.platforms.length) out.push({ level: "error", text: "Choose at least one network." });
   return out;
 }

@@ -8,7 +8,6 @@ import type { PublishMode } from "@/modules/publishing/domain/valueobject/publis
 // (an unknown enum value, malformed JSON) throws a clear error instead of travelling on as a lie in the type.
 
 const PUBLISH_MODES: readonly PublishMode[] = ["now", "schedule", "manual"];
-const PLATFORMS: readonly Platform[] = ["instagram", "facebook"];
 const STATUSES: readonly string[] = Object.values(PublicationStatus);
 const FORMATS: readonly string[] = Object.values(PublicationFormat);
 
@@ -38,9 +37,8 @@ export function parsePublicationFormat(
 }
 
 export function parsePlatform(value: SqlValue | undefined, publicationId: string): Platform {
-  const platform: Platform | undefined = PLATFORMS.find((known) => known === value);
-  if (!platform) throw invalid("platform", publicationId, value);
-  return platform;
+  if (typeof value !== "string" || !value) throw invalid("platform", publicationId, value);
+  return value;
 }
 
 /** A JSON array of strings (hashtags, collaborators); NULL reads as []. */

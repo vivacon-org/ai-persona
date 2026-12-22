@@ -12,6 +12,7 @@ import { type Container } from "@/app/build";
 import { localRuntime } from "@/app/container";
 import type { Runtime } from "@/app/runtime";
 import { brief, FakeAi, MemoryStore, persona, testConfig } from "../support/helpers";
+import { fakePlugin } from "../support/fake-plugin";
 
 type Library = {
   media: PersonaMedia[];
@@ -56,7 +57,11 @@ describe("persona library and image generation", () => {
 
   beforeAll(async () => {
     const config: ReturnType<typeof testConfig> = testConfig(mkdtempSync(join(tmpdir(), "aip-persona-")));
-    rt = { ...(await localRuntime(config, ":memory:")), imageGenerator: generator, personaRefStore: null };
+    rt = {
+      ...(await localRuntime(config, ":memory:")),
+      personaRefStore: null,
+      plugins: [fakePlugin("pictures", ["image-ai"], { imageAi: generator }, true)],
+    };
     cont = testContainer(config, rt);
     await cont.tuningService.load();
     app = makeApp(testPlatform(cont));
@@ -206,9 +211,11 @@ describe("persona library and image generation", () => {
 
   it("says so when no image model is connected", async () => {
     const config: ReturnType<typeof testConfig> = testConfig(mkdtempSync(join(tmpdir(), "aip-persona-off-")));
-    const off: Runtime = { ...(await localRuntime(config, ":memory:")), imageGenerator: null, personaRefStore: null };
+    const off: Runtime = { ...(await localRuntime(config, ":memory:")), personaRefStore: null };
     const container: Container = testContainer(config, off);
-    expect(container.personaRenderService.enabled()).toBe(false);
-    await expect(container.personaRenderService.render({ scene: "x" })).rejects.toThrow(/not set up/);
+    expect(await container.personaRenderService.enabled()).toBe(false);
+    await expect(container.personaRenderService.render({ scene: "x" })).rejects.toThrow(
+      /Connect a provider in Settings/,
+    );
   });
 });

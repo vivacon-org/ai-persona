@@ -3,8 +3,6 @@ import { errorMessage } from "@/modules/shared/domain/util/error-message";
 import type { BackgroundJobs } from "./background-jobs";
 import type { TenantFetchRunners } from "./tenant-fetch-runners";
 
-const META_BUSY_PERCENT: number = 75;
-
 /**
  * The local background jobs, for every tenant in turn: fetch due sources every 10 minutes, insights + analytics + inbox +
  * housekeeping hourly, publish scheduled posts every minute (only tenants with a post due).
@@ -27,10 +25,8 @@ export function scheduleLocalJobs(platform: Platform, jobs: BackgroundJobs, runn
   const due: () => Promise<void> = async () =>
     eachTenant(await platform.tenantIds(), "Fetch plan", async (container) => {
       const runner = runners.for(container);
-      if (runner.running || !container.metaClient.configured) return;
-      const busy: boolean = container.metaClient.usage >= META_BUSY_PERCENT;
-      if (busy) container.log.warn(`Meta usage ${container.metaClient.usage}%: this round reads accounts only`);
-      const ids: string[] = await container.trendFetchService.fetchPlan("due", busy);
+      if (runner.running) return;
+      const ids: string[] = await container.trendFetchService.fetchPlan("due", container.log);
       if (ids.length)
         await runner.fetch(ids).catch((error: Error) => container.log.error(`Fetch failed: ${error.message}`));
     });
@@ -44,7 +40,7 @@ export function scheduleLocalJobs(platform: Platform, jobs: BackgroundJobs, runn
       await container.insightsService
         .collectMetrics(tenantLog)
         .catch((error: Error) => tenantLog.error(`Insights: ${error.message}`));
-      for (const platformName of await container.scheduledAnalytics()) {
+      for (const platformName of await container.analyticsService.readyPlatforms()) {
         await container.analyticsService
           .sync(platformName)
           .catch((error: Error) => tenantLog.warn(`Analytics ${platformName}: ${error.message}`));

@@ -38,8 +38,27 @@ export function tr(key: TranslationKey, values?: Interpolation): string {
   return i18n.t(key, { ...values });
 }
 
+/** Server messages that carry a name: the pattern finds it, the key says it in the user's language. */
+const NAMED_MESSAGES: readonly (readonly [RegExp, TranslationKey])[] = [
+  [/^Connect a provider in Settings → Integrations to use this: (.+)\.$/, I18N_KEYS.CONNECT_ONE_OF],
+  [
+    /^(.+) is chosen for this but is not connected\. Connect it, or choose another provider in Settings → Integrations\.$/,
+    I18N_KEYS.CHOSEN_NOT_CONNECTED,
+  ],
+  [
+    /^(.+) is not connected\. Connect it in Settings → Integrations, or take it off this post\.$/,
+    I18N_KEYS.NETWORK_NOT_CONNECTED_POST,
+  ],
+  [/^(.+) is not connected\. Connect it in Settings → Integrations\.$/, I18N_KEYS.NETWORK_NOT_CONNECTED],
+];
+
 export function translateExternalText(message: string, values?: Interpolation): string {
-  return i18n.exists(message) ? i18n.t(message, { ...values, defaultValue: message }) : message;
+  if (i18n.exists(message)) return i18n.t(message, { ...values, defaultValue: message });
+  for (const [pattern, key] of NAMED_MESSAGES) {
+    const name: string | undefined = pattern.exec(message)?.[1];
+    if (name) return tr(key, { value1: name });
+  }
+  return message;
 }
 
 export function locale(): Language {

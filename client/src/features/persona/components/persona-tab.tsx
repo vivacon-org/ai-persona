@@ -9,7 +9,7 @@ import { ImaginePanel } from "./imagine-panel";
 import { PresetsPanel } from "./presets-panel";
 
 /** Everything that defines the character: who she is, what she looks like, and the styles she is shot in. */
-export function PersonaTab({ notify, active }: TabProps): JSX.Element {
+export function PersonaTab({ notify, active, status, go }: TabProps): JSX.Element {
   const { data, refetch }: ReturnType<typeof usePersonaLibrary> = usePersonaLibrary(active, notify);
   const reload: () => Promise<void> = async () => {
     await refetch();
@@ -20,7 +20,7 @@ export function PersonaTab({ notify, active }: TabProps): JSX.Element {
       <CharacterPanel notify={notify} active={active} />
       <GalleryPanel library={data} notify={notify} reload={reload} />
       <PresetsPanel library={data} notify={notify} reload={reload} />
-      <ImaginePanel library={data} notify={notify} reload={reload} />
+      <ImaginePanel library={data} notify={notify} reload={reload} status={status} go={go} />
     </section>
   );
 }

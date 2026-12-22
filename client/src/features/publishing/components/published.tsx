@@ -5,13 +5,14 @@ import { type TranslationKey, I18N_KEYS, locale, tr } from "@/shared/i18n";
 import { Badge, Card, MediaPoster, MediaThumbnail, Surface, Button } from "@/shared/components";
 import { publicationPreviews, compact } from "@/shared/utils";
 import { fullCaption } from "@/features/publishing/utils/full-caption";
-import { type MetricsRow, type Publication, type PlatformResult } from "@/features/publishing/types";
+import { type MetricsRow, type Publication } from "@/features/publishing/types";
 
 /** Published posts with their latest insights, plus the best ones. */
 export function Published({
   list,
   fileOf,
   latest,
+  nameOf,
   metrics,
   busy,
   onCollect,
@@ -21,6 +22,8 @@ export function Published({
   list: Publication[];
   fileOf: (id: string) => string | undefined;
   latest: (id: string) => MetricsRow | undefined;
+  /** A network's name. */
+  nameOf: (platform: string) => string;
   metrics: MetricsRow[];
   busy: string | null;
   onCollect: () => void;
@@ -83,9 +86,8 @@ export function Published({
         <div className={classes.grid}>
           {list.map((publication) => {
             const metric: MetricsRow | undefined = latest(publication.id);
-            const instagramResult: PlatformResult | undefined = publication.results.find(
-              (result) => result.platform === "instagram",
-            );
+            // Without the id or link of the post on the network, its numbers cannot be read.
+            const unlinked: boolean = !publication.results.some((result) => result.id || result.permalink);
             const preview: ReturnType<typeof publicationPreviews>[number] | undefined = publicationPreviews(
               publication.resultIds,
               fileOf,
@@ -105,10 +107,10 @@ export function Published({
                       <Badge key={result.platform} tone={result.ok ? "published" : "failed"} status>
                         {result.permalink ? (
                           <a href={result.permalink} target="_blank" rel="noreferrer">
-                            {result.platform} ↗
+                            {nameOf(result.platform)} ↗
                           </a>
                         ) : (
-                          result.platform
+                          nameOf(result.platform)
                         )}
                       </Badge>
                     ))}
@@ -133,12 +135,8 @@ export function Published({
                     <div className={joinClasses(classes.small, classes.errorText)}>
                       {tr(I18N_KEYS.INSIGHTS)} {metric.error}
                     </div>
-                  ) : publication.platforms.includes("instagram") &&
-                    !instagramResult?.id &&
-                    !instagramResult?.permalink ? (
-                    <div className={joinClasses(classes.small, classes.muted)}>
-                      {tr(I18N_KEYS.NO_INSIGHTS_INSTAGRAM_LINK)}
-                    </div>
+                  ) : unlinked ? (
+                    <div className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.NO_INSIGHTS_POST_S)}</div>
                   ) : null}
                   <div className={classes.row}>
                     <div className={classes.grow} />

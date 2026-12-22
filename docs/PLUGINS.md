@@ -5,13 +5,40 @@ Every third-party service in AI Persona is a **plugin**: one folder under `serve
 button and the on/off switch all come from the plugins, so adding a service needs no change to the core, the client or
 the database.
 
-| Plugin       | Connects with                         | Capabilities                                | Adapter it provides    |
-| ------------ | ------------------------------------- | ------------------------------------------- | ---------------------- |
-| `meta`       | OAuth (Facebook Login) or token + IDs | publish, analytics, trends, inbox (webhook) | `metaGraph`, `inbox`   |
-| `youtube`    | OAuth (Google, read-only) or own keys | analytics, publish (uploads), inbox         | `youtubeData`, `inbox` |
-| `tiktok`     | OAuth (Login Kit) or access token     | analytics                                   | `tiktokVideos`         |
-| `gemini`     | API key                               | text-ai                                     | `textAi`               |
-| `cloudflare` | account ID + API token                | image-ai                                    | `imageAi`              |
+| Plugin       | Connects with                         | Parts of the app it can do                  |
+| ------------ | ------------------------------------- | ------------------------------------------- |
+| `meta`       | OAuth (Facebook Login) or token + IDs | publish, analytics, trends, inbox (webhook) |
+| `youtube`    | OAuth (Google, read-only) or own keys | analytics, inbox                            |
+| `tiktok`     | OAuth (Login Kit) or access token     | analytics                                   |
+| `gemini`     | API key                               | text-ai                                     |
+| `cloudflare` | account ID + API token                | image-ai                                    |
+
+## Parts of the app and who does the work
+
+The core never asks for Meta or Gemini. It asks for a **part** (`app/feature-catalog.ts`), and `app/feature-providers.ts` finds
+the tenant's provider for it:
+
+| Part        | Providers used | Port a plugin implements                                                         |
+| ----------- | -------------- | -------------------------------------------------------------------------------- |
+| `text-ai`   | one            | `TextAi` (prompts, captions, reply drafts)                                       |
+| `image-ai`  | one            | `ImageGenerator` (pictures of the persona)                                       |
+| `trends`    | one            | `TrendFeed`                                                                      |
+| `publish`   | many           | `Publisher`, one per network (posting and that network's rules)                  |
+| `analytics` | many           | `AnalyticsSource` per network; `InsightsFeed` for single posts made with the app |
+| `inbox`     | many           | `InboxChannel`, one per network                                                  |
+
+- **A provider is connected** when its plugin is on and has keys or a linked account.
+- **One:** the customer picks a provider in Settings → Providers, or leaves it on Automatic (the first connected one, in
+  `registry.ts` order). **Many:** every connected provider takes part unless the customer unticks it.
+- **None connected:** the part answers "Connect a provider in Settings → Integrations to use this: …" (HTTP 503) and the
+  screen says so with a link to Settings.
+- **The chosen provider is not connected:** the part stops and says which one to connect. The app never switches to another
+  provider on its own, because that would spend another account's quota.
+- Choices are rows in `tenant_feature_providers`. `GET /api/features` lists the parts, their state, providers and networks;
+  `PUT /api/features/:id` saves `{providers: [ids]}`, or `{providers: null}` for Automatic.
+
+Networks (Instagram, YouTube, …) are plain strings that come with their names from the plugins. No list of them exists in
+the core or in the client.
 
 ## How it fits together
 
@@ -24,21 +51,25 @@ flowchart LR
     P[platform.ts] -->|keys, switches| B[build.ts]
     B --> I[integrations.ts]
     IR[integration-routes.ts]
+    FR
+    F
   end
   I -->|create per tenant| R
-  I -->|clients| Core[core modules]
+  I --> F[feature-providers.ts]
+  F -->|ports| Core[core modules]
   P -->|key names| A[accounts: tenant_keys]
+  FR[feature-routes.ts] -->|GET/PUT /api/features| Choice[Settings → Providers]
   IR -->|GET/PUT /api/integrations| Client[Settings → Integrations]
 ```
 
-- **platform.ts** reads the tenant's decrypted keys (`tenant_keys`) and switches (`tenant_integrations`); the key names a
+- **platform.ts** reads the tenant's decrypted keys (`tenant_keys`), switches (`tenant_integrations`) and provider choices; the key names a
   tenant may store are every plugin's credential fields (`pluginKeyDefs()`).
 - **integrations.ts** calls every plugin's `create()` for the tenant. A plugin that is **on** gets its own credential
-  fields only and, if it has OAuth, the tenant's linked accounts. A plugin that is **off** gets neither, so its clients are
-  "not configured" and nothing uses it. For each adapter the core gets the first enabled plugin that provides it;
-  `inbox` is the exception: the channels of **every** enabled plugin are used together.
+  fields only and, if it has OAuth, the tenant's linked account. A plugin that is **off** gets neither, so it is "not
+  connected" and nothing uses it.
+- **feature-providers.ts** picks the provider(s) for each part from the connected plugins and the tenant's choices.
 - The **core modules never import a plugin**; plugins import the core's public pieces. `architecture.test.ts` enforces
-  both directions, and that plugins never import `app/` or each other.
+  both directions, that plugins never import `app/` or each other, and that the core names no provider or network.
 
 ## The contract
 
@@ -46,28 +77,33 @@ flowchart LR
 export interface Plugin {
   readonly manifest: PluginManifest; // id, name, category, description, docsUrl, credentials, oauth, capabilities
   readonly webhook?: PluginWebhook; // the provider pushes events to POST /api/webhooks/<id>
+  oauth?(config: PluginConfig): OAuthProvider; // how an account is linked with "Connect"
   create(context: PluginContext): PluginInstance; // no I/O: called on every container build
 }
 
 export type PluginInstance = {
+  connected(): Promise<boolean>; // keys saved or an account linked; no call to the service
   test(): Promise<string>; // the Test button: a free call; throw with a readable message when it fails
-  adapters: PluginAdapters; // textAi, imageAi, metaGraph, youtubeData, tiktokVideos, inbox
+  adapters: PluginAdapters; // textAi, imageAi, trends, publishers, analytics, insights, inbox
+  usage?(): Promise<ServiceUsage>; // how much of the service's limits is used
+  sync?(force: boolean): Promise<void>; // picks up what another copy of the app learned
 };
 ```
 
 `PluginContext` gives a plugin only what it needs: `tenantId`, `config` (the few operator settings plugins use: the Meta API
-version and the Gemini gateway; never `APP_SECRET` or another plugin's keys), its own decrypted `credentials`,
-`linkedAccounts` (OAuth, or null), `state` (its own small values, e.g. Meta's usage reading; it cannot read other
-settings), the tenant's `quotaLimiter`, `serverImageGenerator` (operator only) and `clock`.
+version and the Gemini gateway and models; never `APP_SECRET` or another plugin's keys), its own decrypted `credentials`, its
+`linkedAccount` (OAuth, or null), `state` (its own small values, e.g. Meta's usage reading), the tenant's `quotaLimiter` and
+`hashtagCache`, `aiBinding` (the server's Workers AI, operator only) and `clock`.
 
 - **Credentials** are fields the customer pastes. Each `name` is unique across all plugins (upper snake case, e.g.
   `OPENAI_API_KEY`); it is the `tenant_keys` row name. Values are encrypted per tenant (AES-256-GCM bound to tenant and
   name) and the browser only ever sees a hint. Mark ids `secret: false` so they are shown in full.
-- **OAuth** (`manifest.oauth.provider`) points at the OAuth engine (`modules/settings/infra/client/social-oauth.ts`),
-  which holds each provider's authorize and token URLs, scopes and renewal rules, and keeps linked accounts alive hourly.
-  The operator's app credentials stay in env (`TIKTOK_CLIENT_KEY`, `YOUTUBE_OAUTH_CLIENT_ID`, `META_APP_ID`, …).
-- **Adapters**: `textAi` (the `GeminiClient` contract) and `imageAi` (the persona `ImageGenerator` port) are generic:
-  any plugin may provide them. The social adapters are the clients the core's platform features use today.
+- **OAuth**: `oauth()` returns an `OAuthProvider` with the same id as the plugin: authorize URL, code exchange, renewal and
+  revoking. The engine (`modules/settings/infra/client/social-oauth.ts`) knows no provider: it keeps state cookies, PKCE,
+  encrypted grants and the hourly renewal. The operator's app comes from env by convention: `OAUTH_<ID>_CLIENT_ID`,
+  `OAUTH_<ID>_CLIENT_SECRET`, optional `OAUTH_<ID>_REDIRECT_URI` and `OAUTH_<ID>_LOGIN_CONFIG_ID`. The older names
+  (`TIKTOK_CLIENT_KEY`, `YOUTUBE_OAUTH_CLIENT_ID`, `META_APP_ID`, …) still work.
+- **Adapters** implement the core's ports, never expose a provider's client. Fill in one per capability in the manifest.
 
 ## Webhooks
 
@@ -75,7 +111,7 @@ settings), the tenant's `quotaLimiter`, `serverImageGenerator` (operator only) a
 checks the signature on the raw body, `parse()` turns the payload into inbox events per provider account.
 `app/webhook-routes.ts` does the rest:
 
-1. It is 404 until the operator's secrets are set, 403 for a bad signature, and limited to 1 MB.
+1. It is 404 until the operator's secrets are set (`WEBHOOK_<ID>_VERIFY_TOKEN` and the OAuth app's secret), 403 for a bad signature, and limited to 1 MB.
 2. `webhook_accounts` says which tenants linked the account. **Rows come only from OAuth**, never from an id a customer
    typed: otherwise anybody could type somebody else's account id and receive its comments.
 3. Each tenant's inbox checks that the plugin is on and that the account is still the connected one.
@@ -88,9 +124,9 @@ The same comments are also fetched hourly, so a lost event, or a provider withou
 1. `cd server && npm run plugin:new -- <id>` copies `plugins/template/` to `plugins/<id>/<id>-plugin.ts` and adds it to
    `PLUGINS`.
 2. Fill in the manifest: name, description, docs link, credential fields, capabilities.
-3. Build the client in `create()` from `context.credentials` (wrap `fetch` in a function, never pass the global as a
-   value) and return it as the adapter for its capability. Put an HTTP client the core does not know yet in the plugin's
-   own folder.
+3. Keep the HTTP client in the plugin's own folder (wrap `fetch` in a function, never pass the global as a value). In
+   `create()` build it from `context.credentials` and return the ports from the table above. A social network that only
+   posts returns `publishers`; the core, the client and the database need no change.
 4. Make `test()` a free, read-only call ("who am I", "list models") and return what it found.
 5. Add the name, description and field labels to `client/src/shared/i18n/en-us.json` and `vi.json`, then
    `npm run i18n:keys` in `client/` (the page translates them through `translateExternalText`).
@@ -105,13 +141,19 @@ The same comments are also fetched hourly, so a lost event, or a provider withou
 - A provider's "token rejected" answer tells the customer to reconnect or replace the key; rate limits are not errors.
 - New strings are in both language files.
 
+`test/integration/providers.test.ts` adds an invented network and two text AIs as plugins only, and drives them through the
+real app. Use it as a worked example.
+
 ## Not done yet
 
-- The OAuth engine still lists its three providers itself; moving each provider's OAuth spec into its manifest is next.
-- Platform features (Instagram publishing rules, YouTube uploads, analytics per platform) still use the platform
-  clients; a generic `publish` / `analytics` port for new social networks comes with the first such plugin.
 - One account per provider per tenant: keys (`META_PAGE_ID`, …) and `connection.<provider>` are single values. Several
   Pages or channels at once needs an account id on both, and on every place that uses a client.
-- For `textAi` and `imageAi` the first enabled plugin wins; there is no choice between two providers yet.
-- Turning a plugin off does not pause its scheduled posts: they fail when due and can be retried.
+- The model and rate settings in Settings → App settings are Gemini's. A second text AI brings its own models, but has no
+  settings screen for them yet.
+- The weekly budget of 30 hashtags is Instagram's rule, kept in the Trends module. A second trends plugin must also prefix
+  its post ids and page cursors, because sources are not tied to a provider.
+- Scheduled posts to a network that was disconnected or turned off fail when due with a message that says so. They can be
+  retried.
+- The operator's Meta API version and Gemini gateway are still named fields of the server config.
+- The local watermark tool uses Gemini directly. It is not part of the deployed app.
 - Customer-hosted plugins are out of scope: customer code never runs on our servers.

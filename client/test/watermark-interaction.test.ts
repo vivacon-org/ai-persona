@@ -6,19 +6,10 @@ import { afterEach, expect, it, vi } from "vitest";
 import { WatermarkTab } from "@/features/watermark/components/watermark-tab";
 import { queryClient } from "@/shared/api";
 import type { Status } from "@/shared/types";
+import { statusOf } from "./support/status";
 
 const status: Status = {
-  meta: false,
-  metaUsage: 0,
-  metaPausedUntil: null,
-  gemini: false,
-  geminiUsage: [],
-  hashtagsThisWeek: 0,
-  autoPublish: false,
-  accountEveryHours: 4,
-  hashtagEveryHours: 6,
-  accountPriority: 50,
-  quotaResetsAt: 0,
+  ...statusOf(),
   features: { watermarkGeneralTab: true, watermarkCustomAvailable: true },
 };
 

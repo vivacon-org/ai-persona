@@ -11,7 +11,8 @@ import { computeCounts } from "@/app/pipeline-counts";
 import type { SourcesService, TrendStatsService } from "@/modules/trends";
 import type { PersonaRepo } from "./domain/port/persona-repo";
 import type { LogService } from "./domain/service/logs";
-import type { SystemStatusService } from "./domain/service/system-status";
+import type { ModelList } from "@/modules/shared/infra/client/model/model-list";
+import type { Integrations } from "@/app/integrations";
 import type { TuningService } from "./domain/service/tuning";
 import { PERSONA_LOOK_MAX, PERSONA_MAX } from "./domain/valueobject/key-info";
 import { jsonBody } from "@/modules/shared/infra/http/request-body";
@@ -26,11 +27,12 @@ export type SettingsRoutesDeps = {
     set(name: string, value: string): Promise<void>;
     remove(name: string): Promise<void>;
   };
-  /** The Test button of each integration (plugin). */
-  integrations: { test(pluginId: string): Promise<{ ok: boolean; message: string }> };
+  /** The Test button, the connected services and what each part of the app can use. */
+  integrations: Pick<Integrations, "test" | "services" | "features">;
   personaRepo: PersonaRepo;
   tuningService: TuningService;
-  systemStatusService: SystemStatusService;
+  /** The models of the text AI in use. */
+  modelList: ModelList;
   watermark: WatermarkFeature | null;
   sourcesService: SourcesService;
   candidatesService: CandidatesService;
@@ -65,7 +67,7 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps): void {
   // Kept for older clients: the Integrations page calls POST /api/integrations/:id/test.
   app.post("/api/keys/test/:group", async (ctx) => ctx.json(await container.integrations.test(ctx.req.param("group"))));
 
-  // Persona: her profile text, used in every Gemini call, and her look in a few lines, used by the image model.
+  // Persona: her profile text, used in every text AI call, and her look in a few lines, used by the image model.
   const personaView: () => Promise<{ text: string; look: string; name: string | null }> = async () => ({
     text: await container.personaRepo.profile(),
     look: await container.personaRepo.look(),
@@ -100,14 +102,14 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps): void {
 
   // App settings (models, limits, fetch timing). Only valid values are accepted (tuning.ts).
   app.get("/api/settings", async (ctx) => {
-    const list: string[] = await container.systemStatusService.listAvailableModels();
+    const list: string[] = await container.modelList.list();
     return ctx.json({ modelsReadable: list.length > 0, items: container.tuningService.list(list) });
   });
   app.put(
     "/api/settings/:key",
     jsonBody((data) => ({ value: expectString(data, "value") })),
     async (ctx) => {
-      const list: string[] = await container.systemStatusService.listAvailableModels();
+      const list: string[] = await container.modelList.list();
       await container.tuningService.set(ctx.req.param("key"), ctx.req.valid("json").value, list);
       return ctx.json({ modelsReadable: list.length > 0, items: container.tuningService.list(list) });
     },
@@ -124,22 +126,15 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps): void {
 
   // Setup / status
   app.get("/api/status", async (ctx) => {
-    const models: string[] = container.config.gemini.textModels;
-    const [usageByModel, hashtagsThisWeek, counts] = await Promise.all([
-      container.systemStatusService.usedTodayAll(),
+    const [services, features, hashtagsThisWeek, counts] = await Promise.all([
+      container.integrations.services(),
+      container.integrations.features(),
       container.trendStatsService.hashtagsUsedSince(Date.now() - 7 * DAY),
       computeCounts(container),
     ]);
-    const geminiUsage: { model: string; used: number; limit: { rpm: number; rpd: number } | null }[] = models.map(
-      (model) => ({
-        model,
-        used: usageByModel[model] ?? 0,
-        limit: container.config.gemini.limits[model] ?? null,
-      }),
-    );
     return ctx.json({
-      ...container.systemStatusService.summary(),
-      geminiUsage,
+      services,
+      capabilities: features,
       hashtagsThisWeek,
       autoPublish: !!container.config.publicMediaBaseUrl,
       accountEveryHours: container.config.trends.accountEveryHours,

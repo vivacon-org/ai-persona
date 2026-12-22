@@ -1,0 +1,10 @@
+const GOOGLE_API_ORIGIN: string = "https://www.googleapis.com";
+export const GOOGLE_AUTHORIZE_URL: string = "https://accounts.google.com/o/oauth2/v2/auth";
+export const YOUTUBE_TOKEN_URL: string = "https://oauth2.googleapis.com/token";
+export const YOUTUBE_API_URL: string = GOOGLE_API_ORIGIN + "/youtube/v3/";
+export const YOUTUBE_CHANNEL_URL: string = YOUTUBE_API_URL + "channels?part=snippet&mine=true";
+export const YOUTUBE_REPORTS_URL: string = "https://youtubeanalytics.googleapis.com/v2/reports";
+export const YOUTUBE_WATCH_URL: string = "https://www.youtube.com/watch?v=";
+export const YOUTUBE_UPLOAD_PATH: string = "/upload/youtube/v3/videos";
+export const YOUTUBE_UPLOAD_URL: string = GOOGLE_API_ORIGIN + YOUTUBE_UPLOAD_PATH;
+export const YOUTUBE_UPLOAD_ORIGINS: readonly string[] = [GOOGLE_API_ORIGIN, "https://youtube.googleapis.com"];

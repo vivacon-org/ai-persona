@@ -3,6 +3,7 @@ export { Badge, type BadgeTone } from "./badge";
 export { Button, ButtonLink } from "./button";
 export { CloseButton } from "./close-button";
 export { ComparisonGrid } from "./comparison-grid";
+export { FeatureNotice } from "./feature-notice";
 export { FileDropZone } from "./file-drop-zone";
 export { FilterGroup, type FilterOption } from "./filter-group";
 export { Icon } from "./icons";

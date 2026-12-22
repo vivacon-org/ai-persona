@@ -4,6 +4,8 @@ import { hashtagsIn, normalizeName } from "@/modules/shared/domain/util/instagra
 import { type Post } from "@/modules/trends";
 import type { Publication } from "@/modules/publishing";
 import { checkPost } from "@/modules/publishing";
+import { InstagramPublisher } from "@/plugins/meta/instagram-publisher";
+import { MetaClientImpl } from "@/plugins/meta/meta-client-impl";
 import { median, perHour, rank } from "@/modules/trends";
 import { flowPrompt } from "@/modules/studio/domain/service/prompt";
 import { brief, HOUR } from "../support/helpers";
@@ -172,6 +174,7 @@ describe("Flow results: images and videos", () => {
       p,
       [{ file: "results/v.mp4", width: 1080, height: 1920, bytes: 5_000_000 }],
       new Set(),
+      [new InstagramPublisher(new MetaClientImpl("t", "ig"))],
     );
     const errors: string[] = issues.filter((i) => i.level === "error").map((i) => i.text);
     expect(errors).toEqual([]);

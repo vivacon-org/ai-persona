@@ -18,7 +18,6 @@ export type TrendRoutesDeps = {
   sourcesService: SourcesService;
   trendsService: TrendsService;
   trendFetchService: TrendFetcher;
-  metaClient: { readonly usage: number };
 };
 
 export function trendRoutes(
@@ -71,7 +70,7 @@ export function trendRoutes(
       all: expectOptionalBoolean(data, "all"),
     }));
     const mode: "all" | "refresh" = payload.all ? "all" : "refresh";
-    const ids: string[] = await container.trendFetchService.fetchPlan(mode, container.metaClient.usage >= 75);
+    const ids: string[] = await container.trendFetchService.fetchPlan(mode);
     if (!ids.length) return ctx.json({ started: false, skipped: true });
     return ctx.json(
       opts.onFetch ? await opts.onFetch(ids) : await container.trendFetchService.fetchAll(undefined, undefined, ids),

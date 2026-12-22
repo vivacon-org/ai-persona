@@ -6,6 +6,7 @@ import { createElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { PersonaTab, type PersonaLibrary } from "@/features/persona";
 import { queryClient } from "@/shared/api";
+import { feature, statusOf } from "./support/status";
 import type { TabProps } from "@/shared/types";
 
 const library: PersonaLibrary = {
@@ -60,7 +61,7 @@ function renderTab(fetcher: typeof fetch): void {
   const props: TabProps = {
     notify: vi.fn(),
     go: vi.fn(),
-    status: null,
+    status: statusOf({}, [feature("image-ai", { state: "not_connected" })]),
     counts: null,
     refresh: vi.fn(),
     active: true,
@@ -83,7 +84,7 @@ it("shows the character, her gallery and the style presets, and says when no ima
   // The pinned image can be unpinned; the other one can be pinned.
   expect(screen.getAllByRole("button", { name: "Unpin" })).toHaveLength(1);
   expect(screen.getAllByRole("button", { name: "Use as reference" })).toHaveLength(1);
-  expect(screen.getByText("Cloudflare AI is not configured")).toBeTruthy();
+  expect(screen.getByText(/To use this, connect one of these in Settings: Acme\./)).toBeTruthy();
   expect((screen.getByRole("button", { name: "Generate" }) as HTMLButtonElement).disabled).toBe(true);
 });
 

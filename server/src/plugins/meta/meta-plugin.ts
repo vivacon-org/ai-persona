@@ -1,10 +1,16 @@
-import { MetaClientImpl } from "@/modules/shared/infra/client/meta-client-impl";
-import type { MetaClient } from "@/modules/shared/infra/client/model/meta-client";
+import { MetaClientImpl } from "./meta-client-impl";
+import type { MetaClient } from "./meta-client";
 import type { Plugin } from "@/plugins/plugin";
 import type { PluginContext } from "@/plugins/model/plugin-context";
 import type { PluginInstance } from "@/plugins/model/plugin-instance";
 import { FacebookInboxChannel } from "./facebook-inbox-channel";
+import { FacebookPublisher } from "./facebook-publisher";
 import { InstagramInboxChannel } from "./instagram-inbox-channel";
+import { InstagramInsightsFeed } from "./instagram-insights-feed";
+import { InstagramPublisher } from "./instagram-publisher";
+import { MetaAnalyticsSource } from "./meta-analytics-source";
+import { MetaOAuthProvider } from "./meta-oauth-provider";
+import { MetaTrendFeed } from "./meta-trend-feed";
 import { parseMetaUsage } from "./meta-usage";
 import { metaWebhook } from "./meta-webhook";
 
@@ -22,13 +28,14 @@ export const metaPlugin: Plugin = {
       { name: "META_PAGE_ID", label: "Facebook page ID", secret: false },
     ],
     oauth: {
-      provider: "meta",
       hint: "Connecting fills in the Meta keys below. Or paste your own token and IDs instead.",
     },
     capabilities: ["publish", "analytics", "trends", "inbox"],
   },
   webhook: metaWebhook,
+  oauth: (config) => new MetaOAuthProvider(config.metaGraphVersion),
   create(context: PluginContext): PluginInstance {
+    const pageId: string = context.credentials.META_PAGE_ID ?? "";
     // The usage reading is shared through the database, so every copy of the app pauses at 90%.
     const metaClient: MetaClient = new MetaClientImpl(
       context.credentials.META_ACCESS_TOKEN ?? "",
@@ -42,13 +49,19 @@ export const metaPlugin: Plugin = {
       },
     );
     return {
+      connected: async () => metaClient.configured,
       test: () => metaClient.check(),
+      usage: async () => ({ percent: metaClient.usage, pausedUntil: metaClient.pausedUntil, models: [] }),
+      sync: (force) => metaClient.sync(force),
       adapters: {
-        metaGraph: metaClient,
-        inbox: [
-          new InstagramInboxChannel(metaClient),
-          new FacebookInboxChannel(metaClient, context.credentials.META_PAGE_ID ?? ""),
+        trends: new MetaTrendFeed(metaClient, context.hashtagCache),
+        publishers: [new InstagramPublisher(metaClient), new FacebookPublisher(metaClient, pageId)],
+        insights: [new InstagramInsightsFeed(metaClient)],
+        analytics: [
+          new MetaAnalyticsSource("instagram", metaClient, pageId),
+          new MetaAnalyticsSource("facebook", metaClient, pageId),
         ],
+        inbox: [new InstagramInboxChannel(metaClient), new FacebookInboxChannel(metaClient, pageId)],
       },
     };
   },

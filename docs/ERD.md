@@ -1,7 +1,7 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0026_inbox_and_webhook_accounts.sql`.
+> Last synced with migration: `0027_feature_providers.sql`.
 
 Renders natively in the VS Code Markdown Preview and GitHub via Mermaid `erDiagram`.
 
@@ -12,6 +12,7 @@ erDiagram
     users ||--o{ password_resets : "asks to reset"
     tenants ||--o{ tenant_keys : "owns API keys (encrypted)"
     tenants ||--o{ tenant_integrations : "turns plugins on or off"
+    tenants ||--o{ tenant_feature_providers : "chooses providers"
     tenants ||--o{ webhook_accounts : "linked by OAuth, gets events"
     tenants ||--o{ inbox_items : "comments and mentions"
     tenants ||--o{ trend_sources : "scopes every data table by tenant_id"
@@ -74,6 +75,14 @@ erDiagram
         TEXT tenant_id PK "FK to tenants.id"
         TEXT plugin_id PK "meta, youtube, tiktok, gemini, cloudflare (plugins/registry.ts)"
         INTEGER enabled "0 = off; no row = on"
+        INTEGER updated_at
+    }
+
+    tenant_feature_providers {
+        TEXT tenant_id PK "FK to tenants.id"
+        TEXT feature PK "text-ai, image-ai, trends, publish, analytics, inbox (app/feature-catalog.ts)"
+        TEXT plugin_id PK
+        INTEGER used "1 = the chosen provider; 0 = left out; no rows = automatic"
         INTEGER updated_at
     }
 
@@ -364,5 +373,5 @@ erDiagram
 ## Retention & Query Rules
 
 - **Pruned hourly:** platform housekeeping (`server/src/app/platform.ts`) prunes `logs` (7 d, all tenants), expired `sessions` and `password_resets`; each tenant's `housekeeping` (`server/src/app/build.ts`) prunes `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `inbox_items` (90 d: other people's comments), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
-- **Kept indefinitely:** `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, `tenants`, `users`, `tenant_keys` (one row per key name), `tenant_integrations` (one row per plugin at most), `webhook_accounts` (two rows per linked Page; deleted on Disconnect), and `persona_media` / `style_presets` (hand-made lists capped on write by `PERSONA_LIMITS`: 24 media, 30 presets).
+- **Kept indefinitely:** `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, `tenants`, `users`, `tenant_keys` (one row per key name), `tenant_integrations` (one row per plugin at most), `tenant_feature_providers` (one row per part and plugin at most), `webhook_accounts` (two rows per linked Page; deleted on Disconnect), and `persona_media` / `style_presets` (hand-made lists capped on write by `PERSONA_LIMITS`: 24 media, 30 presets).
 - **Single-query joins & explicit columns:** prefer `JOIN` + explicit column lists over `SELECT *` or N+1 queries.

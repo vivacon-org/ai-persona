@@ -15,6 +15,7 @@ import {
 import type { InsightsFeed } from "@/modules/publishing";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import { openNodeSql } from "@/modules/shared/infra/persistence/sqlite-provider";
+import { metaPostIssues } from "@/plugins/meta/meta-post-rules";
 import { FakeAi, FakeClock, FakeFeed, FakePublisher, MemoryStore, fetched, HOUR, persona } from "../support/helpers";
 import type { FetchSummary, RankedPost, Post } from "@/modules/trends/index";
 import type { Candidate, FlowResult, Idea, CandidateStatus } from "@/modules/studio/index";
@@ -42,6 +43,9 @@ async function setup(publicBase: string | null = null) {
   const ai: FakeAi = new FakeAi();
   const ig: FakePublisher = new FakePublisher("instagram");
   const fb: FakePublisher = new FakePublisher("facebook", { ok: false, error: "page token expired" });
+  // The real rules of both networks.
+  ig.check = metaPostIssues;
+  fb.check = metaPostIssues;
   const stats: SourceStatsRepo = new SourceStatsRepoImpl(db, "owner");
   const trendFetch: TrendFetcher = new TrendFetcher({
     sourceRepo: repos.sources,
@@ -50,9 +54,12 @@ async function setup(publicBase: string | null = null) {
     clock,
     sourceStatsRepo: stats,
   });
-  const lookup: PostLookup = new PostLookup(repos.pubs, repos.results);
+  const lookup: PostLookup = new PostLookup(repos.pubs, repos.results, [ig, fb]);
   const insightCalls: string[] = [];
   const insights: InsightsFeed = {
+    platform: "instagram",
+    name: "Instagram",
+    ready: async () => true,
     metrics: async (id) => (
       insightCalls.push(id),
       { reach: 100, likes: 10, comments: 1, saved: 2, shares: 0, views: null }
@@ -95,6 +102,7 @@ async function setup(publicBase: string | null = null) {
       personaProvider: persona,
       clock,
       postLookupService: lookup,
+      publishers: [ig, fb],
     }),
     publishing: new PublishingService({
       publicationRepo: repos.pubs,
@@ -104,7 +112,7 @@ async function setup(publicBase: string | null = null) {
       clock,
       postLookupService: lookup,
     }),
-    insights: new InsightsService(repos.pubs, insights, new MetricsRepoImpl(db, "owner"), clock),
+    insights: new InsightsService(repos.pubs, [insights], new MetricsRepoImpl(db, "owner"), clock),
   };
 }
 
@@ -506,7 +514,7 @@ describe("publishing", () => {
     const freed: Publication | null = await t.repos.pubs.find(p.id);
     expect(freed?.status).toBe("failed");
     expect(freed?.results.map((result) => result.error)).toEqual([
-      "Stopped while publishing. Check Instagram/Facebook before you retry.",
+      "Stopped while publishing. Check the networks before you retry.",
     ]);
 
     const s: Publication = await t.posts.create([r.id]);
@@ -597,7 +605,9 @@ describe("variety and growth", () => {
     await t.sources.add("account", "tina");
     await t.sources.add("hashtag", "#ootd");
     expect(await t.trendFetch.fetchPlan("refresh")).toHaveLength(2);
-    expect(await t.trendFetch.fetchPlan("refresh", true)).toEqual(["account:tina"]);
+    t.feed.nearLimit = true;
+    expect(await t.trendFetch.fetchPlan("refresh")).toEqual(["account:tina"]);
+    t.feed.nearLimit = false;
     await t.trendFetch.fetchAll();
     t.clock.advance(5 * 60_000);
     expect(await t.trendFetch.fetchPlan("refresh")).toEqual([]);

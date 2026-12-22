@@ -30,6 +30,7 @@ export function platformAround(
   const platform: Platform = {
     runtime: runtime.name,
     config: container.config,
+    plugins: container.integrations.plugins,
     log: container.log,
     accountService: accounts.accountService,
     tenantKeyService: accounts.tenantKeyService,

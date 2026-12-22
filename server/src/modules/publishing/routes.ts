@@ -6,7 +6,6 @@ import {
   expectEnum,
   expectNullableString,
   expectOptionalEnum,
-  expectOptionalEnumArray,
   expectOptionalNullableEnum,
   expectOptionalNullableNumber,
   expectOptionalPosInt,
@@ -19,13 +18,11 @@ import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value"
 import type { InsightsService } from "./domain/service/insights";
 import type { PostsService } from "./domain/service/posts";
 import type { PublishingService } from "./domain/service/publishing";
-import type { Platform } from "./domain/valueobject/platform";
 import type { PublishMode } from "./domain/valueobject/publish-mode";
 import { PublicationFormat } from "./domain/valueobject/publication-format";
 import type { PublicationPatch } from "./domain/valueobject/publication-patch";
 
 const PUBLISH_MODES: readonly PublishMode[] = ["now", "schedule", "manual"];
-const PLATFORMS: readonly Platform[] = ["instagram", "facebook"];
 const FORMATS: readonly PublicationFormat[] = Object.values(PublicationFormat);
 
 function parsePublicationPatch(data: JsonObject): PublicationPatch {
@@ -36,7 +33,7 @@ function parsePublicationPatch(data: JsonObject): PublicationPatch {
     altText: expectStringOrUndefined(data, "altText"),
     locationId: expectNullableString(data, "locationId"),
     collaborators: expectOptionalStringArray(data, "collaborators"),
-    platforms: expectOptionalEnumArray(data, "platforms", PLATFORMS),
+    platforms: expectOptionalStringArray(data, "platforms"),
     mode: expectOptionalEnum(data, "mode", PUBLISH_MODES),
     format: expectOptionalNullableEnum(data, "format", FORMATS),
     scheduledAt: expectOptionalNullableNumber(data, "scheduledAt"),

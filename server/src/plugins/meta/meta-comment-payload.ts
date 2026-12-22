@@ -1,7 +1,7 @@
 import { asJsonObject } from "@/modules/shared/domain/util/json-object";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/json-value";
-import { MetaError } from "@/modules/shared/infra/client/meta-error";
+import { MetaError } from "./meta-error";
 
 /** How much one sync reads: the latest posts, their comments, and each comment's replies. */
 export const INBOX_PAGE = { posts: "10", comments: 25, replies: 10 } as const;

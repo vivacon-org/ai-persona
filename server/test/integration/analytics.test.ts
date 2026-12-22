@@ -1,6 +1,6 @@
-import { YoutubeClientImpl } from "../../src/modules/shared/infra/client/youtube-client-impl";
+import { YoutubeClientImpl } from "@/plugins/youtube/youtube-client-impl";
 import { testContainer, testPlatform } from "../support/test-platform";
-import { TiktokClientImpl } from "@/modules/shared/infra/client/tiktok-client-impl";
+import { TiktokClientImpl } from "@/plugins/tiktok/tiktok-client-impl";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,10 +9,13 @@ import { makeApp } from "@/app/app";
 import { type Container } from "@/app/build";
 import { localRuntime } from "@/app/container";
 import type { Runtime } from "@/app/runtime";
-import { AnalyticsClient, AnalyticsService, AnalyticsRepo } from "@/modules/publishing";
+import { AnalyticsService, AnalyticsRepo, type AnalyticsSource } from "@/modules/publishing";
 import type { AnalyticsPost, AnalyticsView } from "@/modules/publishing/domain/valueobject/analytics-post";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
-import { MetaClientImpl } from "@/modules/shared/infra/client/meta-client-impl";
+import { MetaClientImpl } from "@/plugins/meta/meta-client-impl";
+import { MetaAnalyticsSource } from "@/plugins/meta/meta-analytics-source";
+import { TiktokAnalyticsSource } from "@/plugins/tiktok/tiktok-analytics-source";
+import { YoutubeAnalyticsSource } from "@/plugins/youtube/youtube-analytics-source";
 import { FakeClock, HOUR, readJson, testConfig } from "../support/helpers";
 
 it("lists connected platform posts, preserves chart readings, and normalizes provider metrics", async () => {
@@ -72,63 +75,68 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
       });
     },
   );
-  const analyticsClient: AnalyticsClient = new AnalyticsClient(
-    metaClient,
-    "fb-page",
-    new YoutubeClientImpl("youtube-test-token", async (input, init) => {
-      const url: URL = new URL(String(input));
-      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer youtube-test-token");
-      if (url.pathname.endsWith("/reports")) {
-        if (denyReport) return Response.json({ error: { details: [{ reason: "SERVICE_DISABLED" }] } }, { status: 403 });
-        expect(url.hostname).toBe("youtubeanalytics.googleapis.com");
-        expect(url.searchParams.get("startDate")).toBe("2025-01-01");
-        expect(url.searchParams.get("filters")).toBe("video==video-1");
-        expect(url.searchParams.get("dimensions")).toBe("day");
+  const sources: AnalyticsSource[] = [
+    new MetaAnalyticsSource("instagram", metaClient, "fb-page"),
+    new MetaAnalyticsSource("facebook", metaClient, "fb-page"),
+    new YoutubeAnalyticsSource(
+      new YoutubeClientImpl("youtube-test-token", async (input, init) => {
+        const url: URL = new URL(String(input));
+        expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer youtube-test-token");
+        if (url.pathname.endsWith("/reports")) {
+          if (denyReport)
+            return Response.json({ error: { details: [{ reason: "SERVICE_DISABLED" }] } }, { status: 403 });
+          expect(url.hostname).toBe("youtubeanalytics.googleapis.com");
+          expect(url.searchParams.get("startDate")).toBe("2025-01-01");
+          expect(url.searchParams.get("filters")).toBe("video==video-1");
+          expect(url.searchParams.get("dimensions")).toBe("day");
+          return Response.json({
+            columnHeaders: ["day", "likes", "views", "comments", "shares"].map((name) => ({ name })),
+            rows: [
+              ["2024-12-31", 1, 100, 0, 0],
+              ["2025-01-01", 2, 4, 0, 1],
+              ["2025-01-02", 0, 3, 1, 0],
+            ],
+          });
+        }
+        if (url.pathname.endsWith("/channels")) {
+          if (failYoutube) throw new Error("private failure");
+          expect(url.searchParams.get("mine")).toBe("true");
+          return Response.json({ items: [{ contentDetails: { relatedPlaylists: { uploads: "uploads" } } }] });
+        }
+        if (url.pathname.endsWith("/playlistItems")) {
+          expect(url.searchParams.get("playlistId")).toBe("uploads");
+          return Response.json({ items: [{ contentDetails: { videoId: "video-1" } }] });
+        }
+        expect(url.searchParams.get("id")).toBe("video-1");
         return Response.json({
-          columnHeaders: ["day", "likes", "views", "comments", "shares"].map((name) => ({ name })),
-          rows: [
-            ["2024-12-31", 1, 100, 0, 0],
-            ["2025-01-01", 2, 4, 0, 1],
-            ["2025-01-02", 0, 3, 1, 0],
+          items: [
+            {
+              id: "video-1",
+              snippet: { title: "YouTube video", publishedAt: "2025-01-02T02:00:00Z" },
+              statistics: { viewCount: "7" },
+            },
           ],
         });
-      }
-      if (url.pathname.endsWith("/channels")) {
-        if (failYoutube) throw new Error("private failure");
-        expect(url.searchParams.get("mine")).toBe("true");
-        return Response.json({ items: [{ contentDetails: { relatedPlaylists: { uploads: "uploads" } } }] });
-      }
-      if (url.pathname.endsWith("/playlistItems")) {
-        expect(url.searchParams.get("playlistId")).toBe("uploads");
-        return Response.json({ items: [{ contentDetails: { videoId: "video-1" } }] });
-      }
-      expect(url.searchParams.get("id")).toBe("video-1");
-      return Response.json({
-        items: [
-          {
-            id: "video-1",
-            snippet: { title: "YouTube video", publishedAt: "2025-01-02T02:00:00Z" },
-            statistics: { viewCount: "7" },
+      }),
+    ),
+    new TiktokAnalyticsSource(
+      new TiktokClientImpl("test", async (url, init) => {
+        expect(String(url)).toContain("/v2/video/list/");
+        expect(init?.method).toBe("POST");
+        expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test");
+        return Response.json({
+          error: { code: "ok" },
+          data: {
+            videos: [
+              { id: "tt-1", create_time: 1700000000, view_count: 10, like_count: 2, comment_count: 0, share_count: 1 },
+            ],
           },
-        ],
-      });
-    }),
-    new TiktokClientImpl("test", async (url, init) => {
-      expect(String(url)).toContain("/v2/video/list/");
-      expect(init?.method).toBe("POST");
-      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test");
-      return Response.json({
-        error: { code: "ok" },
-        data: {
-          videos: [
-            { id: "tt-1", create_time: 1700000000, view_count: 10, like_count: 2, comment_count: 0, share_count: 1 },
-          ],
-        },
-      });
-    }),
-  );
+        });
+      }),
+    ),
+  ];
   const repo: AnalyticsRepo = new AnalyticsRepo(runtime.database, "owner");
-  container.analyticsService = new AnalyticsService(analyticsClient, repo, clock, 90);
+  container.analyticsService = new AnalyticsService(sources, repo, clock, 90);
   await testPlatform(container).accountService.setOwnerAccount("owner@example.com", "correct horse");
   const app: ReturnType<typeof makeApp> = makeApp(testPlatform(container));
   const base: string = "/api/analytics";
@@ -328,7 +336,7 @@ it("batches YouTube dates by video and drops rows before each publication", asyn
       ],
     });
   });
-  const client: AnalyticsClient = new AnalyticsClient(new MetaClientImpl("", ""), "", youtube);
+  const client: YoutubeAnalyticsSource = new YoutubeAnalyticsSource(youtube);
   const shared: Omit<AnalyticsPost, "id" | "publishedAt"> = {
     title: "Sample",
     url: null,

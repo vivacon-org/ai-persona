@@ -49,6 +49,14 @@ function page(all: FetchedPost[], limit: number, after: string | null) {
 export class FakeFeed implements TrendFeed {
   accounts: Map<string, FetchedPost[]> = new Map<string, FetchedPost[]>();
   tags: Map<string, FetchedPost[] | Error> = new Map<string, FetchedPost[] | Error>();
+  connected: boolean = true;
+  nearLimit: boolean = false;
+  async ready(): Promise<boolean> {
+    return this.connected;
+  }
+  async busy(): Promise<boolean> {
+    return this.nearLimit;
+  }
   async account(username: string, limit = 25, after: string | null = null): Promise<AccountProfile> {
     return { username, followers: 1000, ...page(this.accounts.get(username) ?? [], limit, after) };
   }
@@ -125,10 +133,18 @@ export const persona: PersonaProvider = {
 
 export class FakePublisher implements Publisher {
   requests: PublishRequest[] = [];
+  connected: boolean = true;
+  check: Publisher["check"] = () => [];
   constructor(
-    readonly platform: "instagram" | "facebook",
+    readonly platform: string,
     public result: Partial<PlatformResult> = {},
   ) {}
+  get name(): string {
+    return this.platform.charAt(0).toUpperCase() + this.platform.slice(1);
+  }
+  async ready(): Promise<boolean> {
+    return this.connected;
+  }
   async publish(req: PublishRequest): Promise<PlatformResult> {
     this.requests.push(req);
     return { platform: this.platform, ok: true, id: "m1", permalink: "https://instagram.com/p/x", ...this.result };
@@ -141,8 +157,7 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   port: 0,
   localJobs: true,
   buildCommit: null,
-  meta: { token: "", igUserId: "", pageId: "", version: "v26.0" },
-  youtube: { token: "" },
+  meta: { version: "v26.0" },
   socialOAuth: {
     tiktok: { clientId: "", clientSecret: "", redirectUri: "" },
     youtube: { clientId: "", clientSecret: "", redirectUri: "" },
@@ -150,7 +165,7 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   },
   webhooks: { meta: { verifyToken: "" } },
   gemini: { apiKey: "", textModels: ["m"], limits: {} },
-  imageGen: { accountId: "", apiToken: "", refDir: "" },
+  imageGen: { refDir: "" },
   features: { watermarkGeneralTab: process.env.FEATURE_WATERMARK_GENERAL_TAB !== "false" },
   trends: { accountPage: 25, hashtagPage: 10, accountEveryHours: 0, hashtagEveryHours: 0, accountPriority: 2 },
   publicMediaBaseUrl: null,
@@ -160,21 +175,9 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   signupOpen: true,
 });
 
-/** The keys a test config stands for (tests set them on the config, as tenantConfig would from saved keys). */
+/** The saved keys a test config stands for (gemini.apiKey also feeds the watermark tool, so tests set it on the config). */
 export function keysFromConfig(config: Config): TenantKeys {
-  const keys: Record<string, string> = {
-    META_ACCESS_TOKEN: config.meta.token,
-    META_IG_USER_ID: config.meta.igUserId,
-    META_PAGE_ID: config.meta.pageId,
-    YOUTUBE_ACCESS_TOKEN: config.youtube.token,
-    YOUTUBE_CLIENT_ID: config.youtube.clientId ?? "",
-    YOUTUBE_CLIENT_SECRET: config.youtube.clientSecret ?? "",
-    YOUTUBE_REFRESH_TOKEN: config.youtube.refreshToken ?? "",
-    GEMINI_API_KEY: config.gemini.apiKey,
-    CLOUDFLARE_ACCOUNT_ID: config.imageGen?.accountId ?? "",
-    CLOUDFLARE_API_TOKEN: config.imageGen?.apiToken ?? "",
-  };
-  return Object.fromEntries(Object.entries(keys).filter(([, value]) => value));
+  return config.gemini.apiKey ? { GEMINI_API_KEY: config.gemini.apiKey } : {};
 }
 
 /** The owner tenant's scope for buildContainer in tests (keys are kept in memory). */
@@ -190,6 +193,8 @@ export function ownerScope(
     legacy,
     keyValues,
     disabledPlugins,
+    featureChoices: {},
+    setFeatureChoice: async () => undefined,
     webhookAccounts: { replace: async () => undefined, live: async () => false },
     setPluginEnabled: async (pluginId: string, enabled: boolean) => {
       if (enabled) disabledPlugins.delete(pluginId);

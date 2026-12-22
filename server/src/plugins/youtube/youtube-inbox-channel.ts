@@ -2,8 +2,8 @@ import type { InboxChannel, InboxFetch, InboxItem, InboxMessage } from "@/module
 import { asJsonObject } from "@/modules/shared/domain/util/json-object";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/json-value";
-import { YOUTUBE_WATCH_URL } from "@/modules/shared/infra/client/social-urls";
-import type { YoutubeClient } from "@/modules/shared/infra/client/model/youtube-client";
+import { YOUTUBE_WATCH_URL } from "./youtube-urls";
+import type { YoutubeClient } from "./youtube-client";
 
 function stringOf(value: JsonValue | undefined): string | null {
   return typeof value === "string" && value ? value : null;
@@ -16,6 +16,7 @@ function authorId(snippet: JsonObject): string | null {
 /** Comments on the tenant's YouTube videos. YouTube has no comment webhook: they arrive by sync only. */
 export class YoutubeInboxChannel implements InboxChannel {
   readonly platform: "youtube" = "youtube" as const;
+  readonly name: string = "YouTube";
   readonly canHide: boolean = false;
   private channelId: string | null = null;
 

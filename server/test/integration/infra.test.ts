@@ -1,22 +1,23 @@
 import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/json-value";
 import { describe, expect, it, vi } from "vitest";
 import { configFrom, parseEnv } from "@/modules/shared/infra/config/config";
-import { tenantConfig } from "@/app/tenant-config";
-import { GeminiClientImpl } from "@/modules/shared/infra/client/gemini-client-impl";
-import type { GeminiClient } from "@/modules/shared/infra/client/model/gemini-client";
+import type { YoutubeCredentials } from "@/plugins/youtube/model/youtube-credentials";
+import { GeminiClientImpl } from "@/plugins/gemini/gemini-client-impl";
+import type { GeminiClient } from "@/plugins/gemini/gemini-client";
 import { pacificDayStart, RateLimiter } from "@/modules/shared/infra/client/rate-limiter";
-import { YoutubeClientImpl } from "@/modules/shared/infra/client/youtube-client-impl";
-import type { YoutubeClient } from "@/modules/shared/infra/client/model/youtube-client";
-import type { YoutubeVideoMetadata } from "@/modules/shared/infra/client/model/youtube-payload";
-import { YoutubeError } from "@/modules/shared/infra/client/youtube-error";
-import { MetaClientImpl } from "@/modules/shared/infra/client/meta-client-impl";
-import { MetaTrendFeed, parsePost, type HashtagCache, type TrendFeed } from "@/modules/trends";
+import { YoutubeClientImpl } from "@/plugins/youtube/youtube-client-impl";
+import type { YoutubeClient } from "@/plugins/youtube/youtube-client";
+import type { YoutubeVideoMetadata } from "@/plugins/youtube/model/youtube-payload";
+import { YoutubeError } from "@/plugins/youtube/youtube-error";
+import { MetaClientImpl } from "@/plugins/meta/meta-client-impl";
+import type { HashtagCache, TrendFeed } from "@/modules/trends";
+import { FacebookPublisher } from "@/plugins/meta/facebook-publisher";
+import { InstagramInsightsFeed } from "@/plugins/meta/instagram-insights-feed";
+import { InstagramPublisher } from "@/plugins/meta/instagram-publisher";
+import { MetaTrendFeed, parsePost } from "@/plugins/meta/meta-trend-feed";
 import {
   AnalyticsRepo,
-  MetaInsights,
   MetricsRepoImpl,
-  InstagramPublisher,
-  FacebookPublisher,
   PublicationRepoImpl,
   type InsightsFeed,
   type Publication,
@@ -349,7 +350,7 @@ describe("meta client", () => {
         return new Response(JSON.stringify({ data: [{ id: "m9", permalink: "https://www.instagram.com/p/abc/" }] }));
       return new Response(JSON.stringify({ like_count: 30, comments_count: 2 }));
     }) as object as typeof fetch;
-    const ins: InsightsFeed = new MetaInsights(new MetaClientImpl("t", "ig", "v26.0", http));
+    const ins: InsightsFeed = new InstagramInsightsFeed(new MetaClientImpl("t", "ig", "v26.0", http));
     expect(await ins.metrics("m9")).toEqual({
       reach: 120,
       likes: 30,
@@ -980,16 +981,12 @@ describe("housekeeping: tables that grow are pruned", () => {
 });
 
 describe("YouTube Data API client", () => {
-  const credentials: ReturnType<typeof configFrom>["youtube"] = tenantConfig(
-    configFrom({}),
-    {
-      YOUTUBE_ACCESS_TOKEN: "expired",
-      YOUTUBE_CLIENT_ID: "example-id",
-      YOUTUBE_CLIENT_SECRET: "example-secret",
-      YOUTUBE_REFRESH_TOKEN: "example-refresh",
-    },
-    false,
-  ).youtube;
+  const credentials: YoutubeCredentials = {
+    token: "expired",
+    clientId: "example-id",
+    clientSecret: "example-secret",
+    refreshToken: "example-refresh",
+  };
 
   it("never reads third-party keys from the environment", () => {
     const config: ReturnType<typeof configFrom> = configFrom({
@@ -998,12 +995,7 @@ describe("YouTube Data API client", () => {
       YOUTUBE_ACCESS_TOKEN: "env-youtube",
       CLOUDFLARE_API_TOKEN: "env-cloudflare",
     });
-    expect([config.meta.token, config.gemini.apiKey, config.youtube.token, config.imageGen?.apiToken]).toEqual([
-      "",
-      "",
-      "",
-      "",
-    ]);
+    expect(JSON.stringify(config)).not.toMatch(/env-(meta|gemini|youtube|cloudflare)/);
   });
   const endpoint: string = "https://oauth2.googleapis.com/token";
 

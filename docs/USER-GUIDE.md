@@ -25,13 +25,13 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 
 ## 3. Connect your services (Settings → Integrations)
 
-| Service                                | How to connect                                                                                                                          | Check it |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| **Meta** (Instagram + Facebook Page)   | Click **Connect**, log in with Facebook and share your Page and Instagram account. Manage several Pages? Pick one in **Facebook Page**. | **Test** |
-| **Google Gemini**                      | Paste your API key and click **Save**.                                                                                                  | **Test** |
-| **Cloudflare Workers AI** _(optional)_ | Paste your account ID and API token.                                                                                                    | **Test** |
-| **YouTube** _(optional)_               | Click **Connect** and choose your channel (read-only access).                                                                           | **Test** |
-| **TikTok** _(optional)_                | Click **Connect** and approve access (read-only).                                                                                       | **Test** |
+| Service                                | How to connect                                                                                                                           | Check it |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| **Meta** (Instagram + Facebook Page)   | Click **Connect**, log in with Facebook and share your Page and Instagram account. Manage several Pages? Pick one in **Account to use**. | **Test** |
+| **Google Gemini**                      | Paste your API key and click **Save**.                                                                                                   | **Test** |
+| **Cloudflare Workers AI** _(optional)_ | Paste your account ID and API token.                                                                                                     | **Test** |
+| **YouTube** _(optional)_               | Click **Connect** and choose your channel (read-only access).                                                                            | **Test** |
+| **TikTok** _(optional)_                | Click **Connect** and approve access (read-only).                                                                                        | **Test** |
 
 - Each service has an **On** switch. Turn off what you don't use: the app stops using it and keeps its keys, so turning it
   back on needs no new setup. **Disconnect and delete keys** removes its keys and linked account.
@@ -40,6 +40,13 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 - If **Connect** is not offered for a service yet, you can paste your own keys instead (advanced users).
 - Connections renew themselves. If a service ever shows **Reconnect …** (for example after you changed your Facebook
   password or removed the app), click **Connect** again.
+
+**Choose who does what (Settings → Providers).** Each part of the app lists the services that can do it.
+
+- For writing, pictures and trends one service does the work. Pick it, or leave **Automatic**: the first one you connected.
+- For publishing, numbers and comments every connected service is used. Untick the ones you want to leave out.
+- **Needs a connection** means that part cannot work yet; the line below says what to connect. If you picked a service that is
+  no longer connected, the app waits for you and does not switch to another one by itself.
 
 ## 4. Define your persona (Persona tab)
 
@@ -57,9 +64,9 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 
 ## 6. Create posts (Studio tab)
 
-1. Pick a trending post as inspiration. Gemini writes an idea, an image prompt and a caption draft (it never copies the
+1. Pick a trending post as inspiration. Your text AI writes an idea, an image prompt and a caption draft (it never copies the
    face or identity of the person in the original post).
-2. Make the image: **generate** it with Cloudflare Workers AI, or create it in Google Flow from the prompt and **upload** it.
+2. Make the image: **generate** it with your image AI, or create it in Google Flow from the prompt and **upload** it.
 3. Review the caption and hashtags.
 
 ## 7. Publish (Posts tab)
@@ -83,7 +90,7 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 ## 9. Follow results (Today and Dashboard)
 
 - **Today** shows what is waiting at each step.
-- **Dashboard** shows reach and engagement for Instagram, Facebook, YouTube and TikTok. Post insights are collected
+- **Dashboard** shows reach and engagement for each network you connected. Post insights are collected
   1 hour, 1 day, 3 days and 7 days after posting.
 
 ## Good to know

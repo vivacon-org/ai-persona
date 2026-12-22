@@ -1,23 +1,18 @@
+import type { OAuthApp } from "./oauth-app";
+
 export type Config = {
   root: string;
   dataDir: string;
   port: number;
   /** Local server only: run the background jobs (fetch, publish scheduled posts, insights, cleanup). LOCAL_JOBS=off when Cloudflare runs them. */
   localJobs: boolean;
-  /** Third-party keys (meta, youtube, gemini.apiKey, imageGen keys) are never read from the environment: they are
-   * each tenant's own, filled in by tenantConfig from its encrypted keys (Settings → Connections). */
-  meta: { token: string; igUserId: string; pageId: string; version: string };
-  youtube: { token: string; clientId?: string; clientSecret?: string; refreshToken?: string };
-  socialOAuth: {
-    /** The operator's TikTok app; each tenant links its own TikTok account with it (OAuth). */
-    tiktok: { clientId: string; clientSecret: string; redirectUri: string };
-    /** The operator's Google OAuth client; each tenant links its own YouTube channel with it (read-only). */
-    youtube: { clientId: string; clientSecret: string; redirectUri: string };
-    /** The operator's Meta app (Facebook Login for Business); each tenant links its own Facebook Page and Instagram. */
-    meta: { clientId: string; clientSecret: string; redirectUri: string; loginConfigId?: string };
-  };
-  /** What the operator typed in each provider's webhook console. Empty: webhooks are off and comments arrive by sync. */
-  webhooks: { meta: { verifyToken: string } };
+  /** The Graph API version the operator runs on. Customers' third-party keys are never here: they go straight from the
+   * tenant's encrypted keys to the plugin that declares them (gemini.apiKey is for the local watermark tool only). */
+  meta: { version: string };
+  /** The operator's app per provider (by plugin id); each tenant links its own accounts with it. */
+  socialOAuth: Record<string, OAuthApp>;
+  /** What the operator typed in each provider's webhook console (by plugin id). Missing: comments arrive by sync. */
+  webhooks: Record<string, { verifyToken: string }>;
   gemini: {
     apiKey: string;
     baseUrl?: string;
@@ -25,13 +20,13 @@ export type Config = {
     textModels: string[];
     limits: Record<string, { rpm: number; rpd: number }>;
   };
-  /** The tenant's Cloudflare Workers AI keys (REST) and, for the owner on the Mac, the local folder of reference images. */
-  imageGen?: { accountId: string; apiToken: string; refDir: string };
+  /** The owner on the Mac: the local folder of reference images. */
+  imageGen?: { refDir: string };
   features: { watermarkGeneralTab: boolean };
   trends: {
     accountPage: number;
     hashtagPage: number;
-    accountEveryHours: number; // accounts: cheap at Meta (about 1 s) and they matter most, so checked often
+    accountEveryHours: number; // accounts are quick to read (about 1 s) and matter most, so checked often
     hashtagEveryHours: number;
     accountPriority: number; // account posts rank this many times higher than hashtag posts
   };
