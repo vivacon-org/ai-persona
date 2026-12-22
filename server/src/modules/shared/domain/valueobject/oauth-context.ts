@@ -6,6 +6,6 @@ export type OAuthContext = {
   fetcher: typeof fetch;
   /** The operator set this provider's webhook up, so the consent should also ask for what it needs. */
   webhooksOn: boolean;
-  /** The tenant's saved keys. */
+  /** The persona's saved keys. */
   keys: Readonly<Partial<Record<string, string>>>;
 };

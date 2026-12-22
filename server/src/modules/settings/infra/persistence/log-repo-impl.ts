@@ -5,17 +5,17 @@ import type { LogRow } from "@/modules/settings/domain/valueobject/log-row";
 
 /**
  * The app log in the database: what Settings → Logs shows, on the Mac and on Cloudflare alike.
- * tenantId null: platform lines (cron, sign-up), never shown to a tenant.
+ * personaId null: platform lines (cron, sign-up), never shown to a persona.
  */
 export class LogRepoImpl implements LogRepo {
   constructor(
     private db: Database,
-    private tenantId: string | null,
+    private personaId: string | null,
   ) {}
   async add(entry: Omit<LogRow, "data"> & { data?: LogData }): Promise<void> {
     await this.db.run(
-      "INSERT INTO logs (tenant_id, at, level, msg, data) VALUES (?,?,?,?,?)",
-      this.tenantId,
+      "INSERT INTO logs (persona_id, at, level, msg, data) VALUES (?,?,?,?,?)",
+      this.personaId,
       entry.at,
       entry.level,
       entry.msg.slice(0, 2000),
@@ -24,11 +24,11 @@ export class LogRepoImpl implements LogRepo {
   }
   /** Newest first. levels: which levels to return. */
   async list(since: number, levels: string[], limit = 300): Promise<LogRow[]> {
-    if (this.tenantId === null) return [];
+    if (this.personaId === null) return [];
     const rows: SqlRow[] = await this.db.all(
-      `SELECT at, level, msg, data FROM logs WHERE tenant_id = ? AND at >= ? AND level IN (${levels.map(() => "?").join(",")})
+      `SELECT at, level, msg, data FROM logs WHERE persona_id = ? AND at >= ? AND level IN (${levels.map(() => "?").join(",")})
        ORDER BY at DESC, rowid DESC LIMIT ?`,
-      this.tenantId,
+      this.personaId,
       since,
       ...levels,
       limit,
@@ -40,8 +40,8 @@ export class LogRepoImpl implements LogRepo {
       data: row.data ? (JSON.parse(row.data as string) as LogData) : null,
     }));
   }
-  /** Platform housekeeping: old lines of every tenant at once (index logs_at). */
+  /** Platform housekeeping: old lines of every persona at once (index logs_at). */
   async prune(before: number): Promise<void> {
-    await this.db.run("DELETE FROM logs WHERE at < ? /* all tenants */", before);
+    await this.db.run("DELETE FROM logs WHERE at < ? /* all personas */", before);
   }
 }

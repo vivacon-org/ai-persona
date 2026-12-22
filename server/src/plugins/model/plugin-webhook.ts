@@ -3,8 +3,8 @@ import type { WebhookDelivery } from "./webhook-delivery";
 import type { WebhookSecrets } from "./webhook-secrets";
 
 /**
- * A provider that pushes events to POST /api/webhooks/<plugin id>. It works for the whole server, before any tenant is
- * known: the core checks the signature first, then finds the tenants of each delivery's account.
+ * A provider that pushes events to POST /api/webhooks/<plugin id>. It works for the whole server, before any persona is
+ * known: the core checks the signature first, then finds the personas of each delivery's account.
  */
 export interface PluginWebhook {
   /** The provider's GET handshake: what to answer, or null to refuse it. */

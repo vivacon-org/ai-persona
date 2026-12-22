@@ -4,7 +4,7 @@ import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value"
 import type { MetaClient } from "./meta-client";
 import { INBOX_PAGE, rowsOf, sendReply, stringOf } from "./meta-comment-payload";
 
-/** Comments and mentions of the tenant's Instagram professional account. */
+/** Comments and mentions of the persona's Instagram professional account. */
 export class InstagramInboxChannel implements InboxChannel {
   readonly platform: "instagram" = "instagram" as const;
   readonly name: string = "Instagram";

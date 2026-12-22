@@ -10,12 +10,12 @@ const ASSET_COLUMNS: string =
 export class ResultRepoImpl implements ResultRepo {
   constructor(
     private db: Database,
-    private tenantId: string,
+    private personaId: string,
   ) {}
   async find(id: string): Promise<FlowResult | null> {
     const row: SqlRow | undefined = await this.db.get(
-      `SELECT ${ASSET_COLUMNS} FROM studio_idea_assets WHERE tenant_id = ? AND id = ?`,
-      this.tenantId,
+      `SELECT ${ASSET_COLUMNS} FROM studio_idea_assets WHERE persona_id = ? AND id = ?`,
+      this.personaId,
       id,
     );
     return row ? toResult(row) : null;
@@ -26,8 +26,8 @@ export class ResultRepoImpl implements ResultRepo {
     for (let i: number = 0; i < unique.length; i += 900) {
       const chunk: string[] = unique.slice(i, i + 900);
       const rows: SqlRow[] = await this.db.all(
-        `SELECT ${ASSET_COLUMNS} FROM studio_idea_assets WHERE tenant_id = ? AND id IN (${placeholders(chunk.length)})`,
-        this.tenantId,
+        `SELECT ${ASSET_COLUMNS} FROM studio_idea_assets WHERE persona_id = ? AND id IN (${placeholders(chunk.length)})`,
+        this.personaId,
         ...chunk,
       );
       for (const row of rows) out.set(row.id as string, toResult(row));
@@ -37,8 +37,8 @@ export class ResultRepoImpl implements ResultRepo {
   async list(): Promise<FlowResult[]> {
     return (
       await this.db.all(
-        `SELECT ${ASSET_COLUMNS} FROM studio_idea_assets WHERE tenant_id = ? ORDER BY created_at DESC, id`,
-        this.tenantId,
+        `SELECT ${ASSET_COLUMNS} FROM studio_idea_assets WHERE persona_id = ? ORDER BY created_at DESC, id`,
+        this.personaId,
       )
     ).map(toResult);
   }
@@ -48,9 +48,9 @@ export class ResultRepoImpl implements ResultRepo {
     for (let i: number = 0; i < unique.length; i += 900) {
       const chunk: string[] = unique.slice(i, i + 900);
       const rows: SqlRow[] = await this.db.all(
-        `SELECT ${ASSET_COLUMNS} FROM studio_idea_assets WHERE tenant_id = ? AND candidate_id IN (${placeholders(chunk.length)})
+        `SELECT ${ASSET_COLUMNS} FROM studio_idea_assets WHERE persona_id = ? AND candidate_id IN (${placeholders(chunk.length)})
         ORDER BY created_at DESC, id`,
-        this.tenantId,
+        this.personaId,
         ...chunk,
       );
       out.push(...rows.map(toResult));
@@ -62,9 +62,9 @@ export class ResultRepoImpl implements ResultRepo {
   }
   async save(result: FlowResult): Promise<void> {
     await this.db.run(
-      `INSERT OR REPLACE INTO studio_idea_assets (tenant_id, id, candidate_id, file, status, created_at, media_index, width, height, bytes, status_at)
+      `INSERT OR REPLACE INTO studio_idea_assets (persona_id, id, candidate_id, file, status, created_at, media_index, width, height, bytes, status_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-      this.tenantId,
+      this.personaId,
       result.id,
       result.candidateId,
       result.file,
@@ -78,15 +78,15 @@ export class ResultRepoImpl implements ResultRepo {
     );
   }
   async remove(id: string): Promise<void> {
-    await this.db.run("DELETE FROM studio_idea_assets WHERE tenant_id = ? AND id = ?", this.tenantId, id);
+    await this.db.run("DELETE FROM studio_idea_assets WHERE persona_id = ? AND id = ?", this.personaId, id);
   }
   async removeMany(ids: string[]): Promise<void> {
     const unique: string[] = [...new Set(ids)].filter(Boolean);
     for (let i: number = 0; i < unique.length; i += 900) {
       const chunk: string[] = unique.slice(i, i + 900);
       await this.db.run(
-        `DELETE FROM studio_idea_assets WHERE tenant_id = ? AND id IN (${placeholders(chunk.length)})`,
-        this.tenantId,
+        `DELETE FROM studio_idea_assets WHERE persona_id = ? AND id IN (${placeholders(chunk.length)})`,
+        this.personaId,
         ...chunk,
       );
     }

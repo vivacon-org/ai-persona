@@ -5,8 +5,8 @@ const enc: TextEncoder = new TextEncoder();
 
 /**
  * AES-256-GCM with a key derived (HKDF-SHA-256) from APP_SECRET, which is injected at runtime and never stored in the
- * database: a copy of the database alone does not reveal any API key. The context (tenant + key name) is the
- * additional authenticated data, so a value copied to another tenant or key does not decrypt.
+ * database: a copy of the database alone does not reveal any API key. The context (persona + key name) is the
+ * additional authenticated data, so a value copied to another persona or key does not decrypt.
  * Stored as "v1.<iv>.<ciphertext>".
  */
 export class AesSecretCipher implements SecretCipher {

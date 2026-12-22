@@ -1,4 +1,4 @@
-/** The operator's app at one provider; every tenant links its own account with it. */
+/** The operator's app at one provider; every persona links its own account with it. */
 export type OAuthApp = {
   clientId: string;
   clientSecret: string;

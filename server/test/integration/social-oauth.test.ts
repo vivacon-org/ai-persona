@@ -116,7 +116,7 @@ describe("social account linking", () => {
         error: null,
       },
     ]);
-    // No Google OAuth client on this server: YouTube cannot be linked (tenants can still paste their own keys).
+    // No Google OAuth client on this server: YouTube cannot be linked (personas can still paste their own keys).
     expect((await app.request(`${prefix}/youtube/start`, { method: "POST", headers })).status).toBe(503);
     expect((await app.request(endpoint, { method: "DELETE", headers })).status).toBe(200);
     expect(await settingsRepo.get(`connection.${provider}`)).toBeNull();
@@ -157,7 +157,7 @@ describe("social account linking", () => {
     expect(await linkedTiktok(oauth).canReadVideos()).toBe(true);
   });
 
-  it("links a YouTube channel through Google OAuth and uses it when the tenant has no YouTube keys", async () => {
+  it("links a YouTube channel through Google OAuth and uses it when the persona has no YouTube keys", async () => {
     const endpoint: string = `${origin}/api/connections/youtube`;
     const config: Config = testConfig(mkdtempSync(join(tmpdir(), "aip-youtube-")));
     config.socialOAuth.youtube = {
@@ -212,7 +212,7 @@ describe("social account linking", () => {
     expect(await settingsRepo.get("connection.youtube")).not.toMatch(/g-(access|refresh)/);
   });
 
-  it("links a Facebook Page and its Instagram account and saves them as the tenant's Meta keys", async () => {
+  it("links a Facebook Page and its Instagram account and saves them as the persona's Meta keys", async () => {
     const endpoint: string = `${origin}/api/connections/meta`;
     const config: Config = testConfig(mkdtempSync(join(tmpdir(), "aip-meta-")));
     config.socialOAuth.meta = {
@@ -242,7 +242,7 @@ describe("social account linking", () => {
       .mockResolvedValueOnce(pages.clone())
       .mockResolvedValueOnce(pages);
     const oauth: SocialOAuth = socialOAuth(settingsRepo, config, fetcher, {
-      tenantKeys: {
+      personaKeys: {
         update: async (values) => {
           for (const [name, value] of Object.entries(values)) {
             if (value === null) keys.delete(name);
@@ -349,7 +349,7 @@ describe("social account linking", () => {
     expect(isGrantRejection(400, { error: "invalid_request" })).toBe(false);
   });
 
-  it("still reads grants saved before multi-tenancy (v1) and binds new ones to the tenant (v2)", async () => {
+  it("still reads grants saved before multi-tenancy (v1) and binds new ones to the persona (v2)", async () => {
     const config: Config = testConfig(mkdtempSync(join(tmpdir(), "aip-v1-")));
     config.socialOAuth.tiktok = {
       clientId: "client",
@@ -385,7 +385,7 @@ describe("social account linking", () => {
     );
     const owner: SocialOAuth = socialOAuth(settingsRepo, config, vi.fn<typeof fetch>());
     expect(await linkedTiktok(owner).videoAccess()).toBe("old-access");
-    // The same row under another tenant's name no longer decrypts once rewritten as v2.
+    // The same row under another persona's name no longer decrypts once rewritten as v2.
     const fetcher: ReturnType<typeof vi.fn<typeof fetch>> = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
@@ -396,7 +396,7 @@ describe("social account linking", () => {
     expect((await refreshing.token("tiktok", "old-access"))?.token).toBe("new-access");
     expect(await settingsRepo.get("connection.tiktok")).toContain('"grant":"v2.');
     const other: SocialOAuth = socialOAuth(settingsRepo, config, vi.fn<typeof fetch>(), {
-      tenantId: "t_someone_else_123456",
+      personaId: "t_someone_else_123456",
     });
     await expect(linkedTiktok(other).videoAccess()).rejects.toThrow();
   });

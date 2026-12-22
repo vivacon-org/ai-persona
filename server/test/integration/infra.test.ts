@@ -907,7 +907,7 @@ describe("housekeeping: tables that grow are pruned", () => {
 
     // CandidateRepoImpl.find: PK lookup + slide PK prefix lookup (no full table scan)
     const findIdeaPlan: string = await planOf(
-      `SELECT i.id, s.media_index FROM studio_ideas i LEFT JOIN studio_idea_slides s ON s.tenant_id = i.tenant_id AND s.idea_id = i.id WHERE i.tenant_id = ? AND i.id = ? ORDER BY s.media_index`,
+      `SELECT i.id, s.media_index FROM studio_ideas i LEFT JOIN studio_idea_slides s ON s.persona_id = i.persona_id AND s.idea_id = i.id WHERE i.persona_id = ? AND i.id = ? ORDER BY s.media_index`,
       "owner",
       "idea-1",
     );
@@ -916,7 +916,7 @@ describe("housekeeping: tables that grow are pruned", () => {
 
     // CandidateRepoImpl.list: created_at index + slide PK prefix lookup
     const listIdeasPlan: string = await planOf(
-      `SELECT i.id, s.media_index FROM studio_ideas i LEFT JOIN studio_idea_slides s ON s.tenant_id = i.tenant_id AND s.idea_id = i.id WHERE i.tenant_id = ? ORDER BY i.created_at DESC, i.id, s.media_index`,
+      `SELECT i.id, s.media_index FROM studio_ideas i LEFT JOIN studio_idea_slides s ON s.persona_id = i.persona_id AND s.idea_id = i.id WHERE i.persona_id = ? ORDER BY i.created_at DESC, i.id, s.media_index`,
       "owner",
     );
     expect(listIdeasPlan).toContain("studio_ideas_created_at");
@@ -924,7 +924,7 @@ describe("housekeeping: tables that grow are pruned", () => {
 
     // MetricsRepoImpl.list: partial index covers filter and sort order
     const metricsPlan: string = await planOf(
-      `SELECT publication_id, at, post_id FROM social_post_metrics WHERE tenant_id = ? AND source = 'insights_job' ORDER BY publication_id, at, post_id`,
+      `SELECT publication_id, at, post_id FROM social_post_metrics WHERE persona_id = ? AND source = 'insights_job' ORDER BY publication_id, at, post_id`,
       "owner",
     );
     expect(metricsPlan).toContain("social_post_metrics_insights");
@@ -932,7 +932,7 @@ describe("housekeeping: tables that grow are pruned", () => {
 
     // AnalyticsRepo.prune: partial social_feed index
     const prunePlan: string = await planOf(
-      `DELETE FROM social_post_metrics WHERE tenant_id = ? AND source = 'analytics' AND at < ?`,
+      `DELETE FROM social_post_metrics WHERE persona_id = ? AND source = 'analytics' AND at < ?`,
       "owner",
       1_700_000_000_000,
     );
@@ -940,7 +940,7 @@ describe("housekeeping: tables that grow are pruned", () => {
 
     // SourceRepoImpl.list: kind/name index covers ORDER BY
     const sourcesPlan: string = await planOf(
-      `SELECT id, kind, name FROM trend_sources WHERE tenant_id = ? ORDER BY kind, name`,
+      `SELECT id, kind, name FROM trend_sources WHERE persona_id = ? ORDER BY kind, name`,
       "owner",
     );
     expect(sourcesPlan).toContain("trend_sources_kind_name");
@@ -949,9 +949,9 @@ describe("housekeeping: tables that grow are pruned", () => {
     // PublicationRepoImpl.find: PK lookup + asset/target PK prefix lookups
     const findPubPlan: string = await planOf(
       `SELECT p.id, a.asset_id, t.platform FROM studio_publications p
-       LEFT JOIN studio_publication_assets a ON a.tenant_id = p.tenant_id AND a.publication_id = p.id
-       LEFT JOIN studio_publication_targets t ON t.tenant_id = p.tenant_id AND t.publication_id = p.id
-       WHERE p.tenant_id = ? AND p.id = ? ORDER BY a.position, t.platform`,
+       LEFT JOIN studio_publication_assets a ON a.persona_id = p.persona_id AND a.publication_id = p.id
+       LEFT JOIN studio_publication_targets t ON t.persona_id = p.persona_id AND t.publication_id = p.id
+       WHERE p.persona_id = ? AND p.id = ? ORDER BY a.position, t.platform`,
       "owner",
       "pub-1",
     );
@@ -961,18 +961,18 @@ describe("housekeeping: tables that grow are pruned", () => {
 
     // api_calls countAll(since) uses a covering index; prune(before) seeks via api_calls_at
     const callsPlan: string = await planOf(
-      `SELECT model, COUNT(*) FROM api_calls WHERE tenant_id = ? AND at >= ? GROUP BY model`,
+      `SELECT model, COUNT(*) FROM api_calls WHERE persona_id = ? AND at >= ? GROUP BY model`,
       "owner",
       0,
     );
     expect(callsPlan).toContain("COVERING INDEX");
-    const pruneCallsPlan: string = await planOf(`DELETE FROM api_calls WHERE tenant_id = ? AND at < ?`, "owner", 0);
+    const pruneCallsPlan: string = await planOf(`DELETE FROM api_calls WHERE persona_id = ? AND at < ?`, "owner", 0);
     expect(pruneCallsPlan).toContain("api_calls_at");
 
-    // Every-minute cron: which tenants have a post due or stuck (index-only, across tenants)
+    // Every-minute cron: which personas have a post due or stuck (index-only, across personas)
     const duePlan: string = await planOf(
-      `SELECT tenant_id FROM studio_publications /* all tenants */ WHERE status = 'scheduled' AND scheduled_at <= ?
-       UNION SELECT tenant_id FROM studio_publications /* all tenants */ WHERE status = 'publishing' AND updated_at < ?`,
+      `SELECT persona_id FROM studio_publications /* all personas */ WHERE status = 'scheduled' AND scheduled_at <= ?
+       UNION SELECT persona_id FROM studio_publications /* all personas */ WHERE status = 'publishing' AND updated_at < ?`,
       0,
       0,
     );

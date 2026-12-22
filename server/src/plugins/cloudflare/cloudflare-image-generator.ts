@@ -1,6 +1,6 @@
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
-import type { ImageGenerator } from "@/modules/persona/domain/port/image-generator";
-import type { GenerateImageInput, GeneratedImage } from "@/modules/persona/domain/valueobject/image-gen";
+import type { ImageGenerator } from "@/modules/character/domain/port/image-generator";
+import type { GenerateImageInput, GeneratedImage } from "@/modules/character/domain/valueobject/image-gen";
 import type {
   CloudflareAiBinding,
   CloudflareAiRestConfig,

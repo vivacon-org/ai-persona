@@ -1,7 +1,7 @@
 import type { Mailer } from "@/modules/accounts/domain/port/mailer";
 import type { MailMessage } from "@/modules/accounts/domain/valueobject/mail-message";
 
-/** Sends email through the Resend HTTP API (RESEND_API_KEY and MAIL_FROM: the operator's account, not a tenant's). */
+/** Sends email through the Resend HTTP API (RESEND_API_KEY and MAIL_FROM: the operator's account, not a persona's). */
 export class ResendMailer implements Mailer {
   constructor(
     private apiKey: string,

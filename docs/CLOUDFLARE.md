@@ -14,13 +14,17 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the component map and architecture ru
 
 ### Upgrading an existing single-user deployment to accounts (migration 0024)
 
-Migration 0024 is one-way: it rebuilds every table with `tenant_id`. `cf:deploy` applies it before the new Worker is live, and the old Worker cannot write to the new tables, so plan a short maintenance window:
+Migration 0024 is one-way: it rebuilds every table with `tenant_id` (called `persona_id` since 0030). `cf:deploy` applies it before the new Worker is live, and the old Worker cannot write to the new tables, so plan a short maintenance window:
 
 1. Back up D1: `npx wrangler d1 export ai-persona --remote --output backup-before-0024.sql` (D1 Time Travel can also restore to a point in time).
 2. Note the scheduled posts due in the next hour; they can fail until step 5 is done.
 3. Run `npm run cf:deploy`. If the deploy step fails after the migration, rerun it at once (the old Worker is broken on the new schema).
 4. Log in as the owner. The old single login becomes the owner account (its email; `owner@localhost` if it never had one: set a real one with `npm run account -- --remote`).
 5. Enter the owner's Meta, Gemini, YouTube and Cloudflare keys in **Settings → Connections** (or **Connect** them). Keys in `.env` / Worker secrets are no longer read, and old `META_*`, `GEMINI_API_KEY`, `YOUTUBE_*`, `CLOUDFLARE_API_TOKEN` secrets can be deleted with `npx wrangler secret delete <NAME>`.
+
+### Upgrading past migration 0030 (tenant is now persona)
+
+Migration 0030 renames tables and columns and rewrites no row. The version before it cannot read the renamed tables, so deploy in a quiet minute with no post due, and rerun `npm run cf:deploy` at once if it stops after the migration. Going back to an older version needs the database from before: export it first as in step 1 above.
 
 The configured KV media store accepts up to 25 MB per item and cleans up older eligible files. R2 is the alternate media store. Meta fetches published media from `/pub/results/`.
 
@@ -72,7 +76,7 @@ Put HTTPS in front of it (Caddy or nginx), or set `TLS_CERT_PATH` and `TLS_KEY_P
 
 ## Provider keys & limits
 
-Each user enters their own **Meta**, **YouTube**, **Google Gemini** and **Cloudflare Workers AI** keys in **Settings → Connections**. They are stored encrypted in the database (`tenant_keys`) and only the last 4 characters are shown. The server never reads these keys from `.env` or Worker secrets.
+Each user enters their own **Meta**, **YouTube**, **Google Gemini** and **Cloudflare Workers AI** keys in **Settings → Connections**. They are stored encrypted in the database (`persona_keys`) and only the last 4 characters are shown. The server never reads these keys from `.env` or Worker secrets.
 
 **Meta** (Instagram + Facebook Page) can be linked with Facebook Login for Business: in the operator's Meta app (developers.facebook.com → My Apps), add the Facebook Login for Business product, add `…/api/connections/meta/callback` to the valid OAuth redirect URIs, and set `META_APP_ID` and `META_APP_SECRET` (App settings → Basic) and `META_REDIRECT_URI`. For a "Business" type app, also create a Login configuration with the permissions below and set `META_LOGIN_CONFIG_ID`. Each user clicks **Connect** under Meta in Settings and picks their Facebook Page; the Page token (it does not expire), Page ID and the linked Instagram business account ID are saved as that user's encrypted Meta keys, and a user who manages several Pages can switch between them. Permissions: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `read_insights`, `business_management`, `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights`. While the app is in development mode only people with a role on it (admin, developer, tester) can connect; anyone else needs App Review of each permission and Business Verification. Hashtag search for Trends also needs the Instagram Public Content Access feature. Users can still paste their own Meta token and IDs instead. Posts go to the Facebook Page: no Meta API publishes to a personal profile.
 

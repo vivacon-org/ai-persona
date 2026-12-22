@@ -2,19 +2,19 @@ import type { Clock } from "@/modules/shared/domain/port/clock";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import type { Mailer } from "./domain/port/mailer";
-import type { TenantIntegrationRepo } from "./domain/port/tenant-integration-repo";
-import type { TenantRepo } from "./domain/port/tenant-repo";
+import type { PersonaIntegrationRepo } from "./domain/port/persona-integration-repo";
+import type { PersonaRepo } from "./domain/port/persona-repo";
 import { AccountService } from "./domain/service/account-service";
 import { PersonasService } from "./domain/service/personas-service";
-import { TenantKeyService } from "./domain/service/tenant-key-service";
+import { PersonaKeyService } from "./domain/service/persona-key-service";
 import { PasswordResetRepoImpl } from "./infra/persistence/password-reset-repo-impl";
 import { SessionRepoImpl } from "./infra/persistence/session-repo-impl";
-import type { TenantKeyDef } from "./domain/valueobject/tenant-key-def";
+import type { PersonaKeyDef } from "./domain/valueobject/persona-key-def";
 import { WebhookAccountRepoImpl } from "./infra/persistence/webhook-account-repo-impl";
 import type { WebhookAccountRepo } from "./domain/port/webhook-account-repo";
-import { TenantIntegrationRepoImpl } from "./infra/persistence/tenant-integration-repo-impl";
-import { TenantKeyRepoImpl } from "./infra/persistence/tenant-key-repo-impl";
-import { TenantRepoImpl } from "./infra/persistence/tenant-repo-impl";
+import { PersonaIntegrationRepoImpl } from "./infra/persistence/persona-integration-repo-impl";
+import { PersonaKeyRepoImpl } from "./infra/persistence/persona-key-repo-impl";
+import { PersonaRepoImpl } from "./infra/persistence/persona-repo-impl";
 import { UserRepoImpl } from "./infra/persistence/user-repo-impl";
 import { AesSecretCipher } from "./infra/security/aes-secret-cipher";
 import { WebAuthCrypto } from "./infra/security/web-auth-crypto";
@@ -22,9 +22,9 @@ import { WebAuthCrypto } from "./infra/security/web-auth-crypto";
 export type AccountsModule = {
   accountService: AccountService;
   personasService: PersonasService;
-  tenantKeyService: TenantKeyService;
-  tenantRepo: TenantRepo;
-  tenantIntegrationRepo: TenantIntegrationRepo;
+  personaKeyService: PersonaKeyService;
+  personaRepo: PersonaRepo;
+  personaIntegrationRepo: PersonaIntegrationRepo;
   webhookAccountRepo: WebhookAccountRepo;
 };
 
@@ -38,17 +38,17 @@ export type AccountsModuleDeps = {
   /** Password hashing cost for this runtime. */
   passwordRounds: number;
   signupOpen: boolean;
-  /** The keys a tenant may store: every plugin's credential fields (plugins/registry.ts). */
-  keyDefs: readonly TenantKeyDef[];
+  /** The keys a persona may store: every plugin's credential fields (plugins/registry.ts). */
+  keyDefs: readonly PersonaKeyDef[];
 };
 
-/** Wires accounts: tenants, users, sessions, password resets and each tenant's encrypted API keys. */
+/** Wires accounts: personas, users, sessions, password resets and each persona's encrypted API keys. */
 export function buildAccountsModule(deps: AccountsModuleDeps): AccountsModule {
   const authCrypto: WebAuthCrypto = new WebAuthCrypto(deps.appSecret, deps.passwordRounds);
-  const tenantRepo: TenantRepo = new TenantRepoImpl(deps.database);
-  const tenantKeyService: TenantKeyService = new TenantKeyService(
-    new TenantKeyRepoImpl(deps.database),
-    tenantRepo,
+  const personaRepo: PersonaRepo = new PersonaRepoImpl(deps.database);
+  const personaKeyService: PersonaKeyService = new PersonaKeyService(
+    new PersonaKeyRepoImpl(deps.database),
+    personaRepo,
     new AesSecretCipher(deps.appSecret),
     deps.clock,
     deps.log,
@@ -65,10 +65,10 @@ export function buildAccountsModule(deps: AccountsModuleDeps): AccountsModule {
       log: deps.log,
       signupOpen: deps.signupOpen,
     }),
-    personasService: new PersonasService(tenantRepo, tenantKeyService, authCrypto, deps.clock),
-    tenantKeyService,
-    tenantRepo,
-    tenantIntegrationRepo: new TenantIntegrationRepoImpl(deps.database),
+    personasService: new PersonasService(personaRepo, personaKeyService, authCrypto, deps.clock),
+    personaKeyService,
+    personaRepo,
+    personaIntegrationRepo: new PersonaIntegrationRepoImpl(deps.database),
     webhookAccountRepo: new WebhookAccountRepoImpl(deps.database),
   };
 }

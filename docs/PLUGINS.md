@@ -16,7 +16,7 @@ the database.
 ## Parts of the app and who does the work
 
 The core never asks for Meta or Gemini. It asks for a **part** (`app/feature-catalog.ts`), and `app/feature-providers.ts` finds
-the tenant's provider for it:
+the persona's provider for it:
 
 | Part        | Providers used | Port a plugin implements                                                         |
 | ----------- | -------------- | -------------------------------------------------------------------------------- |
@@ -34,7 +34,7 @@ the tenant's provider for it:
   screen says so with a link to Settings.
 - **The chosen provider is not connected:** the part stops and says which one to connect. The app never switches to another
   provider on its own, because that would spend another account's quota.
-- Choices are rows in `tenant_feature_providers`. `GET /api/features` lists the parts, their state, providers and networks;
+- Choices are rows in `persona_feature_providers`. `GET /api/features` lists the parts, their state, providers and networks;
   `PUT /api/features/:id` saves `{providers: [ids]}`, or `{providers: null}` for Automatic.
 
 Networks (Instagram, YouTube, …) are plain strings that come with their names from the plugins. No list of them exists in
@@ -54,21 +54,21 @@ flowchart LR
     FR
     F
   end
-  I -->|create per tenant| R
+  I -->|create per persona| R
   I --> F[feature-providers.ts]
   F -->|ports| Core[core modules]
-  P -->|key names| A[accounts: tenant_keys]
+  P -->|key names| A[accounts: persona_keys]
   FR[feature-routes.ts] -->|GET/PUT /api/features| Choice[Settings → Providers]
   IR -->|GET/PUT /api/integrations| Client[Settings → Integrations]
 ```
 
-- **platform.ts** reads the tenant's decrypted keys (`tenant_keys`), switches (`tenant_integrations`) and provider choices; the key names a
-  tenant may store are every plugin's credential fields (`pluginKeyDefs()`). Fields of an `ai` plugin are shared by all
+- **platform.ts** reads the persona's decrypted keys (`persona_keys`), switches (`persona_integrations`) and provider choices; the key names a
+  persona may store are every plugin's credential fields (`pluginKeyDefs()`). Fields of an `ai` plugin are shared by all
   personas of the account; those of a `social` plugin belong to one persona.
-- **integrations.ts** calls every plugin's `create()` for the tenant. A plugin that is **on** gets its own credential
-  fields only and, if it has OAuth, the tenant's linked account. A plugin that is **off** gets neither, so it is "not
+- **integrations.ts** calls every plugin's `create()` for the persona. A plugin that is **on** gets its own credential
+  fields only and, if it has OAuth, the persona's linked account. A plugin that is **off** gets neither, so it is "not
   connected" and nothing uses it.
-- **feature-providers.ts** picks the provider(s) for each part from the connected plugins and the tenant's choices.
+- **feature-providers.ts** picks the provider(s) for each part from the connected plugins and the persona's choices.
 - The **core modules never import a plugin**; plugins import the core's public pieces. `architecture.test.ts` enforces
   both directions, that plugins never import `app/` or each other, and that the core names no provider or network.
 
@@ -91,13 +91,13 @@ export type PluginInstance = {
 };
 ```
 
-`PluginContext` gives a plugin only what it needs: `tenantId`, `config` (the few operator settings plugins use: the Meta API
+`PluginContext` gives a plugin only what it needs: `personaId`, `config` (the few operator settings plugins use: the Meta API
 version and the Gemini gateway and models; never `APP_SECRET` or another plugin's keys), its own decrypted `credentials`, its
-`linkedAccount` (OAuth, or null), `state` (its own small values, e.g. Meta's usage reading), the tenant's `quotaLimiter` and
+`linkedAccount` (OAuth, or null), `state` (its own small values, e.g. Meta's usage reading), the persona's `quotaLimiter` and
 `hashtagCache`, `aiBinding` (the server's Workers AI, operator only) and `clock`.
 
 - **Credentials** are fields the customer pastes. Each `name` is unique across all plugins (upper snake case, e.g.
-  `OPENAI_API_KEY`); it is the `tenant_keys` row name. Values are encrypted per tenant (AES-256-GCM bound to tenant and
+  `OPENAI_API_KEY`); it is the `persona_keys` row name. Values are encrypted per persona (AES-256-GCM bound to persona and
   name) and the browser only ever sees a hint. Mark ids `secret: false` so they are shown in full.
 - **OAuth**: `oauth()` returns an `OAuthProvider` with the same id as the plugin: authorize URL, code exchange, renewal and
   revoking. The engine (`modules/settings/infra/client/social-oauth.ts`) knows no provider: it keeps state cookies, PKCE,
@@ -108,14 +108,14 @@ version and the Gemini gateway and models; never `APP_SECRET` or another plugin'
 
 ## Webhooks
 
-`Plugin.webhook` serves the whole server, before any tenant is known: `handshake()` answers the provider's GET, `verify()`
+`Plugin.webhook` serves the whole server, before any persona is known: `handshake()` answers the provider's GET, `verify()`
 checks the signature on the raw body, `parse()` turns the payload into inbox events per provider account.
 `app/webhook-routes.ts` does the rest:
 
 1. It is 404 until the operator's secrets are set (`WEBHOOK_<ID>_VERIFY_TOKEN` and the OAuth app's secret), 403 for a bad signature, and limited to 1 MB.
-2. `webhook_accounts` says which tenants linked the account. **Rows come only from OAuth**, never from an id a customer
+2. `webhook_accounts` says which personas linked the account. **Rows come only from OAuth**, never from an id a customer
    typed: otherwise anybody could type somebody else's account id and receive its comments.
-3. Each tenant's inbox checks that the plugin is on and that the account is still the connected one.
+3. Each persona's inbox checks that the plugin is on and that the account is still the connected one.
 4. If saving fails it answers 500, so the provider sends the events again; saving twice makes one row.
 
 The same comments are also fetched hourly, so a lost event, or a provider without webhooks (YouTube), only means a delay.
@@ -148,7 +148,7 @@ real app. Use it as a worked example.
 ## Not done yet
 
 - One account per provider in a persona: keys (`META_PAGE_ID`, …) and `connection.<provider>` are single values. A user
-  with several accounts makes a persona for each ([ARCHITECTURE.md](ARCHITECTURE.md#accounts-and-tenants)).
+  with several accounts makes a persona for each ([ARCHITECTURE.md](ARCHITECTURE.md#accounts-and-personas)).
 - The model and rate settings in Settings → App settings are Gemini's. A second text AI brings its own models, but has no
   settings screen for them yet.
 - The weekly budget of 30 hashtags is Instagram's rule, kept in the Trends module. A second trends plugin must also prefix

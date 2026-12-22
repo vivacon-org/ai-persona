@@ -27,6 +27,6 @@ export interface OAuthProvider {
   accounts?(context: OAuthContext, grant: OAuthGrant): Promise<OAuthAccount[]>;
   /** Asks the provider to push this account's events; throws when it refuses. */
   subscribe?(context: OAuthContext, account: OAuthAccount): Promise<void>;
-  /** The tenant keys a linked account fills in, cleared on disconnect. */
+  /** The persona keys a linked account fills in, cleared on disconnect. */
   readonly accountKeys?: readonly string[];
 }

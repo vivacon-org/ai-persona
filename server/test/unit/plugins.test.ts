@@ -25,7 +25,7 @@ function integrations(
   over: Partial<IntegrationsInput> = {},
   aiBinding: CloudflareAiBinding | null = null,
 ): Integrations {
-  const { tenantId, config, quotaLimiter, hashtagCache, clock } = emptyPluginContext();
+  const { personaId, config, quotaLimiter, hashtagCache, clock } = emptyPluginContext();
   return buildIntegrations({
     plugins: PLUGINS,
     keys: {},
@@ -33,7 +33,7 @@ function integrations(
     choices: {},
     linkedAccounts: { linked: async () => false, scope: async () => null, token: async () => null },
     settingsRepo: memorySettings(),
-    context: { tenantId, config, quotaLimiter, hashtagCache, aiBinding, clock },
+    context: { personaId, config, quotaLimiter, hashtagCache, aiBinding, clock },
     ...over,
   });
 }

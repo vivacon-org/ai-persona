@@ -80,7 +80,7 @@ describe("api", () => {
   it("adding a new source immediately triggers onFetch for that source", async () => {
     const queued: string[][] = [];
     const customApp: Hono = makeApp(platform, {
-      onFetch: async (_tenant, ids) => (queued.push(ids), { queued: ids.length }),
+      onFetch: async (_persona, ids) => (queued.push(ids), { queued: ids.length }),
     });
     const add: Response = await customApp.request("/api/sources", {
       method: "POST",

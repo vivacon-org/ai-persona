@@ -13,7 +13,7 @@ import { startHttpServer } from "./http-server";
 import { scheduleLocalJobs } from "./local-job-schedule";
 import { bootstrapMasterAccount } from "./master-account-bootstrap";
 import { mountPublicMedia } from "./public-media-route";
-import { TenantFetchRunners } from "./tenant-fetch-runners";
+import { PersonaFetchRunners } from "./persona-fetch-runners";
 import { loadTlsConfig, type TlsOptions } from "./tls";
 
 // Local server: API + built web client, bound to this Mac only.
@@ -21,8 +21,8 @@ import { loadTlsConfig, type TlsOptions } from "./tls";
 // .env is read once: Config gets its part, and WEB_HOST, INIT_ACCOUNT_* and TLS settings are read from the same values.
 const envValues: Record<string, string> = readEnvValues();
 const platform: Platform = await makePlatform(loadConfig(process.env, envValues));
-const log: Log = platform.log; // console + ~/ai-persona/logs/app-<day>.log + database (not shown to tenants)
-const runners: TenantFetchRunners = new TenantFetchRunners();
+const log: Log = platform.log; // console + ~/ai-persona/logs/app-<day>.log + database (not shown to personas)
+const runners: PersonaFetchRunners = new PersonaFetchRunners();
 const jobs: BackgroundJobs = new BackgroundJobs(log);
 
 // The button starts the fetch and returns at once; the page follows /api/trends/progress.

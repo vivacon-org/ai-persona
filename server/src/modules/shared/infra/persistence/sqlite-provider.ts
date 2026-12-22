@@ -31,12 +31,15 @@ export async function migrate(database: Database, migrations: string[]): Promise
     await database.run("INSERT INTO schema_version VALUES (1)");
   }
   for (let i: number = version; i < migrations.length; i++) {
-    for (const statement of (migrations[i] ?? "")
-      .split(";")
-      .map((part) => part.trim())
-      .filter(Boolean))
-      await database.exec(statement);
-    await database.run("INSERT INTO schema_version VALUES (?)", i + 1);
+    // One transaction with its version: a stop half way leaves the database as it was, and the next start tries again.
+    await database.batch([
+      ...(migrations[i] ?? "")
+        .split(";")
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .map((sql) => ({ sql })),
+      { sql: "INSERT INTO schema_version VALUES (?)", params: [i + 1] },
+    ]);
   }
 }
 

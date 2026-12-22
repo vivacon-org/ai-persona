@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRenderPrompt, presetNote, type StylePreset } from "@/modules/persona";
+import { buildRenderPrompt, presetNote, type StylePreset } from "@/modules/character";
 import type { CloudflareAiBinding } from "@/modules/shared/infra/client/model/cloudflare-ai-binding";
 import { CloudflareImageGenerator } from "@/plugins/cloudflare/cloudflare-image-generator";
 

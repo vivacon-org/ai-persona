@@ -1,10 +1,10 @@
 import type { PublicationUsage } from "./domain/port/publication-usage";
 import type { Clock } from "@/modules/shared/domain/port/clock";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
-import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
+import type { CharacterProvider } from "@/modules/shared/domain/port/character-provider";
 import type { TextAi } from "@/modules/shared/domain/port/text-ai";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
-import type { PersonaLibraryService, PersonaRenderService } from "@/modules/persona";
+import type { CharacterLibraryService, CharacterRenderService } from "@/modules/character";
 import type { PostRepo } from "@/modules/trends";
 import type { PostRefresher } from "./domain/port/post-refresher";
 import type { AiWriter } from "./domain/port/ai-writer";
@@ -27,11 +27,11 @@ export type StudioModule = {
 /** What the Studio module needs from the rest of the app. Named so same-typed values cannot be swapped silently. */
 export type StudioModuleDeps = {
   database: Database;
-  /** Every repository reads and writes this tenant's rows only. */
-  tenantId: string;
+  /** Every repository reads and writes this persona's rows only. */
+  personaId: string;
   mediaStore: MediaStore;
   textAi: TextAi;
-  personaProvider: PersonaProvider;
+  characterProvider: CharacterProvider;
   postRepo: PostRepo;
   postRefresher: PostRefresher;
   publicationUsage: PublicationUsage;
@@ -40,8 +40,8 @@ export type StudioModuleDeps = {
   candidateRepo?: CandidateRepo;
   resultRepo?: ResultRepo;
   /** Persona tab services: image generation and style presets. */
-  personaRenderService?: PersonaRenderService | null;
-  personaLibraryService?: PersonaLibraryService | null;
+  characterRenderService?: CharacterRenderService | null;
+  characterLibraryService?: CharacterLibraryService | null;
 };
 
 /** Wires Studio: candidates, prompts, Flow results, AI writer, and media cleanup. */
@@ -50,14 +50,14 @@ export function buildStudioModule(deps: StudioModuleDeps): StudioModule {
     database,
     mediaStore,
     textAi,
-    personaProvider,
+    characterProvider,
     postRepo,
     postRefresher,
     publicationUsage,
     clock,
   }: StudioModuleDeps = deps;
-  const candidateRepo: CandidateRepo = deps.candidateRepo ?? new CandidateRepoImpl(database, deps.tenantId);
-  const resultRepo: ResultRepo = deps.resultRepo ?? new ResultRepoImpl(database, deps.tenantId);
+  const candidateRepo: CandidateRepo = deps.candidateRepo ?? new CandidateRepoImpl(database, deps.personaId);
+  const resultRepo: ResultRepo = deps.resultRepo ?? new ResultRepoImpl(database, deps.personaId);
   const aiWriter: AiWriter = new TextAiWriter(textAi);
   const candidatesService: CandidatesService = new CandidatesService({
     candidateRepo,
@@ -65,12 +65,12 @@ export function buildStudioModule(deps: StudioModuleDeps): StudioModule {
     resultRepo,
     mediaStore,
     aiWriter,
-    personaProvider,
+    characterProvider,
     postRefresher,
     clock,
     publicationUsage,
-    personaRenderService: deps.personaRenderService ?? null,
-    personaLibraryService: deps.personaLibraryService ?? null,
+    characterRenderService: deps.characterRenderService ?? null,
+    characterLibraryService: deps.characterLibraryService ?? null,
   });
   const cleanupService: CleanupService = new CleanupService(
     resultRepo,

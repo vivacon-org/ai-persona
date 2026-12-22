@@ -2,7 +2,7 @@ import type { Log } from "@/modules/shared/domain/port/logger";
 import type { MediaFolderStore } from "@/modules/shared/domain/port/media-folder-store";
 import type { LogSink } from "@/modules/shared/infra/logging/model/log-sink";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
-import type { PersonaRefStore } from "@/modules/persona";
+import type { CharacterRefStore } from "@/modules/character";
 import type { CloudflareAiBinding } from "@/modules/shared/infra/client/model/cloudflare-ai-binding";
 import type { Plugin } from "@/plugins/plugin";
 import type { Mailer } from "@/modules/accounts";
@@ -29,12 +29,12 @@ export type Runtime = {
   passwordRounds: number;
   /** Optional watermark processing backend (owner only); General removal uses the owner's own Gemini key. */
   watermark?: ((log: Log, geminiApiKey: string) => WatermarkFeature) | null;
-  /** The server's own Workers AI (only on Cloudflare), for the owner tenant when it set no Cloudflare keys. */
+  /** The server's own Workers AI (only on Cloudflare), for the owner persona when it set no Cloudflare keys. */
   aiBinding?: CloudflareAiBinding | null;
   /** Replaces the plugins compiled in (tests). */
   plugins?: readonly Plugin[];
-  /** Optional folder of reference images (local only, owner tenant), used while no image is pinned in the Persona tab. */
-  personaRefStore?: PersonaRefStore | null;
+  /** Optional folder of reference images (local only, owner persona), used while no image is pinned in the Persona tab. */
+  characterRefStore?: CharacterRefStore | null;
   /** Replaces the mailer chosen from the config (tests). */
   mailer?: Mailer | null;
 };

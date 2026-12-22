@@ -3,7 +3,7 @@ import type { SessionNew } from "@/modules/accounts/domain/valueobject/session-n
 
 export interface SessionRepo {
   create(session: SessionNew): Promise<void>;
-  /** The session with its user and tenant, or null when unknown or expired. */
+  /** The session with its user and persona, or null when unknown or expired. */
   find(id: string, now: number): Promise<SessionInfo | null>;
   remove(id: string): Promise<void>;
   /** Logs a user out everywhere, except the session exceptId when given. */

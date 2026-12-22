@@ -11,14 +11,14 @@ const COLUMNS: string =
 export class InboxRepoImpl implements InboxRepo {
   constructor(
     private db: Database,
-    private tenantId: string,
+    private personaId: string,
   ) {}
 
   async list(view: InboxView, limit: number): Promise<InboxItem[]> {
     const statuses: [string, string] = view === "open" ? ["open", "sending"] : [view, view];
     const rows: SqlRow[] = await this.db.all(
-      `SELECT ${COLUMNS} FROM inbox_items WHERE tenant_id = ? AND status IN (?, ?) ORDER BY received_at DESC, id LIMIT ?`,
-      this.tenantId,
+      `SELECT ${COLUMNS} FROM inbox_items WHERE persona_id = ? AND status IN (?, ?) ORDER BY received_at DESC, id LIMIT ?`,
+      this.personaId,
       ...statuses,
       limit,
     );
@@ -27,8 +27,8 @@ export class InboxRepoImpl implements InboxRepo {
 
   async find(id: string): Promise<InboxItem | null> {
     const row: SqlRow | undefined = await this.db.get(
-      `SELECT ${COLUMNS} FROM inbox_items WHERE tenant_id = ? AND id = ?`,
-      this.tenantId,
+      `SELECT ${COLUMNS} FROM inbox_items WHERE persona_id = ? AND id = ?`,
+      this.personaId,
       id,
     );
     return row ? toItem(row) : null;
@@ -36,8 +36,8 @@ export class InboxRepoImpl implements InboxRepo {
 
   async openCount(): Promise<number> {
     const row: SqlRow | undefined = await this.db.get(
-      "SELECT COUNT(*) AS n FROM inbox_items WHERE tenant_id = ? AND status IN ('open', 'sending')",
-      this.tenantId,
+      "SELECT COUNT(*) AS n FROM inbox_items WHERE persona_id = ? AND status IN ('open', 'sending')",
+      this.personaId,
     );
     return Number(row?.n ?? 0);
   }
@@ -45,8 +45,8 @@ export class InboxRepoImpl implements InboxRepo {
   async save(items: InboxItem[]): Promise<void> {
     await this.db.batch(
       items.map((item) => ({
-        sql: `INSERT INTO inbox_items (tenant_id, ${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT (tenant_id, id) DO UPDATE SET
+        sql: `INSERT INTO inbox_items (persona_id, ${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT (persona_id, id) DO UPDATE SET
             text = CASE WHEN excluded.text = '' THEN inbox_items.text ELSE excluded.text END,
             intent = CASE WHEN excluded.text = '' THEN inbox_items.intent ELSE excluded.intent END,
             author = COALESCE(excluded.author, inbox_items.author),
@@ -55,7 +55,7 @@ export class InboxRepoImpl implements InboxRepo {
             status = CASE WHEN inbox_items.status = 'open' AND excluded.status = 'done' THEN 'done' ELSE inbox_items.status END,
             updated_at = excluded.updated_at`,
         params: [
-          this.tenantId,
+          this.personaId,
           item.id,
           item.platform,
           item.kind,
@@ -81,8 +81,8 @@ export class InboxRepoImpl implements InboxRepo {
   async move(id: string, from: InboxStatus, to: InboxStatus, now: number): Promise<boolean> {
     const [changed] = await this.db.batch([
       {
-        sql: "UPDATE inbox_items SET status = ?, error = NULL, updated_at = ? WHERE tenant_id = ? AND id = ? AND status = ?",
-        params: [to, now, this.tenantId, id, from],
+        sql: "UPDATE inbox_items SET status = ?, error = NULL, updated_at = ? WHERE persona_id = ? AND id = ? AND status = ?",
+        params: [to, now, this.personaId, id, from],
       },
     ]);
     return changed === 1;
@@ -91,8 +91,8 @@ export class InboxRepoImpl implements InboxRepo {
   async close(ids: string[], now: number): Promise<void> {
     await this.db.batch(
       ids.map((id) => ({
-        sql: "UPDATE inbox_items SET status = 'done', updated_at = ? WHERE tenant_id = ? AND id = ? AND status = 'open'",
-        params: [now, this.tenantId, id],
+        sql: "UPDATE inbox_items SET status = 'done', updated_at = ? WHERE persona_id = ? AND id = ? AND status = 'open'",
+        params: [now, this.personaId, id],
       })),
     );
   }
@@ -100,50 +100,50 @@ export class InboxRepoImpl implements InboxRepo {
   async remove(ids: string[]): Promise<void> {
     await this.db.batch(
       ids.map((id) => ({
-        sql: "DELETE FROM inbox_items WHERE tenant_id = ? AND id = ?",
-        params: [this.tenantId, id],
+        sql: "DELETE FROM inbox_items WHERE persona_id = ? AND id = ?",
+        params: [this.personaId, id],
       })),
     );
   }
 
   async setDraft(id: string, draft: string, now: number): Promise<void> {
     await this.db.run(
-      "UPDATE inbox_items SET draft = ?, updated_at = ? WHERE tenant_id = ? AND id = ?",
+      "UPDATE inbox_items SET draft = ?, updated_at = ? WHERE persona_id = ? AND id = ?",
       draft,
       now,
-      this.tenantId,
+      this.personaId,
       id,
     );
   }
 
   async replied(id: string, text: string, replyId: string | null, now: number): Promise<void> {
     await this.db.run(
-      "UPDATE inbox_items SET status = 'done', reply_text = ?, reply_id = ?, error = NULL, updated_at = ? WHERE tenant_id = ? AND id = ?",
+      "UPDATE inbox_items SET status = 'done', reply_text = ?, reply_id = ?, error = NULL, updated_at = ? WHERE persona_id = ? AND id = ?",
       text,
       replyId,
       now,
-      this.tenantId,
+      this.personaId,
       id,
     );
   }
 
   async failed(id: string, text: string, error: string, now: number): Promise<void> {
     await this.db.run(
-      "UPDATE inbox_items SET status = 'open', draft = ?, error = ?, updated_at = ? WHERE tenant_id = ? AND id = ?",
+      "UPDATE inbox_items SET status = 'open', draft = ?, error = ?, updated_at = ? WHERE persona_id = ? AND id = ?",
       text,
       error,
       now,
-      this.tenantId,
+      this.personaId,
       id,
     );
   }
 
   async releaseStuck(before: number, error: string, now: number): Promise<void> {
     await this.db.run(
-      "UPDATE inbox_items SET status = 'open', error = ?, updated_at = ? WHERE tenant_id = ? AND status = 'sending' AND updated_at < ?",
+      "UPDATE inbox_items SET status = 'open', error = ?, updated_at = ? WHERE persona_id = ? AND status = 'sending' AND updated_at < ?",
       error,
       now,
-      this.tenantId,
+      this.personaId,
       before,
     );
   }
@@ -151,8 +151,8 @@ export class InboxRepoImpl implements InboxRepo {
   async sentReplies(platform: InboxPlatform, externalIds: string[]): Promise<Set<string>> {
     if (!externalIds.length) return new Set();
     const rows: SqlRow[] = await this.db.all(
-      "SELECT reply_id FROM inbox_items WHERE tenant_id = ? AND platform = ? AND reply_id IN (SELECT value FROM json_each(?))",
-      this.tenantId,
+      "SELECT reply_id FROM inbox_items WHERE persona_id = ? AND platform = ? AND reply_id IN (SELECT value FROM json_each(?))",
+      this.personaId,
       platform,
       JSON.stringify(externalIds),
     );
@@ -161,15 +161,15 @@ export class InboxRepoImpl implements InboxRepo {
 
   async unfilled(limit: number): Promise<InboxItem[]> {
     const rows: SqlRow[] = await this.db.all(
-      `SELECT ${COLUMNS} FROM inbox_items WHERE tenant_id = ? AND status = 'open' AND kind = 'mention' AND text = '' ORDER BY received_at DESC, id LIMIT ?`,
-      this.tenantId,
+      `SELECT ${COLUMNS} FROM inbox_items WHERE persona_id = ? AND status = 'open' AND kind = 'mention' AND text = '' ORDER BY received_at DESC, id LIMIT ?`,
+      this.personaId,
       limit,
     );
     return rows.map(toItem);
   }
 
   async prune(before: number): Promise<void> {
-    await this.db.run("DELETE FROM inbox_items WHERE tenant_id = ? AND received_at < ?", this.tenantId, before);
+    await this.db.run("DELETE FROM inbox_items WHERE persona_id = ? AND received_at < ?", this.personaId, before);
   }
 }
 

@@ -1,4 +1,4 @@
-/** One value a customer pastes for a plugin. Stored encrypted per tenant (tenant_keys) under `name`. */
+/** One value a customer pastes for a plugin. Stored encrypted per persona (persona_keys) under `name`. */
 export type CredentialField = {
   /** The stored key name, unique across all plugins (e.g. "GEMINI_API_KEY"). */
   name: string;

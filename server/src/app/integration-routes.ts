@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { TenantKeyInfo } from "@/modules/accounts";
+import type { PersonaKeyInfo } from "@/modules/accounts";
 import type { SocialConnection } from "@/modules/settings";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { jsonBody } from "@/modules/shared/infra/http/request-body";
@@ -14,8 +14,8 @@ export type IntegrationRoutesDeps = {
   operator: boolean;
   config: Config;
   integrations: Integrations;
-  tenantKeys: {
-    list(): Promise<TenantKeyInfo[]>;
+  personaKeys: {
+    list(): Promise<PersonaKeyInfo[]>;
     update(values: Record<string, string | null>): Promise<void>;
   };
   socialOAuthService: {
@@ -26,7 +26,7 @@ export type IntegrationRoutesDeps = {
 };
 
 /**
- * The Integrations page: every plugin with this tenant's state, its on/off switch, Test, and Disconnect (deletes its
+ * The Integrations page: every plugin with this persona's state, its on/off switch, Test, and Disconnect (deletes its
  * keys and linked account). Keys are saved through /api/keys and accounts linked through /api/connections.
  */
 export function integrationRoutes(app: Hono, deps: IntegrationRoutesDeps): void {
@@ -42,8 +42,8 @@ export function integrationRoutes(app: Hono, deps: IntegrationRoutesDeps): void 
 
   app.get("/api/integrations", async (ctx) => {
     ctx.header("Cache-Control", "no-store");
-    const [keys, connections]: [TenantKeyInfo[], SocialConnection[]] = await Promise.all([
-      deps.tenantKeys.list(),
+    const [keys, connections]: [PersonaKeyInfo[], SocialConnection[]] = await Promise.all([
+      deps.personaKeys.list(),
       deps.socialOAuthService.status(new URL(ctx.req.url).origin, deps.operator),
     ]);
     const views: IntegrationView[] = deps.integrations.plugins.map(({ manifest, webhook }) => ({
@@ -87,7 +87,7 @@ export function integrationRoutes(app: Hono, deps: IntegrationRoutesDeps): void 
     const { manifest }: Plugin = requirePlugin(ctx.req.param("id"));
     if (manifest.oauth) await deps.socialOAuthService.disconnect(manifest.id);
     if (manifest.credentials.length)
-      await deps.tenantKeys.update(Object.fromEntries(manifest.credentials.map((field) => [field.name, null])));
+      await deps.personaKeys.update(Object.fromEntries(manifest.credentials.map((field) => [field.name, null])));
     return ctx.json({ ok: true });
   });
 }

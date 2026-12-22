@@ -11,7 +11,7 @@ import type { CandidateRepo } from "@/modules/studio/domain/port/candidate-repo"
 import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
 import { newId } from "@/modules/shared/domain/util/utils";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
-import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
+import type { CharacterProvider } from "@/modules/shared/domain/port/character-provider";
 import { PostStatus, type PostRepo, type Post } from "@/modules/trends";
 import type { PublicationUsage } from "@/modules/studio/domain/port/publication-usage";
 import type { ResultRepo } from "@/modules/studio/domain/port/result-repo";
@@ -24,10 +24,10 @@ import { errorMessage } from "@/modules/shared/domain/util/error-message";
 import {
   presetNote,
   type GeneratedImage,
-  type PersonaLibraryService,
-  type PersonaRenderService,
+  type CharacterLibraryService,
+  type CharacterRenderService,
   type StylePreset,
-} from "@/modules/persona";
+} from "@/modules/character";
 
 /** Studio: post ideas, their prompts (one per image) and the Flow images uploaded for them. */
 export type CandidatesServiceDeps = {
@@ -36,13 +36,13 @@ export type CandidatesServiceDeps = {
   resultRepo: ResultRepo;
   mediaStore: MediaStore;
   aiWriter: AiWriter;
-  personaProvider: PersonaProvider;
+  characterProvider: CharacterProvider;
   postRefresher: PostRefresher;
   clock: Clock;
   publicationUsage?: PublicationUsage;
   /** Persona tab: image generation and style presets. Left out: no image model, prompts ignore presets. */
-  personaRenderService?: PersonaRenderService | null;
-  personaLibraryService?: PersonaLibraryService | null;
+  characterRenderService?: CharacterRenderService | null;
+  characterLibraryService?: CharacterLibraryService | null;
 };
 
 export class CandidatesService {
@@ -51,12 +51,12 @@ export class CandidatesService {
   private readonly resultRepo: ResultRepo;
   private readonly mediaStore: MediaStore;
   private readonly aiWriter: AiWriter;
-  private readonly personaProvider: PersonaProvider;
+  private readonly characterProvider: CharacterProvider;
   private readonly postRefresher: PostRefresher;
   private readonly clock: Clock;
   private readonly publicationUsage: PublicationUsage | undefined;
-  private readonly personaRenderService: PersonaRenderService | null;
-  private readonly personaLibraryService: PersonaLibraryService | null;
+  private readonly characterRenderService: CharacterRenderService | null;
+  private readonly characterLibraryService: CharacterLibraryService | null;
 
   constructor(deps: CandidatesServiceDeps) {
     this.candidateRepo = deps.candidateRepo;
@@ -64,12 +64,12 @@ export class CandidatesService {
     this.resultRepo = deps.resultRepo;
     this.mediaStore = deps.mediaStore;
     this.aiWriter = deps.aiWriter;
-    this.personaProvider = deps.personaProvider;
+    this.characterProvider = deps.characterProvider;
     this.postRefresher = deps.postRefresher;
     this.clock = deps.clock;
     this.publicationUsage = deps.publicationUsage;
-    this.personaRenderService = deps.personaRenderService ?? null;
-    this.personaLibraryService = deps.personaLibraryService ?? null;
+    this.characterRenderService = deps.characterRenderService ?? null;
+    this.characterLibraryService = deps.characterLibraryService ?? null;
   }
 
   /** Moves a trend post to Candidates. Only the Instagram links are kept, no image files. */
@@ -131,7 +131,9 @@ export class CandidatesService {
     let candidate: Candidate = await this.require(id);
     // A style preset from the Persona tab: the brief keeps the idea of the reference, dressed and staged in that style.
     const preset: StylePreset | null =
-      opts.presetId && this.personaLibraryService ? await this.personaLibraryService.findPreset(opts.presetId) : null;
+      opts.presetId && this.characterLibraryService
+        ? await this.characterLibraryService.findPreset(opts.presetId)
+        : null;
     const index: number = candidate.mediaIndex;
     const kind: PromptKind = promptKindOf(candidate.media[index]); // a Reel gets a video prompt
     const post: Post | null = await this.postRepo.find(candidate.postId);
@@ -170,14 +172,14 @@ export class CandidatesService {
         ]
           .filter(Boolean)
           .join("\n"),
-        await this.personaProvider.profile(),
+        await this.characterProvider.profile(),
         kind,
       );
       const ideas: (Idea | null)[] = [...candidate.ideas];
       ideas[index] = {
         brief,
         kind,
-        prompt: flowPrompt(brief, await this.personaProvider.characterName(), kind),
+        prompt: flowPrompt(brief, await this.characterProvider.characterName(), kind),
         draft: cleanDraft(draft),
         at: this.clock.now(),
         ...(preset ? { presetId: preset.id } : {}),
@@ -381,13 +383,13 @@ export class CandidatesService {
     id: string,
     opts: { prompt?: string; width?: number; height?: number; presetId?: string | null; direction?: string } = {},
   ): Promise<FlowResult> {
-    if (!this.personaRenderService)
+    if (!this.characterRenderService)
       throw new DomainError("Connect an image AI in Settings → Integrations first.", "unavailable");
     const candidate: Candidate = await this.require(id);
     const idea: Idea | null | undefined = candidate.ideas[candidate.mediaIndex];
     const scene: string = (opts.prompt ?? idea?.prompt ?? "").trim();
     if (!scene) throw new DomainError("Write the prompt in Step 1 first");
-    const generated: GeneratedImage = await this.personaRenderService.render({
+    const generated: GeneratedImage = await this.characterRenderService.render({
       scene,
       // Not chosen here: the preset the prompt was written with.
       presetId: opts.presetId === undefined ? (idea?.presetId ?? null) : opts.presetId,

@@ -13,7 +13,7 @@ export type WebhookRoutesDeps = {
   config: Config;
   plugins: readonly Plugin[];
   log: Log;
-  /** Hands verified events to the tenants that linked each account. Throws when one could not be saved. */
+  /** Hands verified events to the personas that linked each account. Throws when one could not be saved. */
   receiveWebhook(pluginId: string, deliveries: readonly WebhookDelivery[]): Promise<void>;
 };
 

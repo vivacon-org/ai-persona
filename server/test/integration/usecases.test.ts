@@ -85,7 +85,7 @@ async function setup(publicBase: string | null = null) {
       resultRepo: repos.results,
       mediaStore: store,
       aiWriter: ai,
-      personaProvider: persona,
+      characterProvider: persona,
       postRefresher: trendFetch,
       clock,
       publicationUsage: {
@@ -99,7 +99,7 @@ async function setup(publicBase: string | null = null) {
       candidateRepo: repos.candidates,
       postRepo: repos.posts,
       aiWriter: ai,
-      personaProvider: persona,
+      characterProvider: persona,
       clock,
       postLookupService: lookup,
       publishers: [ig, fb],

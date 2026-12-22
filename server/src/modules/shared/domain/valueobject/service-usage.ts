@@ -1,4 +1,4 @@
-/** How much of a third-party service's limits the tenant has used. */
+/** How much of a third-party service's limits the persona has used. */
 export type ServiceUsage = {
   /** Percent of the service's rate limit; null when it reports none. */
   percent: number | null;

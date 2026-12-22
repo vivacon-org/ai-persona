@@ -8,10 +8,10 @@ import { makeApp } from "@/app/app";
 import { localRuntime } from "@/app/container";
 import { buildPlatform, type Platform } from "@/app/platform";
 import type { Runtime } from "@/app/runtime";
-import { TENANT_TABLES, TenantEraser } from "@/app/tenant-eraser";
+import { PERSONA_TABLES, PersonaEraser } from "@/app/persona-eraser";
 import { MEDIA_FOLDERS } from "@/modules/shared/domain/valueobject/media-folders";
 import { CallLogRepoImpl } from "@/modules/shared/infra/persistence/call-log-repo-impl.ts";
-import { loadMigrations } from "@/modules/shared/infra/persistence/sqlite-provider";
+import { loadMigrations, migrate } from "@/modules/shared/infra/persistence/sqlite-provider";
 import { MemoryMailer, MemoryStore, readJson, testConfig } from "../support/helpers";
 
 type Persona = { id: string; name: string };
@@ -90,12 +90,64 @@ describe("personas: one login, several isolated workspaces", () => {
     db.exec(`INSERT INTO tenants (id, name, keys_version, created_at) VALUES ('t_a', 'A', 0, 1), ('t_empty', 'E', 0, 1);
       INSERT INTO users (id, tenant_id, email, password_hash, created_at, updated_at) VALUES ('u_a', 't_a', 'a@example.com', 'x', 1, 1);`);
     for (const sql of files.slice(27)) db.exec(sql);
-    const rows = db.prepare("SELECT id, user_id FROM tenants ORDER BY id").all();
+    const rows = db.prepare("SELECT id, user_id FROM personas ORDER BY id").all();
     expect(rows.map((row) => ({ ...row }))).toEqual([
       { id: "owner", user_id: null },
       { id: "t_a", user_id: "u_a" },
       { id: "t_empty", user_id: null },
     ]);
+  });
+
+  it("migration 0030 only changes names: every row stays as it was", () => {
+    const db: DatabaseSync = new DatabaseSync(":memory:");
+    const files: string[] = loadMigrations();
+    for (const sql of files.slice(0, 29)) db.exec(sql);
+    const tables = (): string[] =>
+      db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+        .all()
+        .map((row) => String(row.name));
+    const newName = (name: string): string =>
+      name === "persona_media" ? "character_media" : name.replace("tenant", "persona");
+    const rows = (table: string): string[] =>
+      db
+        .prepare(`SELECT * FROM ${table}`)
+        .all()
+        .map((row) => JSON.stringify(row).replaceAll('"tenant_id"', '"persona_id"'));
+    for (const table of tables()) {
+      const columns = db.prepare("SELECT name, type FROM pragma_table_info(?)").all(table);
+      db.prepare(`INSERT INTO ${table} VALUES (${columns.map(() => "?").join(", ")})`).run(
+        ...columns.map(({ name, type }) => (type === "TEXT" ? `${table}.${String(name)}` : 7)),
+      );
+    }
+    const before: Map<string, string[]> = new Map(tables().map((table) => [newName(table), rows(table)]));
+    for (const sql of files.slice(29, 30)) db.exec(sql);
+    expect(new Map(tables().map((table) => [table, rows(table)]))).toEqual(before);
+    const left = db.prepare("SELECT name FROM sqlite_master WHERE sql LIKE '%tenant%' OR name LIKE '%tenant%'").all();
+    expect(left).toEqual([]);
+  });
+
+  it("a migration that fails half way leaves the local database as it was", async () => {
+    const database = runtime.database;
+    const version = async (): Promise<number> =>
+      Number((await database.get("SELECT MAX(version) AS v FROM schema_version"))?.v);
+    const before: number = await version();
+    const broken: string = "ALTER TABLE personas RENAME TO half_done; ALTER TABLE no_such_table RENAME TO x;";
+    await expect(migrate(database, [...loadMigrations(), broken])).rejects.toThrow("no_such_table");
+    expect(await version()).toBe(before);
+    expect(await database.get("SELECT COUNT(*) AS n FROM personas")).toMatchObject({ n: 2 });
+  });
+
+  it("still opens an API key that was saved before migration 0030", async () => {
+    await runtime.database.run("INSERT INTO personas (id, name, created_at) VALUES ('t_saved_before', 'Old', 1)");
+    await runtime.database.run(
+      "INSERT INTO persona_keys (persona_id, name, value, updated_at) VALUES ('t_saved_before', 'GEMINI_API_KEY', ?, 1)",
+      // Written by the version before the rename, with the tests' made-up secret.
+      "v1.HBFJRKWFzTcF73Eu.j4FidI6z5w5yTYCGoQHmsQ4YyPYUQgbUTgvRqaK8J-i9_T4D9_Y",
+    );
+    expect(await platform.personaKeyService.values("t_saved_before")).toEqual({
+      GEMINI_API_KEY: "made-up-key-0123456789",
+    });
   });
 
   it("replaces the session on a switch, and the next login opens the last persona", async () => {
@@ -130,9 +182,9 @@ describe("personas: one login, several isolated workspaces", () => {
     expect((await bob.send("POST", "/api/personas/owner/open")).status).toBe(404);
     expect(await alice.status()).toEqual(before);
     expect((await bob.status()).personas).toHaveLength(1);
-    // Even a session row that names a tenant of somebody else does not open it.
+    // Even a session row that names a persona of somebody else does not open it.
     await runtime.database.run(
-      "UPDATE sessions SET tenant_id = ? WHERE user_id = (SELECT id FROM users WHERE email = 'bob@example.com')",
+      "UPDATE sessions SET persona_id = ? WHERE user_id = (SELECT id FROM users WHERE email = 'bob@example.com')",
       first,
     );
     platform.accountService.forgetCachedSessions();
@@ -150,7 +202,7 @@ describe("personas: one login, several isolated workspaces", () => {
     let keys: Map<string, KeyView> = await alice.keys();
     expect(keys.get("GEMINI_API_KEY")).toMatchObject({ set: true, shared: true });
     expect(keys.get("META_PAGE_ID")).toMatchObject({ set: false, shared: false });
-    const geminiOf = async (id: string): Promise<string> => (await platform.tenantContainer(id)).config.gemini.apiKey;
+    const geminiOf = async (id: string): Promise<string> => (await platform.personaContainer(id)).config.gemini.apiKey;
     // Changed in one persona: the other uses it at once.
     await alice.send("PUT", "/api/keys/GEMINI_API_KEY", { value: "gemini-key-number-two" });
     expect([await geminiOf(first), await geminiOf(second)]).toEqual(["gemini-key-number-two", "gemini-key-number-two"]);
@@ -179,8 +231,8 @@ describe("personas: one login, several isolated workspaces", () => {
     await alice.send("PUT", "/api/integrations/tiktok", { enabled: false });
     await alice.send("PUT", "/api/features/analytics", { providers: ["meta"] });
     await alice.send("PUT", "/api/settings/accountPage", { value: "25" });
-    const from = await platform.tenantContainer(first);
-    const made = await platform.tenantContainer(await alice.addPersona("Anna"));
+    const from = await platform.personaContainer(first);
+    const made = await platform.personaContainer(await alice.addPersona("Anna"));
     expect(made.integrations.enabled("tiktok")).toBe(false);
     expect(made.tuningService.values()).toEqual(from.tuningService.values());
     const analytics = (await made.integrations.features()).find(({ id }) => id === "analytics");
@@ -206,9 +258,9 @@ describe("personas: one login, several isolated workspaces", () => {
     await owner.send("POST", "/api/auth/login", { email: "owner@example.com", password: "a password" });
     expect((await owner.status()).personaId).toBe("owner");
     const second: string = await owner.addPersona("Second");
-    expect((await platform.tenantContainer(second)).operator).toBe(true);
-    expect((await platform.tenantContainer(second)).watermark).toBeNull();
-    expect((await platform.tenantContainer(first)).operator).toBe(false);
+    expect((await platform.personaContainer(second)).operator).toBe(true);
+    expect((await platform.personaContainer(second)).watermark).toBeNull();
+    expect((await platform.personaContainer(first)).operator).toBe(false);
   });
 
   it("ends the user's other sessions on a password change, whichever persona they show", async () => {
@@ -224,23 +276,23 @@ describe("personas: one login, several isolated workspaces", () => {
   });
 
   describe("deleting one", () => {
-    /** Tables with a tenant_id that name the open persona or the deleted ones: not a persona's data. */
-    const ACCOUNT_TABLES: string[] = ["deleted_tenants", "sessions", "users"];
+    /** Tables with a persona_id that name the open persona or the deleted ones: not a persona's data. */
+    const ACCOUNT_TABLES: string[] = ["deleted_personas", "sessions", "users"];
 
-    async function tenantTables(): Promise<string[]> {
+    async function personaTables(): Promise<string[]> {
       const rows = await runtime.database.all(
         `SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c
-         WHERE m.type = 'table' AND c.name = 'tenant_id' ORDER BY m.name`,
+         WHERE m.type = 'table' AND c.name = 'persona_id' ORDER BY m.name`,
       );
       return rows.map((row) => String(row.name)).filter((name) => !ACCOUNT_TABLES.includes(name));
     }
 
     /** One row in every table and one file in every folder, whatever the columns are. */
-    async function fill(tenantId: string): Promise<void> {
-      for (const table of await tenantTables()) {
+    async function fill(personaId: string): Promise<void> {
+      for (const table of await personaTables()) {
         const columns = await runtime.database.all("SELECT name, type FROM pragma_table_info(?)", table);
         const values = columns.map(({ name, type }) =>
-          name === "tenant_id" ? tenantId : type === "TEXT" ? `fill-${String(name)}` : 1,
+          name === "persona_id" ? personaId : type === "TEXT" ? `fill-${String(name)}` : 1,
         );
         await runtime.database.run(
           `INSERT INTO ${table} (${columns.map(({ name }) => `"${String(name)}"`).join(", ")})
@@ -249,25 +301,25 @@ describe("personas: one login, several isolated workspaces", () => {
         );
       }
       for (const folder of MEDIA_FOLDERS)
-        await runtime.media.put(`${folder}/${tenantId}/fill.jpg`, new Uint8Array([1]));
+        await runtime.media.put(`${folder}/${personaId}/fill.jpg`, new Uint8Array([1]));
     }
 
-    async function rowCounts(tenantId: string): Promise<Record<string, number>> {
+    async function rowCounts(personaId: string): Promise<Record<string, number>> {
       const counts: Record<string, number> = {};
-      for (const table of await tenantTables())
+      for (const table of await personaTables())
         counts[table] = Number(
-          (await runtime.database.get(`SELECT COUNT(*) AS n FROM ${table} WHERE tenant_id = ?`, tenantId))?.n,
+          (await runtime.database.get(`SELECT COUNT(*) AS n FROM ${table} WHERE persona_id = ?`, personaId))?.n,
         );
       return counts;
     }
 
-    const files = (tenantId: string): string[] =>
-      [...(runtime.media as MemoryStore).files.keys()].filter((key) => key.includes(`/${tenantId}/`));
-    const setStatus = (tenantId: string, status: string): Promise<void> =>
-      runtime.database.run("UPDATE studio_publications SET status = ? WHERE tenant_id = ?", status, tenantId);
+    const files = (personaId: string): string[] =>
+      [...(runtime.media as MemoryStore).files.keys()].filter((key) => key.includes(`/${personaId}/`));
+    const setStatus = (personaId: string, status: string): Promise<void> =>
+      runtime.database.run("UPDATE studio_publications SET status = ? WHERE persona_id = ?", status, personaId);
 
     it("knows every table that holds a persona's data", async () => {
-      expect(await tenantTables()).toEqual(TENANT_TABLES);
+      expect(await personaTables()).toEqual(PERSONA_TABLES);
     });
 
     it("deletes all rows and files of that persona, and nothing of the others", async () => {
@@ -289,7 +341,7 @@ describe("personas: one login, several isolated workspaces", () => {
       expect((await alice.status()).personas.map(({ id }) => id)).toEqual([first]);
       expect((await alice.keys()).get("GEMINI_API_KEY")?.set).toBe(true);
       expect((await alice.send("POST", `/api/personas/${second}/open`)).status).toBe(404);
-      await expect(platform.tenantContainer(second)).rejects.toThrow("Unknown tenant");
+      await expect(platform.personaContainer(second)).rejects.toThrow("Unknown persona");
     });
 
     it("refuses the open persona, somebody else's, an unknown one and the server's first one", async () => {
@@ -309,8 +361,8 @@ describe("personas: one login, several isolated workspaces", () => {
       const refused: Response = await owner.send("DELETE", "/api/personas/owner");
       expect(refused.status).toBe(409);
       expect(await readJson(refused)).toMatchObject({ error: expect.stringContaining("server's first persona") });
-      await expect(new TenantEraser(runtime.database, runtime.media).erase("owner")).rejects.toThrow();
-      await expect(new TenantEraser(runtime.database, runtime.media).erase("")).rejects.toThrow();
+      await expect(new PersonaEraser(runtime.database, runtime.media).erase("owner")).rejects.toThrow();
+      await expect(new PersonaEraser(runtime.database, runtime.media).erase("")).rejects.toThrow();
     });
 
     it("tells how many scheduled posts would not go out, and waits for a post that is going out", async () => {
@@ -336,7 +388,7 @@ describe("personas: one login, several isolated workspaces", () => {
       expect((await phone.status()).personaId).toBe(second);
       // The laptop opens the first one; the login after this would still open Anna.
       await alice.send("POST", `/api/personas/${first}/open`);
-      await runtime.database.run("UPDATE users SET tenant_id = ?", second);
+      await runtime.database.run("UPDATE users SET persona_id = ?", second);
       expect((await alice.send("DELETE", `/api/personas/${second}`)).status).toBe(200);
       expect((await phone.status()).personaId).toBe(first);
       const tablet: Browser = new Browser(app);
@@ -348,7 +400,7 @@ describe("personas: one login, several isolated workspaces", () => {
       const second: string = await alice.addPersona("Anna");
       const { personasService } = platform;
       const userId: string = String(
-        (await runtime.database.get("SELECT user_id FROM tenants WHERE id = ?", first))?.user_id,
+        (await runtime.database.get("SELECT user_id FROM personas WHERE id = ?", first))?.user_id,
       );
       await personasService.remove(userId, first, second);
       await expect(personasService.remove(userId, second, first)).rejects.toThrow("Unknown persona");
@@ -369,9 +421,9 @@ describe("personas: one login, several isolated workspaces", () => {
       expect(files(second)).toEqual([]);
       expect(Object.values(await rowCounts(second)).every((count) => count === 0)).toBe(true);
       const watched = async (): Promise<number> =>
-        (await runtime.database.all("SELECT tenant_id FROM deleted_tenants")).length;
+        (await runtime.database.all("SELECT persona_id FROM deleted_personas")).length;
       expect(await watched()).toBe(1);
-      await runtime.database.run("UPDATE deleted_tenants SET deleted_at = 1");
+      await runtime.database.run("UPDATE deleted_personas SET deleted_at = 1");
       await platform.housekeeping();
       expect(await watched()).toBe(0);
     });

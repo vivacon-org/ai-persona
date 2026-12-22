@@ -15,6 +15,6 @@ export interface Plugin {
   readonly webhook?: PluginWebhook;
   /** How a user links an account. Its id is the plugin's id; set together with manifest.oauth. */
   oauth?(config: PluginConfig): OAuthProvider;
-  /** Builds one tenant's instance. Called on every container build, so it must not do I/O. */
+  /** Builds one persona's instance. Called on every container build, so it must not do I/O. */
   create(context: PluginContext): PluginInstance;
 }

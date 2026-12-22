@@ -5,7 +5,7 @@ export type PluginConfig = {
     /** The operator's AI Gateway in front of Gemini, if any. */
     baseUrl?: string;
     gatewayToken?: string;
-    /** The tenant's model settings, in the order tried. Updated in place: read them on each call. */
+    /** The persona's model settings, in the order tried. Updated in place: read them on each call. */
     textModels: readonly string[];
     limits: Readonly<Record<string, { rpm: number; rpd: number }>>;
   };

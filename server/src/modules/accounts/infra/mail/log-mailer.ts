@@ -4,7 +4,7 @@ import type { MailMessage } from "@/modules/accounts/domain/valueobject/mail-mes
 
 /**
  * No mail provider configured (local use): the email goes to the server log (console / Workers Logs), where only the
- * operator can read it. Never to the database log, which tenants can read.
+ * operator can read it. Never to the database log, which personas can read.
  */
 export class LogMailer implements Mailer {
   constructor(private consoleLog: Log) {}
