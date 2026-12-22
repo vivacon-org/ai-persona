@@ -1,12 +1,21 @@
 import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
-import { i18n, tr, translateExternalText } from "@/shared/i18n";
-import type { State, AuthStatus, Status, Counts, Notify, Tab, TabProps, ToastAction } from "@/shared/types";
+import { I18N_KEYS, i18n, tr, translateExternalText } from "@/shared/i18n";
+import type { State, AuthStatus, Persona, Status, Counts, Notify, Tab, TabProps, ToastAction } from "@/shared/types";
 import { useTranslation } from "react-i18next";
 import { AppNavigation, isNavigationTab } from "./app-navigation";
 import { MediaPopupProvider, Button, StatusMessage } from "@/shared/components";
 import { lazy, Suspense, useCallback, useEffect, useState, type JSX } from "react";
-import { api, queryClient } from "@/shared/api";
+import {
+  api,
+  openPersona,
+  PERSONA_CHANGED_EVENT,
+  PERSONAS_EVENT,
+  personaToName,
+  queryClient,
+  showPersona,
+} from "@/shared/api";
+import { PersonaChanged } from "./persona-changed";
 import { Login, ResetPassword } from "./login";
 import { TodayTab } from "@/features/today";
 
@@ -58,21 +67,48 @@ const resetTokenFromHash: () => string | null = (): string | null =>
 export function App(): JSX.Element | null {
   useTranslation(undefined, { i18n });
   const [auth, setAuth]: State<AuthStatus | null> = useState<AuthStatus | null>(null);
+  /** Set when another tab opened a different persona than this page shows. */
+  const [opened, setOpened]: State<Persona | null> = useState<Persona | null>(null);
   const [resetToken, setResetToken]: State<string | null> = useState<string | null>(resetTokenFromHash);
   const check: () => void = useCallback(() => {
     api<AuthStatus>("/api/auth/status")
-      .then(setAuth)
+      .then((next) => {
+        showPersona(next);
+        setAuth(next);
+      })
       .catch(() => setTimeout(check, 3000));
   }, []);
   useEffect(() => {
     check();
-    const handleLoggedOut: () => void = () => {
-      queryClient.clear();
-      setAuth((current) => (current ? { ...current, loggedIn: false } : current));
+    // A refused request: the session ended, or another tab opened a different persona (which replaces the session).
+    const handleRefused: () => void = () =>
+      void api<AuthStatus>("/api/auth/status").then(
+        (now) => {
+          if (!now.loggedIn) {
+            queryClient.clear();
+            showPersona(now);
+            setOpened(null);
+            return setAuth(now);
+          }
+          const other: Persona | undefined = now.personas.find((persona) => persona.id === now.personaId);
+          setOpened(other && other.id !== openPersona()?.id ? other : null);
+        },
+        () => {},
+      );
+    addEventListener("aip:logged-out", handleRefused);
+    addEventListener(PERSONA_CHANGED_EVENT, handleRefused);
+    addEventListener(PERSONAS_EVENT, check);
+    return () => {
+      removeEventListener("aip:logged-out", handleRefused);
+      removeEventListener(PERSONA_CHANGED_EVENT, handleRefused);
+      removeEventListener(PERSONAS_EVENT, check);
     };
-    addEventListener("aip:logged-out", handleLoggedOut);
-    return () => removeEventListener("aip:logged-out", handleLoggedOut);
   }, []);
+  // Two tabs with two personas: the title tells them apart.
+  const titleName: string | null = auth ? personaToName() : null;
+  useEffect(() => {
+    document.title = (titleName ? titleName + " · " : "") + tr(I18N_KEYS.AI_PERSONA);
+  }, [titleName, i18n.language]);
   if (resetToken)
     return (
       <ResetPassword
@@ -86,14 +122,16 @@ export function App(): JSX.Element | null {
     );
   if (!auth) return null;
   if (!auth.loggedIn) return <Login auth={auth} onDone={check} />;
+  const shown: Persona | null = openPersona();
   return (
     <MediaPopupProvider>
-      <Shell />
+      <Shell personas={auth.personas} refused={opened !== null} />
+      {opened && shown && <PersonaChanged shown={shown} opened={opened} onKept={() => setOpened(null)} />}
     </MediaPopupProvider>
   );
 }
 
-function Shell() {
+function Shell({ personas, refused }: { personas: Persona[]; refused: boolean }) {
   const [tab, setTab]: State<Tab> = useState<Tab>(tabFromHash);
   const [visited, setVisited]: State<Set<Tab>> = useState<Set<Tab>>(() => new Set([tab]));
   const [toast, setToast]: State<{ message: string; kind: "ok" | "error"; action?: ToastAction } | null> = useState<{
@@ -161,6 +199,8 @@ function Shell() {
       <AppNavigation
         activeTab={activeTab}
         go={go}
+        personas={personas}
+        notify={notify}
         status={status}
         counts={counts}
         watermarkAvailable={watermarkAvailable}
@@ -219,7 +259,8 @@ function Shell() {
           </div>
         )}
       </main>
-      {toast && (
+      {/* The dialog over the page already says why a request was refused. */}
+      {toast && !refused && (
         <div className={joinClasses(classes.toast, classes[toast.kind])} role="status" aria-live="polite">
           <span>{translateExternalText(toast.message)}</span>
           {toast.action && (

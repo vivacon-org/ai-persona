@@ -1,4 +1,4 @@
-export type { AuthStatus } from "./auth-status";
+export type { AuthStatus, Persona } from "./auth-status";
 export type { Feature, FeatureId, FeatureProvider, Network } from "./feature";
 export type { JsonObject, JsonValue } from "./json";
 export type { KeyInfo } from "./key-info";

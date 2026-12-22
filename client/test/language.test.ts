@@ -27,7 +27,13 @@ it("ships complete English and Vietnamese catalogs", () => {
 it("switches languages from the collapsed sidebar and saves the preference", async () => {
   const fetcher: typeof fetch = vi.fn(async (path) => {
     if (path === "/api/auth/status")
-      return Response.json({ loggedIn: true, email: "owner@example.com", signupOpen: true });
+      return Response.json({
+        loggedIn: true,
+        email: "owner@example.com",
+        signupOpen: true,
+        personaId: "p1",
+        personas: [{ id: "p1", name: "Melita" }],
+      });
     if (path === "/api/status") {
       return Response.json(statusOf());
     }

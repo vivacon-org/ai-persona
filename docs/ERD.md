@@ -1,13 +1,14 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0027_feature_providers.sql`.
+> Last synced with migration: `0028_personas.sql`.
 
 Renders natively in the VS Code Markdown Preview and GitHub via Mermaid `erDiagram`.
 
 ```mermaid
 erDiagram
-    tenants ||--o{ users : "has (one owner per tenant today)"
+    users ||--o{ tenants : "owns (each tenant is a persona)"
+    tenants |o--o{ users : "opened last by"
     users ||--o{ sessions : "logs in"
     users ||--o{ password_resets : "asks to reset"
     tenants ||--o{ tenant_keys : "owns API keys (encrypted)"
@@ -31,14 +32,15 @@ erDiagram
 
     tenants {
         TEXT id PK "'owner' for the data that existed before 0024, else t_..."
-        TEXT name
+        TEXT user_id "FK to users.id; NULL for 'owner' until its account is made"
+        TEXT name "the persona's name"
         INTEGER keys_version "bumped on every key change: rebuilds the tenant's container"
         INTEGER created_at
     }
 
     users {
         TEXT id PK
-        TEXT tenant_id "FK to tenants.id"
+        TEXT tenant_id "FK to tenants.id: the persona login opens (last used)"
         TEXT email UK "lower-cased"
         TEXT password_hash "PBKDF2-SHA256"
         INTEGER failed_logins
@@ -351,6 +353,7 @@ erDiagram
 | `social_post_metrics`       | `social_post_metrics_analytics_at`             | `(tenant_id, at) WHERE source = 'analytics'`                             | `AnalyticsRepo.prune()`                                                                    |
 | `logs`                      | `logs_tenant_at`                               | `(tenant_id, at)`                                                        | A tenant's log listing                                                                     |
 | `logs`                      | `logs_at`                                      | `(at)`                                                                   | Pruning all tenants' lines                                                                 |
+| `tenants`                   | `tenants_user`                                 | `(user_id, created_at, id)`                                              | A user's personas; AI calls counted over them                                              |
 | `users`                     | `users_email`                                  | `(email)` UNIQUE                                                         | Log in, sign up, forgot password                                                           |
 | `users`                     | `users_tenant`                                 | `(tenant_id, id)`                                                        | Owner email lookup                                                                         |
 | `sessions`                  | `sessions_user`                                | `(user_id, id)`                                                          | Log out other devices after a password change                                              |

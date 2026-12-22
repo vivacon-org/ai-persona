@@ -1,7 +1,11 @@
 import type { CallLogRepo } from "@/modules/shared/domain/port/call-log-repo";
 import type { Database, SqlRow } from "./model/database";
 
-/** Counts AI calls per model for one tenant's rate limiter (each tenant uses its own Gemini key and quota). */
+/** The account's personas share one AI key, so its quota is counted over all of them. Takes the tenant id twice. */
+const ACCOUNT_CALLS =
+  "tenant_id IN (SELECT id FROM tenants WHERE id = ? OR user_id = (SELECT user_id FROM tenants WHERE id = ?))";
+
+/** Counts AI calls per model for the rate limiter. Each call is written, and pruned, under its own tenant. */
 export class CallLogRepoImpl implements CallLogRepo {
   constructor(
     private db: Database,
@@ -11,7 +15,8 @@ export class CallLogRepoImpl implements CallLogRepo {
     return Number(
       (
         await this.db.get(
-          "SELECT COUNT(*) AS n FROM api_calls WHERE tenant_id = ? AND model = ? AND at >= ?",
+          `SELECT COUNT(*) AS n FROM api_calls WHERE ${ACCOUNT_CALLS} AND model = ? AND at >= ?`,
+          this.tenantId,
           this.tenantId,
           model,
           since,
@@ -21,7 +26,8 @@ export class CallLogRepoImpl implements CallLogRepo {
   }
   async countAll(since: number): Promise<Record<string, number>> {
     const rows: SqlRow[] = await this.db.all(
-      "SELECT model, COUNT(*) AS n FROM api_calls WHERE tenant_id = ? AND at >= ? GROUP BY model",
+      `SELECT model, COUNT(*) AS n FROM api_calls WHERE ${ACCOUNT_CALLS} AND at >= ? GROUP BY model`,
+      this.tenantId,
       this.tenantId,
       since,
     );
@@ -35,7 +41,8 @@ export class CallLogRepoImpl implements CallLogRepo {
     return (
       ((
         await this.db.get(
-          "SELECT MIN(at) AS t FROM api_calls WHERE tenant_id = ? AND model = ? AND at >= ?",
+          `SELECT MIN(at) AS t FROM api_calls WHERE ${ACCOUNT_CALLS} AND model = ? AND at >= ?`,
+          this.tenantId,
           this.tenantId,
           model,
           since,

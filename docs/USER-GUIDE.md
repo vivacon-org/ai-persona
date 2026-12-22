@@ -93,6 +93,22 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 - **Dashboard** shows reach and engagement for each network you connected. Post insights are collected
   1 hour, 1 day, 3 days and 7 days after posting.
 
+## 10. More than one persona or account
+
+Do you run several Instagram accounts, or several characters? Make a persona for each one.
+
+1. Open **Settings → Personas**, type a name and click **Create and open**.
+2. Connect its social accounts in **Settings → Integrations**. Your AI keys already work there.
+3. Switch at the top of the navigation bar. Everything on screen belongs to the persona shown there: trends, posts,
+   comments and numbers.
+
+- A persona holds one account per network. Scheduled posts of all personas go out, whichever one is open.
+- When you have several, the post button says who posts, for example **Post now as Anna**.
+- If you open another persona in a second browser tab, the first tab stops and asks which one to go on with. Nothing is
+  sent from the wrong account.
+- AI limits count for all your personas together, because they use the same key.
+- You can have 10 personas. Renaming is possible; deleting one is not possible yet.
+
 ## Good to know
 
 - **Costs:** Gemini, Cloudflare and Meta usage counts against your own accounts and their free tiers or bills.

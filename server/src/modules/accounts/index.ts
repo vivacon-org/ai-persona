@@ -1,8 +1,11 @@
 export { buildAccountsModule, type AccountsModule, type AccountsModuleDeps } from "./module";
 export { accountRoutes, sessionOf, type AccountRoutesDeps } from "./routes";
 export { AccountService, normalizeEmail } from "./domain/service/account-service";
+export { PersonasService } from "./domain/service/personas-service";
+export type { PersonaInfo } from "./domain/valueobject/persona-info";
 export { TenantKeyService } from "./domain/service/tenant-key-service";
 export type { Mailer } from "./domain/port/mailer";
+export type { Tenant } from "./domain/entity/tenant";
 export type { TenantRepo } from "./domain/port/tenant-repo";
 export type { MailMessage } from "./domain/valueobject/mail-message";
 export type { SessionInfo } from "./domain/valueobject/session-info";

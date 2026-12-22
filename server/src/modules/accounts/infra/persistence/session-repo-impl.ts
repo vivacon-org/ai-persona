@@ -16,13 +16,13 @@ export class SessionRepoImpl implements SessionRepo {
       session.userAgent,
     );
   }
-  /** One query: the session, its user (still in the same tenant) and the tenant's keys version. */
+  /** One query: the session, its user (who still owns the tenant) and the tenant's keys version. */
   async find(id: string, now: number): Promise<SessionInfo | null> {
     const row: SqlRow | undefined = await this.db.get(
       `SELECT s.id, s.user_id, s.tenant_id, s.expires_at, u.email, t.keys_version
        FROM sessions s
-       JOIN users u ON u.id = s.user_id AND u.tenant_id = s.tenant_id
-       JOIN tenants t ON t.id = s.tenant_id
+       JOIN users u ON u.id = s.user_id
+       JOIN tenants t ON t.id = s.tenant_id AND t.user_id = s.user_id
        WHERE s.id = ? AND s.expires_at > ?`,
       id,
       now,

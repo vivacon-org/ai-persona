@@ -47,6 +47,8 @@ describe("api", () => {
     expect(await (await raw.request("/api/auth/status")).json()).toEqual({
       loggedIn: false,
       email: null,
+      personaId: null,
+      personas: [],
       signupOpen: true,
     });
     expect(await readJson(await app.request("/api/auth/status"))).toMatchObject({

@@ -12,6 +12,7 @@ import { Panel, LimitRow, Meter, TableScroll, PageHeader, Badge, Button, NativeS
 import { useBusy } from "@/shared/hooks";
 import { FeaturesPanel } from "./features-panel";
 import { IntegrationsPanel } from "./integrations-panel";
+import { PersonasPanel } from "./personas-panel";
 import { TuningPanel } from "./tuning-panel";
 import { GrowthCell } from "./growth-cell";
 import { AccountPanel } from "./account-panel";
@@ -71,6 +72,7 @@ export function SetupTab({ notify, status, active, refresh }: TabProps): JSX.Ele
   return (
     <section>
       <PageHeader title={tr(I18N_KEYS.SETTINGS)} description={tr(I18N_KEYS.WHAT_APP_WATCHES_HASHTAG)} />
+      <PersonasPanel notify={notify} active={active} />
       <Panel
         id="watch"
         title={tr(I18N_KEYS.WHAT_WE_WATCH)}

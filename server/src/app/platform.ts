@@ -1,11 +1,13 @@
 import {
   buildAccountsModule,
   LEGACY_TENANT_ID,
+  LEGACY_USER_ID,
   LogMailer,
   ResendMailer,
   type AccountsModule,
   type FeatureChoices,
   type Mailer,
+  type Tenant,
   type TenantKeyInfo,
   type TenantKeys,
 } from "@/modules/accounts";
@@ -77,11 +79,13 @@ export function buildPlatform(config: Config, runtime: Runtime) {
 
   async function build(tenantId: string): Promise<Container> {
     const legacy: boolean = tenantId === LEGACY_TENANT_ID;
-    const [keys, disabledIds, featureChoices]: [TenantKeys, string[], FeatureChoices] = await Promise.all([
-      accounts.tenantKeyService.values(tenantId),
-      accounts.tenantIntegrationRepo.disabled(tenantId),
-      accounts.tenantIntegrationRepo.choices(tenantId),
-    ]);
+    const [tenant, keys, disabledIds, featureChoices]: [Tenant | null, TenantKeys, string[], FeatureChoices] =
+      await Promise.all([
+        accounts.tenantRepo.find(tenantId),
+        accounts.tenantKeyService.values(tenantId),
+        accounts.tenantIntegrationRepo.disabled(tenantId),
+        accounts.tenantIntegrationRepo.choices(tenantId),
+      ]);
     const disabledPlugins: ReadonlySet<string> = new Set(disabledIds);
     // A plugin that is off gives the core none of its keys (Meta's page ID, the Gemini key, ...).
     const enabledKeys: TenantKeys = { ...keys };
@@ -91,6 +95,7 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     const container: Container = buildContainer(tenantConfig(config, enabledKeys, legacy), runtime, {
       id: tenantId,
       legacy,
+      operator: legacy || tenant?.userId === LEGACY_USER_ID,
       keyValues: enabledKeys,
       disabledPlugins,
       setPluginEnabled: async (pluginId: string, enabled: boolean): Promise<void> => {
@@ -109,17 +114,8 @@ export function buildPlatform(config: Config, runtime: Runtime) {
       },
       keys: {
         list: (): Promise<TenantKeyInfo[]> => accounts.tenantKeyService.list(tenantId),
-        set: async (name: string, value: string): Promise<void> => {
-          await accounts.tenantKeyService.set(tenantId, name, value);
-          invalidate(tenantId);
-        },
-        remove: async (name: string): Promise<void> => {
-          await accounts.tenantKeyService.remove(tenantId, name);
-          invalidate(tenantId);
-        },
         update: async (values: Record<string, string | null>): Promise<void> => {
-          await accounts.tenantKeyService.update(tenantId, values);
-          invalidate(tenantId);
+          for (const changed of await accounts.tenantKeyService.update(tenantId, values)) invalidate(changed);
         },
       },
     });
@@ -176,6 +172,25 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     }
   }
 
+  /** A further persona starts like the one it was made from: same providers and app settings, none of its data. */
+  async function onNewPersona(tenantId: string, fromTenantId: string): Promise<void> {
+    await onSignup(tenantId);
+    try {
+      const [disabled, choices] = await Promise.all([
+        accounts.tenantIntegrationRepo.disabled(fromTenantId),
+        accounts.tenantIntegrationRepo.choices(fromTenantId),
+      ]);
+      for (const pluginId of disabled)
+        await accounts.tenantIntegrationRepo.setEnabled(tenantId, pluginId, false, clock.now());
+      for (const [feature, choice] of Object.entries(choices))
+        await accounts.tenantIntegrationRepo.setChoice(tenantId, feature, choice, clock.now());
+      const from: Container = await tenantContainer(fromTenantId);
+      await (await tenantContainer(tenantId)).tuningService.adopt(await from.tuningService.saved());
+    } catch (error) {
+      log.warn(`Settings for a new persona: ${errorMessage(error)}`, { tenant: tenantId });
+    }
+  }
+
   /**
    * Verified webhook events, to every tenant that linked the account and has the plugin on. One tenant failing does not
    * stop the others; the error is thrown at the end, so the provider sends the events again.
@@ -229,11 +244,13 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     plugins,
     log,
     accountService: accounts.accountService,
+    personasService: accounts.personasService,
     tenantKeyService: accounts.tenantKeyService,
     tenantIds: (): Promise<string[]> => accounts.tenantRepo.listIds(),
     tenantContainer,
     invalidate,
     onSignup,
+    onNewPersona,
     receiveWebhook,
     tenantsWithDuePublications,
     housekeeping,

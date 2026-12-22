@@ -191,6 +191,7 @@ export function ownerScope(
   return {
     id,
     legacy,
+    operator: legacy,
     keyValues,
     disabledPlugins,
     featureChoices: {},
@@ -202,8 +203,6 @@ export function ownerScope(
     },
     keys: {
       list: async () => [],
-      set: async (name: string, value: string) => void keys.set(name, value),
-      remove: async (name: string) => void keys.delete(name),
       update: async (values: Record<string, string | null>) => {
         for (const [name, value] of Object.entries(values)) {
           if (value === null) keys.delete(name);

@@ -160,6 +160,20 @@ export class TuningService {
     this.write(values);
   }
 
+  /** What the tenant changed, as stored (a setting left at its default is not in it). */
+  saved(): Promise<Record<string, string>> {
+    return this.settingsRepo.list("tune.");
+  }
+
+  /** Takes over another tenant's changes (from its saved()). */
+  async adopt(saved: Readonly<Record<string, string>>): Promise<void> {
+    for (const def of TUNING) {
+      const value: string | undefined = saved["tune." + def.key];
+      if (value !== undefined) await this.settingsRepo.set("tune." + def.key, value);
+    }
+    await this.load();
+  }
+
   /** Reloads when older than maxAgeMs: a change made in one copy of the app reaches the others (Cloudflare runs several). */
   async refresh(maxAgeMs = 30_000): Promise<void> {
     if (this.now() - this.loadedAt >= maxAgeMs) await this.load();

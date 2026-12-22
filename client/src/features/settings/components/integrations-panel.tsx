@@ -5,7 +5,7 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr, translateExternalText, type TranslationKey } from "@/shared/i18n";
 import type { State, KeyInfo, LimitItem, TabProps } from "@/shared/types";
 import { useEffect, useState } from "react";
-import { api } from "@/shared/api";
+import { api, personaToName } from "@/shared/api";
 import { useApiView, useBusy } from "@/shared/hooks";
 import { Badge, LimitRow, Panel, Button, SelectField, Surface } from "@/shared/components";
 import { limitItems } from "@/shared/utils";
@@ -258,6 +258,9 @@ export function IntegrationsPanel({
                 </div>
                 <span className={joinClasses(classes.small, classes.muted)}>
                   {translateExternalText(integration.description)}{" "}
+                  {personaToName() && integration.keys.some((key) => key.shared) && (
+                    <>{tr(I18N_KEYS.USED_ALL_PERSONAS)} </>
+                  )}
                   {integration.docsUrl && (
                     <a href={integration.docsUrl} target="_blank" rel="noreferrer">
                       {tr(I18N_KEYS.DOCS)}

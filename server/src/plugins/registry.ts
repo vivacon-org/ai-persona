@@ -12,6 +12,11 @@ export const PLUGINS: readonly Plugin[] = [metaPlugin, youtubePlugin, tiktokPlug
 /** The keys a tenant may store: every plugin's credential fields, grouped by plugin id. */
 export function pluginKeyDefs(plugins: readonly Plugin[] = PLUGINS): TenantKeyDef[] {
   return plugins.flatMap((plugin) =>
-    plugin.manifest.credentials.map((field) => ({ ...field, group: plugin.manifest.id })),
+    plugin.manifest.credentials.map((field) => ({
+      ...field,
+      group: plugin.manifest.id,
+      // An AI service works for the user; a social account is the persona's.
+      shared: plugin.manifest.category === "ai",
+    })),
   );
 }

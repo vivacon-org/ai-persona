@@ -3,14 +3,19 @@ import type { Log } from "@/modules/shared/domain/port/logger";
 import { AuthError } from "@/modules/shared/domain/valueobject/auth-error";
 import type { SecretCipher } from "@/modules/accounts/domain/port/secret-cipher";
 import type { TenantKeyRepo } from "@/modules/accounts/domain/port/tenant-key-repo";
+import type { TenantRepo } from "@/modules/accounts/domain/port/tenant-repo";
 import { TENANT_KEY_MAX, type TenantKeyDef } from "@/modules/accounts/domain/valueobject/tenant-key-def";
 import type { TenantKeyInfo } from "@/modules/accounts/domain/valueobject/tenant-key-info";
 import type { TenantKeys } from "@/modules/accounts/domain/valueobject/tenant-keys";
 
-/** The tenant's own third-party API keys: encrypted at rest, bound to the tenant, shown back only as hints. */
+/**
+ * The tenant's own third-party API keys: encrypted at rest, bound to the tenant, shown back only as hints. Each persona
+ * holds its own copy of a shared key, so reading keys never leaves the tenant.
+ */
 export class TenantKeyService {
   constructor(
     private tenantKeyRepo: TenantKeyRepo,
+    private tenantRepo: Pick<TenantRepo, "siblingIds">,
     private cipher: SecretCipher,
     private clock: Clock,
     private log: Log,
@@ -28,6 +33,7 @@ export class TenantKeyService {
         label: def.label,
         secret: def.secret,
         group: def.group,
+        shared: def.shared,
         set: Boolean(value),
         // Short secrets show no tail at all (4 of 12 characters would be a third of the secret).
         hint: !value ? "" : def.secret ? (value.length > 12 ? "…" + value.slice(-4) : "") : value,
@@ -51,19 +57,30 @@ export class TenantKeyService {
     return out;
   }
 
-  async set(tenantId: string, name: string, raw: string): Promise<void> {
-    const def: TenantKeyDef = this.requireDef(name);
-    await this.tenantKeyRepo.set(tenantId, def.name, await this.encrypt(tenantId, def, raw), this.clock.now());
+  /**
+   * Saves (a value) or removes (null) keys in one transaction, so a reader never sees half of a change. A shared key
+   * changes for every persona of the account. Returns the tenants that changed.
+   */
+  async update(tenantId: string, values: Readonly<Record<string, string | null>>): Promise<string[]> {
+    const entries = Object.entries(values).map(([name, raw]) => ({ def: this.requireDef(name), raw }));
+    const siblings: string[] = entries.some(({ def }) => def.shared) ? await this.tenantRepo.siblingIds(tenantId) : [];
+    const changes: Record<string, Record<string, string | null>> = {};
+    for (const { def, raw } of entries)
+      for (const target of new Set(def.shared ? [tenantId, ...siblings] : [tenantId]))
+        (changes[target] ??= {})[def.name] = raw === null ? null : await this.encrypt(target, def, raw);
+    await this.tenantKeyRepo.update(changes, this.clock.now());
+    return Object.keys(changes);
   }
 
-  /** Several keys at once (a value saves, null removes), so a reader never sees half of a change. */
-  async update(tenantId: string, values: Record<string, string | null>): Promise<void> {
-    const changes: Record<string, string | null> = {};
-    for (const [name, raw] of Object.entries(values)) {
-      const def: TenantKeyDef = this.requireDef(name);
-      changes[def.name] = raw === null ? null : await this.encrypt(tenantId, def, raw);
+  /** Gives a new persona the account's shared keys. */
+  async copyShared(fromTenantId: string, toTenantId: string): Promise<void> {
+    const values: TenantKeys = await this.values(fromTenantId);
+    const copied: Record<string, string> = {};
+    for (const def of this.defs) {
+      const value: string | undefined = values[def.name];
+      if (def.shared && value) copied[def.name] = await this.encrypt(toTenantId, def, value);
     }
-    await this.tenantKeyRepo.update(tenantId, changes, this.clock.now());
+    if (Object.keys(copied).length) await this.tenantKeyRepo.update({ [toTenantId]: copied }, this.clock.now());
   }
 
   private async encrypt(tenantId: string, def: TenantKeyDef, raw: string): Promise<string> {
@@ -72,10 +89,6 @@ export class TenantKeyService {
     if (value.length > TENANT_KEY_MAX) throw new AuthError(`Too long: ${TENANT_KEY_MAX} characters at most`, 400);
     if (/[\s\x00-\x1f\x7f]/.test(value)) throw new AuthError("Keys never contain spaces or line breaks", 400);
     return this.cipher.encrypt(value, context(tenantId, def.name));
-  }
-
-  async remove(tenantId: string, name: string): Promise<void> {
-    await this.tenantKeyRepo.remove(tenantId, this.requireDef(name).name);
   }
 
   private requireDef(name: string): TenantKeyDef {

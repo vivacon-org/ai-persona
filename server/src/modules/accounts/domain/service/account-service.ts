@@ -11,6 +11,7 @@ import type { SessionRepo } from "@/modules/accounts/domain/port/session-repo";
 import type { UserRepo } from "@/modules/accounts/domain/port/user-repo";
 import { LEGACY_TENANT_ID, LEGACY_USER_ID } from "@/modules/accounts/domain/valueobject/legacy-tenant";
 import type { LoginResult } from "@/modules/accounts/domain/valueobject/login-result";
+import { PERSONA_NAME_MAX } from "@/modules/accounts/domain/valueobject/persona-info";
 import type { SessionInfo } from "@/modules/accounts/domain/valueobject/session-info";
 import {
   LOCK_MS,
@@ -56,8 +57,8 @@ function checkPassword(password: string): void {
 }
 
 /**
- * Sign-up, login, logout, sessions and password resets. Each sign-up makes a new tenant: the user's own isolated
- * workspace. Sessions are random tokens; only their SHA-256 is stored, so a leaked database holds no usable cookie.
+ * Sign-up, login, logout, sessions and password resets. Each sign-up makes a new tenant: the user's first
+ * persona, an isolated workspace. Sessions are random tokens; only their SHA-256 is stored, so a leaked database holds no usable cookie.
  */
 export class AccountService {
   private readonly deps: AccountServiceDeps;
@@ -83,14 +84,16 @@ export class AccountService {
     const email: string = checkEmail(input.email);
     checkPassword(input.password);
     const now: number = this.deps.clock.now();
+    const userId: string = this.deps.authCrypto.newId("u_");
     const tenant: Tenant = {
       id: this.deps.authCrypto.newId("t_"),
-      name: (input.name ?? "").trim().slice(0, 80) || email.split("@")[0] || email,
+      userId,
+      name: (input.name ?? "").trim().slice(0, PERSONA_NAME_MAX) || email.split("@")[0] || email,
       keysVersion: 0,
       createdAt: now,
     };
     const user: User = {
-      id: this.deps.authCrypto.newId("u_"),
+      id: userId,
       tenantId: tenant.id,
       email,
       passwordHash: await this.deps.authCrypto.hashPassword(input.password),
@@ -149,6 +152,20 @@ export class AccountService {
       this.cache.set(id, { info, until: now + SESSION_CACHE_MS });
     }
     return info;
+  }
+
+  /**
+   * Opens another persona of the user (the caller checked it is theirs). The session is replaced, not edited: a copy of
+   * the app that still has the old one cached can then never answer with the previous persona's data.
+   */
+  async openPersona(session: SessionInfo, tenantId: string, userAgent: string | null = null): Promise<LoginResult> {
+    const user: User | null = await this.deps.userRepo.find(session.userId);
+    if (!user) throw new AuthError("Please log in", 401);
+    await this.deps.userRepo.setTenant(user.id, tenantId, this.deps.clock.now());
+    const result: LoginResult = await this.startSession({ ...user, tenantId }, userAgent);
+    this.cache.delete(session.sessionId);
+    await this.deps.sessionRepo.remove(session.sessionId);
+    return result;
   }
 
   /** Ends this session only (other devices stay logged in). Other copies of the app may accept it for up to 30 s. */
@@ -225,7 +242,7 @@ export class AccountService {
     const now: number = this.deps.clock.now();
     await this.deps.userRepo.setPassword(user.id, await this.deps.authCrypto.hashPassword(next), now);
     await this.deps.sessionRepo.removeForUser(user.id, session.sessionId);
-    this.forgetCachedSessions(user.tenantId);
+    for (const [id, entry] of this.cache) if (entry.info.userId === user.id) this.cache.delete(id);
   }
 
   /**
@@ -250,7 +267,7 @@ export class AccountService {
           createdAt: now,
           updatedAt: now,
         },
-        { id: LEGACY_TENANT_ID, name: "Owner", keysVersion: 0, createdAt: now },
+        { id: LEGACY_TENANT_ID, userId: LEGACY_USER_ID, name: "Owner", keysVersion: 0, createdAt: now },
       );
       if (!created) throw new AuthError("Another account already uses this email", 409);
       return;

@@ -139,7 +139,7 @@ main{padding:32px 16px 56px}section{margin-top:56px}
 
 <section style="margin-top:44px">
 <h2>The whole system</h2>
-<p class="muted">A tenant is one customer account. Everything that arrives is matched to a tenant before any feature code runs.</p>
+<p class="muted">A tenant is one persona. A customer has one login and can own several personas. Everything that arrives is matched to a tenant before any feature code runs.</p>
 <div class="map">
 <div class="three">
 <div class="box"><b>Browser</b><span class="small muted">Tenant found from the login cookie</span></div>
@@ -188,10 +188,22 @@ main{padding:32px 16px 56px}section{margin-top:56px}
 <tr><td>Files</td><td>Stored under <code>results/&lt;tenant&gt;/…</code>; paths that try to leave the folder are refused</td><td><code>tenant-media-store.ts</code></td></tr>
 <tr><td>Service keys</td><td>Encrypted, and locked to one tenant and one key name</td><td><code>aes-secret-cipher.ts</code></td></tr>
 <tr><td>Social logins</td><td>Encrypted in the tenant's own settings</td><td><code>social-oauth.ts</code></td></tr>
-<tr><td>AI and Meta limits</td><td>Counted per tenant</td><td><code>build.ts</code></td></tr>
+<tr><td>AI limits</td><td>Counted over all personas of one customer, because they share the key</td><td><code>call-log-repo-impl.ts</code></td></tr>
+<tr><td>Meta limits</td><td>Counted per tenant</td><td><code>build.ts</code></td></tr>
 <tr><td>Webhook events</td><td>Go only to tenants that linked the account by logging in to Meta</td><td><code>webhook_accounts</code></td></tr>
 </tbody></table></div>
 <p class="small muted" style="margin-top:12px">The original single-user data belongs to a tenant called <code>owner</code>. Its files stay where they were, without a tenant folder.</p>
+
+<h3>One customer, several personas</h3>
+<p class="muted">Somebody with three Instagram accounts makes three personas and switches between them at the top of the menu. With one persona there is no switcher.</p>
+<div class="scroll"><table>
+<thead><tr><th>Separate for each persona</th><th>Shared by the customer's personas</th></tr></thead>
+<tbody>
+<tr><td>Social accounts, one per network</td><td>The login</td></tr>
+<tr><td>Trends, ideas, pictures, posts, comments, numbers</td><td>AI keys and their limits</td></tr>
+<tr><td>Provider choices and app settings, copied once from the open persona</td><td>Nothing else</td></tr>
+</tbody></table></div>
+<p class="small muted" style="margin-top:12px">Every request says which persona the page shows. If another browser tab opened a different one, the server refuses, and the page asks which to go on with. So a post never goes out from the wrong account.</p>
 
 <h3>The life of a customer's key</h3>
 <div class="flow">
@@ -293,7 +305,7 @@ main{padding:32px 16px 56px}section{margin-top:56px}
 <section>
 <h2>Known limits</h2>
 <ol class="limits">
-<li><strong>One account per network per tenant.</strong> A customer cannot run two Instagram accounts at once. Keys and connections would need an account id.</li>
+<li><strong>One account per network in a persona.</strong> A second Instagram account needs a second persona. There is no inbox over all personas, and a persona cannot be deleted yet.</li>
 <li><strong>Turning Meta off fails scheduled posts.</strong> They fail when they come due, instead of waiting.</li>
 <li><strong>Model and rate settings are Gemini's.</strong> A second text AI can be added and chosen, but has no settings screen for its models yet.</li>
 <li><strong>The 30-hashtag budget is Instagram's rule.</strong> It sits in the Trends module. A second trends service would need its own budget.</li>
