@@ -27,11 +27,15 @@ declare const styles: {
   col: string;
   counter: string;
   danger: string;
+  "dialog-text": string;
+  dialogText: string;
   disabled: string;
   done: string;
   dot: string;
   draft: string;
   empty: string;
+  "empty-state": string;
+  emptyState: string;
   error: string;
   "error-text": string;
   errorText: string;
@@ -40,6 +44,8 @@ declare const styles: {
   "fade-in": string;
   fadeIn: string;
   failed: string;
+  "filter-rows": string;
+  filterRows: string;
   filters: string;
   fire: string;
   "fixed-frame": string;
@@ -66,12 +72,15 @@ declare const styles: {
   list: string;
   "list-row": string;
   listRow: string;
+  "loading-state": string;
+  loadingState: string;
   "login-card": string;
   "login-page": string;
   loginCard: string;
   loginPage: string;
   logo: string;
   media: string;
+  "media-badges": string;
   "media-play": string;
   "media-popup": string;
   "media-popup-content": string;
@@ -81,6 +90,7 @@ declare const styles: {
   "media-popup-stage": string;
   "media-poster": string;
   "media-thumbnail": string;
+  mediaBadges: string;
   mediaPlay: string;
   mediaPopup: string;
   mediaPopupContent: string;
@@ -106,6 +116,7 @@ declare const styles: {
   muted: string;
   nav: string;
   next: string;
+  notice: string;
   "notification-badge": string;
   notificationBadge: string;
   now: string;
@@ -118,6 +129,7 @@ declare const styles: {
   okText: string;
   on: string;
   panel: string;
+  "panel-body": string;
   "panel-head": string;
   "panel-toggle": string;
   panelBody: string;
@@ -145,6 +157,7 @@ declare const styles: {
   stats: string;
   "status-label": string;
   statusLabel: string;
+  switch: string;
   "table-scroll": string;
   tableScroll: string;
   toast: string;

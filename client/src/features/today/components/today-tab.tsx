@@ -3,32 +3,57 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import type { RankedPost } from "@/features/trends";
 import { I18N_KEYS, locale, tr } from "@/shared/i18n";
 import type { MetricsRow, Publication } from "@/features/publishing";
-import { MediaThumbnail, LimitRow, PageHeader, Surface, Badge, Button, StatusMessage } from "@/shared/components";
-import { postPreviews, ago, compact, limitItems, HOT } from "@/shared/utils";
+import { Badge, Button, Icon, MediaThumbnail, PageHeader, StatusMessage, Surface } from "@/shared/components";
+import { postPreviews, ago, compact, featureProblem, HOT } from "@/shared/utils";
 import { PublicationStatus } from "@/shared/enums";
 import { useToday } from "@/features/today/api/use-today";
-import type { Tab, TabProps, LimitItem } from "@/shared/types";
+import type { Tab, TabProps } from "@/shared/types";
 import type { JSX } from "react";
+import { LimitsCard } from "./limits-card";
+import { SetupCard } from "./setup-card";
 
-/** Home screen: what needs you next, hot trends, quotas and how her last posts did. */
+type Todo = { count: number; text: string; tab: Tab; urgent?: boolean };
+
+/** One number about the persona's posts; opens Posts. */
+function Stat({
+  label,
+  value,
+  note,
+  onOpen,
+}: {
+  label: string;
+  value: string;
+  note: string | null;
+  onOpen: () => void;
+}) {
+  return (
+    <button type="button" className={classes.stat} onClick={onOpen}>
+      <span>{label}</span>
+      <b>{value}</b>
+      {note && <small>{note}</small>}
+    </button>
+  );
+}
+
+/** Home screen: the persona's numbers, what needs you next, what is left to connect, and hot trends. */
 export function TodayTab({ go, status, counts, active, notify }: TabProps): JSX.Element {
   const { data }: ReturnType<typeof useToday> = useToday(active, notify);
-  const hot: RankedPost[] | null = data?.trends.filter((post) => post.boost >= HOT).slice(0, 4) ?? null;
+  const hot: RankedPost[] | null = data?.trends.filter((post) => post.boost >= HOT).slice(0, 5) ?? null;
   const publications: Publication[] = data?.publications ?? [];
   const metrics: MetricsRow[] = data?.insights ?? [];
 
-  const todo: [number, string, Tab][] = counts
+  const todo: Todo[] = counts
     ? [
-        [counts.failed, tr(I18N_KEYS.POST_S_FAILED_CHECK), "publish"],
-        [counts.inbox, tr(I18N_KEYS.COMMENT_S_ANSWER), "inbox"],
-        [counts.toReview, tr(I18N_KEYS.FLOW_IMAGE_S_REVIEW), "candidates"],
-        [counts.ready, tr(I18N_KEYS.GOOD_IMAGE_S_NOT), "candidates"],
-        [counts.drafts, tr(I18N_KEYS.DRAFT_POST_S_FINISH), "publish"],
-        [counts.needPrompt, tr(I18N_KEYS.POST_IDEA_S_NEED), "candidates"],
-        [counts.needImages, tr(I18N_KEYS.PROMPT_S_WAITING_FLOW), "candidates"],
+        { count: counts.failed, text: tr(I18N_KEYS.FAILED_POSTS_TO_RETRY), tab: "publish", urgent: true },
+        { count: counts.inbox, text: tr(I18N_KEYS.COMMENTS_TO_ANSWER), tab: "inbox" },
+        { count: counts.toReview, text: tr(I18N_KEYS.IMAGES_TO_REVIEW), tab: "candidates" },
+        { count: counts.ready, text: tr(I18N_KEYS.GOOD_IMAGES_NOT_POST), tab: "candidates" },
+        { count: counts.drafts, text: tr(I18N_KEYS.DRAFTS_TO_FINISH), tab: "publish" },
+        { count: counts.needPrompt, text: tr(I18N_KEYS.IDEAS_NEED_PROMPT), tab: "candidates" },
+        { count: counts.needImages, text: tr(I18N_KEYS.PROMPTS_WAITING_FOR_IMAGES), tab: "candidates" },
       ]
     : [];
-  const open: [number, string, Tab][] = todo.filter(([count]) => count > 0);
+  const open: Todo[] = todo.filter(({ count }) => count > 0);
   const week: number = Date.now() - 7 * 86_400_000;
   const postedThisWeek: number = publications.filter(
     (publication) => publication.status === PublicationStatus.PUBLISHED && (publication.publishedAt ?? 0) >= week,
@@ -40,9 +65,37 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps): JSX.
   for (const row of metrics) if (!row.error) latest.set(row.publicationId, row);
   const reach: number = [...latest.values()].reduce((sum, row) => sum + (row.reach ?? 0), 0);
 
+  const nextAt: Date | null = next?.scheduledAt ? new Date(next.scheduledAt) : null;
+  /** While loading "…", then a dash when there is nothing to show. */
+  const none: string = data ? "–" : "…";
+  const needsSetup: boolean = status?.capabilities.some((feature) => featureProblem(feature) !== null) ?? false;
+
   return (
     <section>
       <PageHeader title={tr(I18N_KEYS.TODAY)} description={tr(I18N_KEYS.WHAT_NEEDS_YOU_NEXT)} />
+      <div className={classes.numbers}>
+        <Stat
+          label={tr(I18N_KEYS.POSTED_THIS_WEEK)}
+          value={data ? String(postedThisWeek) : none}
+          note={null}
+          onOpen={() => go("publish")}
+        />
+        <Stat
+          label={tr(I18N_KEYS.NEXT_PLANNED_POST)}
+          value={nextAt?.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) ?? none}
+          note={
+            nextAt?.toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" }) ??
+            (data ? tr(I18N_KEYS.NOTHING_PLANNED) : null)
+          }
+          onOpen={() => go("publish")}
+        />
+        <Stat
+          label={tr(I18N_KEYS.REACH_OF_RECENT_POSTS)}
+          value={latest.size ? compact(reach) : none}
+          note={data && !latest.size ? tr(I18N_KEYS.NO_NUMBERS_YET) : null}
+          onOpen={() => go("publish")}
+        />
+      </div>
       <div className={classes.today}>
         <Surface>
           <h2>{tr(I18N_KEYS.NEXT_STEPS)}</h2>
@@ -57,89 +110,42 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps): JSX.
             </p>
           ) : (
             <ul className={classes.todo}>
-              {open.map(([count, text, tab]) => (
+              {open.map(({ count, text, tab, urgent }) => (
                 <li key={text}>
-                  <Button variant="link" onClick={() => go(tab)}>
-                    <b>{count}</b> {text} →
+                  <Button variant="link" className={urgent ? classes.urgent : ""} onClick={() => go(tab)}>
+                    <Icon name={tab} />
+                    <span>{text}</span>
+                    <b>{count}</b>
                   </Button>
                 </li>
               ))}
             </ul>
           )}
-          <p className={joinClasses(classes.small, classes.muted)}>
-            {tr(I18N_KEYS.POSTED_THIS_WEEK)} {postedThisWeek}.{" "}
-            {next ? (
-              <>
-                {tr(I18N_KEYS.NEXT_SCHEDULED)} {new Date(next.scheduledAt!).toLocaleString(locale())}.
-              </>
-            ) : counts?.scheduled === 0 ? (
-              tr(I18N_KEYS.NOTHING_SCHEDULED)
-            ) : (
-              ""
-            )}
-          </p>
         </Surface>
-        <Surface>
-          <h2>{tr(I18N_KEYS.LIMITS)}</h2>
-          {status ? (
-            (() => {
-              const items: LimitItem[] = limitItems(status);
-              const alerts: LimitItem[] = items.filter((item) => item.level !== "ok");
-              return alerts.length ? (
-                <>
-                  {alerts.map((item) => (
-                    <LimitRow key={item.name} item={item} />
-                  ))}
-                  <Button variant="link" className={classes.small} onClick={() => go("setup")}>
-                    {tr(I18N_KEYS.ALL_CONNECTIONS_AND_LIMITS)}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <p className={joinClasses(classes.okLine, classes.statusLabel)}>{tr(I18N_KEYS.ALL_FINE)}</p>
-                  <p className={joinClasses(classes.small, classes.muted)}>
-                    {items
-                      .filter((item) => item.max)
-                      .map((item) => `${item.short} ${item.used}${item.unit ?? ""}/${item.max}${item.unit ?? ""}`)
-                      .join(" · ")}
-                  </p>
-                  <Button variant="link" className={classes.small} onClick={() => go("setup")}>
-                    {tr(I18N_KEYS.DETAILS_IN_SETTINGS)}
-                  </Button>
-                </>
-              );
-            })()
-          ) : (
+        {!status ? (
+          <Surface>
             <StatusMessage tone="loading" />
-          )}
-        </Surface>
-        <Surface>
-          <h2>{tr(I18N_KEYS.HER_POSTS)}</h2>
-          {latest.size === 0 ? (
-            <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.NO_INSIGHTS_YET_READ)}</p>
-          ) : (
-            <p>
-              {tr(I18N_KEYS.REACH_OF_THE_LAST)} {latest.size} {tr(I18N_KEYS.MEASURED_POST_S)} <b>{compact(reach)}</b>.{" "}
-              <Button variant="link" onClick={() => go("publish")}>
-                {tr(I18N_KEYS.DETAILS)}
-              </Button>
-            </p>
-          )}
-        </Surface>
+          </Surface>
+        ) : needsSetup ? (
+          <SetupCard features={status.capabilities} go={go} />
+        ) : (
+          <LimitsCard status={status} go={go} />
+        )}
       </div>
-      <h2>
-        {tr(I18N_KEYS.HOT_TRENDS)} {HOT}
-        {tr(I18N_KEYS.USUAL_LAST_2_DAYS)}
-      </h2>
+      <div className={classes.sectionHead}>
+        <h2>{tr(I18N_KEYS.HOT_TRENDS)}</h2>
+        <span className={joinClasses(classes.small, classes.muted)}>
+          {tr(I18N_KEYS.LEAST_FASTER_THAN_USUAL, { value1: HOT })}
+        </span>
+        <span className={classes.grow} />
+        <Button variant="link" onClick={() => go("trends")}>
+          {tr(I18N_KEYS.SEE_ALL_TRENDS)}
+        </Button>
+      </div>
       {!hot ? (
         <StatusMessage tone="loading" />
       ) : hot.length === 0 ? (
-        <p className={joinClasses(classes.muted, classes.small)}>
-          {tr(I18N_KEYS.NONE_RIGHT_NOW)}{" "}
-          <Button variant="link" onClick={() => go("trends")}>
-            {tr(I18N_KEYS.SEE_ALL_TRENDS)}
-          </Button>
-        </p>
+        <StatusMessage>{tr(I18N_KEYS.NONE_RIGHT_NOW)}</StatusMessage>
       ) : (
         <div className={classes.hotRow}>
           {hot.map((post) => (

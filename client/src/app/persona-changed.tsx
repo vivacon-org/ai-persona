@@ -17,9 +17,9 @@ export function PersonaChanged({
 }): JSX.Element {
   return (
     <Modal title={tr(I18N_KEYS.ANOTHER_PERSONA_IS_OPEN)} onClose={() => {}} dismissible={false}>
-      <div className={classes.col} style={{ gap: 14, padding: 20 }}>
-        <h2 style={{ margin: 0 }}>{tr(I18N_KEYS.ANOTHER_PERSONA_IS_OPEN)}</h2>
-        <p style={{ margin: 0 }}>{tr(I18N_KEYS.OPENED_ANOTHER_TAB_TAB, { value1: opened.name, value2: shown.name })}</p>
+      <div className={classes.dialogText}>
+        <h2>{tr(I18N_KEYS.ANOTHER_PERSONA_IS_OPEN)}</h2>
+        <p>{tr(I18N_KEYS.OPENED_ANOTHER_TAB_TAB, { value1: opened.name, value2: shown.name })}</p>
         <div className={classes.row}>
           <Button
             variant="primary"

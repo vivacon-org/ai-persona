@@ -3,21 +3,13 @@ import type { JSX } from "react";
 import { openPersona, switchPersona } from "@/shared/api";
 import { AppDropdown } from "@/shared/components";
 import { I18N_KEYS, tr } from "@/shared/i18n";
-import type { Notify, Persona, Tab } from "@/shared/types";
+import type { Notify, Persona } from "@/shared/types";
 import { errorMessage } from "@/shared/utils";
 
 const NEW: string = "new";
 
 /** Which persona the whole app shows. Only there when the account has several. */
-export function PersonaSelect({
-  personas,
-  notify,
-  go,
-}: {
-  personas: Persona[];
-  notify: Notify;
-  go: (tab: Tab) => void;
-}): JSX.Element | null {
+export function PersonaSelect({ personas, notify }: { personas: Persona[]; notify: Notify }): JSX.Element | null {
   if (personas.length < 2) return null;
   return (
     <div className={classes.navPersona}>
@@ -26,12 +18,17 @@ export function PersonaSelect({
         icon="persona"
         value={openPersona()?.id ?? ""}
         options={[
-          ...personas.map(({ id, name }) => ({ value: id, label: name, compactLabel: name })),
+          ...personas.map(({ id, name }) => ({
+            value: id,
+            label: name,
+            compactLabel: name,
+            initial: [...name][0]?.toUpperCase() ?? "",
+          })),
           { value: NEW, label: `+ ${tr(I18N_KEYS.NEW_PERSONA)}` },
         ]}
         onChange={(id) =>
           id === NEW
-            ? go("setup")
+            ? (location.hash = "setup/account")
             : void switchPersona(id).catch((error: unknown) => notify(errorMessage(error), "error"))
         }
       />

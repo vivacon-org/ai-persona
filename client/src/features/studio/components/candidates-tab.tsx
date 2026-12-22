@@ -66,7 +66,6 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
     value: stage,
     label: tr(label),
     count: countByStage(stage),
-    ...(stage === "all" ? {} : { className: classes.statusLabel }),
   }));
   const postedCount: number = countByStage(Stage.POSTED);
   if (postedCount > 0)
@@ -74,7 +73,6 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
       value: Stage.POSTED,
       label: tr(I18N_KEYS.IN_A_POST),
       count: postedCount,
-      className: classes.statusLabel,
     });
   const visibleCandidates: { candidate: CandidateView; stage: Stage }[] = openEntries.filter((entry) =>
     filter === "all" ? entry.stage !== Stage.POSTED : entry.stage === filter,

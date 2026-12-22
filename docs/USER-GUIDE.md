@@ -19,11 +19,11 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 ## 2. Create your account
 
 1. Open the app and choose **Create account**. Enter your email and a password (at least 8 characters).
-2. You are logged in. On shared computers, log out from **Settings → Account → Log out**; a session lasts 30 days.
+2. You are logged in. On shared computers, log out from **Settings → Personas & account → Log out**; a session lasts 30 days.
 3. Forgot your password? Choose **Forgot password** on the login page and follow the emailed link (valid 30 minutes).
    Changing or resetting your password logs you out everywhere.
 
-## 3. Connect your services (Settings → Integrations)
+## 3. Connect your services (Settings → Connections)
 
 | Service                                | How to connect                                                                                                                           | Check it |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------- |
@@ -41,7 +41,7 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 - Connections renew themselves. If a service ever shows **Reconnect …** (for example after you changed your Facebook
   password or removed the app), click **Connect** again.
 
-**Choose who does what (Settings → Providers).** Each part of the app lists the services that can do it.
+**Choose who does what (Settings → Connections → Providers).** Each part of the app lists the services that can do it.
 
 - For writing, pictures and trends one service does the work. Pick it, or leave **Automatic**: the first one you connected.
 - For publishing, numbers and comments every connected service is used. Untick the ones you want to leave out.
@@ -89,7 +89,7 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 
 ## 9. Follow results (Today and Dashboard)
 
-- **Today** shows what is waiting at each step.
+- **Today** shows your numbers, what is waiting at each step, and what is left to connect.
 - **Dashboard** shows reach and engagement for each network you connected. Post insights are collected
   1 hour, 1 day, 3 days and 7 days after posting.
 
@@ -97,8 +97,8 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 
 Do you run several Instagram accounts, or several characters? Make a persona for each one.
 
-1. Open **Settings → Personas**, type a name and click **Create and open**.
-2. Connect its social accounts in **Settings → Integrations**. Your AI keys already work there.
+1. Open **Settings → Personas & account**, type a name and click **Create and open**.
+2. Connect its social accounts in **Settings → Connections**. Your AI keys already work there.
 3. Switch at the top of the navigation bar. Everything on screen belongs to the persona shown there: trends, posts,
    comments and numbers.
 

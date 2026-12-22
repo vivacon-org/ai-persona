@@ -29,6 +29,28 @@
     }
   }
 }
+.step-bar {
+  display: grid;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  div {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  i {
+    height: 4px;
+    border-radius: 4px;
+    background: var(--surface-3);
+    &.done {
+      background: var(--accent);
+    }
+    &.now {
+      background: color-mix(in srgb, var(--accent) 45%, var(--surface-3));
+    }
+  }
+}
 ol.steps {
   list-style: none;
   display: flex;
@@ -49,8 +71,8 @@ ol.steps {
       color: var(--ok);
     }
     &.now {
-      background: var(--highlight-soft);
-      color: var(--highlight);
+      background: var(--accent-soft);
+      color: var(--accent);
     }
     &.current {
       box-shadow: 0 0 0 2px var(--accent);

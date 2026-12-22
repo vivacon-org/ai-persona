@@ -521,7 +521,17 @@ function TrendCard({
   const multi: boolean = post.media.length > 1;
   return (
     <Card id={"trend-" + post.id} className={focused ? classes.focused : ""} onMouseDown={onFocus}>
-      <MediaViewer media={post.media} permalink={post.permalink} index={index} onIndex={onIndex} />
+      <div className={classes.mediaBadges}>
+        <MediaViewer media={post.media} permalink={post.permalink} index={index} onIndex={onIndex} />
+        <Badge
+          tone={hot ? "hot" : "neutral"}
+          title={post.boost >= HOT ? tr(I18N_KEYS.GROWING_FASTER_THAN_USUAL, { value1: HOT }) : undefined}
+        >
+          {post.boost >= HOT ? "🔥 " : ""}
+          {post.boost.toFixed(1)}
+          {tr(I18N_KEYS.USUAL)}
+        </Badge>
+      </div>
       <div className={classes.cardBody}>
         <div className={classes.row}>
           {source?.kind === "account" && (
@@ -529,15 +539,6 @@ function TrendCard({
               ★
             </Badge>
           )}
-          {post.boost >= HOT && (
-            <Badge tone="fire" status title={tr(I18N_KEYS.GROWING_FASTER_THAN_USUAL, { value1: HOT })}>
-              {tr(I18N_KEYS.HOT)}
-            </Badge>
-          )}
-          <Badge tone={hot ? "hot" : "neutral"}>
-            {post.boost.toFixed(1)}
-            {tr(I18N_KEYS.USUAL)}
-          </Badge>
           <Badge>
             +{compact(Math.round(post.perHour))}
             {tr(I18N_KEYS.H)}

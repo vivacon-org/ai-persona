@@ -2,6 +2,7 @@
 declare const styles: {
   badge: string;
   big: string;
+  done: string;
   expired: string;
   "hot-card": string;
   "hot-row": string;
@@ -12,10 +13,17 @@ declare const styles: {
   "media-thumbnail": string;
   mediaPoster: string;
   mediaThumbnail: string;
+  numbers: string;
   panel: string;
+  "section-head": string;
+  sectionHead: string;
+  "setup-list": string;
+  setupList: string;
   small: string;
+  stat: string;
   today: string;
   todo: string;
+  urgent: string;
 };
 
 export default styles;

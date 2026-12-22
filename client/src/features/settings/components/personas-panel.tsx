@@ -20,38 +20,59 @@ function PersonaRow({
   onRename: (name: string) => void;
   onOpen: () => void;
 }) {
-  const [name, setName]: State<string> = useState(persona.name);
-  const changed: boolean = name.trim() !== "" && name.trim() !== persona.name;
+  const [draft, setDraft]: State<string | null> = useState<string | null>(null);
+  const isOpen: boolean = persona.id === openPersona()?.id;
+  if (draft !== null)
+    return (
+      <li>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (draft.trim() === persona.name) setDraft(null);
+            else if (draft.trim()) onRename(draft.trim());
+          }}
+        >
+          <input
+            autoFocus
+            aria-label={tr(I18N_KEYS.NAME_OF_THE_PERSONA)}
+            maxLength={NAME_MAX}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => event.key === "Escape" && setDraft(null)}
+          />
+          <Button variant="primary" type="submit" disabled={busy || !draft.trim()}>
+            {tr(I18N_KEYS.SAVE_NAME)}
+          </Button>
+          <Button onClick={() => setDraft(null)}>{tr(I18N_KEYS.CANCEL)}</Button>
+        </form>
+      </li>
+    );
   return (
-    <form
-      className={classes.row}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (changed) onRename(name.trim());
-      }}
-    >
-      <input
-        className={classes.grow}
-        aria-label={tr(I18N_KEYS.NAME_OF_THE_PERSONA)}
-        maxLength={NAME_MAX}
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-      />
-      {changed && (
-        <Button type="submit" disabled={busy}>
-          {tr(I18N_KEYS.SAVE_NAME)}
-        </Button>
-      )}
-      {persona.id === openPersona()?.id ? (
+    <li>
+      <i className={classes.personaInitial} aria-hidden="true">
+        {[...persona.name][0]?.toUpperCase()}
+      </i>
+      <b>{persona.name}</b>
+      {isOpen && (
         <Badge tone="published" status>
           {tr(I18N_KEYS.OPEN_NOW)}
         </Badge>
-      ) : (
-        <Button disabled={busy} onClick={onOpen}>
-          {tr(I18N_KEYS.OPEN_VALUE1, { value1: persona.name })}
+      )}
+      <span className={classes.grow} />
+      <Button
+        variant="quiet"
+        disabled={busy}
+        aria-label={`${tr(I18N_KEYS.RENAME)}: ${persona.name}`}
+        onClick={() => setDraft(persona.name)}
+      >
+        {tr(I18N_KEYS.RENAME)}
+      </Button>
+      {!isOpen && (
+        <Button disabled={busy} aria-label={tr(I18N_KEYS.OPEN_VALUE1, { value1: persona.name })} onClick={onOpen}>
+          {tr(I18N_KEYS.OPEN)}
         </Button>
       )}
-    </form>
+    </li>
   );
 }
 
@@ -66,38 +87,39 @@ export function PersonasPanel({ notify, active }: Pick<TabProps, "notify" | "act
     if (active) load().catch(() => {});
   }, [active]);
   return (
-    <Panel id="personas" title={tr(I18N_KEYS.PERSONAS)}>
+    <Panel title={tr(I18N_KEYS.PERSONAS)}>
       <div className={classes.col} style={{ gap: 14 }}>
         <span className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.EACH_PERSONA_OWN_SOCIAL)}</span>
-        {personas.map((persona) => (
-          <PersonaRow
-            key={persona.id + persona.name}
-            persona={persona}
-            busy={!!busy}
-            onOpen={() => run(persona.id, () => switchPersona(persona.id), onError)}
-            onRename={(name) =>
-              run(
-                persona.id,
-                async () => {
-                  await api(`/api/personas/${encodeURIComponent(persona.id)}`, { method: "PATCH", json: { name } });
-                  await load();
-                  dispatchEvent(new Event(PERSONAS_EVENT));
-                  notify(tr(I18N_KEYS.NAME_SAVED));
-                },
-                onError,
-              )
-            }
-          />
-        ))}
+        <ul className={classes.personaList}>
+          {personas.map((persona) => (
+            <PersonaRow
+              key={persona.id + persona.name}
+              persona={persona}
+              busy={!!busy}
+              onOpen={() => run(persona.id, () => switchPersona(persona.id), onError)}
+              onRename={(name) =>
+                run(
+                  persona.id,
+                  async () => {
+                    await api(`/api/personas/${encodeURIComponent(persona.id)}`, { method: "PATCH", json: { name } });
+                    await load();
+                    dispatchEvent(new Event(PERSONAS_EVENT));
+                    notify(tr(I18N_KEYS.NAME_SAVED));
+                  },
+                  onError,
+                )
+              }
+            />
+          ))}
+        </ul>
         <form
-          className={classes.row}
+          className={classes.personaNew}
           onSubmit={(event) => {
             event.preventDefault();
             void run("new", () => createPersona(newName.trim()), onError);
           }}
         >
           <input
-            className={classes.grow}
             aria-label={tr(I18N_KEYS.NAME_NEW_PERSONA)}
             placeholder={tr(I18N_KEYS.NAME_NEW_PERSONA)}
             maxLength={NAME_MAX}

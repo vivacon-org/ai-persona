@@ -33,7 +33,6 @@ export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active"
   }, [active, all]);
   return (
     <Panel
-      id="logs"
       title={tr(I18N_KEYS.LOGS)}
       extra={
         <>

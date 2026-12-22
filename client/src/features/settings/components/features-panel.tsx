@@ -5,16 +5,16 @@ import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { Feature, FeatureProvider, TabProps } from "@/shared/types";
 import { api } from "@/shared/api";
 import { useBusy } from "@/shared/hooks";
-import { FEATURE_NAMES, featureProblem } from "@/shared/utils";
-import { Badge, NativeSelect, Panel, StatusMessage } from "@/shared/components";
+import { FEATURE_NAMES, featureProblem, shortName } from "@/shared/utils";
+import { Badge, Icon, NativeSelect, Panel, StatusMessage } from "@/shared/components";
 
 const AUTOMATIC: string = "";
 
 function labelOf({ name, connected }: FeatureProvider): string {
-  return connected ? name : tr(I18N_KEYS.NAME_NOT_CONNECTED, { value1: name });
+  return connected ? shortName(name) : tr(I18N_KEYS.NAME_NOT_CONNECTED, { value1: shortName(name) });
 }
 
-/** One part of the app: a single choice of provider, or a tick for each one that takes part. */
+/** One part of the app: a single choice of provider, or a button to switch each one on or off. */
 function FeatureRow({
   feature,
   busy,
@@ -36,46 +36,59 @@ function FeatureRow({
     onChoose(next.length === providers.length ? null : next);
   };
   return (
-    <div className={classes.col} style={{ gap: 6 }}>
-      <div className={classes.row}>
-        <b>{name}</b>
-        <Badge tone={problem ? "failed" : "published"} status>
-          {tr(problem ? I18N_KEYS.FEATURE_NOT_READY : I18N_KEYS.FEATURE_READY)}
-        </Badge>
-        <span className={classes.grow} />
-        {mode === "one" ? (
-          <NativeSelect
-            aria-label={name}
-            disabled={busy}
-            value={chosen ? (used[0]?.id ?? AUTOMATIC) : AUTOMATIC}
-            onChange={(id) => onChoose(id === AUTOMATIC ? null : [id])}
-            options={[
-              {
-                value: AUTOMATIC,
-                label:
-                  !chosen && used[0] ? tr(I18N_KEYS.AUTOMATIC_NOW, { value1: used[0].name }) : tr(I18N_KEYS.AUTOMATIC),
-              },
-              ...providers.map((provider) => ({ value: provider.id, label: labelOf(provider) })),
-            ]}
-          />
-        ) : (
-          <div className={classes.row} role="group" aria-label={name}>
-            {providers.map((provider) => (
-              <label key={provider.id} className={classes.check}>
+    <li>
+      <div>
+        <div className={classes.row}>
+          <b>{name}</b>
+          {problem && (
+            <Badge tone="failed" status>
+              {tr(I18N_KEYS.FEATURE_NOT_READY)}
+            </Badge>
+          )}
+        </div>
+        {problem && <p className={joinClasses(classes.small, classes.muted)}>{problem}</p>}
+      </div>
+      {mode === "one" ? (
+        <NativeSelect
+          aria-label={name}
+          disabled={busy}
+          value={chosen ? (used[0]?.id ?? AUTOMATIC) : AUTOMATIC}
+          onChange={(id) => onChoose(id === AUTOMATIC ? null : [id])}
+          options={[
+            {
+              value: AUTOMATIC,
+              label:
+                !chosen && used[0]
+                  ? tr(I18N_KEYS.AUTOMATIC_NOW, { value1: shortName(used[0].name) })
+                  : tr(I18N_KEYS.AUTOMATIC),
+            },
+            ...providers.map((provider) => ({ value: provider.id, label: labelOf(provider) })),
+          ]}
+        />
+      ) : (
+        <div className={classes.serviceChips} role="group" aria-label={name}>
+          {providers.map((provider) => {
+            const last: boolean = provider.used && used.length === 1;
+            return (
+              <label
+                key={provider.id}
+                className={joinClasses(classes.serviceChip, !provider.connected && classes.unlinked)}
+                title={last ? tr(I18N_KEYS.LEAST_ONE_SERVICE_MUST) : undefined}
+              >
                 <input
                   type="checkbox"
                   checked={provider.used}
-                  disabled={busy || (provider.used && used.length === 1)}
+                  disabled={busy || last}
                   onChange={(event) => toggle(provider.id, event.target.checked)}
                 />
+                <Icon name="check" size={14} />
                 {labelOf(provider)}
               </label>
-            ))}
-          </div>
-        )}
-      </div>
-      {problem && <span className={joinClasses(classes.small, classes.muted)}>{problem}</span>}
-    </div>
+            );
+          })}
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -97,10 +110,10 @@ export function FeaturesPanel({
       (message) => notify(message, "error"),
     );
   return (
-    <Panel id="providers" title={tr(I18N_KEYS.PROVIDERS)}>
+    <Panel title={tr(I18N_KEYS.PROVIDERS)}>
       <p className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.CHOOSE_WHICH_CONNECTED_SERVICE)}</p>
       {status ? (
-        <div className={classes.col} style={{ gap: 16, marginTop: 12 }}>
+        <ul className={classes.featureList}>
           {status.capabilities.map((feature) => (
             <FeatureRow
               key={feature.id}
@@ -109,7 +122,7 @@ export function FeaturesPanel({
               onChoose={(providers) => choose(feature.id, providers)}
             />
           ))}
-        </div>
+        </ul>
       ) : (
         <StatusMessage tone="loading" />
       )}

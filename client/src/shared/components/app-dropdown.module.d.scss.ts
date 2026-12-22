@@ -3,12 +3,14 @@ declare const styles: {
   "app-dropdown": string;
   "app-dropdown-chevron": string;
   "app-dropdown-compact": string;
+  "app-dropdown-initial": string;
   "app-dropdown-options": string;
   "app-dropdown-trigger": string;
   "app-dropdown-value": string;
   appDropdown: string;
   appDropdownChevron: string;
   appDropdownCompact: string;
+  appDropdownInitial: string;
   appDropdownOptions: string;
   appDropdownTrigger: string;
   appDropdownValue: string;

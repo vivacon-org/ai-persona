@@ -9,5 +9,6 @@ export { imageUrlOf, isVideoFile } from "./media-item";
 export { postPreviews, publicationPreviews, resultPreview } from "./media-previews";
 export { mediaUrl } from "./media-url";
 export { prepareUpload } from "./prepare-upload";
+export { shortName } from "./short-name";
 export { typing } from "./typing";
 export { extractVideoFrames, frameTimestamps } from "./video-frames";

@@ -99,3 +99,21 @@
     }
   }
 }
+
+.app-dropdown-initial {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--highlight));
+  color: var(--accent-contrast);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+
+  &::before {
+    content: attr(data-initial);
+  }
+}

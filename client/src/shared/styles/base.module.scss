@@ -17,10 +17,10 @@
 :root {
   --font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
-  --r-sm: 8px;
+  --r-sm: 9px;
   --r: 12px;
   --r-lg: 16px;
-  --r-xl: 22px;
+  --r-xl: 20px;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   font: 14px/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
@@ -53,7 +53,7 @@ a {
   box-shadow: var(--ring);
 }
 h1 {
-  font-size: 24px;
+  font-size: 26px;
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -115,8 +115,8 @@ textarea {
 input,
 textarea,
 select {
-  background: var(--surface-2);
-  border-color: var(--line);
+  background-color: var(--field);
+  border-color: color-mix(in srgb, var(--line-strong) 65%, var(--line));
 }
 input:hover,
 textarea:hover,
@@ -129,7 +129,7 @@ select:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: var(--ring);
-  background: var(--surface);
+  background-color: var(--field);
 }
 input::placeholder,
 textarea::placeholder {
@@ -137,9 +137,9 @@ textarea::placeholder {
 }
 textarea {
   width: 100%;
+  flex-shrink: 0;
   resize: vertical;
-  font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.6;
   padding: 12px 14px;
 }
@@ -247,6 +247,34 @@ input[type="radio"] {
   width: 16px;
   height: 16px;
   margin: 0;
+}
+
+input[type="checkbox"].switch {
+  appearance: none;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line-strong);
+  cursor: pointer;
+  &::before {
+    content: "";
+    display: block;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--color-white);
+    transition: transform 0.15s var(--ease);
+  }
+  &:checked {
+    background: var(--accent);
+    &::before {
+      background: var(--accent-contrast);
+      transform: translateX(14px);
+    }
+  }
 }
 
 /* ---------- Helpers ---------- */
@@ -366,8 +394,14 @@ main {
 
 /* ---------- Surfaces ---------- */
 .panel-head {
-  margin: 0 0 10px;
+  margin: 0 0 6px;
   min-height: 36px;
+  > h2 {
+    margin: 0;
+  }
+}
+.panel-body > p:first-child {
+  margin-top: 0;
 }
 .fold-panel.closed {
   padding-top: 12px;
@@ -515,7 +549,52 @@ main {
   }
 }
 .status-label {
-  text-transform: uppercase;
+  display: inline-block;
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+.empty-state {
+  margin: 0 0 16px;
+  padding: 28px 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-lg);
+  color: var(--muted);
+  text-align: center;
+  text-wrap: balance;
+}
+.loading-state {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+}
+.notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0 0 16px;
+  padding: 11px 14px;
+  border-radius: var(--r);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 13.5px;
+  > span {
+    flex: 1 1 260px;
+  }
+  > button {
+    background: var(--surface);
+  }
+}
+.filter-rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+  .chips.filters {
+    margin: 0;
+  }
 }
 .chips {
   display: flex;
@@ -878,6 +957,10 @@ tr.off {
   overflow: auto;
   padding: 4px 0 12px;
 }
+.modal:has(.dialog-text) {
+  width: min(480px, 94vw);
+  height: auto;
+}
 .modal.wide {
   width: min(1240px, 96vw);
 }
@@ -918,8 +1001,8 @@ tr.off {
   display: flex;
   gap: 14px;
   align-items: center;
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: var(--text);
+  color: var(--bg);
   padding: 11px 14px 11px 18px;
   border-radius: 14px;
   max-width: min(560px, 92vw);
@@ -1128,10 +1211,12 @@ tr.off {
   place-items: center;
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
     max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-  background: radial-gradient(65% 50% at 50% 0%, var(--accent-soft), var(--color-transparent)), var(--bg);
+  background:
+    radial-gradient(55% 45% at 30% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent),
+    radial-gradient(45% 40% at 78% 6%, color-mix(in srgb, var(--highlight) 16%, transparent), transparent), var(--bg);
 }
 .login-card {
-  width: min(380px, 100%);
+  width: min(400px, 100%);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1315,5 +1400,28 @@ tr.off {
     width: 100%;
     height: 100%;
     max-height: 100%;
+  }
+}
+
+.dialog-text {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px;
+  p {
+    margin: 0;
+  }
+}
+
+/* Trend card: how hot it is, on the picture. */
+.media-badges {
+  position: relative;
+  > .badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: var(--media-overlay);
+    color: var(--media-text);
+    backdrop-filter: blur(6px);
   }
 }

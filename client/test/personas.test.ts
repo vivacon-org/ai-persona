@@ -102,8 +102,9 @@ it("goes to the login page only when the session really ended", async () => {
 it("renames a persona in Settings", async () => {
   showPersona(authStatus());
   render(createElement(PersonasPanel, { notify: vi.fn(), active: true }));
-  const [first]: HTMLElement[] = await screen.findAllByRole("textbox", { name: "Name of the persona" });
-  await userEvent.type(first!, " Celine");
+  expect(screen.queryByRole("textbox", { name: "Name of the persona" })).toBeNull();
+  await userEvent.click(await screen.findByRole("button", { name: "Rename: Melita" }));
+  await userEvent.type(screen.getByRole("textbox", { name: "Name of the persona" }), " Celine");
   await userEvent.click(screen.getByRole("button", { name: "Save name" }));
   await waitFor(() => expect(server.sent).toEqual(['PATCH /api/personas/p1 {"name":"Melita Celine"}']));
   expect(screen.getByRole("button", { name: "Open Anna" })).toBeTruthy();

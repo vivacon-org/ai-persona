@@ -8,6 +8,8 @@ export type AppDropdownOption<Value extends string> = {
   label: string;
   compactLabel?: string;
   icon?: string;
+  /** One letter in a coloured circle, instead of an icon. */
+  initial?: string;
   lang?: string;
 };
 
@@ -115,7 +117,11 @@ export function AppDropdown<Value extends string>({
         onBlur={() => setActiveIndex(null)}
         onKeyDown={handleKey}
       >
-        {selectedIcon && <Icon name={selectedIcon} size={16} />}
+        {selected?.initial ? (
+          <i className={classes.appDropdownInitial} data-initial={selected.initial} />
+        ) : (
+          selectedIcon && <Icon name={selectedIcon} size={16} />
+        )}
         <span id={`${id}-value`} className={classes.appDropdownValue} lang={selected?.lang}>
           {selected?.label ?? label}
         </span>
@@ -140,6 +146,7 @@ export function AppDropdown<Value extends string>({
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => choose(index)}
           >
+            {option.initial && <i className={classes.appDropdownInitial} data-initial={option.initial} />}
             {option.icon && <Icon name={option.icon} size={16} />}
             <span>{option.label}</span>
             {index === selectedIndex && <Icon name="check" size={14} />}

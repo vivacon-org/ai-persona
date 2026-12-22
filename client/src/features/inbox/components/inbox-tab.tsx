@@ -64,42 +64,44 @@ export function InboxTab({ notify, active, status, refresh, go }: TabProps): JSX
               {tr(data.live ? I18N_KEYS.NEW_COMMENTS_ARRIVE_WITHIN : I18N_KEYS.NEW_COMMENTS_CHECKED_EVERY)}
             </p>
           )}
-          <FilterGroup
-            label={tr(I18N_KEYS.INBOX)}
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "open", label: tr(I18N_KEYS.TO_ANSWER) },
-              { value: "done", label: tr(I18N_KEYS.DONE) },
-              { value: "hidden", label: tr(I18N_KEYS.INBOX_HIDDEN) },
-            ]}
-          />
-          {items.length > 0 && (
+          <div className={classes.filterRows}>
             <FilterGroup
-              label={tr(I18N_KEYS.KIND_OF_COMMENT)}
-              value={intent}
-              onChange={setIntent}
+              label={tr(I18N_KEYS.INBOX)}
+              value={view}
+              onChange={setView}
               options={[
-                { value: "all", label: tr(I18N_KEYS.ALL), count: ofPlatform.length },
-                ...INTENTS.map((value) => ({
-                  value,
-                  label: tr(INTENT_NAMES[value]),
-                  count: ofPlatform.filter((item) => item.intent === value).length,
-                })),
+                { value: "open", label: tr(I18N_KEYS.TO_ANSWER) },
+                { value: "done", label: tr(I18N_KEYS.DONE) },
+                { value: "hidden", label: tr(I18N_KEYS.INBOX_HIDDEN) },
               ]}
             />
-          )}
-          {platforms.length > 1 && (
-            <FilterGroup
-              label={tr(I18N_KEYS.NETWORK)}
-              value={platform}
-              onChange={setPlatform}
-              options={[
-                { value: "all", label: tr(I18N_KEYS.ALL) },
-                ...platforms.map((value) => ({ value, label: nameOf(value) })),
-              ]}
-            />
-          )}
+            {items.length > 0 && (
+              <FilterGroup
+                label={tr(I18N_KEYS.KIND_OF_COMMENT)}
+                value={intent}
+                onChange={setIntent}
+                options={[
+                  { value: "all", label: tr(I18N_KEYS.ALL), count: ofPlatform.length },
+                  ...INTENTS.map((value) => ({
+                    value,
+                    label: tr(INTENT_NAMES[value]),
+                    count: ofPlatform.filter((item) => item.intent === value).length,
+                  })),
+                ]}
+              />
+            )}
+            {platforms.length > 1 && (
+              <FilterGroup
+                label={tr(I18N_KEYS.NETWORK)}
+                value={platform}
+                onChange={setPlatform}
+                options={[
+                  { value: "all", label: tr(I18N_KEYS.ALL) },
+                  ...platforms.map((value) => ({ value, label: nameOf(value) })),
+                ]}
+              />
+            )}
+          </div>
           {shown.length === 0 ? (
             <StatusMessage>{tr(I18N_KEYS.NOTHING_HERE)}</StatusMessage>
           ) : (

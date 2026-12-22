@@ -39,7 +39,7 @@ export function AccountPanel({ notify, active }: Pick<TabProps, "notify" | "acti
     }
   };
   return (
-    <Panel id="account" title={tr(I18N_KEYS.ACCOUNT)}>
+    <Panel title={tr(I18N_KEYS.ACCOUNT)}>
       <div className={classes.col} style={{ gap: 14 }}>
         <div className={classes.row}>
           {email && (

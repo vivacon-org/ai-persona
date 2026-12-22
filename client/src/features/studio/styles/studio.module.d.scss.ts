@@ -27,6 +27,8 @@ declare const styles: {
   row: string;
   selected: string;
   shape: string;
+  "step-bar": string;
+  stepBar: string;
   steps: string;
   strip: string;
   "studio-body": string;

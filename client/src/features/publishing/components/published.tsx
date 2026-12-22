@@ -45,7 +45,7 @@ export function Published({
   return (
     <>
       {list.length > 0 && (
-        <div className={classes.row}>
+        <div className={classes.row} style={{ marginBottom: 14 }}>
           <span className={joinClasses(classes.small, classes.muted, classes.grow)}>
             {tr(I18N_KEYS.INSIGHTS_READ_1_H)}
             {metrics.length} {tr(I18N_KEYS.READINGS_SO_FAR)}

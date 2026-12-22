@@ -48,46 +48,6 @@ details {
 }
 
 /* API keys */
-.provider-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: stretch;
-  gap: 0;
-  margin-top: 2px;
-}
-.provider-limits {
-  padding-right: 24px;
-  border-right: 1px solid var(--line);
-}
-.provider-keys {
-  padding-left: 24px;
-}
-@media (max-width: 780px) {
-  .provider-split {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  .provider-limits {
-    padding-right: 0;
-    padding-bottom: 16px;
-    border-right: none;
-    border-bottom: 1px solid var(--line);
-  }
-  .provider-keys {
-    padding-left: 0;
-  }
-}
-.key-group {
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
-  &:first-of-type {
-    border-top: none;
-  }
-  h3 {
-    margin: 0;
-    font-size: 14px;
-  }
-}
 .key-row {
   display: grid;
   grid-template-columns: minmax(220px, 1fr) 2fr;
@@ -133,6 +93,16 @@ details {
 .tune-label {
   font-weight: 600;
   font-size: 13px;
+}
+.tune > .muted {
+  font-weight: 400;
+}
+.app-status > :first-child {
+  border-top: none;
+  padding-top: 0;
+}
+.app-status > :last-child {
+  padding-bottom: 0;
 }
 .tune {
   select,
@@ -182,13 +152,7 @@ details {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
   margin: 0;
-  &:first-child {
-    border-top: none;
-    padding-top: 0;
-  }
 }
 .key-edit-field {
   display: flex;
@@ -215,5 +179,185 @@ details {
   input {
     width: 100%;
     font-weight: 400;
+  }
+}
+
+/* Lines of text and forms stay readable on wide screens. */
+.settings {
+  max-width: 1040px;
+}
+
+/* One service: a line with its state, opened to connect or manage it. */
+.integration.panel {
+  margin: 0;
+  padding: 14px 16px;
+  box-shadow: none;
+  h3 {
+    margin: 0;
+    font-size: 15px;
+  }
+  p {
+    margin: 3px 0 0;
+  }
+}
+.integration-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.integration-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  &[hidden] {
+    display: none;
+  }
+}
+/* Personas: one equal row each; the name is a field only while renaming. */
+.persona-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 60px;
+    border-top: 1px solid var(--line);
+    &:last-child {
+      border-bottom: 1px solid var(--line);
+    }
+  }
+  b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.persona-initial {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--highlight));
+  color: var(--accent-contrast);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+}
+.persona-list form,
+.persona-new {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  max-width: 520px;
+  margin: 0;
+  input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+  }
+}
+
+/* Who does what: the job on the left, its services in one column on the right. */
+.feature-list {
+  list-style: none;
+  margin: 8px 0 -8px;
+  padding: 0;
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+    align-items: center;
+    gap: 8px 24px;
+    padding: 13px 0;
+    border-top: 1px solid var(--line);
+  }
+  p {
+    margin: 4px 0 0;
+  }
+  select {
+    width: 100%;
+  }
+}
+.service-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.service-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin: 0;
+  padding: 5px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  input {
+    // Covers the chip, so it is what gets clicked and focused.
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+  svg {
+    display: none;
+  }
+  &:hover {
+    color: var(--text);
+  }
+  &:has(:checked) {
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    svg {
+      display: block;
+    }
+  }
+  &:has(:disabled) {
+    cursor: default;
+  }
+  &:has(:focus-visible) {
+    box-shadow: var(--ring);
+  }
+  &.unlinked {
+    border-style: dashed;
+    border-color: var(--line-strong);
+    background: none;
+    color: var(--muted);
+  }
+}
+.key-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 18px 28px;
+}
+@include viewport.mobile {
+  .feature-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .integration-head {
+    flex-wrap: wrap;
+    > .grow {
+      flex-basis: 100%;
+    }
+    > button {
+      flex: 1;
+    }
   }
 }
