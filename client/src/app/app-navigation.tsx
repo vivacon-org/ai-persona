@@ -3,7 +3,8 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { useState, type JSX } from "react";
 import { Button, Icon, NotificationBadge } from "@/shared/components";
 import { I18N_KEYS, tr, type TranslationKey } from "@/shared/i18n";
-import type { Counts, Notify, Persona, State, Status, Tab } from "@/shared/types";
+import type { Counts, Notify, Persona, Service, State, Status, Tab } from "@/shared/types";
+import { shortName } from "@/shared/utils";
 import { LanguageSelect } from "./language-select";
 import { PersonaSelect } from "./persona-select";
 import { ThemeSelect } from "./theme-select";
@@ -73,6 +74,7 @@ export function AppNavigation({
 }): JSX.Element {
   const [collapsed, setCollapsed]: State<boolean> = useState(false);
   const toggleLabel: string = tr(collapsed ? I18N_KEYS.EXPAND_SIDEBAR : I18N_KEYS.COLLAPSE_SIDEBAR);
+  const connected: Service[] = status?.services.filter((service) => service.connected) ?? [];
   const visibleTabs: readonly (readonly [Tab, TranslationKey])[] = watermarkAvailable
     ? WORKFLOW_TABS
     : WORKFLOW_TABS.filter(([id]) => id !== "watermark");
@@ -98,7 +100,7 @@ export function AppNavigation({
           <Icon name="sidebar-collapse" size={16} />
         </Button>
       </div>
-      <PersonaSelect personas={personas} notify={notify} go={go} />
+      <PersonaSelect personas={personas} notify={notify} />
       <div className={classes.navItems}>
         {visibleTabs.map(([id, label]) => (
           <NavigationItem
@@ -117,18 +119,19 @@ export function AppNavigation({
           title={tr(I18N_KEYS.OPEN_SETTINGS)}
           onClick={() => go("setup")}
         >
-          {status?.services.map((service) => (
+          {connected.map((service) => (
             <span key={service.id}>
-              <i
-                className={joinClasses(
-                  classes.dot,
-                  service.connected ? (service.usage?.pausedUntil ? classes.off : classes.on) : "",
-                )}
-              />
-              {service.name}
+              <i className={joinClasses(classes.dot, service.usage?.pausedUntil ? classes.off : classes.on)} />
+              {shortName(service.name)}
               {service.usage?.pausedUntil ? " " + tr(I18N_KEYS.PAUSED_UPPERCASE) : ""}
             </span>
           ))}
+          {status && connected.length === 0 && (
+            <span>
+              <i className={classes.dot} />
+              {tr(I18N_KEYS.SERVICES_CONNECTED, { value1: 0, value2: status.services.length })}
+            </span>
+          )}
           <span>
             <i className={joinClasses(classes.dot, status?.autoPublish ? classes.on : "")} />
             {tr(I18N_KEYS.AUTO_PUBLISH)}{" "}

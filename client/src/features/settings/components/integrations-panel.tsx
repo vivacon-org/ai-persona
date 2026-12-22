@@ -88,7 +88,7 @@ function KeyRow({
     <form className={classes.keyEdit} onSubmit={save}>
       <div className={classes.keyLabel}>
         <b>{translateExternalText(keyInfo.label)}</b>
-        <Badge tone={keyInfo.set ? "published" : "failed"} status>
+        <Badge tone={keyInfo.set ? "published" : "neutral"} status>
           {keyInfo.set ? tr(I18N_KEYS.SET) : tr(I18N_KEYS.NOT_SET)}
         </Badge>
         {keyInfo.hint && <span className={joinClasses(classes.small, classes.muted)}>{keyInfo.hint}</span>}
@@ -132,6 +132,10 @@ export function IntegrationsPanel({
   const [tests, setTests]: State<Record<string, TestResult | undefined>> = useState<
     Record<string, TestResult | undefined>
   >({});
+  /** Cards opened or closed by hand; one that needs attention starts open. */
+  const [opened, setOpened]: State<Record<string, boolean | undefined>> = useState<Record<string, boolean | undefined>>(
+    {},
+  );
   const [busy, run]: readonly [
     string | null,
     (key: string, action: () => Promise<void>, onError: (message: string) => void) => Promise<void>,
@@ -219,7 +223,7 @@ export function IntegrationsPanel({
     );
 
   return (
-    <Panel id="limits" title={tr(I18N_KEYS.INTEGRATIONS)}>
+    <Panel title={tr(I18N_KEYS.INTEGRATIONS)}>
       <p className={joinClasses(classes.muted, classes.small)}>
         {tr(I18N_KEYS.TURN_SERVICES_USE_SERVICE)} {tr(I18N_KEYS.KEYS_STORED_ENCRYPTED_USED)}
       </p>
@@ -229,108 +233,120 @@ export function IntegrationsPanel({
           const testResult: TestResult | undefined = tests[id];
           const usage: LimitItem[] = limits.filter((item) => item.service === id);
           const hasSomething: boolean = integration.keys.some((key) => key.set) || !!connection?.canRemove;
+          const connected: boolean =
+            status?.services.some((service) => service.id === id && service.connected) ?? false;
+          const trouble: boolean = !!connection?.error || usage.some((item) => item.level === "bad");
+          const isOpen: boolean = integration.enabled && (opened[id] ?? trouble);
           return (
-            <Surface key={id} style={{ padding: 16 }}>
-              <div className={classes.col} style={{ gap: 14 }}>
+            <Surface key={id} className={classes.integration}>
+              <div className={classes.integrationHead}>
+                <div className={classes.grow}>
+                  <div className={classes.row}>
+                    <h3>{translateExternalText(integration.name)}</h3>
+                    {!integration.enabled ? (
+                      <Badge tone="neutral" status>
+                        {tr(I18N_KEYS.OFF)}
+                      </Badge>
+                    ) : trouble ? (
+                      <Badge tone="failed" status>
+                        {tr(I18N_KEYS.NEEDS_ATTENTION)}
+                      </Badge>
+                    ) : (
+                      <Badge tone={connected ? "published" : "neutral"} status>
+                        {tr(connected ? I18N_KEYS.CONNECTED : I18N_KEYS.NOT_CONNECTED)}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className={joinClasses(classes.small, classes.muted)}>
+                    {translateExternalText(integration.description)}
+                    {personaToName() && integration.keys.some((key) => key.shared) && (
+                      <> {tr(I18N_KEYS.USED_ALL_PERSONAS)}</>
+                    )}
+                  </p>
+                </div>
+                {integration.enabled && (
+                  <Button
+                    variant={connected || trouble ? "default" : "primary"}
+                    aria-expanded={isOpen}
+                    aria-controls={"integration-" + id}
+                    aria-label={`${tr(connected ? I18N_KEYS.MANAGE : I18N_KEYS.SET_UP)}: ${integration.name}`}
+                    onClick={() => setOpened((current) => ({ ...current, [id]: !isOpen }))}
+                  >
+                    {tr(isOpen ? I18N_KEYS.CLOSE : connected ? I18N_KEYS.MANAGE : I18N_KEYS.SET_UP)}
+                  </Button>
+                )}
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className={classes.switch}
+                  aria-label={`${integration.name}: ${tr(I18N_KEYS.INTEGRATION_ON)}`}
+                  checked={integration.enabled}
+                  disabled={!!busy}
+                  onChange={(event) => setEnabled(id, event.target.checked)}
+                />
+              </div>
+              <div id={"integration-" + id} className={classes.integrationBody} hidden={!isOpen}>
+                {usage.length > 0 && (
+                  <div className={classes.limitList}>
+                    {usage.map((item) => (
+                      <LimitRow key={item.name} item={item} detailed />
+                    ))}
+                  </div>
+                )}
+                {connection && (
+                  <>
+                    <ConnectionRow connection={connection} busy={busy} onConnect={connect} onDisconnect={unlink} />
+                    {connection.account && connection.choices && connection.choices.length > 1 && (
+                      <SelectField
+                        label={tr(I18N_KEYS.ACCOUNT_TO_USE)}
+                        value={connection.account.id}
+                        disabled={!!busy}
+                        onChange={(accountId) => chooseAccount(connection.provider, accountId)}
+                        options={connection.choices.map((choice) => ({ value: choice.id, label: choice.name }))}
+                      />
+                    )}
+                    {integration.connectHint && (connection.configured || connection.canRemove) && (
+                      <span className={joinClasses(classes.small, classes.muted)}>
+                        {translateExternalText(integration.connectHint)}
+                      </span>
+                    )}
+                  </>
+                )}
+                {integration.webhook && (
+                  <span className={joinClasses(classes.small, classes.muted)}>
+                    {tr(integration.webhook.ready ? I18N_KEYS.INSTANT_COMMENTS_ON : I18N_KEYS.INSTANT_COMMENTS_OFF)}{" "}
+                    <code>{integration.webhook.callbackUrl}</code>
+                  </span>
+                )}
+                {integration.keys.length > 0 && (
+                  <div className={classes.keyList}>
+                    {integration.keys.map((keyInfo) => (
+                      <KeyRow key={keyInfo.name} keyInfo={keyInfo} busy={busy} onSave={saveKey} onRemove={removeKey} />
+                    ))}
+                  </div>
+                )}
                 <div className={classes.row}>
-                  <h3 style={{ margin: 0 }}>{translateExternalText(integration.name)}</h3>
-                  <label className={classes.check}>
-                    <input
-                      type="checkbox"
-                      checked={integration.enabled}
-                      disabled={!!busy}
-                      onChange={(event) => setEnabled(id, event.target.checked)}
-                    />
-                    {tr(I18N_KEYS.INTEGRATION_ON)}
-                  </label>
-                  <span className={classes.grow} />
+                  <Button disabled={!!busy} onClick={() => test(id)}>
+                    {busy === "t" + id ? tr(I18N_KEYS.TESTING) : tr(I18N_KEYS.TEST)}
+                  </Button>
                   {testResult && (
                     <span className={joinClasses(classes.small, testResult.ok ? classes.okText : classes.errorText)}>
                       {testResult.ok ? "✓ " : "✕ "}
                       {translateExternalText(testResult.message)}
                     </span>
                   )}
-                  {integration.enabled && (
-                    <Button disabled={!!busy} onClick={() => test(id)}>
-                      {busy === "t" + id ? tr(I18N_KEYS.TESTING) : tr(I18N_KEYS.TEST)}
-                    </Button>
-                  )}
-                </div>
-                <span className={joinClasses(classes.small, classes.muted)}>
-                  {translateExternalText(integration.description)}{" "}
-                  {personaToName() && integration.keys.some((key) => key.shared) && (
-                    <>{tr(I18N_KEYS.USED_ALL_PERSONAS)} </>
-                  )}
                   {integration.docsUrl && (
-                    <a href={integration.docsUrl} target="_blank" rel="noreferrer">
+                    <a className={classes.small} href={integration.docsUrl} target="_blank" rel="noreferrer">
                       {tr(I18N_KEYS.DOCS)}
                     </a>
                   )}
-                </span>
-                {integration.enabled ? (
-                  <div className={classes.providerSplit}>
-                    {usage.length > 0 && (
-                      <div className={joinClasses(classes.limitList, classes.providerLimits)}>
-                        {usage.map((item) => (
-                          <LimitRow key={item.name} item={item} detailed />
-                        ))}
-                      </div>
-                    )}
-                    <div className={joinClasses(classes.col, classes.providerKeys)}>
-                      {connection && (
-                        <>
-                          <ConnectionRow
-                            connection={connection}
-                            busy={busy}
-                            onConnect={connect}
-                            onDisconnect={unlink}
-                          />
-                          {connection.account && connection.choices && connection.choices.length > 1 && (
-                            <SelectField
-                              label={tr(I18N_KEYS.ACCOUNT_TO_USE)}
-                              value={connection.account.id}
-                              disabled={!!busy}
-                              onChange={(accountId) => chooseAccount(connection.provider, accountId)}
-                              options={connection.choices.map((choice) => ({ value: choice.id, label: choice.name }))}
-                            />
-                          )}
-                          {integration.connectHint && (connection.configured || connection.canRemove) && (
-                            <span className={joinClasses(classes.small, classes.muted)}>
-                              {translateExternalText(integration.connectHint)}
-                            </span>
-                          )}
-                        </>
-                      )}
-                      {integration.webhook && (
-                        <span className={joinClasses(classes.small, classes.muted)}>
-                          {tr(
-                            integration.webhook.ready ? I18N_KEYS.INSTANT_COMMENTS_ON : I18N_KEYS.INSTANT_COMMENTS_OFF,
-                          )}{" "}
-                          <code>{integration.webhook.callbackUrl}</code>
-                        </span>
-                      )}
-                      {integration.keys.map((keyInfo) => (
-                        <KeyRow
-                          key={keyInfo.name}
-                          keyInfo={keyInfo}
-                          busy={busy}
-                          onSave={saveKey}
-                          onRemove={removeKey}
-                        />
-                      ))}
-                      {hasSomething && (
-                        <div className={classes.row}>
-                          <span className={classes.grow} />
-                          <Button variant="danger" disabled={!!busy} onClick={() => disconnectAll(id)}>
-                            {tr(I18N_KEYS.DISCONNECT_AND_DELETE_KEYS)}
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <span className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.INTEGRATION_IS_OFF)}</span>
-                )}
+                  <span className={classes.grow} />
+                  {hasSomething && (
+                    <Button variant="danger-quiet" disabled={!!busy} onClick={() => disconnectAll(id)}>
+                      {tr(I18N_KEYS.DISCONNECT_AND_DELETE_KEYS)}
+                    </Button>
+                  )}
+                </div>
               </div>
             </Surface>
           );

@@ -454,7 +454,7 @@ export function StudioWindow({
             <>
               <h2>
                 ① {isVideo ? tr(I18N_KEYS.VIDEO_PROMPT) : tr(I18N_KEYS.PROMPT)} {tr(I18N_KEYS.FOR)}{" "}
-                {isVideo ? "video" : "image"} {candidate.mediaIndex + 1}
+                {tr(isVideo ? I18N_KEYS.VIDEO_LOWERCASE : I18N_KEYS.IMAGE_LOWERCASE)} {candidate.mediaIndex + 1}
               </h2>
               {isVideo && (
                 <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.REFERENCE_REEL_SO_PROMPT)}</p>

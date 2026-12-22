@@ -1,7 +1,13 @@
 import classes from "@/shared/styles/classes";
-import { joinClasses } from "@/shared/styles/join-classes";
 import type { CSSProperties, ReactNode, JSX } from "react";
 import { I18N_KEYS, tr } from "@/shared/i18n";
+import { Spinner } from "./spinner";
+
+const TONE_CLASSES: Record<"loading" | "empty" | "error", string> = {
+  loading: classes.loadingState,
+  empty: classes.emptyState,
+  error: classes.error,
+};
 
 export function StatusMessage({
   tone = "empty",
@@ -12,14 +18,9 @@ export function StatusMessage({
   children?: ReactNode;
   style?: CSSProperties;
 }): JSX.Element {
-  const className: string =
-    tone === "loading"
-      ? joinClasses(classes.muted, classes.statusLabel)
-      : tone === "error"
-        ? classes.error
-        : classes.muted;
   return (
-    <p className={className} style={style} role={tone === "error" ? "alert" : "status"}>
+    <p className={TONE_CLASSES[tone]} style={style} role={tone === "error" ? "alert" : "status"}>
+      {tone === "loading" && <Spinner />}
       {children ?? (tone === "loading" ? tr(I18N_KEYS.LOADING_ELLIPSIS) : null)}
     </p>
   );

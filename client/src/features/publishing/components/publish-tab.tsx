@@ -104,10 +104,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps): J
       value,
       label: tr(label),
       count,
-      className:
-        value === PublicationStatus.FAILED && count
-          ? joinClasses(classes.statusLabel, classes.alert)
-          : classes.statusLabel,
+      ...(value === PublicationStatus.FAILED && count ? { className: classes.alert } : {}),
     };
   });
 
@@ -175,7 +172,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps): J
           }
         />
       ) : filteredPublications.length === 0 ? (
-        <p className={classes.muted}>
+        <StatusMessage>
           {view === PublicationStatus.DRAFT ? (
             <>
               {tr(I18N_KEYS.NO_DRAFTS_START_ONE)}{" "}
@@ -187,7 +184,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps): J
           ) : (
             tr(I18N_KEYS.NO_FAILED_POSTS)
           )}
-        </p>
+        </StatusMessage>
       ) : (
         <div className={classes.grid}>
           {filteredPublications.map((publication) => {
@@ -248,7 +245,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps): J
                       publication.status === PublicationStatus.FAILED) && (
                       <Button
                         type="button"
-                        variant="danger"
+                        variant="danger-quiet"
                         disabled={!!busy}
                         onClick={(event) => {
                           event.stopPropagation();

@@ -17,12 +17,10 @@ export function Steps({
   stage,
   current,
   onStep,
-  short,
 }: {
   stage: Stage;
   current?: Step;
   onStep?: (step: Step) => void;
-  short?: boolean;
 }): JSX.Element {
   const isStepDone: (stepNumber: Step) => boolean = (stepNumber: Step) =>
     stepNumber === 1
@@ -35,7 +33,7 @@ export function Steps({
   const labels: [Step, string][] = [
     [1, tr(I18N_KEYS.PROMPT)],
     [2, tr(I18N_KEYS.GENERATE)],
-    [3, short ? tr(I18N_KEYS.IMAGES) : tr(I18N_KEYS.FLOW_IMAGES)],
+    [3, tr(I18N_KEYS.FLOW_IMAGES)],
     [4, tr(I18N_KEYS.POST)],
   ];
   return (
@@ -68,6 +66,30 @@ export function Steps({
         );
       })}
     </ol>
+  );
+}
+
+/** How far an idea is, on its card: four segments and the step it waits at. */
+export function StepBar({ stage }: { stage: Stage }): JSX.Element {
+  const step: Step = stepOf(stage);
+  const names: Record<Step, TranslationKey> = {
+    1: I18N_KEYS.PROMPT,
+    2: I18N_KEYS.GENERATE,
+    3: I18N_KEYS.IMAGES,
+    4: I18N_KEYS.POST,
+  };
+  const done: number = stage === Stage.POSTED ? 4 : step - 1;
+  return (
+    <div className={classes.stepBar}>
+      <span>
+        {step}/4 · {tr(names[step])}
+      </span>
+      <div aria-hidden="true">
+        {[1, 2, 3, 4].map((segment) => (
+          <i key={segment} className={segment <= done ? classes.done : segment === step ? classes.now : ""} />
+        ))}
+      </div>
+    </div>
   );
 }
 

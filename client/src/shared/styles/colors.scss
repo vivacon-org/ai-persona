@@ -14,7 +14,7 @@ $select-chevron-color: #888;
   --media-kind-overlay: rgb(0 0 0 / 0.65);
   --dialog-backdrop: rgb(18 18 17 / 0.55);
 
-  --notification-badge-bg: #e12d36;
+  --notification-badge-bg: var(--accent);
   --error-toast-bg: rgb(185 28 28 / 0.95);
   --studio-selection-pink: #f0457f;
   --studio-selection-magenta: #c13584;

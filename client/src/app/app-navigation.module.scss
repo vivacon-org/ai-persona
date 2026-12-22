@@ -1,7 +1,7 @@
 @use "../shared/styles/viewport";
 
 .app-nav {
-  --nav-w: 232px;
+  --nav-w: 176px;
   width: var(--nav-w);
   flex: 0 0 var(--nav-w);
   position: sticky;
@@ -146,22 +146,37 @@
     }
   }
 }
-@include viewport.tablet {
-  .app-nav:not(.collapsed) {
-    --nav-w: 176px;
-
-    .nav-foot {
-      padding-inline: 8px;
-    }
-  }
-}
-
 @include viewport.tablet-up {
   .app-nav {
     box-shadow: var(--shadow-nav);
+
+    // Settings closes the sidebar, below language and colour mode. On phones it stays in the bottom bar.
+    .nav-items > button:last-child {
+      order: 1;
+      margin-top: 6px;
+    }
   }
 
   .app-nav:not(.collapsed) {
+    // Same icon size and offsets as the tabs, so all icons and labels share one line.
+    .nav-preferences .app-dropdown-trigger {
+      gap: 11px;
+      padding-inline: 12px 10px;
+
+      > svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      .app-dropdown-chevron {
+        margin-inline-start: -7px;
+      }
+    }
+
+    .nav-persona .app-dropdown-trigger {
+      gap: 9px;
+    }
+
     .brand > div,
     .nav-items > button .label,
     .nav-foot > span {
@@ -170,6 +185,11 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .nav-foot > span {
+      white-space: normal;
+      text-align: start;
     }
   }
 

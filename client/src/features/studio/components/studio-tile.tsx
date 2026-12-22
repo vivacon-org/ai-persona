@@ -8,7 +8,7 @@ import { ResultStatus } from "@/shared/enums";
 import type { CandidateView } from "@/features/studio/types";
 import { Stage } from "@/features/studio/utils/stage";
 import { NEXT_ACTION } from "./steps";
-import { Steps } from "./steps";
+import { StepBar } from "./steps";
 import type { JSX } from "react";
 
 export function StudioTile({
@@ -31,7 +31,7 @@ export function StudioTile({
         {preview ? <MediaPoster item={preview} /> : <span className={classes.expired}>{tr(I18N_KEYS.NO_PREVIEW)}</span>}
       </div>
       <div className={classes.cardBody}>
-        <Steps stage={stage} short />
+        <StepBar stage={stage} />
         <div className={joinClasses(classes.small, classes.muted)}>
           {candidate.post?.username ? "@" + candidate.post.username : tr(I18N_KEYS.POST_IDEA)}
           {candidate.media.length > 1 ? " " + tr(I18N_KEYS.VALUE1_IMAGES, { value1: candidate.media.length }) : ""}
@@ -47,7 +47,7 @@ export function StudioTile({
           <div className={classes.grow} />
           <Button
             type="button"
-            variant="danger"
+            variant="danger-quiet"
             disabled={stage === "posted"}
             title={stage === "posted" ? tr(I18N_KEYS.POST_DISCARD_POST_POSTS) : tr(I18N_KEYS.DISCARD_RETURN_TRENDS)}
             onClick={(event) => {
