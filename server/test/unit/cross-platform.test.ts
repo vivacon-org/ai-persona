@@ -30,7 +30,7 @@ describe("cross-platform build and deploy scripts", () => {
   });
 
   it("Cloudflare build and check scripts use cross-platform Node entrypoints", () => {
-    expect(clientPkg.scripts["build:cf"]).toBe("node ../scripts/cf-build.mjs");
+    expect(serverPkg.scripts["cf:deploy"]).toContain("node ../scripts/cf-build.mjs");
     expect(existsSync(join(WEB, "scripts", "cf-build.mjs"))).toBe(true);
     expect(existsSync(join(WEB, "scripts", "cf-check.mjs"))).toBe(true);
   });

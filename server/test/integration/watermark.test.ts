@@ -1,4 +1,5 @@
 ﻿import { CUSTOM_WATERMARK_SCRIPTS, type CustomWatermarkScript } from "@/modules/watermark/domain/custom-scripts";
+import { testContainer, testPlatform } from "../support/test-platform";
 import { getScriptsDir, listCustomWatermarkScripts } from "@/modules/watermark/infra/custom-scripts-node";
 import * as exportScript from "@/modules/watermark/infra/export-script-node";
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
@@ -8,8 +9,7 @@ import { basename, dirname, join } from "node:path";
 import { beforeAll, describe, expect, it, vi, type Mock } from "vitest";
 import { loadConfig } from "@/modules/shared/infra/config/config-node";
 import type {
-  AntigravityAccountStatus,
-  AntigravityAuthMode,
+  WatermarkEngineStatus,
   WatermarkItemView,
   WatermarkMediaSlice,
   WatermarkRunOptions,
@@ -50,46 +50,24 @@ const skipStaticScripts: {
 };
 
 class FakeWatermarkRunner implements WatermarkRunner {
-  account: AntigravityAccountStatus = {
-    supported: true,
-    authMode: "oauth",
-    apiKeySet: true,
-    authenticated: true,
+  engine: WatermarkEngineStatus = {
     available: true,
     models: [
-      {
-        id: "gemini-4-neon",
-        name: "Gemini 4 Neon",
-        default: true,
-        efforts: ["low", "medium", "high"],
-        defaultEffort: "high",
-      },
-      { id: "gemini-3.5-flash", name: "Gemini 3.5 Flash", default: false, efforts: [] },
+      { id: "gemini-4-neon", name: "Gemini 4 Neon", default: true },
+      { id: "gemini-3.5-flash", name: "Gemini 3.5 Flash", default: false },
     ],
   };
   items: WatermarkItemView[] = [];
   logsByItem: Map<string, string[]> = new Map<string, string[]>();
   startedOpts: WatermarkRunOptions | null = null;
   startedItemId: string | undefined;
-  authActions: string[] = [];
   stopped: boolean = false;
   stoppedItemId: string | undefined;
   bytes: NodeJS.NonSharedUint8Array = new TextEncoder().encode("0123456789");
   seq: number = 0;
 
-  async accountStatus(): Promise<AntigravityAccountStatus> {
-    return this.account;
-  }
-  async setAuthMode(mode: AntigravityAuthMode): Promise<AntigravityAccountStatus> {
-    this.account = { ...this.account, authMode: mode };
-    return this.account;
-  }
-  async changeAuth(
-    action: "authenticate" | "sign-out" | "cancel" | "submit-code",
-    code?: string,
-  ): Promise<AntigravityAccountStatus> {
-    this.authActions.push(code ? `${action}:${code}` : action);
-    return this.account;
+  async engineStatus(): Promise<WatermarkEngineStatus> {
+    return this.engine;
   }
   async status(itemId?: string, logOffset = 0): Promise<WatermarkStatusView> {
     const target: WatermarkItemView | null =
@@ -131,7 +109,6 @@ class FakeWatermarkRunner implements WatermarkRunner {
       hasThumb: true,
       status: "ready",
       model: null,
-      effort: null,
       started: null,
       finished: null,
       phase: "Ready",
@@ -162,7 +139,6 @@ class FakeWatermarkRunner implements WatermarkRunner {
       hasThumb: true,
       status: "ready",
       model: null,
-      effort: null,
       started: null,
       finished: null,
       phase: "Ready",
@@ -248,14 +224,13 @@ describe("watermark domain rules", () => {
     expect(() => validateMediaUrl("not-a-url")).toThrow();
   });
 
-  it("validates Antigravity model and effort options", async () => {
+  it("validates the Gemini model option", async () => {
     const fake: FakeWatermarkRunner = new FakeWatermarkRunner();
     const svc: WatermarkService = new WatermarkService(fake);
-    await expect(svc.start({ model: "" })).rejects.toThrow(/Select an Antigravity model/);
+    await expect(svc.start({ model: "" })).rejects.toThrow(/Select a Gemini model/);
     await expect(svc.start({ model: "unknown-model" })).rejects.toThrow(/not available/);
-    await expect(svc.start({ model: "gemini-4-neon", effort: "bogus" })).rejects.toThrow(/effort/);
-    await expect(svc.start({ model: "gemini-4-neon", effort: "high" })).resolves.toEqual({ started: true, count: 1 });
-    expect(fake.startedOpts).toEqual({ model: "gemini-4-neon", effort: "high" });
+    await expect(svc.start({ model: "gemini-4-neon" })).resolves.toEqual({ started: true, count: 1 });
+    expect(fake.startedOpts).toEqual({ model: "gemini-4-neon" });
   });
 
   it("keeps Custom available when the legacy flag disables the General watermark tab", async ({ onTestFinished }) => {
@@ -274,6 +249,7 @@ describe("watermark domain rules", () => {
       localJobs: boolean;
       meta: { token: string; igUserId: string; pageId: string; version: string };
       youtube: { token: string };
+      tiktok: { token: string };
       socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
       gemini: {
         apiKey: string;
@@ -282,7 +258,6 @@ describe("watermark domain rules", () => {
         textModels: string[];
         limits: Record<string, { rpm: number; rpd: number }>;
       };
-      antigravity: { apiKey: string };
       trends: {
         accountPage: number;
         hashtagPage: number;
@@ -293,14 +268,17 @@ describe("watermark domain rules", () => {
       publicMediaBaseUrl: string | null;
       buildCommit: string | null;
       appSecret: string;
+      appUrl: string | null;
+      mail: { resendApiKey: string; from: string };
+      signupOpen: boolean;
     } = { ...testConfig(dir), features };
     const rt: Runtime = await localRuntime(cfg, ":memory:");
-    const c: ReturnType<typeof buildContainer> = buildContainer(cfg, rt);
+    const c: ReturnType<typeof buildContainer> = testContainer(cfg, rt);
     expect(c.watermark?.generalAvailable).toBe(false);
     expect(c.watermark?.customAvailable).toBe(true);
     await c.tuningService.load();
-    await c.authService.setAccount("owner@example.com", "correct horse");
-    const appOff: Hono = makeApp(c);
+    await testPlatform(c).accountService.setOwnerAccount("owner@example.com", "correct horse");
+    const appOff: Hono = makeApp(testPlatform(c));
     const login: Response = await appOff.request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }),
@@ -308,7 +286,7 @@ describe("watermark domain rules", () => {
     });
     const ck: string | undefined = login.headers.get("set-cookie")!.split(";")[0];
     expect((await appOff.request("/api/watermark/status", { headers: { cookie: ck } })).status).toBe(404);
-    expect((await appOff.request("/api/watermark/account", { headers: { cookie: ck } })).status).toBe(404);
+    expect((await appOff.request("/api/watermark/engine", { headers: { cookie: ck } })).status).toBe(404);
     const custom: Response = await appOff.request("/api/watermark/custom/status", { headers: { cookie: ck } });
     expect(custom.status).toBe(200);
     expect(await custom.json()).toMatchObject({ supported: true, items: [] });
@@ -316,16 +294,13 @@ describe("watermark domain rules", () => {
     expect(st.features).toEqual({ watermarkGeneralTab: false, watermarkCustomAvailable: true });
   });
 
-  it("blocks api-key mode when GEMINI_API_KEY / ANTIGRAVITY_API_KEY is empty", async () => {
+  it("is unavailable until GEMINI_API_KEY is set", async () => {
     const dir: string = mkdtempSync(join(tmpdir(), "aip-wm-nokey-"));
     const runner: LocalWatermarkRunner = new LocalWatermarkRunner(dir, "");
-    const st: AntigravityAccountStatus = await runner.setAuthMode("api-key");
-    expect(st.supported).toBe(true);
-    expect(st.authMode).toBe("api-key");
-    expect(st.apiKeySet).toBe(false);
-    expect(st.authenticated).toBe(false);
+    const st: WatermarkEngineStatus = await runner.engineStatus();
     expect(st.available).toBe(false);
-    expect(st.blocked).toMatch(/GEMINI_API_KEY|ANTIGRAVITY_API_KEY/);
+    expect(st.models).toEqual([]);
+    expect(st.blocked).toMatch(/GEMINI_API_KEY/);
   });
 });
 
@@ -395,7 +370,7 @@ it("stops and retries items individually while the rest of the batch continues",
   });
   run.mockImplementationOnce(complete);
 
-  const retry: { model: string; effort: string } = { model: "retry-model", effort: "high" };
+  const retry: { model: string } = { model: "retry-model" };
   try {
     expect(await runner.start(retry, first.id)).toEqual({ started: true, count: 1 });
     expect((await runner.status()).items.map((item) => item.status)).toEqual(["running", "cancelled", "completed"]);
@@ -528,9 +503,9 @@ it("records General and Custom image phases in the global logs", async ({ onTest
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, png);
   };
-  const account: Mock<(forceRefresh?: boolean) => Promise<AntigravityAccountStatus>> = vi
-    .spyOn(LocalWatermarkRunner.prototype, "accountStatus")
-    .mockImplementation(() => new FakeWatermarkRunner().accountStatus());
+  const engine: Mock<() => Promise<WatermarkEngineStatus>> = vi
+    .spyOn(LocalWatermarkRunner.prototype, "engineStatus")
+    .mockImplementation(() => new FakeWatermarkRunner().engineStatus());
   const classify: Mock<typeof customRunner.classifyWatermarkWithScripts> = vi
     .spyOn(customRunner, "classifyWatermarkWithScripts")
     .mockImplementation(skipStaticScripts.classifyFn);
@@ -555,7 +530,7 @@ it("records General and Custom image phases in the global logs", async ({ onTest
       throw new Error("Test processor failure");
     });
   onTestFinished(() => {
-    account.mockRestore();
+    engine.mockRestore();
     classify.mockRestore();
     exportRepair.mockRestore();
     general.mockRestore();
@@ -571,6 +546,7 @@ it("records General and Custom image phases in the global logs", async ({ onTest
     localJobs: boolean;
     meta: { token: string; igUserId: string; pageId: string; version: string };
     youtube: { token: string };
+    tiktok: { token: string };
     socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
     gemini: {
       apiKey: string;
@@ -579,7 +555,6 @@ it("records General and Custom image phases in the global logs", async ({ onTest
       textModels: string[];
       limits: Record<string, { rpm: number; rpd: number }>;
     };
-    antigravity: { apiKey: string };
     trends: {
       accountPage: number;
       hashtagPage: number;
@@ -590,10 +565,13 @@ it("records General and Custom image phases in the global logs", async ({ onTest
     publicMediaBaseUrl: string | null;
     buildCommit: string | null;
     appSecret: string;
+    appUrl: string | null;
+    mail: { resendApiKey: string; from: string };
+    signupOpen: boolean;
   } = { ...testConfig(root), features: { watermarkGeneralTab: true } };
   const rt: Runtime = await localRuntime(cfg, ":memory:");
   const recorded: string[] = [];
-  const c: ReturnType<typeof buildContainer> = buildContainer(cfg, {
+  const c: ReturnType<typeof buildContainer> = testContainer(cfg, {
     ...rt,
     logSinks: [
       {
@@ -603,9 +581,9 @@ it("records General and Custom image phases in the global logs", async ({ onTest
       },
     ],
   });
-  await c.authService.setAccount("owner@example.com", "correct horse");
-  const app: Hono = makeApp(c);
-  const token: string = await c.authService.login("owner@example.com", "correct horse");
+  await testPlatform(c).accountService.setOwnerAccount("owner@example.com", "correct horse");
+  const app: Hono = makeApp(testPlatform(c));
+  const token: string = (await testPlatform(c).accountService.login("owner@example.com", "correct horse")).token;
   const headers: { cookie: string } = { cookie: `aip_session=${token}` };
   for (const { base, name, options } of [
     { base: "/api/watermark", name: "general.png", options: { model: "gemini-4-neon" } },
@@ -634,10 +612,10 @@ it("records General and Custom image phases in the global logs", async ({ onTest
     "Ready",
     "Queued",
     "Classifying watermark type",
-    "Starting Antigravity session",
+    "Starting Gemini analysis",
     "Analyzing watermark",
     "Rendering image",
-    "Finalizing output and clearing Antigravity context",
+    "Finalizing output",
     "Complete",
   ];
   const customPhases: string[] = [
@@ -683,6 +661,7 @@ describe("watermark API routes", () => {
       localJobs: boolean;
       meta: { token: string; igUserId: string; pageId: string; version: string };
       youtube: { token: string };
+      tiktok: { token: string };
       socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
       gemini: {
         apiKey: string;
@@ -691,7 +670,6 @@ describe("watermark API routes", () => {
         textModels: string[];
         limits: Record<string, { rpm: number; rpd: number }>;
       };
-      antigravity: { apiKey: string };
       trends: {
         accountPage: number;
         hashtagPage: number;
@@ -702,6 +680,9 @@ describe("watermark API routes", () => {
       publicMediaBaseUrl: string | null;
       buildCommit: string | null;
       appSecret: string;
+      appUrl: string | null;
+      mail: { resendApiKey: string; from: string };
+      signupOpen: boolean;
     } = { ...testConfig(root), features: { watermarkGeneralTab: true } };
     const rt: {
       watermark: () => WatermarkFeature;
@@ -711,11 +692,11 @@ describe("watermark API routes", () => {
       mediaMaxAgeDays: number | null;
       logSinks: LogSink[];
       passwordRounds: number;
-    } = { ...(await localRuntime(cfg, ":memory:")), watermark: () => createWatermarkFeature(fake, "", custom) };
-    const c: ReturnType<typeof buildContainer> = buildContainer(cfg, rt);
+    } = { ...(await localRuntime(cfg, ":memory:")), watermark: () => createWatermarkFeature(fake, custom) };
+    const c: ReturnType<typeof buildContainer> = testContainer(cfg, rt);
     await c.tuningService.load();
-    raw = makeApp(c);
-    await c.authService.setAccount("owner@example.com", "correct horse");
+    raw = makeApp(testPlatform(c));
+    await testPlatform(c).accountService.setOwnerAccount("owner@example.com", "correct horse");
     const res: Response = await raw.request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }),
@@ -726,15 +707,15 @@ describe("watermark API routes", () => {
 
   it("requires login for all /api/watermark endpoints", async () => {
     expect((await raw.request("/api/watermark/status")).status).toBe(401);
-    expect((await raw.request("/api/watermark/account")).status).toBe(401);
+    expect((await raw.request("/api/watermark/engine")).status).toBe(401);
     expect((await raw.request("/api/watermark/custom/status")).status).toBe(401);
   });
 
-  it("routes the Custom queue to an allowlisted script without requesting an Antigravity account", async ({
+  it("routes the Custom queue to an allowlisted script without checking the Gemini engine", async ({
     onTestFinished,
   }) => {
-    const accountStatus: Mock<() => Promise<AntigravityAccountStatus>> = vi.spyOn(custom, "accountStatus");
-    onTestFinished(() => accountStatus.mockRestore());
+    const engineStatus: Mock<() => Promise<WatermarkEngineStatus>> = vi.spyOn(custom, "engineStatus");
+    onTestFinished(() => engineStatus.mockRestore());
     const base = "/api/watermark/custom";
     const upload: Response = await app.request(`${base}/upload`, {
       method: "POST",
@@ -765,15 +746,15 @@ describe("watermark API routes", () => {
     expect(custom.startedOpts).toEqual({ scriptId: "01" });
     expect((await start("01", 2)).status).toBe(200);
     expect(custom.startedOpts).toEqual({ scriptId: "01", scriptVersion: 2 });
-    expect(accountStatus).not.toHaveBeenCalled();
+    expect(engineStatus).not.toHaveBeenCalled();
     expect((await app.request(`${base}/media/${item.id}/before`)).status).toBe(200);
   });
 
-  it("supports combined upload+URL queue, thumbs, reorder, remove, per-item logs, auth, and range preview", async () => {
-    const acc: AntigravityAccountStatus = await readJson<AntigravityAccountStatus>(
-      await app.request("/api/watermark/account"),
+  it("supports combined upload+URL queue, thumbs, reorder, remove, per-item logs, and range preview", async () => {
+    const engine: WatermarkEngineStatus = await readJson<WatermarkEngineStatus>(
+      await app.request("/api/watermark/engine"),
     );
-    expect(acc.models[0]?.id).toBe("gemini-4-neon");
+    expect(engine.models[0]?.id).toBe("gemini-4-neon");
 
     const up: Response = await app.request("/api/watermark/upload", {
       method: "POST",
@@ -819,7 +800,7 @@ describe("watermark API routes", () => {
     const start: Response = await app.request("/api/watermark/start", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ model: "gemini-4-neon", effort: "high" }),
+      body: JSON.stringify({ model: "gemini-4-neon" }),
     });
     expect(start.status).toBe(200);
     expect((await readJson(start)).count).toBe(2);
@@ -859,56 +840,6 @@ describe("watermark API routes", () => {
     const stop: Response = await app.request("/api/watermark/stop", { method: "POST" });
     expect(stop.status).toBe(200);
     expect(fake.stopped).toBe(true);
-
-    // Switch between API key and OAuth + in-web login actions
-    const toKey: Response = await app.request("/api/watermark/mode", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ mode: "api-key" }),
-    });
-    expect(toKey.status).toBe(200);
-    expect((await readJson(toKey)).authMode).toBe("api-key");
-
-    const toOAuth: Response = await app.request("/api/watermark/mode", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ mode: "oauth" }),
-    });
-    expect(toOAuth.status).toBe(200);
-    expect((await readJson(toOAuth)).authMode).toBe("oauth");
-
-    const badMode: Response = await app.request("/api/watermark/mode", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ mode: "bogus" }),
-    });
-    expect(badMode.status).toBe(400);
-
-    const oauth: Response = await app.request("/api/watermark/auth", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "authenticate" }),
-    });
-    expect(oauth.status).toBe(200);
-    const badCode: Response = await app.request("/api/watermark/auth", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "submit-code", code: "   " }),
-    });
-    expect(badCode.status).toBe(400);
-    const goodCode: Response = await app.request("/api/watermark/auth", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "submit-code", code: "abc123" }),
-    });
-    expect(goodCode.status).toBe(200);
-    const cancel: Response = await app.request("/api/watermark/auth", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "cancel" }),
-    });
-    expect(cancel.status).toBe(200);
-    expect(fake.authActions).toEqual(["authenticate", "submit-code:abc123", "cancel"]);
   });
 
   it("spawnBinSync passes arguments directly to the executable across OSes", () => {
@@ -1305,6 +1236,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
       localJobs: boolean;
       meta: { token: string; igUserId: string; pageId: string; version: string };
       youtube: { token: string };
+      tiktok: { token: string };
       socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
       gemini: {
         apiKey: string;
@@ -1313,7 +1245,6 @@ describe("General static-script classification, pause prompt, and auto-export", 
         textModels: string[];
         limits: Record<string, { rpm: number; rpd: number }>;
       };
-      antigravity: { apiKey: string };
       trends: {
         accountPage: number;
         hashtagPage: number;
@@ -1324,6 +1255,9 @@ describe("General static-script classification, pause prompt, and auto-export", 
       publicMediaBaseUrl: string | null;
       buildCommit: string | null;
       appSecret: string;
+      appUrl: string | null;
+      mail: { resendApiKey: string; from: string };
+      signupOpen: boolean;
     } = { ...testConfig(join(root, "http")), features: { watermarkGeneralTab: true } };
     const rt: {
       watermark: () => WatermarkFeature;
@@ -1338,14 +1272,13 @@ describe("General static-script classification, pause prompt, and auto-export", 
       watermark: () =>
         createWatermarkFeature(
           runner,
-          "",
           new LocalWatermarkRunner(join(root, "data"), "", fetch, "custom", undefined, { repoRoot: fakeRepo }),
         ),
     };
-    const c: ReturnType<typeof buildContainer> = buildContainer(cfg, rt);
+    const c: ReturnType<typeof buildContainer> = testContainer(cfg, rt);
     await c.tuningService.load();
-    const httpApp: Hono = makeApp(c);
-    await c.authService.setAccount("owner@example.com", "correct horse");
+    const httpApp: Hono = makeApp(testPlatform(c));
+    await testPlatform(c).accountService.setOwnerAccount("owner@example.com", "correct horse");
     const loginRes: Response = await httpApp.request("/api/auth/login", {
       method: "POST",
       headers: { "content-type": "application/json" },

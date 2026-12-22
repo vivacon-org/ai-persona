@@ -59,7 +59,7 @@ function failingBatchAt(db: Database, fromEnd: number): Database {
 describe("PublicationRepoImpl optimistic lock (version)", () => {
   it("bumps the version on every write and rejects a stale previous, even in the same millisecond", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const repo: PublicationRepoImpl = new PublicationRepoImpl(db);
+    const repo: PublicationRepoImpl = new PublicationRepoImpl(db, "owner");
     const draft: Publication = publication("p1");
     await repo.save(draft);
     expect((await repo.find("p1"))?.version).toBe(0);
@@ -82,7 +82,7 @@ describe("PublicationRepoImpl optimistic lock (version)", () => {
 
   it("a rejected write changes no child row (assets, targets, social_posts)", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const repo: PublicationRepoImpl = new PublicationRepoImpl(db);
+    const repo: PublicationRepoImpl = new PublicationRepoImpl(db, "owner");
     const draft: Publication = publication("p1");
     await repo.save(draft);
     const claimed: Publication | null = await repo.saveIfUnchanged(draft, { ...draft, status: "publishing" });
@@ -107,7 +107,7 @@ describe("PublicationRepoImpl optimistic lock (version)", () => {
 
   it("writes the row and its children as one transaction: a failure anywhere leaves everything as it was", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const repo: PublicationRepoImpl = new PublicationRepoImpl(db);
+    const repo: PublicationRepoImpl = new PublicationRepoImpl(db, "owner");
     const publishing: Publication = publication("p1", { status: "publishing", version: 0 });
     await repo.save(publishing);
     const next: Publication = {
@@ -118,7 +118,7 @@ describe("PublicationRepoImpl optimistic lock (version)", () => {
     for (const fromEnd of [0, 1, 3]) {
       // 0: after the parent UPDATE; 1: just before it; 3: among the child writes
       await expect(
-        new PublicationRepoImpl(failingBatchAt(db, fromEnd)).saveIfUnchanged(publishing, next),
+        new PublicationRepoImpl(failingBatchAt(db, fromEnd), "owner").saveIfUnchanged(publishing, next),
       ).rejects.toThrow();
       expect(await repo.find("p1")).toEqual(publishing);
       expect(await count(db, "SELECT COUNT(*) AS n FROM social_posts")).toBe(0);
@@ -133,7 +133,7 @@ describe("PublicationRepoImpl optimistic lock (version)", () => {
 describe("PublicationRepoImpl targeted queries", () => {
   it("finds due scheduled posts and stale publishing posts without loading every post", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const repo: PublicationRepoImpl = new PublicationRepoImpl(db);
+    const repo: PublicationRepoImpl = new PublicationRepoImpl(db, "owner");
     const now: number = T0 + 60 * 60_000;
     await repo.save(publication("due-b", { status: "scheduled", scheduledAt: now - 1 }));
     await repo.save(publication("due-a", { status: "scheduled", scheduledAt: now - 1 }));
@@ -158,7 +158,7 @@ describe("PublicationRepoImpl targeted queries", () => {
 
   it("reads used media IDs by publication status", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const repo: PublicationRepoImpl = new PublicationRepoImpl(db);
+    const repo: PublicationRepoImpl = new PublicationRepoImpl(db, "owner");
     await repo.save(publication("pub", { status: "published", resultIds: ["a", "shared"] }));
     await repo.save(publication("draft", { resultIds: ["b", "shared"] }));
     await repo.save(publication("failed", { status: "failed", resultIds: ["c"] }));
@@ -170,7 +170,7 @@ describe("PublicationRepoImpl targeted queries", () => {
 
   it("lists the results of given candidates only, newest first", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const results: ResultRepoImpl = new ResultRepoImpl(db);
+    const results: ResultRepoImpl = new ResultRepoImpl(db, "owner");
     const add: (id: string, candidateId: string | null, createdAt: number) => Promise<void> = (
       id,
       candidateId,
@@ -219,7 +219,7 @@ describe("PublicationRepoImpl targeted queries", () => {
 describe("PublicationRepoImpl reading rows", () => {
   it("rejects a value the domain cannot hold instead of passing it on", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const repo: PublicationRepoImpl = new PublicationRepoImpl(db);
+    const repo: PublicationRepoImpl = new PublicationRepoImpl(db, "owner");
     await repo.save(publication("p1", { hashtags: ["a", "b"], collaborators: ["c"], format: PublicationFormat.REEL }));
     expect(await repo.find("p1")).toMatchObject({ hashtags: ["a", "b"], collaborators: ["c"], format: "reel" });
 

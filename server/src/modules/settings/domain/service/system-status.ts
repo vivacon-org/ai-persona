@@ -5,7 +5,10 @@ import { testKeys } from "./keys";
 
 /** Reads external client status, available models, quota usage, and runs key checks for Settings. */
 export class SystemStatusService {
-  constructor(private clients: SystemClients) {}
+  constructor(
+    private clients: SystemClients,
+    private imageGenerator: KeyTestDeps["imageGenerator"] = null,
+  ) {}
 
   listAvailableModels(): Promise<string[]> {
     return this.clients.modelList.list();
@@ -28,14 +31,14 @@ export class SystemStatusService {
     };
   }
 
-  testKeys(group: KeyGroup, watermark?: KeyTestDeps["watermark"]): Promise<{ ok: boolean; message: string }> {
+  testKeys(group: KeyGroup): Promise<{ ok: boolean; message: string }> {
     return testKeys(
       {
         metaClient: this.clients.metaClient,
         youtubeClient: this.clients.youtubeClient,
         tiktokClient: this.clients.tiktokClient,
         geminiClient: this.clients.geminiClient,
-        watermark: watermark ?? null,
+        imageGenerator: this.imageGenerator ?? null,
       },
       group,
     );

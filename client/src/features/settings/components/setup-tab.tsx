@@ -308,7 +308,7 @@ export function SetupTab({ notify, status, active, refresh }: TabProps): JSX.Ele
         }
       />
       <LogsPanel notify={notify} active={active} />
-      <AccountPanel />
+      <AccountPanel notify={notify} active={active} />
     </section>
   );
 }

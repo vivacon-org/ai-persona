@@ -17,8 +17,7 @@ import { extname, join, resolve } from "node:path";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { quietLog, type Log } from "@/modules/shared/domain/port/logger";
 import type {
-  AntigravityAccountStatus,
-  AntigravityAuthMode,
+  WatermarkEngineStatus,
   WatermarkItemView,
   WatermarkMediaInfo,
   WatermarkMediaKind,
@@ -42,7 +41,7 @@ import * as exportScript from "./export-script-node";
 import { classifyWatermarkMedia, WATERMARK_MIME } from "@/modules/watermark/domain/service";
 import { randomId, safeRm, sanitizeLogLine, whichBin } from "./bin";
 import { runGeminiApiRemoval } from "./gemini-removal";
-import type { AntigravityRemovalResult } from "./model/antigravity-removal-result";
+import type { GeminiRemovalResult } from "./model/gemini-removal-result";
 import type { ProbeMeta } from "./model/probe-meta";
 import type { QueueEntry } from "./model/queue-entry";
 import type { WatermarkClassificationMatch } from "./model/watermark-classification-match";
@@ -51,7 +50,12 @@ import type { PreparedWatermarkScript } from "./model/prepared-watermark-script"
 import { errorMessage } from "@/modules/shared/domain/util/error-message";
 
 const MAX_URL_BYTES: number = 500 * 1024 * 1024;
-const ACCOUNT_CACHE_MS = 30_000;
+/** Gemini models offered for General watermark removal (the first is the default). */
+const GEMINI_MODELS: WatermarkEngineStatus["models"] = [
+  { id: "gemini-3.5-flash", name: "Gemini 3.5 Flash", default: true },
+  { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash Lite", default: false },
+  { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", default: false },
+];
 const LOG_PAGE_SIZE = 1000;
 
 function probeMedia(filePath: string): ProbeMeta {
@@ -219,14 +223,12 @@ function extractOgMediaUrl(html: string, baseUrl: string): string | null {
   return null;
 }
 
-/** Local Node runner: manages a combined multi-file upload/URL queue, thumbnails, Antigravity ACP, and per-item previews. */
+/** Local Node runner: manages a combined multi-file upload/URL queue, thumbnails, Gemini removal, and per-item previews. */
 export class LocalWatermarkRunner implements WatermarkRunner {
   private readonly rootDir: string;
   private readonly uploadsDir: string;
   private readonly outputsDir: string;
   private readonly workDir: string;
-  private readonly modeFile: string;
-  private authMode: AntigravityAuthMode = "api-key";
 
   private items: QueueEntry[] = [];
   private batchRunning: boolean = false;
@@ -234,9 +236,6 @@ export class LocalWatermarkRunner implements WatermarkRunner {
   private activeItemId: string | null = null;
   private uploadingCount: number = 0;
   private fetchingUrl: boolean = false;
-
-  private accountCache: { data: AntigravityAccountStatus; at: number } | null = null;
-  private accountRefresh: Promise<AntigravityAccountStatus> | null = null;
 
   constructor(
     dataDir: string,
@@ -250,11 +249,9 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     this.uploadsDir = join(this.rootDir, "uploads");
     this.outputsDir = join(this.rootDir, "outputs");
     this.workDir = join(this.rootDir, "work");
-    this.modeFile = join(this.rootDir, "auth-mode.json");
     mkdirSync(this.uploadsDir, { recursive: true });
     mkdirSync(this.outputsDir, { recursive: true });
     mkdirSync(this.workDir, { recursive: true });
-    this.authMode = this.loadAuthMode();
   }
 
   private get repoRoot(): string {
@@ -328,86 +325,11 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     return this.toView(entry);
   }
 
-  private loadAuthMode(): AntigravityAuthMode {
-    try {
-      if (existsSync(this.modeFile)) {
-        const parsed: { mode?: string } = JSON.parse(readFileSync(this.modeFile, "utf8")) as { mode?: string };
-        if (parsed.mode === "api-key" || parsed.mode === "oauth") return parsed.mode;
-      }
-    } catch {}
-    return "oauth";
-  }
-
-  private saveAuthMode(mode: AntigravityAuthMode) {
-    try {
-      writeFileSync(this.modeFile, JSON.stringify({ mode }), "utf8");
-    } catch {}
-  }
-
-  async setAuthMode(mode: AntigravityAuthMode): Promise<AntigravityAccountStatus> {
-    if (this.batchRunning) {
-      throw new DomainError("Stop the active watermark job before switching auth mode.", "conflict");
+  async engineStatus(): Promise<WatermarkEngineStatus> {
+    if (!this.apiKey.trim()) {
+      return { available: false, models: [], blocked: "GEMINI_API_KEY is not set. Add it in Settings → Connections." };
     }
-    this.authMode = mode;
-    this.saveAuthMode(mode);
-    this.accountCache = null;
-    return this.accountStatus(true);
-  }
-
-  private decorateAccount(base: AntigravityAccountStatus): AntigravityAccountStatus {
-    return base;
-  }
-
-  async accountStatus(forceRefresh = false): Promise<AntigravityAccountStatus> {
-    if (!forceRefresh && this.accountCache && Date.now() - this.accountCache.at < ACCOUNT_CACHE_MS) {
-      return this.decorateAccount(this.accountCache.data);
-    }
-    if (!this.accountRefresh) {
-      const mode: AntigravityAuthMode = this.authMode;
-      this.accountRefresh = this.probeAccount(mode).finally(() => {
-        this.accountRefresh = null;
-      });
-    }
-    const fresh: AntigravityAccountStatus = await this.accountRefresh;
-    if (fresh.authMode === this.authMode) {
-      this.accountCache = { data: fresh, at: Date.now() };
-    }
-    return this.decorateAccount(fresh);
-  }
-
-  private async probeAccount(_mode: AntigravityAuthMode): Promise<AntigravityAccountStatus> {
-    const apiKeySet: boolean = Boolean(this.apiKey.trim());
-    if (!apiKeySet) {
-      return {
-        supported: true,
-        authMode: "api-key",
-        apiKeySet: false,
-        authenticated: false,
-        available: false,
-        models: [],
-        blocked: "GEMINI_API_KEY / ANTIGRAVITY_API_KEY is not set in .env. Add it and restart the server.",
-      };
-    }
-    return {
-      supported: true,
-      authMode: "api-key",
-      apiKeySet: true,
-      authenticated: true,
-      available: true,
-      models: [
-        { id: "gemini-3.5-flash", name: "Gemini 3.5 Flash", default: true, efforts: [] },
-        { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash Lite", default: false, efforts: [] },
-        { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", default: false, efforts: [] },
-      ],
-    };
-  }
-
-  async changeAuth(
-    action: "authenticate" | "sign-out" | "cancel" | "submit-code",
-    _code?: string,
-  ): Promise<AntigravityAccountStatus> {
-    if (action === "cancel") return this.accountStatus(false);
-    throw new DomainError("General watermark removal uses GEMINI_API_KEY directly (OAuth CLI is disabled).", "invalid");
+    return { available: true, models: GEMINI_MODELS };
   }
 
   private toView(entry: QueueEntry): WatermarkItemView {
@@ -419,7 +341,6 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       model: entry.model,
       ...(entry.scriptId ? { scriptId: entry.scriptId } : {}),
       ...(entry.scriptVersion !== null ? { scriptVersion: entry.scriptVersion } : {}),
-      effort: entry.effort,
       started: entry.started,
       finished: entry.finished,
       phase: entry.phase,
@@ -507,7 +428,6 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       model: null,
       scriptId: null,
       scriptVersion: null,
-      effort: null,
       started: null,
       finished: null,
       phase: "Ready",
@@ -707,7 +627,6 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       entry.model = "model" in options ? options.model : null;
       entry.scriptId = scriptId;
       entry.scriptVersion = selectedScript?.version ?? null;
-      entry.effort = "model" in options ? (options.effort ?? null) : null;
       entry.started = null;
       entry.finished = null;
       entry.progress = null;
@@ -773,7 +692,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
   }
 
   private async runSingleItem(entry: QueueEntry): Promise<void> {
-    const { model, effort, scriptId, scriptVersion }: QueueEntry = entry;
+    const { model, scriptId, scriptVersion }: QueueEntry = entry;
     const initialScript: CustomWatermarkScript | undefined = scriptId
       ? getCustomWatermarkScript(scriptId, this.repoRoot, scriptVersion ?? undefined)
       : undefined;
@@ -800,11 +719,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     entry.versionCandidate = null;
     const controller: AbortController = new AbortController();
     entry.abort = controller;
-    entry.logs = [
-      initialScript
-        ? entry.phase
-        : `Starting watermark removal with Antigravity (${model}${effort ? ` · ${effort}` : ""})…`,
-    ];
+    entry.logs = [initialScript ? entry.phase : `Starting watermark removal with Gemini (${model})…`];
 
     const classifyFn: typeof customRunner.classifyWatermarkWithScripts =
       this.options.classifyFn ?? customRunner.classifyWatermarkWithScripts;
@@ -880,11 +795,11 @@ export class LocalWatermarkRunner implements WatermarkRunner {
             this.setPhase(entry, `Using ${match.script.name} static script`);
             entry.logs.push(`PHASE User accepted static script (${match.script.name}) — stopping AI session`);
           } else {
-            this.setPhase(entry, "Starting Antigravity session");
+            this.setPhase(entry, "Starting Gemini analysis");
             entry.logs.push(`PHASE User declined static script (${match.script.name}) — continuing AI session`);
           }
         } else {
-          this.setPhase(entry, "Starting Antigravity session");
+          this.setPhase(entry, "Starting Gemini analysis");
           entry.logs.push("PHASE No existing static script matched — continuing AI session");
         }
 
@@ -894,17 +809,16 @@ export class LocalWatermarkRunner implements WatermarkRunner {
           const onOutputReady: () => void = () => {
             entry.abort = null;
             entry.progress = 99;
-            this.setPhase(entry, "Finalizing output and clearing Antigravity context");
+            this.setPhase(entry, "Finalizing output");
             entry.logs.push(`PHASE ${entry.phase}`);
           };
-          const repairResult: void | AntigravityRemovalResult = this.options.generalRepairFn
+          const repairResult: void | GeminiRemovalResult = this.options.generalRepairFn
             ? await this.options.generalRepairFn({
                 sourcePath: entry.sourcePath,
                 kind: entry.media.kind,
                 outputPath: outPath,
                 workDir: runFolder,
                 model: entry.model!,
-                effort: entry.effort,
                 signal: controller.signal,
                 onPhase: (phase) => this.setPhase(entry, phase),
                 onLog: (line) => entry.logs.push(line),
@@ -1048,7 +962,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     outPath: string,
     signal: AbortSignal,
     onOutputReady: () => void,
-  ): Promise<AntigravityRemovalResult | void> {
+  ): Promise<GeminiRemovalResult | void> {
     const frameSize: { width: number; height: number } | null =
       entry.media.width && entry.media.height ? { width: entry.media.width, height: entry.media.height } : null;
     const validateOutput: (candidatePath: string) => boolean = (candidatePath) => {

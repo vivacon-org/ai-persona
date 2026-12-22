@@ -1,3 +1,4 @@
+import { asJsonObject } from "@/modules/shared/domain/util/json-object";
 import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/json-value";
 import type { TiktokClient } from "./model/tiktok-client";
 import type { TiktokPayload, TiktokProfile } from "./model/tiktok-payload";
@@ -27,7 +28,7 @@ export class TiktokClientImpl implements TiktokClient {
 
   async profile(): Promise<TiktokProfile> {
     const payload: TiktokPayload = await this.get("user/info/", { fields: "open_id,display_name" });
-    const user: JsonObject = object(object(payload.data).user);
+    const user: JsonObject = asJsonObject(asJsonObject(payload.data).user);
     if (
       typeof user.open_id !== "string" ||
       !user.open_id ||
@@ -77,10 +78,12 @@ export class TiktokClientImpl implements TiktokClient {
       throw new TiktokError("Could not reach TikTok. Try again shortly.");
     }
     const payload: JsonValue = (await response.json().catch(() => null)) as JsonValue;
-    const data: JsonObject = object(payload);
-    const errorCode: JsonValue | undefined = object(data.error).code;
+    const data: JsonObject = asJsonObject(payload);
+    const errorCode: JsonValue | undefined = asJsonObject(data.error).code;
     if (response.status === 401 || errorCode === "access_token_invalid")
-      throw new TiktokError("TikTok access token is invalid or expired. Replace TIKTOK_ACCESS_TOKEN.");
+      throw new TiktokError(
+        "TikTok access token is invalid or expired. Reconnect TikTok or replace the token in Settings.",
+      );
     if (errorCode === "scope_not_authorized")
       throw new TiktokError("TikTok permission missing. Authorize user.info.basic and video.list.");
     if (response.status === 429 || errorCode === "rate_limit_exceeded")
@@ -89,8 +92,4 @@ export class TiktokClientImpl implements TiktokClient {
       throw new TiktokError("TikTok request failed (HTTP " + response.status + ").");
     return data as TiktokPayload;
   }
-}
-
-function object(value: JsonValue | undefined): JsonObject {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }

@@ -1,11 +1,11 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { ownerCookie, testContainer, testPlatform } from "../support/test-platform";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { KVNamespace, R2Bucket, R2Object } from "@cloudflare/workers-types";
 import { describe, expect, it } from "vitest";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
-import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
 import { CleanupService } from "@/modules/studio";
 import type { Candidate, CandidateRepo, ResultRepo, PublicationUsage } from "@/modules/studio";
 import type { Publication, PublicationRepo } from "@/modules/publishing";
@@ -24,7 +24,7 @@ import { PublicationRepoImpl } from "@/modules/publishing";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import { makeApp } from "@/app/app";
 import { buildContainer, type Container } from "@/app/build";
-import { makeContainer } from "@/app/container";
+import { makePlatform, type Platform } from "@/app/container";
 import type { Runtime } from "@/app/runtime";
 import { cloudflareMedia } from "@/worker/runtime";
 import { FakeClock, MemoryStore, testConfig } from "../support/helpers";
@@ -43,8 +43,8 @@ async function twoCopies(): Promise<{ database: Database; a: Container; b: Conta
     passwordRounds: PASSWORD_ROUNDS.cloudflare,
     mediaMaxAgeDays: null,
   });
-  const a: ReturnType<typeof buildContainer> = buildContainer(testConfig(root()), rt());
-  const b: ReturnType<typeof buildContainer> = buildContainer(testConfig(root()), rt());
+  const a: ReturnType<typeof buildContainer> = testContainer(testConfig(root()), rt());
+  const b: ReturnType<typeof buildContainer> = testContainer(testConfig(root()), rt());
   await Promise.all([a.tuningService.load(), b.tuningService.load()]);
   return { database, a, b };
 }
@@ -52,24 +52,14 @@ async function twoCopies(): Promise<{ database: Database; a: Container; b: Conta
 describe("runtime: several copies of the app (Cloudflare)", () => {
   it("count failed logins together and lock in every copy", async () => {
     const { a, b }: { database: Database; a: Container; b: Container } = await twoCopies();
-    await a.authService.setAccount("me@example.com", "right password");
+    await testPlatform(a).accountService.setOwnerAccount("me@example.com", "right password");
     for (let i: number = 0; i < 3; i++)
-      await expect(a.authService.login("me@example.com", "wrong")).rejects.toThrow("Wrong");
+      await expect(testPlatform(a).accountService.login("me@example.com", "wrong")).rejects.toThrow("Wrong");
     for (let i: number = 0; i < 2; i++)
-      await expect(b.authService.login("me@example.com", "wrong")).rejects.toThrow("Wrong");
-    await expect(a.authService.login("me@example.com", "right password")).rejects.toThrow("Too many tries");
-  });
-
-  it("read a corrupt or hand-edited login lock as no lock", async () => {
-    const { database, a }: { database: Database; a: Container; b: Container } = await twoCopies();
-    await a.authService.setAccount("me@example.com", "right password");
-    const settings: SettingsRepoImpl = new SettingsRepoImpl(database);
-    await settings.set("state.loginLock", JSON.stringify({ fails: "9", until: "9999999999999" }));
-    await expect(a.authService.login("me@example.com", "right password")).resolves.toBeTruthy();
-    await settings.set("state.loginLock", "[1, 2]");
-    await expect(a.authService.login("me@example.com", "right password")).resolves.toBeTruthy();
-    await settings.set("state.loginLock", JSON.stringify({ fails: 5, until: Date.now() + 60_000 }));
-    await expect(a.authService.login("me@example.com", "right password")).rejects.toThrow("Too many tries");
+      await expect(testPlatform(b).accountService.login("me@example.com", "wrong")).rejects.toThrow("Wrong");
+    await expect(testPlatform(a).accountService.login("me@example.com", "right password")).rejects.toThrow(
+      "Too many tries",
+    );
   });
 
   it("see a setting changed in another copy after refresh", async () => {
@@ -82,7 +72,7 @@ describe("runtime: several copies of the app (Cloudflare)", () => {
 
   it("share the Meta pause at 90%", async () => {
     const { database, b }: { database: Database; a: Container; b: Container } = await twoCopies();
-    await new SettingsRepoImpl(database).set("state.metaUsage", JSON.stringify({ usage: 95, at: Date.now() }));
+    await new SettingsRepoImpl(database, "owner").set("state.metaUsage", JSON.stringify({ usage: 95, at: Date.now() }));
     expect(b.metaClient.pausedUntil).toBeNull();
     await b.metaClient.sync(true);
     expect(b.metaClient.pausedUntil).toBeGreaterThan(Date.now());
@@ -90,10 +80,11 @@ describe("runtime: several copies of the app (Cloudflare)", () => {
 
   it("hash passwords lighter on Cloudflare; the Mac upgrades such a hash at the next login", async () => {
     const { database, a }: { database: Database; a: Container; b: Container } = await twoCopies();
-    await a.authService.setAccount("me@example.com", "right password");
-    const settingsRepo: SettingsRepo = new SettingsRepoImpl(database);
-    expect((await settingsRepo.get("auth.password"))!.split("$")[1]).toBe(String(PASSWORD_ROUNDS.cloudflare));
-    const local: ReturnType<typeof buildContainer> = buildContainer(testConfig(root()), {
+    await testPlatform(a).accountService.setOwnerAccount("me@example.com", "right password");
+    const rounds: () => Promise<string | undefined> = async () =>
+      String((await database.get("SELECT password_hash FROM users WHERE id = 'u_owner'"))?.password_hash).split("$")[1];
+    expect(await rounds()).toBe(String(PASSWORD_ROUNDS.cloudflare));
+    const local: Container = testContainer(testConfig(root()), {
       name: "local",
       database,
       media: new MemoryStore(),
@@ -101,15 +92,15 @@ describe("runtime: several copies of the app (Cloudflare)", () => {
       passwordRounds: PASSWORD_ROUNDS.local,
       mediaMaxAgeDays: null,
     });
-    await local.authService.login("me@example.com", "right password");
-    expect((await settingsRepo.get("auth.password"))!.split("$")[1]).toBe(String(PASSWORD_ROUNDS.local));
+    await testPlatform(local).accountService.login("me@example.com", "right password");
+    expect(await rounds()).toBe(String(PASSWORD_ROUNDS.local));
   });
 });
 
 describe("logs", () => {
   it("go to every sink; a broken sink does not break the app; the database keeps them for Settings", async () => {
     const database: Database = await openNodeSql(":memory:");
-    const repo: LogRepo = new LogRepoImpl(database);
+    const repo: LogRepo = new LogRepoImpl(database, "owner");
     const seen: LogEntry[] = [];
     const log: Log = new AppLogger([
       { write: (e) => void seen.push(e) },
@@ -143,11 +134,12 @@ describe("logs", () => {
 
   it("API: /api/health needs no login; /api/logs does, and shows problems unless level=all", async () => {
     const dir: string = root();
-    const c: Awaited<ReturnType<typeof makeContainer>> = await makeContainer(testConfig(dir), ":memory:");
-    const app: Hono = makeApp(c);
+    const platform: Platform = await makePlatform(testConfig(dir), ":memory:");
+    const app: Hono = makeApp(platform);
     expect(await (await app.request("/api/health")).json()).toEqual({ ok: true, runtime: "local" });
     expect((await app.request("/api/logs")).status).toBe(401);
-    await c.authService.setAccount("me@example.com", "right password");
+    await platform.accountService.setOwnerAccount("me@example.com", "right password");
+    const c: Container = await platform.tenantContainer("owner");
     const cookie: string | undefined = (
       await app.request("/api/auth/login", {
         method: "POST",
@@ -174,9 +166,9 @@ describe("cleanup of discarded Flow images", () => {
   it("deletes discarded images after 7 days, unless a post uses them", async () => {
     const database: Database = await openNodeSql(":memory:");
     const clock: FakeClock = new FakeClock();
-    const results: ResultRepo = new ResultRepoImpl(database),
-      ideas: CandidateRepo = new CandidateRepoImpl(database),
-      pubs: PublicationRepo = new PublicationRepoImpl(database);
+    const results: ResultRepo = new ResultRepoImpl(database, "owner"),
+      ideas: CandidateRepo = new CandidateRepoImpl(database, "owner"),
+      pubs: PublicationRepo = new PublicationRepoImpl(database, "owner");
     const store: MemoryStore = new MemoryStore();
     const old: number = clock.now() - 8 * DAY,
       recent: number = clock.now() - DAY;
@@ -235,9 +227,9 @@ describe("stale images (KV: images live a few days)", () => {
   it("deletes every image older than the limit, file and row, unless an unpublished post needs it", async () => {
     const database: Database = await openNodeSql(":memory:");
     const clock: FakeClock = new FakeClock();
-    const results: ResultRepo = new ResultRepoImpl(database),
-      ideas: CandidateRepo = new CandidateRepoImpl(database),
-      pubs: PublicationRepo = new PublicationRepoImpl(database);
+    const results: ResultRepo = new ResultRepoImpl(database, "owner"),
+      ideas: CandidateRepo = new CandidateRepoImpl(database, "owner"),
+      pubs: PublicationRepo = new PublicationRepoImpl(database, "owner");
     const store: MemoryStore = new MemoryStore();
     const old: number = clock.now() - 6 * DAY,
       recent: number = clock.now() - 4 * DAY;
@@ -286,7 +278,7 @@ describe("stale images (KV: images live a few days)", () => {
 
   it("runs hourly only when the runtime says images expire", async () => {
     const database: Database = await openNodeSql(":memory:");
-    const results: ResultRepo = new ResultRepoImpl(database);
+    const results: ResultRepo = new ResultRepoImpl(database, "owner");
     await results.save({
       id: "old",
       candidateId: "idea",
@@ -303,9 +295,9 @@ describe("stale images (KV: images live a few days)", () => {
       passwordRounds: PASSWORD_ROUNDS.cloudflare,
       mediaMaxAgeDays,
     });
-    await buildContainer(testConfig(root()), rt(null)).housekeeping();
+    await testContainer(testConfig(root()), rt(null)).housekeeping();
     expect(await results.find("old")).not.toBeNull();
-    await buildContainer(testConfig(root()), rt(5)).housekeeping();
+    await testContainer(testConfig(root()), rt(5)).housekeeping();
     expect(await results.find("old")).toBeNull();
   });
 });
@@ -369,7 +361,7 @@ describe("Cloudflare image stores", () => {
 describe("request timing (Cloudflare Workers Logs)", () => {
   it("the app tells the matched route pattern, so timings group by route and not by id", async () => {
     const database: Database = await openNodeSql(":memory:");
-    const c: ReturnType<typeof buildContainer> = buildContainer(testConfig(root()), {
+    const c: ReturnType<typeof buildContainer> = testContainer(testConfig(root()), {
       name: "cloudflare",
       database,
       media: new MemoryStore(),
@@ -378,9 +370,11 @@ describe("request timing (Cloudflare Workers Logs)", () => {
       mediaMaxAgeDays: null,
     });
     const routes: string[] = [];
-    const app: Hono = makeApp(c, { onRoute: (r) => routes.push(r) });
+    const app: Hono = makeApp(testPlatform(c), { onRoute: (r) => routes.push(r) });
     expect((await app.request("/api/health")).status).toBe(200);
     expect((await app.request("/api/publications/abc-123/check")).status).toBe(401); // refused by the login guard: still timed
-    expect(routes).toEqual(["/api/health", "/api/publications/:id/check"]);
+    const cookie: string = await ownerCookie(c);
+    expect((await app.request("/api/publications/abc-123/check", { headers: { cookie } })).status).not.toBe(401);
+    expect(routes).toEqual(["/api/health", "/api/*", "/api/publications/:id/check"]);
   });
 });

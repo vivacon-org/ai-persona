@@ -29,6 +29,8 @@ export type PublishingModule = {
 /** What the publishing module needs from the rest of the app. Named so same-typed values cannot be swapped silently. */
 export type PublishingModuleDeps = {
   database: Database;
+  /** Every repository reads and writes this tenant's rows only. */
+  tenantId: string;
   mediaStore: MediaStore;
   metaClient: MetaClient;
   /** Facebook Page that receives the Facebook copy of each post. */
@@ -57,8 +59,8 @@ export function buildPublishingModule(deps: PublishingModuleDeps): PublishingMod
     resultRepo,
     clock,
   }: PublishingModuleDeps = deps;
-  const publicationRepo: PublicationRepo = deps.publicationRepo ?? new PublicationRepoImpl(database);
-  const metricsRepo: MetricsRepo = new MetricsRepoImpl(database);
+  const publicationRepo: PublicationRepo = deps.publicationRepo ?? new PublicationRepoImpl(database, deps.tenantId);
+  const metricsRepo: MetricsRepo = new MetricsRepoImpl(database, deps.tenantId);
   const publishers: Publisher[] = [new InstagramPublisher(metaClient), new FacebookPublisher(metaClient, pageId)];
   const insightsFeed: InsightsFeed = new MetaInsights(metaClient);
   const postLookupService: PostLookup = new PostLookup(publicationRepo, resultRepo);

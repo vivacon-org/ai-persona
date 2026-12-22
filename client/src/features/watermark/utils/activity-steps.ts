@@ -1,5 +1,4 @@
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
-import type { JsonObject, JsonValue } from "@/shared/types";
 import { WatermarkItemStatus, type WatermarkItemView } from "@/features/watermark/types";
 import { StepState } from "@/features/watermark/enums/step-state";
 import { parseCustomWatermarkStep, type CustomWatermarkScript } from "./custom-scripts";
@@ -31,75 +30,22 @@ export type StepView = StepDef & {
 };
 
 function logTone(line: string): LogTone {
-  if (
-    /^\s*(?:ERROR\b|Traceback\b|(?:\w+Error|\w*Exception):)|"(?:type|status)"\s*:\s*"(?:error|failed|turn\.failed)"|\bCommand exited with code [1-9]\d*\./i.test(
-      line,
-    )
-  )
-    return "error";
-  if (/^(?:IMPLEMENTATION_CLI\b|PROGRESS\b|PHASE\b|Remove watermark successfully\b)/i.test(line)) return "impl";
+  if (/^\s*(?:ERROR\b|Traceback\b|(?:\w+Error|\w*Exception):)/i.test(line)) return "error";
+  if (/^(?:PROGRESS\b|PHASE\b|Remove watermark successfully\b)/i.test(line)) return "impl";
   return "normal";
 }
 
-function parseCliPayload(raw: string): { isCli: boolean; text: string; json: JsonObject | null } {
-  const match: RegExpExecArray | null = /^IMPLEMENTATION_CLI\s+[^:]+:\s?(.*)$/s.exec(raw);
-  if (!match) return { isCli: false, text: raw, json: null };
-  const text: string = match[1] ?? "";
-  try {
-    const parsed: JsonValue = JSON.parse(text);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return { isCli: true, text, json: parsed };
-    }
-  } catch {}
-  return { isCli: true, text, json: null };
-}
-
-function stepLabelFor(text: string, event: JsonObject | null): string | null {
-  if (event) {
-    const kind: string = String(event.sessionUpdate ?? event.type ?? "");
-    const tool: string = String(event.name ?? "");
-    if (event.error || kind === "turn.failed") return tr(I18N_KEYS.STEP_FAILED);
-    if (kind === "agent_message_chunk") return tr(I18N_KEYS.MODEL_RESPONDING);
-    if (kind === "agent_thought_chunk" || kind === "reasoning") return tr(I18N_KEYS.ANALYZING_WATERMARK);
-    if (kind === "tool_call" || kind === "tool_call_update") {
-      if (event.status === "failed" || /Command exited with code [1-9]\d*\./.test(text))
-        return tr(I18N_KEYS.COMMAND_FAILED);
-      const args: JsonObject = (event.args ?? {}) as JsonObject;
-      if (typeof args.toolSummary === "string" && args.toolSummary.trim()) return args.toolSummary.trim();
-      if (tool === "write_file" || tool === "edit_file") return tr(I18N_KEYS.WRITING_REPAIR_PY);
-      if (tool === "run_command") {
-        const cmd: string = String(args.CommandLine ?? event.title ?? "");
-        if (cmd.includes("studio_write_probe")) return tr(I18N_KEYS.RUNNING_WRITE_PROBE);
-        return event.status === "completed" ? tr(I18N_KEYS.RENDER_COMMAND_FINISHED) : tr(I18N_KEYS.RUNNING_REPAIR_PY);
-      }
-      return tr(I18N_KEYS.RUNNING_TOOL_STEP);
-    }
-    if (event.method === "session/request_permission") return tr(I18N_KEYS.AUTHORIZING_COMMAND);
-    return null;
-  }
+function stepLabelFor(text: string): string | null {
   if (/^PHASE\s+/i.test(text)) return text.replace(/^PHASE\s+/i, "").trim();
   if (/^PROGRESS\s+\d+\s+(.+)$/i.test(text)) return text.replace(/^PROGRESS\s+\d+\s+/i, "").trim();
-  if (/complete (?:video|image) ready/i.test(text)) return tr(I18N_KEYS.CLEAN_OUTPUT_VERIFIED);
-  if (/turn finished/i.test(text)) return tr(I18N_KEYS.ANTIGRAVITY_SESSION_FINISHED);
-  if (/write probe passed/i.test(text)) return tr(I18N_KEYS.PYTHON_FFMPEG_PROBE_PASSED);
   if (/^model\s*·/i.test(text)) return text;
-  if (/^effort\s*·/i.test(text)) return text;
-  if (/^mode\s*·/i.test(text)) return text;
-  if (/tool permission.*denied/i.test(text)) return tr(I18N_KEYS.TOOL_PERMISSION_DENIED);
-  if (/tool permission/i.test(text)) return tr(I18N_KEYS.COMMAND_AUTHORIZED);
   if (/Remove watermark successfully/i.test(text)) return tr(I18N_KEYS.OUTPUT_SAVED_READY_PREVIEW);
   return null;
 }
 
-function classifyStep(
-  raw: string,
-  text: string,
-  _event: JsonObject | null,
-  activeIdx: number,
-  probePassed: boolean,
-): { idx: number; probeNowPassed: boolean } {
+function classifyStep(raw: string, activeIdx: number): number {
   if (/^(?:ERROR:|STOP REQUESTED:|Job stopped by user\.)/i.test(raw)) {
-    return { idx: activeIdx, probeNowPassed: probePassed };
+    return activeIdx;
   }
   if (
     /^Remove watermark successfully|^PHASE\s+(?:Finalizing output|Exporting new static|Preparing updated)/i.test(raw) ||
@@ -107,22 +53,22 @@ function classifyStep(
       raw,
     )
   ) {
-    return { idx: 3, probeNowPassed: true };
+    return 3;
   }
-  if (/^PHASE\s+Removing watermark|^PROGRESS\s+\d+|complete (?:video|image) ready/i.test(text)) {
-    return { idx: Math.max(activeIdx, 2), probeNowPassed: true };
+  if (/^PHASE\s+Removing watermark|^PROGRESS\s+\d+/i.test(raw)) {
+    return Math.max(activeIdx, 2);
   }
   if (/^PHASE\s+(?:Detecting watermark|Estimating translucent alpha)|^Gemini detected\s+\d+/i.test(raw)) {
-    return { idx: Math.max(activeIdx, 1), probeNowPassed: probePassed };
+    return Math.max(activeIdx, 1);
   }
   if (
     /^Starting watermark removal|^PHASE\s+(?:Reading media|Static script|User (?:accepted|declined)|No existing static|Extracting frame)|^(?:Checking static|Matched static|No match for)/i.test(
       raw,
     )
   ) {
-    return { idx: Math.max(activeIdx, 0), probeNowPassed: probePassed };
+    return Math.max(activeIdx, 0);
   }
-  return { idx: activeIdx, probeNowPassed: probePassed };
+  return activeIdx;
 }
 
 export function buildSteps(
@@ -136,7 +82,6 @@ export function buildSteps(
   const buckets: StepLine[][] = definitions.map(() => []);
   const details: string[] = definitions.map(() => "");
   let activeIdx: number = -1;
-  let probePassed: boolean = false;
 
   for (const raw of allLogs) {
     if (activeIdx < 0) activeIdx = 0;
@@ -152,13 +97,9 @@ export function buildSteps(
       buckets[activeIdx]?.push({ text: event?.message ?? raw, tone: logTone(raw) });
       continue;
     }
-    const { text, json }: { isCli: boolean; text: string; json: JsonObject | null } = parseCliPayload(raw);
-    const tone: LogTone = logTone(raw);
-    const next: { idx: number; probeNowPassed: boolean } = classifyStep(raw, text, json, activeIdx, probePassed);
-    activeIdx = next.idx;
-    probePassed = next.probeNowPassed;
-    buckets[activeIdx]?.push({ text: raw.replace(/^IMPLEMENTATION_CLI\s+[^:]+:\s?/, ""), tone });
-    const label: string | null = stepLabelFor(text, json);
+    activeIdx = classifyStep(raw, activeIdx);
+    buckets[activeIdx]?.push({ text: raw, tone: logTone(raw) });
+    const label: string | null = stepLabelFor(raw);
     if (label) details[activeIdx] = label;
   }
 

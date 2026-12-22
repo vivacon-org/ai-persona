@@ -1,4 +1,5 @@
 import type { Hono } from "hono";
+import type { TenantKeyInfo } from "@/modules/accounts";
 import type { WatermarkFeature } from "@/app/watermark-feature";
 import type { PostsService } from "@/modules/publishing";
 import { DAY } from "@/modules/shared/domain/port/clock";
@@ -8,7 +9,6 @@ import type { CandidatesService } from "@/modules/studio";
 import { computeCounts } from "@/app/pipeline-counts";
 import type { SourcesService, TrendStatsService } from "@/modules/trends";
 import type { PersonaRepo } from "./domain/port/persona-repo";
-import { keyList } from "./domain/service/keys";
 import type { LogService } from "./domain/service/logs";
 import type { SystemStatusService } from "./domain/service/system-status";
 import type { TuningService } from "./domain/service/tuning";
@@ -19,6 +19,12 @@ import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 
 export type SettingsRoutesDeps = {
   config: Config;
+  /** This tenant's own API keys (encrypted at rest; the browser only sees hints). */
+  tenantKeys: {
+    list(): Promise<TenantKeyInfo[]>;
+    set(name: string, value: string): Promise<void>;
+    remove(name: string): Promise<void>;
+  };
   personaRepo: PersonaRepo;
   tuningService: TuningService;
   systemStatusService: SystemStatusService;
@@ -32,14 +38,33 @@ export type SettingsRoutesDeps = {
 
 /** Settings screen: status, API key hints and tests, persona, app settings, hashtag budget, follower growth. */
 export function settingsRoutes(app: Hono, container: SettingsRoutesDeps): void {
-  app.get("/api/keys", (ctx) => ctx.json(keyList(container.config)));
+  app.use("/api/keys/*", async (ctx, next) => {
+    ctx.header("Cache-Control", "no-store");
+    await next();
+  });
+  app.get("/api/keys", async (ctx) => {
+    ctx.header("Cache-Control", "no-store");
+    return ctx.json(await container.tenantKeys.list());
+  });
+  app.put(
+    "/api/keys/:name",
+    jsonBody((data) => ({ value: expectString(data, "value") })),
+    async (ctx) => {
+      await container.tenantKeys.set(ctx.req.param("name"), ctx.req.valid("json").value);
+      return ctx.json(await container.tenantKeys.list());
+    },
+  );
+  app.delete("/api/keys/:name", async (ctx) => {
+    await container.tenantKeys.remove(ctx.req.param("name"));
+    return ctx.json(await container.tenantKeys.list());
+  });
   app.post("/api/keys/test/:group", async (ctx) => {
     const rawGroup: string = ctx.req.param("group");
     const group: KeyGroup =
-      rawGroup === "gemini" || rawGroup === "youtube" || rawGroup === "tiktok" || rawGroup === "antigravity"
+      rawGroup === "gemini" || rawGroup === "youtube" || rawGroup === "tiktok" || rawGroup === "cloudflare"
         ? rawGroup
         : "meta";
-    return ctx.json(await container.systemStatusService.testKeys(group, container.watermark));
+    return ctx.json(await container.systemStatusService.testKeys(group));
   });
 
   // Persona: her profile text, used in every Gemini call, and her look in a few lines, used by the image model.

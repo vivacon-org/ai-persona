@@ -29,6 +29,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - **Quotas:** tests must not use the network (`server/test/no-network.ts` enforces it). Don't run live Gemini or Meta calls in loops. Meta allows 30 different hashtags per 7 days.
 - **Persona:** the character lives in the Persona tab (`modules/persona/`): profile and look, a gallery whose pinned images (4 at most) are the identity references for image generation, and style presets. Gallery and presets are capped on write (`PERSONA_LIMITS`). Studio generates images only through `PersonaRenderService`.
 - **Instagram content:** store links only, never image files of other people's posts. Prompts never describe the face or identity of the person in a reference post.
+- **Tenants:** every data table has `tenant_id` leading its key; repositories take `(db, tenantId)` and every query filters on it (`server/test/unit/tenant-sql.test.ts`). Mark the rare platform-wide query `/* all tenants */`. Third-party keys are per tenant (`tenant_keys`, encrypted), not read from config in modules.
 - **Database:** tables change only through a new file in `server/migrations/` (`npx wrangler d1 migrations create ai-persona <name>`); never edit an applied one. SQL must work on both SQLite and D1. Whenever a migration changes tables, columns, relationships, or indexes, update `docs/ERD.md` (and update its "Last synced with migration" line) in the same change.
 - **Queries & Indexes:** prefer single-query `JOIN`s over separate/N+1 queries, select explicit columns (avoid `SELECT *`), and add/adjust indexes to match hot filters, joins, and sort orders (verify with `EXPLAIN QUERY PLAN` when changing queries).
 - **Sorting & Retention:** every sort has a final tie-breaker (`id`). Any new table that grows over time needs a prune in `housekeeping` (`RETENTION_DAYS` in `server/src/app/build.ts`) or a trim on write.
@@ -37,10 +38,14 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - **Publishing & Tabs:** auto-publishing checks format rules in `server/src/modules/publishing/domain/service/post-rules.ts`; retries never re-post to already-succeeded platforms; insights collect at 1 h, 1 d, 3 d, 7 d. UI tabs stay mounted and reload when `active` turns `true`.
 
 ## Commands
-- `node scripts/cf-check.mjs` — full check: `client/` typecheck + tests, `server/` typecheck + unit/integration/architecture tests + `build:cf` + `test:worker` (local D1/KV/queue, no network)
-- `node scripts/install-git-hooks.mjs` — install the local hook. It runs both apps' `precommit` scripts. Use `npm run format -- .` from the app directory to fix Prettier findings.
-- `cd client && npm run dev | build | typecheck | test` — client dev server, build into `client/dist/`, types, unit tests
-- `cd server && npm run dev | start | typecheck | test | test:worker | run cf:dev` — server dev/start on `http://localhost:8787`, tests, Cloudflare simulator
-- `scripts/install-server.sh` (macOS) / `scripts/install-server.bat` (Windows) — build client, stop existing listener on `WEB_PORT` (`8787`), and run server in foreground with live logs (`Ctrl+C` to stop)
 
-After a code change, rebuild `client/` (`npm run build`) and restart `server/`.
+Run from the repo root (see the table in `README.md`):
+
+- `npm run setup` — install both apps, the pre-commit hook (lint, format, types of the staged app) and `.env`
+- `npm run dev` — local dev: `http://localhost:5173` with hot reload, API on `:8787` restarting on change; migrations apply on start
+- `npm start` — build the client and serve it with the API on `http://localhost:8787`
+- `npm run check` — full check: lint, format, typecheck and tests of `client/` and `server/`, then the Worker build and `test:worker` (local D1/KV/queue, no network)
+- `npm run cf:dev` / `npm run cf:deploy` — Cloudflare simulator / deploy (needs the owner's yes)
+- `npm run node:build` — `dist-node/` bundle for Solare or another Node.js VM
+
+Inside an app: `npm run typecheck | test | lint`, and `npm run format -- .` to fix Prettier findings. Server-only tools: `account`, `fetch`, `plugin:new`, `cf:secrets`, `cf:migrate`, `cf:logs`, `test:worker`.

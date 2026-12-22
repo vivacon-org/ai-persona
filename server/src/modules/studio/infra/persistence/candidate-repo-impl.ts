@@ -25,16 +25,26 @@ const IDEA_JOIN_SELECT: string = `SELECT
   s.generated_at,
   s.preset_id
 FROM studio_ideas i
-LEFT JOIN studio_idea_slides s ON s.idea_id = i.id`;
+LEFT JOIN studio_idea_slides s ON s.tenant_id = i.tenant_id AND s.idea_id = i.id`;
 
 export class CandidateRepoImpl implements CandidateRepo {
-  constructor(private db: Database) {}
+  constructor(
+    private db: Database,
+    private tenantId: string,
+  ) {}
   async find(id: string): Promise<Candidate | null> {
-    const rows: SqlRow[] = await this.db.all(`${IDEA_JOIN_SELECT} WHERE i.id = ? ORDER BY s.media_index`, id);
+    const rows: SqlRow[] = await this.db.all(
+      `${IDEA_JOIN_SELECT} WHERE i.tenant_id = ? AND i.id = ? ORDER BY s.media_index`,
+      this.tenantId,
+      id,
+    );
     return groupCandidates(rows)[0] ?? null;
   }
   async list(): Promise<Candidate[]> {
-    const rows: SqlRow[] = await this.db.all(`${IDEA_JOIN_SELECT} ORDER BY i.created_at DESC, i.id, s.media_index`);
+    const rows: SqlRow[] = await this.db.all(
+      `${IDEA_JOIN_SELECT} WHERE i.tenant_id = ? ORDER BY i.created_at DESC, i.id, s.media_index`,
+      this.tenantId,
+    );
     return groupCandidates(rows);
   }
   async save(candidate: Candidate): Promise<void> {
@@ -42,9 +52,10 @@ export class CandidateRepoImpl implements CandidateRepo {
     const ideas: (Idea | null)[] = candidate.ideas ?? [];
     const statements: { sql: string; params: SqlValue[] }[] = [
       {
-        sql: `INSERT OR REPLACE INTO studio_ideas (id, post_id, media_index, status, error, created_at)
-          VALUES (?, ?, ?, ?, ?, ?)`,
+        sql: `INSERT OR REPLACE INTO studio_ideas (tenant_id, id, post_id, media_index, status, error, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         params: [
+          this.tenantId,
           candidate.id,
           candidate.postId,
           candidate.mediaIndex ?? 0,
@@ -54,17 +65,18 @@ export class CandidateRepoImpl implements CandidateRepo {
         ],
       },
       {
-        sql: "DELETE FROM studio_idea_slides WHERE idea_id = ?",
-        params: [candidate.id],
+        sql: "DELETE FROM studio_idea_slides WHERE tenant_id = ? AND idea_id = ?",
+        params: [this.tenantId, candidate.id],
       },
       ...media.map((item, index) => {
         const idea: Idea | null = ideas[index] ?? null;
         return {
           sql: `INSERT INTO studio_idea_slides (
-            idea_id, media_index, media_type, url, thumbnail_url,
+            tenant_id, idea_id, media_index, media_type, url, thumbnail_url,
             prompt_kind, prompt, scene_description, post_copy_draft, generated_at, preset_id
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           params: [
+            this.tenantId,
             candidate.id,
             index,
             item.type,

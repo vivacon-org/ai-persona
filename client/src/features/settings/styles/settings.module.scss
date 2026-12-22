@@ -176,3 +176,44 @@ details {
 .log-msg {
   word-break: break-word;
 }
+
+/* One API key: label and state, then a field to paste a new value (never shows the stored one). */
+.key-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  margin: 0;
+  &:first-child {
+    border-top: none;
+    padding-top: 0;
+  }
+}
+.key-edit-field {
+  display: flex;
+  gap: 8px;
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* Account: change password */
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 420px;
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-weight: 600;
+    font-size: 13px;
+  }
+  input {
+    width: 100%;
+    font-weight: 400;
+  }
+}

@@ -1,6 +1,6 @@
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
-import { AuthError } from "@/modules/settings/domain/valueobject/auth-error";
+import { AuthError } from "@/modules/shared/domain/valueobject/auth-error";
 import type { TuningDef } from "@/modules/settings/domain/valueobject/tuning-def";
 import type { TuningEntry } from "@/modules/settings/domain/valueobject/tuning-entry";
 

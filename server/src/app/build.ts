@@ -14,8 +14,15 @@ import { buildSettingsModule, SystemStatusService, type SettingsModule } from "@
 import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import { DbSink } from "@/modules/shared/infra/logging/db-sink";
+import { TenantMediaStore } from "@/modules/shared/infra/storage/tenant-media-store";
 import { buildSharedModule, type SharedModule } from "@/modules/shared/module";
-import { buildPersonaModule, type PersonaModule } from "@/modules/persona";
+import type { TenantKeyInfo } from "@/modules/accounts";
+import {
+  buildPersonaModule,
+  CloudflareImageGenerator,
+  type ImageGenerator,
+  type PersonaModule,
+} from "@/modules/persona";
 import {
   buildStudioModule,
   CandidateRepoImpl,
@@ -36,7 +43,7 @@ export type Container = ReturnType<typeof buildContainer>;
  * studio_publications and their insights (social_post_metrics where source = 'insights_job'), settings, hashtag_quota (30 per week at most),
  * and the Persona tab's gallery and style presets (persona_media, style_presets: hand-made lists, capped on write by PERSONA_LIMITS).
  */
-const RETENTION_DAYS: { logs: number; apiCalls: number; sourceStats: number; analytics: number } = {
+export const RETENTION_DAYS: { logs: number; apiCalls: number; sourceStats: number; analytics: number } = {
   logs: DbSink.KEEP_DAYS,
   /** Gemini rate limiter: looks back one (Pacific) day at most. */
   apiCalls: 2,
@@ -45,11 +52,30 @@ const RETENTION_DAYS: { logs: number; apiCalls: number; sourceStats: number; ana
   analytics: 90,
 };
 
-/** Composition root shared by the Mac and Cloudflare: wires modules together. What differs comes in runtime. */
-export function buildContainer(config: Config, runtime: Runtime) {
+/** The tenant a container serves. Everything the container reads or writes belongs to this tenant only. */
+export type TenantScope = {
+  id: string;
+  /** The owner tenant of the single-user app: may use the server's own local tools (see LEGACY_TENANT_ID). */
+  legacy: boolean;
+  /** The tenant's API keys, for Settings (saving one rebuilds the container). */
+  keys: {
+    list(): Promise<TenantKeyInfo[]>;
+    set(name: string, value: string): Promise<void>;
+    remove(name: string): Promise<void>;
+    /** Several keys in one transaction (null removes one). */
+    update(values: Record<string, string | null>): Promise<void>;
+  };
+};
+
+/**
+ * Composition root of one tenant, shared by the Mac and Cloudflare: wires modules together for that tenant's
+ * config (its own API keys and settings) and data. What differs between runtimes comes in runtime.
+ */
+export function buildContainer(config: Config, runtime: Runtime, tenant: TenantScope) {
   if (!config.appSecret)
     throw new Error("APP_SECRET is empty: add it to ~/ai-persona/.env (Mac) or run npm run cf:secrets (Cloudflare)");
   const clock: Clock = { now: () => Date.now() };
+  const tenantId: string = tenant.id;
 
   // One options object shared with TrendsService, updated in place when a setting changes.
   const trendOptions: {
@@ -68,43 +94,62 @@ export function buildContainer(config: Config, runtime: Runtime) {
 
   const settings: SettingsModule = buildSettingsModule({
     database: runtime.database,
+    tenantId,
     config,
     clock,
-    passwordRounds: runtime.passwordRounds,
     onTuningChange: syncTrends,
+    tenantKeys: tenant.keys,
   });
   const shared: SharedModule = buildSharedModule({
     config,
     database: runtime.database,
-    mediaStore: runtime.media,
+    tenantId,
+    mediaStore: new TenantMediaStore(runtime.media, tenantId, tenant.legacy),
     logSinks: runtime.logSinks,
     settingsRepo: settings.settingsRepo,
     logSinkRepo: settings.logService,
+    youtubeLink: {
+      linked: () => settings.socialOAuthService.linked("youtube"),
+      token: (rejected) => settings.socialOAuthService.token("youtube", rejected),
+    },
     tiktokTokenSource: settings.socialOAuthService,
   });
-  const candidateRepo: CandidateRepo = new CandidateRepoImpl(shared.database);
-  const resultRepo: ResultRepo = new ResultRepoImpl(shared.database);
-  const publicationRepo: PublicationRepo = new PublicationRepoImpl(shared.database);
+  const candidateRepo: CandidateRepo = new CandidateRepoImpl(shared.database, tenantId);
+  const resultRepo: ResultRepo = new ResultRepoImpl(shared.database, tenantId);
+  const publicationRepo: PublicationRepo = new PublicationRepoImpl(shared.database, tenantId);
   const publicationUsage: PublicationUsage = {
     usedResultIds: (): Promise<Set<string>> => publicationRepo.assetIds(),
     pendingResultIds: (): Promise<Set<string>> => publicationRepo.assetIds({ notStatus: PublicationStatus.PUBLISHED }),
   };
   const trends: TrendsModule = buildTrendsModule({
     database: shared.database,
+    tenantId,
     metaClient: shared.metaClient,
     clock: shared.clock,
     trendOptions,
   });
+  // The tenant's own Cloudflare account (Workers AI over REST). The owner may fall back to the server's AI binding.
+  const imageGenerator: ImageGenerator | null =
+    config.imageGen?.accountId && config.imageGen.apiToken
+      ? new CloudflareImageGenerator({
+          rest: { accountId: config.imageGen.accountId, apiToken: config.imageGen.apiToken },
+        })
+      : tenant.legacy
+        ? (runtime.imageGenerator ?? null)
+        : null;
   const persona: PersonaModule = buildPersonaModule({
     database: shared.database,
+    tenantId,
     mediaStore: shared.mediaStore,
     personaProvider: settings.personaRepo,
     clock: shared.clock,
-    imageGenerator: runtime.imageGenerator ?? null,
-    folderRefStore: runtime.personaRefStore ?? null,
+    imageGenerator,
+    // A folder on the server's disk: the operator's own pictures, never offered to other tenants.
+    folderRefStore: tenant.legacy ? (runtime.personaRefStore ?? null) : null,
   });
   const studio: StudioModule = buildStudioModule({
     database: shared.database,
+    tenantId,
     mediaStore: shared.mediaStore,
     geminiClient: shared.geminiClient,
     textModels: config.gemini.textModels,
@@ -120,6 +165,7 @@ export function buildContainer(config: Config, runtime: Runtime) {
   });
   const publishing: PublishingModule = buildPublishingModule({
     database: shared.database,
+    tenantId,
     mediaStore: shared.mediaStore,
     metaClient: shared.metaClient,
     pageId: config.meta.pageId,
@@ -132,8 +178,8 @@ export function buildContainer(config: Config, runtime: Runtime) {
     publicationRepo,
   });
 
-  const systemStatusService: SystemStatusService = new SystemStatusService(shared);
-  const analyticsRepo: AnalyticsRepo = new AnalyticsRepo(shared.database);
+  const systemStatusService: SystemStatusService = new SystemStatusService(shared, imageGenerator);
+  const analyticsRepo: AnalyticsRepo = new AnalyticsRepo(shared.database, tenantId);
   const analyticsService: AnalyticsService = new AnalyticsService(
     new AnalyticsClient(shared.metaClient, config.meta.pageId, shared.youtubeClient, shared.tiktokClient),
     analyticsRepo,
@@ -143,18 +189,15 @@ export function buildContainer(config: Config, runtime: Runtime) {
 
   async function scheduledAnalytics(): Promise<AnalyticsPlatform[]> {
     const tiktok: boolean = await shared.tiktokClient.configured().catch(() => false);
+    const youtube: boolean = await shared.youtubeClient.ready().catch(() => false);
     return analyticsPlatforms.filter((platform) => {
       if (platform === "tiktok") return tiktok;
-      if (platform === "youtube") return shared.youtubeClient.configured;
+      if (platform === "youtube") return youtube;
       return true;
     });
   }
 
-  async function healthCheck(): Promise<void> {
-    await shared.database.get("SELECT 1");
-  }
-
-  /** Hourly on both runtimes: old trend posts, discarded Flow images (all images past mediaMaxAgeDays on KV), rows past RETENTION_DAYS. */
+  /** Hourly on both runtimes, per tenant: old trend posts, discarded Flow images (all images past mediaMaxAgeDays on KV), rows past RETENTION_DAYS. The app log is pruned for all tenants at once (platform housekeeping). */
   async function housekeeping(): Promise<void> {
     const ago: (days: number) => number = (days: number) => shared.clock.now() - days * DAY;
     await trends.trendFetchService.prune();
@@ -162,20 +205,22 @@ export function buildContainer(config: Config, runtime: Runtime) {
     if (runtime.mediaMaxAgeDays !== null) {
       await studio.cleanupService.staleImages(runtime.mediaMaxAgeDays, shared.log);
     }
-    await settings.logService.prune(ago(RETENTION_DAYS.logs));
     await shared.quotaLimiter.prune(ago(RETENTION_DAYS.apiCalls));
     await trends.trendStatsService.pruneSourceStats(ago(RETENTION_DAYS.sourceStats));
     await analyticsRepo.prune(ago(RETENTION_DAYS.analytics));
   }
 
   return {
+    tenantId,
+    /** The owner account runs the service: it alone sees server setup details and the local tools. */
+    operator: tenant.legacy,
     runtime: runtime.name,
     config,
     log: shared.log,
+    tenantKeys: tenant.keys,
     metaClient: shared.metaClient,
     youtubeClient: shared.youtubeClient,
     tiktokClient: shared.tiktokClient,
-    authService: settings.authService,
     socialOAuthService: settings.socialOAuthService,
     tuningService: settings.tuningService,
     personaRepo: settings.personaRepo,
@@ -193,8 +238,10 @@ export function buildContainer(config: Config, runtime: Runtime) {
     insightsService: publishing.insightsService,
     analyticsService,
     scheduledAnalytics,
-    watermark: runtime.watermark?.(shared.log) ?? null,
-    healthCheck,
+    /** Hourly on both runtimes: renews linked OAuth tokens before they expire (see SocialOAuth.keepAlive). */
+    refreshConnections: (): Promise<void> => settings.socialOAuthService.keepAlive(shared.log),
+    // Local-only tools of the operator: never offered to other tenants.
+    watermark: tenant.legacy ? (runtime.watermark?.(shared.log, config.gemini.apiKey) ?? null) : null,
     housekeeping,
   };
 }

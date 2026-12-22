@@ -74,7 +74,6 @@ describe("Watermark script controls", () => {
       hasThumb: false,
       status: WatermarkItemStatus.COMPLETED,
       model: null,
-      effort: null,
       started: null,
       finished: null,
       phase: "Complete",

@@ -317,10 +317,7 @@ export function ActivityPanel({
             {activeItem && isRunning
               ? customScript
                 ? tr(I18N_KEYS.WATERMARK_TYPE_VALUE1, { value1: customScript.name })
-                : tr(I18N_KEYS.MODEL_VALUE1_VALUE2, {
-                    value1: activeItem.model,
-                    value2: activeItem.effort ? ` (${activeItem.effort})` : "",
-                  })
+                : tr(I18N_KEYS.MODEL_VALUE1_VALUE2, { value1: activeItem.model, value2: "" })
               : tr(I18N_KEYS.OPEN_STEP_SEE_ACTIVITY)}
           </span>
         </div>

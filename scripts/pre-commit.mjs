@@ -36,7 +36,7 @@ const run = (cwd, args) => {
 };
 
 // Fast pre-commit gate: lint, format, and typecheck for staged apps only.
-// Full unit/integration/watermark/worker suites run via `node scripts/cf-check.mjs` and CI.
+// Full unit/integration/watermark/worker suites run via `npm run check` and CI.
 console.log("Running fast pre-commit checks (lint, format, typecheck).");
 if (hasClient) {
   run(resolve(root, "client"), ["run", "lint"]);

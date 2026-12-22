@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Private working notes and plans (not shared)
+plans/
+
 # Data, generated or private files
 web-data/
 flow-results/
@@ -25,7 +28,7 @@ desktop.ini
 node_modules/
 yarn.lock
 dist/
-dist-solare/
+dist-node/
 .dev.vars
 .wrangler/
 *.tsbuildinfo

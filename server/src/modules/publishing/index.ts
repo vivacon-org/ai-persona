@@ -24,6 +24,7 @@ export { InstagramPublisher } from "./infra/client/instagram-publisher";
 export { FacebookPublisher } from "./infra/client/facebook-publisher";
 export { MetaInsights } from "./infra/client/meta-insights";
 export { PublicationRepoImpl } from "./infra/persistence/publication-repo-impl";
+export { PublicationScheduleImpl } from "./infra/persistence/publication-schedule-impl";
 export { MetricsRepoImpl } from "./infra/persistence/metrics-repo-impl";
 export { postRoutes } from "./routes";
 export { buildPublishingModule, type PublishingModule } from "./module";

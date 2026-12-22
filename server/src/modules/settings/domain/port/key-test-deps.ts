@@ -3,5 +3,6 @@ export type KeyTestDeps = {
   youtubeClient: { check(): Promise<string> };
   tiktokClient: { check(): Promise<string> };
   geminiClient: { check(): Promise<string> };
-  watermark?: { generalAvailable: boolean; check(): Promise<{ ok: boolean; message: string }> } | null;
+  /** The tenant's image model (Cloudflare Workers AI), or null when its keys are not set. */
+  imageGenerator?: { check?(): Promise<string> } | null;
 };

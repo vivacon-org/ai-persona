@@ -1,4 +1,5 @@
 import { mkdtempSync } from "node:fs";
+import { testContainer, testPlatform } from "../support/test-platform";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -7,7 +8,7 @@ import type { Candidate, FlowResult } from "@/modules/studio";
 import { LocalMediaStore } from "@/modules/shared/infra/storage/local-media-store";
 import { CandidateRepoImpl } from "@/modules/studio";
 import { makeApp } from "@/app/app";
-import { buildContainer, type Container } from "@/app/build";
+import { type Container } from "@/app/build";
 import { localRuntime } from "@/app/container";
 import type { Runtime } from "@/app/runtime";
 import { testConfig } from "../support/helpers";
@@ -25,17 +26,17 @@ describe("upload Flow images", () => {
   beforeAll(async () => {
     const config: ReturnType<typeof testConfig> = testConfig(mkdtempSync(join(tmpdir(), "aip-up-")));
     rt = await localRuntime(config, ":memory:");
-    cont = buildContainer(config, rt);
+    cont = testContainer(config, rt);
     await cont.tuningService.load();
-    app = makeApp(cont);
-    await cont.authService.setAccount("owner@example.com", "correct horse");
+    app = makeApp(testPlatform(cont));
+    await testPlatform(cont).accountService.setOwnerAccount("owner@example.com", "correct horse");
     const res: Response = await app.request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }),
       headers: { "Content-Type": "application/json" },
     });
     cookie = res.headers.get("set-cookie")!.split(";")[0] ?? "";
-    await new CandidateRepoImpl(rt.database).save({
+    await new CandidateRepoImpl(rt.database, "owner").save({
       id: "idea",
       postId: "p",
       mediaIndex: 0,
@@ -147,17 +148,17 @@ describe("upload Flow videos (25 MB at most)", () => {
   beforeAll(async () => {
     const config: ReturnType<typeof testConfig> = testConfig(mkdtempSync(join(tmpdir(), "aip-vid-")));
     rt = await localRuntime(config, ":memory:");
-    cont = buildContainer(config, rt);
+    cont = testContainer(config, rt);
     await cont.tuningService.load();
-    app = makeApp(cont);
-    await cont.authService.setAccount("owner@example.com", "correct horse");
+    app = makeApp(testPlatform(cont));
+    await testPlatform(cont).accountService.setOwnerAccount("owner@example.com", "correct horse");
     const res: Response = await app.request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }),
       headers: { "Content-Type": "application/json" },
     });
     cookie = res.headers.get("set-cookie")!.split(";")[0] ?? "";
-    await new CandidateRepoImpl(rt.database).save({
+    await new CandidateRepoImpl(rt.database, "owner").save({
       id: "reel",
       postId: "p",
       mediaIndex: 0,
@@ -227,7 +228,7 @@ describe("upload Flow videos (25 MB at most)", () => {
   });
 
   it("uploads raw-byte video frames for a Reel and rejects non-image frame types", async () => {
-    await new CandidateRepoImpl(rt.database).save({
+    await new CandidateRepoImpl(rt.database, "owner").save({
       id: "reel-frames",
       postId: "p-reel",
       mediaIndex: 0,

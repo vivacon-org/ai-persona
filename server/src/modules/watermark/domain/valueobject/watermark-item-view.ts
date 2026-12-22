@@ -13,7 +13,6 @@ export type WatermarkItemView = {
   model: string | null;
   scriptId?: string;
   scriptVersion?: number;
-  effort: string | null;
   started: number | null;
   finished: number | null;
   phase: string;

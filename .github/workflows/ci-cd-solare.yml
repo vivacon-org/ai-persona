@@ -153,7 +153,7 @@ jobs:
         run: npm ci
       - name: Build Solare bundle (includes watermark module)
         if: steps.latest.outputs.deploy == 'true'
-        run: node scripts/solare-build.mjs
+        run: node scripts/node-build.mjs
       - name: Upload Solare bundle via SFTP (no .env file)
         if: steps.latest.outputs.deploy == 'true'
         env:
@@ -170,13 +170,13 @@ jobs:
           set net:reconnect-interval-base 5
           set sftp:auto-confirm yes
           set sftp:connect-program "ssh -a -x -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15"
-          put dist-solare/index.js -o /index.js
-          put dist-solare/watermark-local.js -o /watermark-local.js
-          put dist-solare/package.json -o /package.json
-          put dist-solare/package-lock.json -o /package-lock.json
-          mirror -R --delete --verbose dist-solare/client /client
-          mirror -R --delete --verbose dist-solare/migrations /migrations
-          mirror -R --delete --verbose dist-solare/server /server
+          put dist-node/index.js -o /index.js
+          put dist-node/watermark-local.js -o /watermark-local.js
+          put dist-node/package.json -o /package.json
+          put dist-node/package-lock.json -o /package-lock.json
+          mirror -R --delete --verbose dist-node/client /client
+          mirror -R --delete --verbose dist-node/migrations /migrations
+          mirror -R --delete --verbose dist-node/server /server
           bye
           EOF
       - name: Restart Solare container

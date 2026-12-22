@@ -17,6 +17,11 @@ declare const styles: {
   "persona-preset-grid": string;
   "persona-preset-name": string;
   "persona-scene": string;
+  "persona-shot": string;
+  "persona-shot-frame": string;
+  "persona-shot-pending": string;
+  "persona-shot-remove": string;
+  "persona-shots": string;
   "persona-text": string;
   personaEditing: string;
   personaFieldLabel: string;
@@ -31,6 +36,11 @@ declare const styles: {
   personaPresetGrid: string;
   personaPresetName: string;
   personaScene: string;
+  personaShot: string;
+  personaShotFrame: string;
+  personaShotPending: string;
+  personaShotRemove: string;
+  personaShots: string;
   personaText: string;
 };
 

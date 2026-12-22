@@ -29,6 +29,23 @@ export class CloudflareImageGenerator implements ImageGenerator {
     private model: string = DEFAULT_CF_IMAGE_MODEL,
   ) {}
 
+  /** Lists one model: proves the account ID and the token (with Workers AI permission) without generating anything. */
+  async check(): Promise<string> {
+    if ("binding" in this.target) return "Workers AI binding of this server";
+    const { accountId, apiToken }: CloudflareAiRestConfig = this.target.rest;
+    const res: Response = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/models/search?per_page=1`,
+      { headers: { Authorization: `Bearer ${apiToken}` }, signal: AbortSignal.timeout(10_000) },
+    );
+    const json: { success?: boolean; errors?: { message?: string }[] } = (await res.json().catch(() => ({}))) as {
+      success?: boolean;
+      errors?: { message?: string }[];
+    };
+    if (!res.ok || json.success === false)
+      throw new DomainError(json.errors?.[0]?.message || `Cloudflare answered HTTP ${res.status}`);
+    return "Token works: Workers AI is reachable";
+  }
+
   async generate(input: GenerateImageInput): Promise<GeneratedImage> {
     const form: FormData = new FormData();
     form.append("prompt", input.prompt);

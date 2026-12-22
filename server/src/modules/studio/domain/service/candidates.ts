@@ -383,7 +383,7 @@ export class CandidatesService {
   ): Promise<FlowResult> {
     if (!this.personaRenderService?.enabled()) {
       throw new DomainError(
-        "Cloudflare image generation is not configured (set CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN locally, or deploy with the AI binding).",
+        "Cloudflare image generation is not set up: add your Cloudflare account ID and API token in Settings → Connections.",
       );
     }
     const candidate: Candidate = await this.require(id);

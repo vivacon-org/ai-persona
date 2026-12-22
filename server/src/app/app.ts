@@ -1,10 +1,13 @@
-import { Hono, type MiddlewareHandler } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
 import { matchedRoutes, routePath } from "hono/route";
 import { secureHeaders } from "hono/secure-headers";
+import { accountRoutes, sessionOf, type SessionInfo } from "@/modules/accounts";
+import type { Log } from "@/modules/shared/domain/port/logger";
+import { AuthError } from "@/modules/shared/domain/valueobject/auth-error";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { MAX_UPLOAD_BYTES } from "@/modules/shared/domain/valueobject/media-item";
 import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
@@ -15,9 +18,8 @@ import { parseBody } from "@/modules/shared/infra/http/request-body";
 import { expectOptionalNonNegInt } from "@/modules/shared/infra/http/request-validators";
 import type { FetchProgress, FetchSummary } from "@/modules/trends";
 import type { Container } from "./build";
+import type { Platform } from "./platform";
 import { computeCounts } from "./pipeline-counts";
-import { AuthError } from "@/modules/settings/domain/valueobject/auth-error";
-import { authRoutes } from "@/modules/settings/auth-routes";
 import { postRoutes } from "@/modules/publishing/routes";
 import { analyticsRoutes } from "@/modules/publishing/analytics-routes";
 import { settingsRoutes } from "@/modules/settings/routes";
@@ -26,42 +28,29 @@ import { personaRoutes } from "@/modules/persona/routes";
 import { studioRoutes } from "@/modules/studio/routes";
 import { trendRoutes } from "@/modules/trends/routes";
 
+type FetchStarted = FetchSummary | { queued: number } | { started: boolean };
+
+/** One request id per request, shared by the outer app and the tenant app that answers it. */
+const requestIds: WeakMap<Request, string> = new WeakMap();
+const sharedRequestId: MiddlewareHandler = requestId({
+  generator: (context) => {
+    const id: string = requestIds.get(context.req.raw) ?? crypto.randomUUID();
+    requestIds.set(context.req.raw, id);
+    return id;
+  },
+});
+
 export type AppOptions = {
-  /** Starts a trend fetch in the background (Node: in process; Cloudflare: a queue). */
-  onFetch?: (ids: string[]) => Promise<FetchSummary | { queued: number } | { started: boolean }>;
-  fetchProgress?: () => FetchProgress | null;
+  /** Starts a trend fetch of one tenant in the background (Node: in process; Cloudflare: a queue). */
+  onFetch?: (tenant: Container, ids: string[]) => Promise<FetchStarted>;
+  fetchProgress?: (tenant: Container) => FetchProgress | null;
   /** Told the matched route pattern of each request (e.g. /api/candidates/:id/results), for request timing logs. */
   onRoute?: (route: string, request?: Request) => void;
 };
 
-/** JSON API used by the web client. The same app runs on Node and on Cloudflare Workers. Routes live in routes/, one file per screen. */
-export function makeApp(container: Container, options: AppOptions = {}): Hono {
-  const app: Hono = new Hono();
-  app.use("*", secureHeaders());
-  app.use("/api/*", requestId());
-  const csrfMiddleware: MiddlewareHandler = csrf();
-  app.use("/api/*", (context, next) =>
-    context.req.header("origin") || context.req.header("sec-fetch-site") ? csrfMiddleware(context, next) : next(),
-  );
-  app.use(
-    "/api/*",
-    bodyLimit({
-      maxSize: MAX_UPLOAD_BYTES,
-      onError: (context) => context.json({ error: "Request body is over 25 MB" }, 413),
-    }),
-  );
-  if (options.onRoute) {
-    const notifyRoute: (route: string, request?: Request) => void = options.onRoute;
-    app.use("*", async (context, next) => {
-      await next();
-      // The endpoint, not a middleware ("/api/*", registered with use: method ALL), e.g. /api/publications/:id/check
-      const endpoint: Hono["routes"][number] | undefined = matchedRoutes(context)
-        .filter((route) => route.method !== "ALL")
-        .at(-1);
-      notifyRoute(endpoint?.path ?? routePath(context, -1), context.req.raw);
-    });
-  }
-  app.onError((error, context) => {
+/** JSON errors for the API; anything unexpected is logged (to the tenant's log inside a tenant app). */
+function errorHandler(log: Log): (error: Error, context: Context) => Response {
+  return (error, context) => {
     if (error instanceof HTTPException) return error.getResponse();
     if (error instanceof DomainError) {
       const status: 400 | 404 | 409 | 503 = { not_found: 404, invalid: 400, conflict: 409, unavailable: 503 }[
@@ -75,7 +64,7 @@ export function makeApp(container: Container, options: AppOptions = {}): Hono {
     if (error instanceof MetaError) return context.json({ error: `Meta: ${error.message}` }, 502);
     if (error instanceof AuthError) return context.json({ error: error.message }, error.status);
     const reqId: string | undefined = context.res.headers.get("x-request-id") ?? undefined;
-    container.log.error("Unhandled API exception", {
+    log.error("Unhandled API exception", {
       method: context.req.method,
       path: context.req.path,
       message: error.message,
@@ -90,18 +79,89 @@ export function makeApp(container: Container, options: AppOptions = {}): Hono {
       },
       500,
     );
-  });
+  };
+}
+
+/** Requests whose route was already told (by the tenant app, before the outer app sees the answer). */
+const routedRequests: WeakSet<Request> = new WeakSet();
+
+/**
+ * Tells onRoute the endpoint pattern of each request, once (not a middleware: "use" routes are method ALL).
+ * A request refused before it reached a tenant's routes (no session) is told as the matched pattern, e.g. "/api/*".
+ */
+function routeNotifier(onRoute: (route: string, request?: Request) => void): MiddlewareHandler {
+  return async (context, next) => {
+    await next();
+    if (routedRequests.has(context.req.raw)) return;
+    const endpoint: Hono["routes"][number] | undefined = matchedRoutes(context)
+      .filter((route) => route.method !== "ALL")
+      .at(-1);
+    routedRequests.add(context.req.raw);
+    onRoute(endpoint?.path ?? routePath(context, -1), context.req.raw);
+  };
+}
+
+/**
+ * The HTTP app the web client talks to. The same app runs on Node and on Cloudflare Workers.
+ * Without a session only /api/health and /api/auth/* answer. Every other /api and /media request is handed to the
+ * app of the session's tenant (makeTenantApp), which can only reach that tenant's data.
+ */
+export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
+  const app: Hono = new Hono();
+  app.use("*", secureHeaders());
+  const csrfMiddleware: MiddlewareHandler = csrf();
+  app.use("/api/*", (context, next) =>
+    context.req.header("origin") || context.req.header("sec-fetch-site") ? csrfMiddleware(context, next) : next(),
+  );
+  app.use(
+    "/api/*",
+    bodyLimit({
+      maxSize: MAX_UPLOAD_BYTES,
+      onError: (context) => context.json({ error: "Request body is over 25 MB" }, 413),
+    }),
+  );
+  app.use("/api/*", sharedRequestId);
+  if (options.onRoute) app.use("*", routeNotifier(options.onRoute));
+  app.onError(errorHandler(platform.log));
   // No login: for uptime checks. Says that the app and its database answer, and which commit is live (CI deploys
   // check it, so an old build can never pass as the new one).
   app.get("/api/health", async (context) => {
-    await container.healthCheck();
+    await platform.healthCheck();
     return context.json({
       ok: true,
-      runtime: container.runtime,
-      ...(container.config.buildCommit ? { commit: container.config.buildCommit } : {}),
+      runtime: platform.runtime,
+      ...(platform.config.buildCommit ? { commit: platform.config.buildCommit } : {}),
     });
   });
-  authRoutes(app, container); // its guard protects everything registered after it
+  accountRoutes(app, {
+    accountService: platform.accountService,
+    appUrl: platform.config.appUrl,
+    onSignup: (tenantId) => platform.onSignup(tenantId),
+  });
+
+  const tenantApps: WeakMap<Container, Hono> = new WeakMap();
+  const toTenant: (context: Context) => Promise<Response> = async (context) => {
+    const session: SessionInfo | null = await sessionOf(context, platform.accountService);
+    if (!session) return context.json({ error: "Please log in" }, 401);
+    const container: Container = await platform.tenantContainer(session.tenantId, session.keysVersion);
+    let tenantApp: Hono | undefined = tenantApps.get(container);
+    if (!tenantApp) {
+      tenantApp = makeTenantApp(container, options);
+      tenantApps.set(container, tenantApp);
+    }
+    return tenantApp.fetch(context.req.raw);
+  };
+  app.all("/api/*", toTenant);
+  app.all("/media/*", toTenant);
+  return app;
+}
+
+/** The API of one tenant. Only makeApp calls it, after checking the session; container belongs to that tenant. */
+export function makeTenantApp(container: Container, options: AppOptions = {}): Hono {
+  const app: Hono = new Hono();
+  app.use("/api/*", sharedRequestId);
+  if (options.onRoute) app.use("*", routeNotifier(options.onRoute));
+  app.onError(errorHandler(container.log));
   socialRoutes(app, container);
   // Settings and the Meta pause may have been changed by another copy of the app (Cloudflare runs several).
   app.use("/api/*", async (_context, next) => {
@@ -110,7 +170,11 @@ export function makeApp(container: Container, options: AppOptions = {}): Hono {
   });
   settingsRoutes(app, container);
   personaRoutes(app, container);
-  trendRoutes(app, container, options);
+  const { onFetch, fetchProgress } = options;
+  trendRoutes(app, container, {
+    ...(onFetch ? { onFetch: (ids: string[]): Promise<FetchStarted> => onFetch(container, ids) } : {}),
+    ...(fetchProgress ? { fetchProgress: (): FetchProgress | null => fetchProgress(container) } : {}),
+  });
   app.post("/api/trends/:id/pick", async (ctx) => {
     const payload: { mediaIndex: number } = await parseBody(ctx, (data) => ({
       mediaIndex: expectOptionalNonNegInt(data, "mediaIndex") ?? 0,

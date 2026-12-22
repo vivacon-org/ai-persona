@@ -1,5 +1,7 @@
+import { asJsonObject } from "../../domain/util/json-object";
 import type { Config } from "../../domain/valueobject/config";
 import { YoutubeAccess } from "./youtube-access";
+import type { YoutubeLinkedAccess } from "./model/youtube-linked-access";
 import type { JsonObject, JsonValue } from "../../domain/valueobject/json-value";
 
 import type { YoutubeClient } from "./model/youtube-client";
@@ -19,21 +21,26 @@ export class YoutubeClientImpl implements YoutubeClient {
   constructor(
     credentials: string | Config["youtube"],
     private http: typeof fetch = (input, init) => fetch(input, init),
+    link: YoutubeLinkedAccess | null = null,
   ) {
-    this.access = new YoutubeAccess(typeof credentials === "string" ? { token: credentials } : credentials, http);
+    this.access = new YoutubeAccess(typeof credentials === "string" ? { token: credentials } : credentials, http, link);
   }
 
   get configured(): boolean {
     return this.access.configured;
   }
 
+  ready(): Promise<boolean> {
+    return this.access.ready();
+  }
+
   async channel(): Promise<{ title: string; uploads: string }> {
     const result: YoutubePayload = await this.get("channels", { part: "snippet,contentDetails", mine: "true" });
     const channel: JsonObject = result.items?.[0] ?? {};
-    const uploads: JsonValue | undefined = object(object(channel.contentDetails).relatedPlaylists).uploads;
+    const uploads: JsonValue | undefined = asJsonObject(asJsonObject(channel.contentDetails).relatedPlaylists).uploads;
     if (typeof uploads !== "string" || !uploads)
       throw new YoutubeError("No YouTube channel with an uploads playlist was found.");
-    const title: JsonValue | undefined = object(channel.snippet).title;
+    const title: JsonValue | undefined = asJsonObject(channel.snippet).title;
     return { title: typeof title === "string" ? title : "YouTube", uploads };
   }
 
@@ -118,7 +125,7 @@ export class YoutubeClientImpl implements YoutubeClient {
     }
     if (response.status === 403 || response.status === 429) {
       const payload: JsonValue = (await response.json().catch(() => null)) as JsonValue;
-      const error: JsonObject = object(object(payload).error);
+      const error: JsonObject = asJsonObject(asJsonObject(payload).error);
       const resource: string = url.pathname.split("/").at(-1) ?? "";
       const step: string = ["channels", "playlistItems", "videos", "reports"].includes(resource) ? resource : "request";
       throw new YoutubeError(
@@ -151,7 +158,7 @@ function denialReason(error: JsonObject, status: number, method: string, resourc
   for (const entries of [error.details, error.errors]) {
     if (!Array.isArray(entries)) continue;
     for (const entry of entries) {
-      switch (object(entry).reason) {
+      switch (asJsonObject(entry).reason) {
         case "SERVICE_DISABLED":
         case "accessNotConfigured":
           if (resource === "reports")
@@ -183,8 +190,4 @@ function denialReason(error: JsonObject, status: number, method: string, resourc
   return status === 429
     ? "YouTube rate limit reached. Wait before retrying."
     : "Google denied this request without a recognized reason. Check the channel and OAuth project.";
-}
-
-function object(value: JsonValue | undefined): JsonObject {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }

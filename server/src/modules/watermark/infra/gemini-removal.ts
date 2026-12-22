@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { deflateSync } from "node:zlib";
 import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
-import type { AntigravityRemovalResult } from "./model/antigravity-removal-result";
+import type { GeminiRemovalResult } from "./model/gemini-removal-result";
 import { safeRm, spawnBin, whichBin } from "./bin";
 import type { WatermarkMediaKind } from "@/modules/watermark/domain/types";
 import type { ChildProcess } from "node:child_process";
@@ -465,11 +465,11 @@ function buildRepairMjs(
 
 /**
  * Detects watermark bounding boxes using the Google AI (Gemini) REST API on a sampled frame,
- * then removes them with FFmpeg delogo. Works without the local Antigravity CLI (agy).
+ * then removes them with FFmpeg delogo.
  */
-export async function runGeminiApiRemoval(options: GeminiRemovalOpts): Promise<AntigravityRemovalResult> {
+export async function runGeminiApiRemoval(options: GeminiRemovalOpts): Promise<GeminiRemovalResult> {
   const apiKey: string = options.apiKey.trim();
-  if (!apiKey) throw new Error("GEMINI_API_KEY / ANTIGRAVITY_API_KEY is not set.");
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not set.");
   const ffmpeg: string | null = whichBin("ffmpeg");
   if (!ffmpeg) throw new Error("FFmpeg was not found.");
 

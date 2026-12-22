@@ -42,17 +42,16 @@ function importsIn(filePath: string, opts: { includeTypeOnly?: boolean } = {}): 
     });
 }
 
-const DEPLOYED_MODULES: readonly ["trends", "persona", "studio", "publishing", "settings"] = [
+const DEPLOYED_MODULES: readonly ["accounts", "trends", "persona", "studio", "publishing", "settings"] = [
+  "accounts",
   "trends",
   "persona",
   "studio",
   "publishing",
   "settings",
 ] as const;
-const ALL_DOMAIN_MODULES: readonly ["trends", "persona", "studio", "publishing", "settings", "watermark"] = [
-  ...DEPLOYED_MODULES,
-  "watermark",
-] as const;
+const ALL_DOMAIN_MODULES: readonly ["accounts", "trends", "persona", "studio", "publishing", "settings", "watermark"] =
+  [...DEPLOYED_MODULES, "watermark"] as const;
 
 describe("modular monolith architecture boundaries", () => {
   it("never imports server/src/modules/watermark/ from worker, deployed modules, shared, build, or app", () => {
@@ -191,10 +190,7 @@ describe("modular monolith architecture boundaries", () => {
   });
 
   it("enforces an acyclic dependency graph across server/src/modules/*", () => {
-    const mods: readonly ["trends", "persona", "studio", "publishing", "settings", "watermark", "shared"] = [
-      ...ALL_DOMAIN_MODULES,
-      "shared",
-    ] as const;
+    const mods: readonly string[] = [...ALL_DOMAIN_MODULES, "shared"] as const;
     const edges: Map<string, Set<string>> = new Map<string, Set<string>>();
     for (const mod of mods) {
       const deps: Set<string> = new Set<string>();

@@ -74,7 +74,7 @@ export class GeminiClientImpl implements GeminiClient {
     schema: SchemaNode,
     temperature: number,
   ): Promise<T> {
-    if (!this.apiKey) throw new Error("GEMINI_API_KEY is empty (.env on the Mac, wrangler secret on Cloudflare)");
+    if (!this.apiKey) throw new Error("Gemini API key is not set: add it in Settings → Connections");
     let last: Error | null = null;
     for (const model of models) {
       try {

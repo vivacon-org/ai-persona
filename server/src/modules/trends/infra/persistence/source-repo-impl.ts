@@ -5,19 +5,33 @@ import type { SourceRepo } from "@/modules/trends/domain/port/source-repo";
 const SOURCE_COLUMNS: string = "id, kind, name, active, added_at, last_fetched_at, last_error, next_cursor";
 
 export class SourceRepoImpl implements SourceRepo {
-  constructor(private db: Database) {}
+  constructor(
+    private db: Database,
+    private tenantId: string,
+  ) {}
   async list(): Promise<Source[]> {
-    return (await this.db.all(`SELECT ${SOURCE_COLUMNS} FROM trend_sources ORDER BY kind, name`)).map(toSource);
+    return (
+      await this.db.all(
+        `SELECT ${SOURCE_COLUMNS} FROM trend_sources WHERE tenant_id = ? ORDER BY kind, name, id`,
+        this.tenantId,
+      )
+    ).map(toSource);
   }
   async find(id: string): Promise<Source | null> {
-    const row: SqlRow | undefined = await this.db.get(`SELECT ${SOURCE_COLUMNS} FROM trend_sources WHERE id = ?`, id);
+    const row: SqlRow | undefined = await this.db.get(
+      `SELECT ${SOURCE_COLUMNS} FROM trend_sources WHERE tenant_id = ? AND id = ?`,
+      this.tenantId,
+      id,
+    );
     return row ? toSource(row) : null;
   }
   async save(source: Source): Promise<void> {
     await this.db.run(
-      `INSERT INTO trend_sources (id, kind, name, active, added_at, last_fetched_at, last_error, next_cursor) VALUES (?,?,?,?,?,?,?,?)
-        ON CONFLICT(id) DO UPDATE SET active=excluded.active, last_fetched_at=excluded.last_fetched_at, last_error=excluded.last_error,
-        next_cursor=excluded.next_cursor`,
+      `INSERT INTO trend_sources (tenant_id, id, kind, name, active, added_at, last_fetched_at, last_error, next_cursor)
+        VALUES (?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(tenant_id, id) DO UPDATE SET active=excluded.active, last_fetched_at=excluded.last_fetched_at,
+        last_error=excluded.last_error, next_cursor=excluded.next_cursor`,
+      this.tenantId,
       source.id,
       source.kind,
       source.name,
@@ -29,10 +43,13 @@ export class SourceRepoImpl implements SourceRepo {
     );
   }
   async remove(id: string): Promise<void> {
-    await this.db.run("DELETE FROM trend_sources WHERE id = ?", id);
+    await this.db.run("DELETE FROM trend_sources WHERE tenant_id = ? AND id = ?", this.tenantId, id);
   }
   async clearCursors(): Promise<void> {
-    await this.db.run("UPDATE trend_sources SET next_cursor = NULL WHERE next_cursor IS NOT NULL");
+    await this.db.run(
+      "UPDATE trend_sources SET next_cursor = NULL WHERE tenant_id = ? AND next_cursor IS NOT NULL",
+      this.tenantId,
+    );
   }
 }
 

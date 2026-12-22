@@ -12,9 +12,19 @@ import type { AnalyticsPlatform } from "../../modules/publishing";
  * Run `npm run cf:types` after editing `server/wrangler.jsonc` to refresh `server/worker-configuration.d.ts`.
  */
 
-/** Job payloads sent through the `FETCH_QUEUE` Cloudflare Queue (one job per message). */
-export type QueueJob =
-  { sourceId: string } | { insightPubId: string } | { publishId: string } | { analyticsPlatform: AnalyticsPlatform };
+/** What a job does: one source, one insight, one publish, one analytics sync, or one tenant's hourly planning. */
+export type QueueWork =
+  | { sourceId: string }
+  | { insightPubId: string }
+  | { publishId: string }
+  | { analyticsPlatform: AnalyticsPlatform }
+  | { hourly: true };
+
+/**
+ * Job payloads sent through the `FETCH_QUEUE` Cloudflare Queue (one job per message), each for one tenant.
+ * Messages queued before tenants existed have no tenantId: they belong to the owner tenant.
+ */
+export type QueueJob = QueueWork & { tenantId?: string };
 
 /**
  * Built-in Cloudflare storage bindings configured in `wrangler.jsonc` (one of the two):

@@ -27,6 +27,8 @@ export type StudioModule = {
 /** What the Studio module needs from the rest of the app. Named so same-typed values cannot be swapped silently. */
 export type StudioModuleDeps = {
   database: Database;
+  /** Every repository reads and writes this tenant's rows only. */
+  tenantId: string;
   mediaStore: MediaStore;
   geminiClient: GeminiClient;
   /** Gemini text models, in the order tried. */
@@ -57,8 +59,8 @@ export function buildStudioModule(deps: StudioModuleDeps): StudioModule {
     publicationUsage,
     clock,
   }: StudioModuleDeps = deps;
-  const candidateRepo: CandidateRepo = deps.candidateRepo ?? new CandidateRepoImpl(database);
-  const resultRepo: ResultRepo = deps.resultRepo ?? new ResultRepoImpl(database);
+  const candidateRepo: CandidateRepo = deps.candidateRepo ?? new CandidateRepoImpl(database, deps.tenantId);
+  const resultRepo: ResultRepo = deps.resultRepo ?? new ResultRepoImpl(database, deps.tenantId);
   const aiWriter: AiWriter = new GeminiWriter(geminiClient, textModels);
   const candidatesService: CandidatesService = new CandidatesService({
     candidateRepo,

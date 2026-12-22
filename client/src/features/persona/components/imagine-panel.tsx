@@ -2,10 +2,11 @@ import classes from "../styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { Notify, State } from "@/shared/types";
-import { useEffect, useRef, useState, type RefObject, type JSX } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject, type JSX } from "react";
 import { api, requestBlob } from "@/shared/api";
 import { useBusy } from "@/shared/hooks";
-import { Button, NativeSelect, Panel, Working } from "@/shared/components";
+import { Button, CloseButton, NativeSelect, Panel, Spinner } from "@/shared/components";
+import { useElapsed } from "@/shared/hooks";
 import type { PersonaLibrary, PersonaMedia } from "../types";
 import { IMAGE_SIZES, parseImageSize } from "../utils/image-sizes";
 import { PresetPicker } from "./preset-picker";
@@ -13,6 +14,27 @@ import { PresetPicker } from "./preset-picker";
 type Shot = { id: number; url: string; blob: Blob; width: number; height: number; saved: boolean };
 
 const KEEP_SHOTS: number = 6;
+
+/** A tile as tall as the picture will be (its own aspect ratio, not a fixed crop). */
+const tileShape: (width: number, height: number) => CSSProperties = (width: number, height: number) => ({
+  aspectRatio: `${width} / ${height}`,
+});
+
+/** Where the next picture will appear while it is being made: same place and shape, so nothing jumps. */
+function PendingShot({ width, height }: { width: number; height: number }) {
+  const seconds: number = useElapsed();
+  return (
+    <figure className={classes.personaShot} aria-busy="true">
+      <div className={classes.personaShotPending} style={tileShape(width, height)}>
+        <Spinner />
+        <span>{tr(I18N_KEYS.GENERATING_IMAGE)}</span>
+        <span className={joinClasses(classes.small, classes.muted)}>
+          {tr(I18N_KEYS.VALUE1_S, { value1: seconds.toFixed(0) })} · {tr(I18N_KEYS.USUALLY_2_10_S)}
+        </span>
+      </div>
+    </figure>
+  );
+}
 
 /**
  * Try a look: a free idea and a preset, straight to the image model, without a trend post.
@@ -54,6 +76,17 @@ export function ImaginePanel({
       },
       onError,
     );
+  const discard: (id: number) => void = (id: number) =>
+    setShots((current) => {
+      current.filter((shot) => shot.id === id).forEach((shot) => URL.revokeObjectURL(shot.url));
+      return current.filter((shot) => shot.id !== id);
+    });
+  const clearAll: () => void = () =>
+    setShots((current) => {
+      current.forEach((shot) => URL.revokeObjectURL(shot.url));
+      return [];
+    });
+  const pending: { width: number; height: number } | null = busy === "generate" ? parseImageSize(size) : null;
   const keep: (shot: Shot) => Promise<void> = (shot: Shot) =>
     run(
       "keep:" + shot.id,
@@ -84,36 +117,47 @@ export function ImaginePanel({
         placeholder={tr(I18N_KEYS.E_G_EATING_RAMEN)}
         onChange={(event) => setScene(event.target.value)}
       />
-      {busy === "generate" ? (
-        <Working hint={tr(I18N_KEYS.USUALLY_2_10_S)} steps={[[tr(I18N_KEYS.GENERATING_IMAGE), 30]]} />
-      ) : (
-        <div className={classes.row}>
-          <NativeSelect<string>
-            aria-label={tr(I18N_KEYS.IMAGE_SIZE)}
-            value={size}
-            onChange={setSize}
-            options={IMAGE_SIZES}
-          />
-          <span className={joinClasses(classes.small, classes.muted)}>
-            {tr(I18N_KEYS.REFERENCE_IMAGES_SENT_PROMPT, { value1: library?.generation.references ?? 0 })}
-          </span>
-          <span className={classes.grow} />
-          <Button
-            variant="primary"
-            disabled={!!busy || !enabled || (!scene.trim() && !presetId)}
-            onClick={() => void generate()}
-          >
-            {tr(I18N_KEYS.GENERATE)}
+      <div className={classes.row}>
+        <NativeSelect<string>
+          aria-label={tr(I18N_KEYS.IMAGE_SIZE)}
+          value={size}
+          onChange={setSize}
+          options={IMAGE_SIZES}
+        />
+        <span className={joinClasses(classes.small, classes.muted)}>
+          {tr(I18N_KEYS.REFERENCE_IMAGES_SENT_PROMPT, { value1: library?.generation.references ?? 0 })}
+        </span>
+        <span className={classes.grow} />
+        {shots.length > 1 && (
+          <Button variant="link" disabled={!!busy} onClick={clearAll}>
+            {tr(I18N_KEYS.CLEAR_ALL_PICTURES)}
           </Button>
-        </div>
-      )}
-      {shots.length > 0 && (
-        <div className={classes.personaGallery}>
+        )}
+        <Button
+          variant="primary"
+          disabled={!!busy || !enabled || (!scene.trim() && !presetId)}
+          onClick={() => void generate()}
+        >
+          {busy === "generate" ? tr(I18N_KEYS.GENERATING_IMAGE) : tr(I18N_KEYS.GENERATE)}
+        </Button>
+      </div>
+      {(pending || shots.length > 0) && (
+        <div className={classes.personaShots}>
+          {pending && <PendingShot width={pending.width} height={pending.height} />}
           {shots.map((shot) => (
-            <figure key={shot.id} className={classes.personaGalleryItem}>
-              <a href={shot.url} target="_blank" rel="noreferrer">
-                <img src={shot.url} alt={tr(I18N_KEYS.GENERATED_PICTURE)} />
-              </a>
+            <figure key={shot.id} className={classes.personaShot}>
+              <div className={classes.personaShotFrame} style={tileShape(shot.width, shot.height)}>
+                <a href={shot.url} target="_blank" rel="noreferrer">
+                  <img src={shot.url} alt={tr(I18N_KEYS.GENERATED_PICTURE)} width={shot.width} height={shot.height} />
+                </a>
+                <span className={classes.personaShotRemove}>
+                  <CloseButton
+                    label={tr(I18N_KEYS.REMOVE_THIS_PICTURE)}
+                    disabled={busy === "keep:" + shot.id}
+                    onClick={() => discard(shot.id)}
+                  />
+                </span>
+              </div>
               <figcaption>
                 <Button disabled={!!busy || shot.saved} onClick={() => void keep(shot)}>
                   {shot.saved ? tr(I18N_KEYS.IN_THE_GALLERY) : tr(I18N_KEYS.ADD_TO_GALLERY)}
