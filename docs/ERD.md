@@ -371,6 +371,8 @@ erDiagram
 | `inbox_items`               | `inbox_items_reply`                            | `(persona_id, reply_id) WHERE reply_id IS NOT NULL`                       | Recognise our own replies in webhook events                                                  |
 | `inbox_items`               | `inbox_items_received`                         | `(persona_id, received_at)`                                               | Pruning after 90 days                                                                        |
 | `webhook_accounts`          | `webhook_accounts_account`                     | `(plugin_id, account_id, persona_id)`                                     | Which personas an event is for (index only, all personas)                                    |
+| `character_media`           | `character_media_created_at`                   | `(persona_id, created_at, id)`                                            | Gallery order                                                                                |
+| `style_presets`             | `style_presets_created_at`                     | `(persona_id, created_at, id)`                                            | Preset order                                                                                 |
 
 ## Personas and isolation
 
@@ -380,6 +382,6 @@ erDiagram
 
 ## Retention & Query Rules
 
-- **Pruned hourly:** platform housekeeping (`server/src/app/platform.ts`) prunes `logs` (7 d, all personas), expired `sessions` and `password_resets`; each persona's `housekeeping` (`server/src/app/build.ts`) prunes `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `inbox_items` (90 d: other people's comments), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
+- **Pruned hourly:** platform housekeeping (`server/src/app/platform.ts`) prunes `logs` (7 d, all personas), expired `sessions` and `password_resets`, and `deleted_personas` (1 d, erasing what is left of each persona every hour until then); each persona's `housekeeping` (`server/src/app/build.ts`) prunes `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `inbox_items` (90 d: other people's comments), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
 - **Kept indefinitely:** `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, `personas`, `users`, `persona_keys` (one row per key name), `persona_integrations` (one row per plugin at most), `persona_feature_providers` (one row per part and plugin at most), `webhook_accounts` (two rows per linked Page; deleted on Disconnect), and `character_media` / `style_presets` (hand-made lists capped on write by `CHARACTER_LIMITS`: 24 media, 30 presets).
 - **Single-query joins & explicit columns:** prefer `JOIN` + explicit column lists over `SELECT *` or N+1 queries.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI Persona: multi-tenancy and plugins</title>
+<title>AI Persona: personas and plugins</title>
 <style>
 :root{color-scheme:light dark;
 --bg:#eef1f6;--card:#fff;--ink:#172033;--muted:#56607a;--line:#c5cddb;
@@ -128,8 +128,8 @@ main{padding:32px 16px 56px}section{margin-top:56px}
 </head>
 <body><main>
 <header>
-<h1>Multi-tenancy and plugins</h1>
-<p>Multi-tenancy decides <strong>whose</strong> data and keys a request may use. Plugins decide <strong>which outside services</strong> that customer can use. They meet in one place: the container built for each persona.</p>
+<h1>Personas and plugins</h1>
+<p>Personas decide <strong>whose</strong> data and keys a request may use. Plugins decide <strong>which outside services</strong> that customer can use. They meet in one place: the container built for each persona.</p>
 <ul class="legend">
 <li><i class="shared"></i>Shared by everyone</li>
 <li><i class="persona"></i>Belongs to one persona</li>
@@ -154,7 +154,7 @@ main{padding:32px 16px 56px}section{margin-top:56px}
 <div class="inside">
 <div class="box plugin"><b>Plugins</b><span class="small">Meta, YouTube, TikTok, Gemini, Cloudflare. Each built with persona A's own keys.</span></div>
 <div class="arrow" aria-hidden="true">→</div>
-<div class="box"><b>Feature modules</b><span class="small">Trends, Persona, Studio, Publishing, Inbox, Settings. They ask for a part of the app, such as text AI or publishing, and never name a provider.</span></div>
+<div class="box"><b>Feature modules</b><span class="small">Trends, Character, Studio, Publishing, Inbox, Settings. They ask for a part of the app, such as text AI or publishing, and never name a provider.</span></div>
 </div></div>
 <div class="box persona"><b>Persona B</b><span class="small">Same parts, B's keys</span></div>
 <div class="box persona"><b>Persona C</b><span class="small">Same parts, C's keys</span></div>
@@ -169,8 +169,8 @@ main{padding:32px 16px 56px}section{margin-top:56px}
 </section>
 
 <section>
-<h2>Multi-tenancy</h2>
-<p class="muted">Merged to main.</p>
+<h2>Personas</h2>
+<p class="muted">Each persona is an isolated workspace (often called a tenant). Accounts are on main; several personas per account are on <code>feat/integration-plugins</code>, not merged yet.</p>
 <h3>What happens when a user opens a page</h3>
 <ol class="steps">
 <li><b>The browser sends its session cookie</b><span>Only a hash of the cookie is stored. No valid session means a 401 answer.</span></li>
@@ -204,6 +204,7 @@ main{padding:32px 16px 56px}section{margin-top:56px}
 <tr><td>Provider choices and app settings, copied once from the open persona</td><td>Nothing else</td></tr>
 </tbody></table></div>
 <p class="small muted" style="margin-top:12px">Every request says which persona the page shows. If another browser tab opened a different one, the server refuses, and the page asks which to go on with. So a post never goes out from the wrong account.</p>
+<p class="small muted">Deleting a persona removes all its rows and files at once, and the hourly job checks again for a day. Posts already published stay online. The open persona and the server's first one cannot be deleted.</p>
 
 <h3>The life of a customer's key</h3>
 <div class="flow">
@@ -261,7 +262,7 @@ main{padding:32px 16px 56px}section{margin-top:56px}
 <div class="contract">
 <div class="box persona"><b>It is given</b><ul><li>Its own keys, decrypted</li><li>The linked account, if it uses login</li><li>Its own small storage area</li><li>A few server settings, such as the Meta API version</li><li>The persona's AI limiter</li></ul></div>
 <div class="box plugin"><b>It contains</b><ul><li><code>manifest</code>: name, key fields, the parts of the app it can do</li><li><code>oauth()</code>: optional, how an account is linked</li><li><code>create()</code>: builds it for one persona, without network calls</li><li><code>test()</code>: the Test button</li><li><code>webhook</code>: optional, for services that push events</li></ul></div>
-<div class="box"><b>You get from it</b><ul><li>A card in Settings → Integrations</li><li>The list of keys a customer may save</li><li>An on/off switch per persona</li><li>A provider to choose for each part it can do</li></ul></div>
+<div class="box"><b>You get from it</b><ul><li>A card in Settings → Connections</li><li>The list of keys a customer may save</li><li>An on/off switch per persona</li><li>A provider to choose for each part it can do</li></ul></div>
 </div>
 
 <h3>Inside one plugin: Meta</h3>
@@ -287,7 +288,7 @@ main{padding:32px 16px 56px}section{margin-top:56px}
     newnetwork-plugin.ts   manifest, create()
     newnetwork-client.ts   calls its API
     newnetwork-publisher.ts  fits Publisher</pre><p class="small" style="margin:10px 0 0">Start with <code>npm run plugin:new -- newnetwork</code>. Add a file for each other port it can fill.</p></div>
-<div class="box"><b>What stays as it is</b><ul><li>The feature modules</li><li>The database tables</li><li>The screens: its card, its keys and its place under Settings → Providers appear by themselves</li><li>The other plugins</li></ul></div>
+<div class="box"><b>What stays as it is</b><ul><li>The feature modules</li><li>The database tables</li><li>The screens: its card, its keys and its place among the providers there appear by themselves</li><li>The other plugins</li></ul></div>
 </div>
 <p style="margin-top:14px">A test stops the modules from importing or naming plugins, and plugins from importing each other. Another test adds an invented network and a second text AI as plugins and runs them through the app.</p>
 

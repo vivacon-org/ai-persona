@@ -59,7 +59,8 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 
 ## 5. Follow trends (Trends tab)
 
-- Add Instagram **accounts** and **hashtags** to watch. They are refreshed automatically every few hours.
+- Choose the Instagram **accounts** and **hashtags** to watch in **Settings → Trends**. They are refreshed automatically
+  every few hours, and their best posts appear in the Trends tab.
 - Meta allows **30 different hashtags per 7 days** per Instagram account, so choose them carefully.
 
 ## 6. Create posts (Studio tab)

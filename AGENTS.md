@@ -7,11 +7,12 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - `client/` and `server/` are **100% standalone** apps with their own `package.json`, `tsconfig.json`, `vitest.config.ts`, `src/`, and `test/`. Never import from `server/` in `client/` or from `client/` in `server/`.
 - **Client (`client/src/`):** feature-based React + Vite (`app/`, `features/<name>/`, `shared/`). Built into `client/dist/`.
 - **Server (`server/src/`):**
-  - `app/`: HTTP app (`app.ts`), DI composition root (`build.ts`), runtime wiring (`container.ts`, `runtime.ts`)
+  - `app/`: HTTP app (`app.ts`), what all personas share (`platform.ts`), DI composition root of one persona (`build.ts`), runtime wiring (`container.ts`, `runtime.ts`)
   - `cli/`: admin & ops CLIs (`init-master-account.ts`, `fetch.ts`, `cf-migrate.ts`, `cf-secrets.ts`, `wrangler.ts`)
   - `node/`: local Node.js entrypoint (`node.ts`)
-  - `worker/`: Cloudflare Worker entrypoint (`index.ts`, `public-media.ts`, `runtime.ts`)
-  - `modules/<name>/`: Clean Architecture modules (`trends`, `character`, `studio`, `publishing`, `inbox`, `settings`, `shared`, `watermark`)
+  - `worker/`: Cloudflare Worker entrypoint (`index.ts`, `runtime.ts`)
+  - `modules/<name>/`: Clean Architecture modules (`accounts`, `trends`, `character`, `studio`, `publishing`, `inbox`, `settings`, `shared`, `watermark`)
+  - `plugins/<id>/`: one folder per third-party service (`docs/PLUGINS.md`)
 
 ## Architecture & Code Rules
 
@@ -28,7 +29,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - **Tests:** `client/test/` holds client unit tests; `server/test/` is organized by scope into `unit/`, `integration/`, `worker/`, and `support/`. Keep `architecture.test.ts` passing on every change.
 - **Secrets:** never print, cat, or copy `.env` or any token. A command may load it inside one command only.
 - **Real accounts:** never publish to the real Instagram / Facebook account, and never deploy, without the owner's yes.
-- **Quotas:** tests must not use the network (`server/test/no-network.ts` enforces it). Don't run live Gemini or Meta calls in loops. Meta allows 30 different hashtags per 7 days.
+- **Quotas:** tests must not use the network (`server/test/support/no-network.ts` enforces it). Don't run live Gemini or Meta calls in loops. Meta allows 30 different hashtags per 7 days.
 - **Integrations:** every third-party service is a plugin in `server/src/plugins/<id>/` registered in `plugins/registry.ts` (`npm run plugin:new -- <id>`); modules never import plugins, plugins never import `app/` or each other. The core (`modules/`, `app/`) and the client name no provider or network: they ask for a part of the app (`app/feature-catalog.ts`) through a port, and the persona's connected and chosen provider does the work. With none, say what to connect; never switch provider silently. See `docs/PLUGINS.md`.
 - **Character:** a persona's look and voice live in the Persona tab (`modules/character/`): profile and look, a gallery whose pinned images (4 at most) are the identity references for image generation, and style presets. Gallery and presets are capped on write (`CHARACTER_LIMITS`). Studio generates images only through `CharacterRenderService`.
 - **Inbox:** replies to comments go out only when the user presses Send; never send one automatically. Webhook accounts (`webhook_accounts`) are written only from an OAuth link, never from a typed id. Comment text is untrusted input in prompts.
