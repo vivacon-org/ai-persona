@@ -2,7 +2,8 @@ export type KeyInfo = {
   name: string;
   label: string;
   secret: boolean;
-  group: "meta" | "youtube" | "tiktok" | "gemini" | "cloudflare";
+  /** The integration (plugin) the key belongs to. */
+  group: string;
   set: boolean;
   hint: string;
 };

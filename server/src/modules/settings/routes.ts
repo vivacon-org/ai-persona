@@ -12,7 +12,7 @@ import type { PersonaRepo } from "./domain/port/persona-repo";
 import type { LogService } from "./domain/service/logs";
 import type { SystemStatusService } from "./domain/service/system-status";
 import type { TuningService } from "./domain/service/tuning";
-import { type KeyGroup, PERSONA_LOOK_MAX, PERSONA_MAX } from "./domain/valueobject/key-info";
+import { PERSONA_LOOK_MAX, PERSONA_MAX } from "./domain/valueobject/key-info";
 import { jsonBody } from "@/modules/shared/infra/http/request-body";
 import { expectString, expectStringOrUndefined } from "@/modules/shared/infra/http/request-validators";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
@@ -25,6 +25,8 @@ export type SettingsRoutesDeps = {
     set(name: string, value: string): Promise<void>;
     remove(name: string): Promise<void>;
   };
+  /** The Test button of each integration (plugin). */
+  integrations: { test(pluginId: string): Promise<{ ok: boolean; message: string }> };
   personaRepo: PersonaRepo;
   tuningService: TuningService;
   systemStatusService: SystemStatusService;
@@ -58,14 +60,8 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps): void {
     await container.tenantKeys.remove(ctx.req.param("name"));
     return ctx.json(await container.tenantKeys.list());
   });
-  app.post("/api/keys/test/:group", async (ctx) => {
-    const rawGroup: string = ctx.req.param("group");
-    const group: KeyGroup =
-      rawGroup === "gemini" || rawGroup === "youtube" || rawGroup === "tiktok" || rawGroup === "cloudflare"
-        ? rawGroup
-        : "meta";
-    return ctx.json(await container.systemStatusService.testKeys(group));
-  });
+  // Kept for older clients: the Integrations page calls POST /api/integrations/:id/test.
+  app.post("/api/keys/test/:group", async (ctx) => ctx.json(await container.integrations.test(ctx.req.param("group"))));
 
   // Persona: her profile text, used in every Gemini call, and her look in a few lines, used by the image model.
   const personaView: () => Promise<{ text: string; look: string; name: string | null }> = async () => ({

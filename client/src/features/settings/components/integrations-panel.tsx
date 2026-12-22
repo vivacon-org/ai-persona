@@ -1,0 +1,320 @@
+import type { ReactNode, JSX } from "react";
+import classes from "@/features/settings/styles/classes";
+import type { Integration, SocialConnection } from "@/features/settings/types";
+import { joinClasses } from "@/shared/styles/join-classes";
+import { I18N_KEYS, tr, translateExternalText, type TranslationKey } from "@/shared/i18n";
+import type { State, KeyInfo, TabProps } from "@/shared/types";
+import { useEffect, useState } from "react";
+import { api } from "@/shared/api";
+import { useApiView, useBusy } from "@/shared/hooks";
+import { Badge, Panel, Button, SelectField, Surface } from "@/shared/components";
+
+const INTEGRATIONS_URL: string = "/api/integrations";
+const CONNECTIONS_URL: string = "/api/connections";
+const KEYS_URL: string = "/api/keys";
+type TestResult = { ok: boolean; message: string };
+
+/** A social account linked through OAuth with the server's app: who is linked, Connect / Reconnect, Disconnect. */
+function ConnectionRow({
+  connection,
+  busy,
+  onConnect,
+  onDisconnect,
+}: {
+  connection: SocialConnection;
+  busy: string | null;
+  onConnect: (provider: string) => void;
+  onDisconnect: (provider: string) => void;
+}) {
+  // Not offered yet: the operator sees the callback URL to register, everyone else a plain notice.
+  if (!connection.configured && !connection.canRemove)
+    return (
+      <span className={joinClasses(classes.small, classes.muted)}>
+        {connection.callbackUrl
+          ? `${tr(I18N_KEYS.NOT_SET_SERVER_YET)} ${connection.callbackUrl}`
+          : tr(I18N_KEYS.CONNECTION_NOT_AVAILABLE_YET)}
+      </span>
+    );
+  return (
+    <div className={classes.row}>
+      {connection.account && <b>{connection.account.name}</b>}
+      {connection.error && (
+        <Badge tone="failed" status>
+          {translateExternalText(connection.error)}
+        </Badge>
+      )}
+      <span className={classes.grow} />
+      {connection.configured && (
+        <Button disabled={!!busy} onClick={() => onConnect(connection.provider)}>
+          {tr(connection.account ? I18N_KEYS.SOCIAL_RECONNECT : I18N_KEYS.SOCIAL_CONNECT)}
+        </Button>
+      )}
+      {connection.canRemove && (
+        <Button variant="danger" disabled={!!busy} onClick={() => onDisconnect(connection.provider)}>
+          {tr(I18N_KEYS.DISCONNECT)}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** The callback's redirect outcomes (server: social-routes.ts). */
+const CONNECTION_OUTCOMES: Record<string, TranslationKey> = {
+  linked: I18N_KEYS.SOCIAL_ACCOUNT_LINKED,
+  denied: I18N_KEYS.SOCIAL_ACCESS_NOT_GRANTED,
+  failed: I18N_KEYS.SOCIAL_LINK_FAILED,
+  expired: I18N_KEYS.SOCIAL_SIGN_IN_EXPIRED,
+};
+
+/** One key: what is set (a hint only), a field to paste a new value, and Remove. */
+function KeyRow({
+  keyInfo,
+  busy,
+  onSave,
+  onRemove,
+}: {
+  keyInfo: KeyInfo;
+  busy: string | null;
+  onSave: (name: string, value: string) => Promise<boolean>;
+  onRemove: (name: string) => void;
+}) {
+  const [value, setValue]: State<string> = useState("");
+  const save: (event: React.FormEvent) => Promise<void> = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (await onSave(keyInfo.name, value.trim())) setValue("");
+  };
+  return (
+    <form className={classes.keyEdit} onSubmit={save}>
+      <div className={classes.keyLabel}>
+        <b>{translateExternalText(keyInfo.label)}</b>
+        <Badge tone={keyInfo.set ? "published" : "failed"} status>
+          {keyInfo.set ? tr(I18N_KEYS.SET) : tr(I18N_KEYS.NOT_SET)}
+        </Badge>
+        {keyInfo.hint && <span className={joinClasses(classes.small, classes.muted)}>{keyInfo.hint}</span>}
+      </div>
+      <div className={classes.keyEditField}>
+        <input
+          type={keyInfo.secret ? "password" : "text"}
+          autoComplete="off"
+          spellCheck={false}
+          aria-label={keyInfo.name}
+          placeholder={tr(I18N_KEYS.PASTE_A_NEW_VALUE)}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+        />
+        <Button type="submit" disabled={!!busy || !value.trim()}>
+          {busy === "s" + keyInfo.name ? tr(I18N_KEYS.SAVING) : tr(I18N_KEYS.SAVE)}
+        </Button>
+        {keyInfo.set && (
+          <Button variant="danger" disabled={!!busy} onClick={() => onRemove(keyInfo.name)}>
+            {tr(I18N_KEYS.REMOVE)}
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Every integration the server offers (its plugins), generated from GET /api/integrations: an on/off switch, the
+ * Connect button for OAuth, the keys to paste (stored encrypted, shown as a hint only), Test, and Disconnect.
+ * `limits` adds a plugin's usage limits next to its keys (e.g. Meta and Gemini).
+ */
+export function IntegrationsPanel({
+  notify,
+  active,
+  limits = {},
+}: Pick<TabProps, "notify" | "active"> & { limits?: Record<string, ReactNode> }): JSX.Element {
+  const integrations: ReturnType<typeof useApiView<Integration[]>> = useApiView(INTEGRATIONS_URL, active, notify);
+  const [tests, setTests]: State<Record<string, TestResult | undefined>> = useState<
+    Record<string, TestResult | undefined>
+  >({});
+  const [busy, run]: readonly [
+    string | null,
+    (key: string, action: () => Promise<void>, onError: (message: string) => void) => Promise<void>,
+  ] = useBusy();
+  const act: (key: string, action: () => Promise<void>) => Promise<void> = (key, action) =>
+    run(
+      key,
+      async () => {
+        await action();
+        setTests({});
+        await integrations.refetch();
+      },
+      (message) => notify(message, "error"),
+    );
+
+  // Back from a provider's consent page (/?connection=<outcome>#setup): say how it went, then tidy the address.
+  useEffect(() => {
+    const url: URL = new URL(window.location.href);
+    const outcome: string | null = url.searchParams.get("connection");
+    if (!outcome) return;
+    const message: TranslationKey | undefined = CONNECTION_OUTCOMES[outcome];
+    if (message) notify(tr(message), outcome === "linked" ? "ok" : "error");
+    url.searchParams.delete("connection");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }, []);
+
+  const setEnabled: (id: string, enabled: boolean) => void = (id, enabled) =>
+    void act("e" + id, async () => {
+      await api(`${INTEGRATIONS_URL}/${id}`, { method: "PUT", json: { enabled } });
+      notify(tr(enabled ? I18N_KEYS.INTEGRATION_TURNED_ON : I18N_KEYS.INTEGRATION_TURNED_OFF));
+    });
+  const connect: (provider: string) => void = (provider) =>
+    void run(
+      "c" + provider,
+      async () => {
+        const result: { url: string } = await api(`${CONNECTIONS_URL}/${provider}/start`, { method: "POST" });
+        window.location.assign(result.url);
+      },
+      (message) => notify(message, "error"),
+    );
+  const unlink: (provider: string) => void = (provider) => {
+    if (!confirm(tr(I18N_KEYS.DISCONNECT_THIS_ACCOUNT))) return;
+    void act("d" + provider, async () => {
+      await api(`${CONNECTIONS_URL}/${provider}`, { method: "DELETE" });
+      notify(tr(I18N_KEYS.DISCONNECTED));
+    });
+  };
+  const disconnectAll: (id: string) => void = (id) => {
+    if (!confirm(tr(I18N_KEYS.DELETE_INTEGRATION_S_KEYS))) return;
+    void act("x" + id, async () => {
+      await api(`${INTEGRATIONS_URL}/${id}/connection`, { method: "DELETE" });
+      notify(tr(I18N_KEYS.DISCONNECTED));
+    });
+  };
+  const choosePage: (pageId: string) => void = (pageId) =>
+    void act("page", async () => {
+      await api(`${CONNECTIONS_URL}/meta/page`, { method: "PUT", json: { pageId } });
+    });
+  const saveKey: (name: string, value: string) => Promise<boolean> = async (name, value) => {
+    let saved: boolean = false;
+    await act("s" + name, async () => {
+      await api<KeyInfo[]>(`${KEYS_URL}/${encodeURIComponent(name)}`, { method: "PUT", json: { value } });
+      notify(tr(I18N_KEYS.KEY_SAVED));
+      saved = true;
+    });
+    return saved;
+  };
+  const removeKey: (name: string) => void = (name) => {
+    if (!confirm(tr(I18N_KEYS.REMOVE_THIS_KEY))) return;
+    void act("r" + name, async () => {
+      await api<KeyInfo[]>(`${KEYS_URL}/${encodeURIComponent(name)}`, { method: "DELETE" });
+      notify(tr(I18N_KEYS.KEY_REMOVED));
+    });
+  };
+  const test: (id: string) => Promise<void> = (id) =>
+    run(
+      "t" + id,
+      async () => {
+        setTests((prev) => ({ ...prev, [id]: undefined }));
+        const result: TestResult = await api<TestResult>(`${INTEGRATIONS_URL}/${id}/test`, { method: "POST" });
+        setTests((prev) => ({ ...prev, [id]: result }));
+      },
+      (message) => notify(message, "error"),
+    );
+
+  return (
+    <Panel id="limits" title={tr(I18N_KEYS.INTEGRATIONS)}>
+      <p className={joinClasses(classes.muted, classes.small)}>
+        {tr(I18N_KEYS.TURN_SERVICES_USE_SERVICE)} {tr(I18N_KEYS.KEYS_STORED_ENCRYPTED_USED)}
+      </p>
+      <div className={classes.col} style={{ gap: 14, marginTop: 12 }}>
+        {(integrations.data ?? []).map((integration) => {
+          const { id, connection } = integration;
+          const testResult: TestResult | undefined = tests[id];
+          const extra: ReactNode = limits[id];
+          const hasSomething: boolean = integration.keys.some((key) => key.set) || !!connection?.canRemove;
+          return (
+            <Surface key={id} style={{ padding: 16 }}>
+              <div className={classes.col} style={{ gap: 14 }}>
+                <div className={classes.row}>
+                  <h3 style={{ margin: 0 }}>{translateExternalText(integration.name)}</h3>
+                  <label className={classes.check}>
+                    <input
+                      type="checkbox"
+                      checked={integration.enabled}
+                      disabled={!!busy}
+                      onChange={(event) => setEnabled(id, event.target.checked)}
+                    />
+                    {tr(I18N_KEYS.INTEGRATION_ON)}
+                  </label>
+                  <span className={classes.grow} />
+                  {testResult && (
+                    <span className={joinClasses(classes.small, testResult.ok ? classes.okText : classes.errorText)}>
+                      {testResult.ok ? "✓ " : "✕ "}
+                      {translateExternalText(testResult.message)}
+                    </span>
+                  )}
+                  {integration.enabled && (
+                    <Button disabled={!!busy} onClick={() => test(id)}>
+                      {busy === "t" + id ? tr(I18N_KEYS.TESTING) : tr(I18N_KEYS.TEST)}
+                    </Button>
+                  )}
+                </div>
+                <span className={joinClasses(classes.small, classes.muted)}>
+                  {translateExternalText(integration.description)}{" "}
+                  {integration.docsUrl && (
+                    <a href={integration.docsUrl} target="_blank" rel="noreferrer">
+                      {tr(I18N_KEYS.DOCS)}
+                    </a>
+                  )}
+                </span>
+                {integration.enabled ? (
+                  <div className={classes.providerSplit}>
+                    {extra && <div className={joinClasses(classes.limitList, classes.providerLimits)}>{extra}</div>}
+                    <div className={joinClasses(classes.col, classes.providerKeys)}>
+                      {connection && (
+                        <>
+                          <ConnectionRow
+                            connection={connection}
+                            busy={busy}
+                            onConnect={connect}
+                            onDisconnect={unlink}
+                          />
+                          {connection.account && connection.pages && connection.pages.length > 1 && (
+                            <SelectField
+                              label={tr(I18N_KEYS.FACEBOOK_PAGE)}
+                              value={connection.account.id}
+                              disabled={!!busy}
+                              onChange={choosePage}
+                              options={connection.pages.map((page) => ({ value: page.id, label: page.name }))}
+                            />
+                          )}
+                          {integration.connectHint && (connection.configured || connection.canRemove) && (
+                            <span className={joinClasses(classes.small, classes.muted)}>
+                              {translateExternalText(integration.connectHint)}
+                            </span>
+                          )}
+                        </>
+                      )}
+                      {integration.keys.map((keyInfo) => (
+                        <KeyRow
+                          key={keyInfo.name}
+                          keyInfo={keyInfo}
+                          busy={busy}
+                          onSave={saveKey}
+                          onRemove={removeKey}
+                        />
+                      ))}
+                      {hasSomething && (
+                        <div className={classes.row}>
+                          <span className={classes.grow} />
+                          <Button variant="danger" disabled={!!busy} onClick={() => disconnectAll(id)}>
+                            {tr(I18N_KEYS.DISCONNECT_AND_DELETE_KEYS)}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <span className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.INTEGRATION_IS_OFF)}</span>
+                )}
+              </div>
+            </Surface>
+          );
+        })}
+      </div>
+    </Panel>
+  );
+}

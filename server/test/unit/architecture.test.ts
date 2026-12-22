@@ -298,4 +298,27 @@ describe("modular monolith architecture boundaries", () => {
       }
     }
   });
+  it("keeps plugins and the core apart (only app/ and the registry see plugin folders)", () => {
+    // The core never depends on a plugin: plugins plug into it.
+    for (const dir of ["server/src/modules", "server/src/worker", "server/src/node"]) {
+      for (const file of walkTs(resolve(ROOT, dir))) {
+        const bad: string[] = importsIn(file, { includeTypeOnly: true }).filter((target) =>
+          target.startsWith("server/src/plugins/"),
+        );
+        expect(bad, `${toPosix(relative(ROOT, file))} must not import a plugin (wire it in app/)`).toEqual([]);
+      }
+    }
+    // A plugin uses the plugin contract, the core's public pieces and its own folder; never app/ or another plugin.
+    for (const file of walkTs(resolve(ROOT, "server/src/plugins"))) {
+      const rel: string = toPosix(relative(ROOT, file));
+      const own: string | undefined = /^server\/src\/plugins\/([^/]+)\//.exec(rel)?.[1];
+      if (!own || own === "model") continue;
+      const bad: string[] = importsIn(file, { includeTypeOnly: true }).filter((target) => {
+        if (/^server\/src\/(app|worker|node|cli)\//.test(target)) return true;
+        const plugin: string | undefined = /^server\/src\/plugins\/([^/]+)\//.exec(target)?.[1];
+        return plugin !== undefined && plugin !== own && plugin !== "model";
+      });
+      expect(bad, `${rel} may only import the plugin contract, the core and its own folder`).toEqual([]);
+    }
+  });
 });

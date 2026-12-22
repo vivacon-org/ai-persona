@@ -20,7 +20,7 @@ import {
   StatusMessage,
 } from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
-import { KeysPanel } from "./keys-panel";
+import { IntegrationsPanel } from "./integrations-panel";
 import { TuningPanel } from "./tuning-panel";
 import { GrowthCell } from "./growth-cell";
 import { AccountPanel } from "./account-panel";
@@ -286,26 +286,23 @@ export function SetupTab({ notify, status, active, refresh }: TabProps): JSX.Ele
           </div>
         )}
       </TuningPanel>
-      <KeysPanel
+      <IntegrationsPanel
         notify={notify}
-        refresh={refresh}
         active={active}
-        metaLimits={
-          status ? (
+        limits={{
+          meta: status ? (
             limitItems(status)
               .filter((item) => item.name.toLowerCase().includes("meta"))
               .map((item) => <LimitRow key={item.name} item={item} detailed />)
           ) : (
             <StatusMessage tone="loading" />
-          )
-        }
-        geminiLimits={
-          status
+          ),
+          gemini: status
             ? limitItems(status)
                 .filter((item) => item.name.toLowerCase().includes("gemini"))
                 .map((item) => <LimitRow key={item.name} item={item} detailed />)
-            : null
-        }
+            : null,
+        }}
       />
       <LogsPanel notify={notify} active={active} />
       <AccountPanel notify={notify} active={active} />

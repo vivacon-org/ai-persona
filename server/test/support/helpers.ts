@@ -8,7 +8,7 @@ import type { Brief, PostDraft } from "@/modules/studio";
 import type { PlatformResult } from "@/modules/publishing";
 import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
 import type { TenantScope } from "@/app/build";
-import type { Mailer, MailMessage } from "@/modules/accounts";
+import type { Mailer, MailMessage, TenantKeys } from "@/modules/accounts";
 
 export const HOUR = 3_600_000;
 
@@ -143,7 +143,6 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   buildCommit: null,
   meta: { token: "", igUserId: "", pageId: "", version: "v26.0" },
   youtube: { token: "" },
-  tiktok: { token: "" },
   socialOAuth: {
     tiktok: { clientId: "", clientSecret: "", redirectUri: "" },
     youtube: { clientId: "", clientSecret: "", redirectUri: "" },
@@ -160,12 +159,40 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   signupOpen: true,
 });
 
+/** The keys a test config stands for (tests set them on the config, as tenantConfig would from saved keys). */
+export function keysFromConfig(config: Config): TenantKeys {
+  const keys: Record<string, string> = {
+    META_ACCESS_TOKEN: config.meta.token,
+    META_IG_USER_ID: config.meta.igUserId,
+    META_PAGE_ID: config.meta.pageId,
+    YOUTUBE_ACCESS_TOKEN: config.youtube.token,
+    YOUTUBE_CLIENT_ID: config.youtube.clientId ?? "",
+    YOUTUBE_CLIENT_SECRET: config.youtube.clientSecret ?? "",
+    YOUTUBE_REFRESH_TOKEN: config.youtube.refreshToken ?? "",
+    GEMINI_API_KEY: config.gemini.apiKey,
+    CLOUDFLARE_ACCOUNT_ID: config.imageGen?.accountId ?? "",
+    CLOUDFLARE_API_TOKEN: config.imageGen?.apiToken ?? "",
+  };
+  return Object.fromEntries(Object.entries(keys).filter(([, value]) => value));
+}
+
 /** The owner tenant's scope for buildContainer in tests (keys are kept in memory). */
-export function ownerScope(id: string = "owner", legacy: boolean = id === "owner"): TenantScope {
+export function ownerScope(
+  id: string = "owner",
+  legacy: boolean = id === "owner",
+  keyValues: TenantKeys = {},
+): TenantScope {
   const keys: Map<string, string> = new Map();
+  const disabledPlugins: Set<string> = new Set();
   return {
     id,
     legacy,
+    keyValues,
+    disabledPlugins,
+    setPluginEnabled: async (pluginId: string, enabled: boolean) => {
+      if (enabled) disabledPlugins.delete(pluginId);
+      else disabledPlugins.add(pluginId);
+    },
     keys: {
       list: async () => [],
       set: async (name: string, value: string) => void keys.set(name, value),

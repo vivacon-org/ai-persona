@@ -1,14 +1,8 @@
-import type { KeyTestDeps } from "@/modules/settings/domain/port/key-test-deps";
 import type { SystemClients } from "@/modules/settings/domain/port/system-clients";
-import type { KeyGroup } from "@/modules/settings/domain/valueobject/key-info";
-import { testKeys } from "./keys";
 
-/** Reads external client status, available models, quota usage, and runs key checks for Settings. */
+/** Reads external client status, available models and quota usage for Settings. */
 export class SystemStatusService {
-  constructor(
-    private clients: SystemClients,
-    private imageGenerator: KeyTestDeps["imageGenerator"] = null,
-  ) {}
+  constructor(private clients: SystemClients) {}
 
   listAvailableModels(): Promise<string[]> {
     return this.clients.modelList.list();
@@ -29,18 +23,5 @@ export class SystemStatusService {
       metaPausedUntil: this.clients.metaClient.pausedUntil,
       gemini: this.clients.geminiClient.configured,
     };
-  }
-
-  testKeys(group: KeyGroup): Promise<{ ok: boolean; message: string }> {
-    return testKeys(
-      {
-        metaClient: this.clients.metaClient,
-        youtubeClient: this.clients.youtubeClient,
-        tiktokClient: this.clients.tiktokClient,
-        geminiClient: this.clients.geminiClient,
-        imageGenerator: this.imageGenerator ?? null,
-      },
-      group,
-    );
   }
 }

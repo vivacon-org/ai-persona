@@ -249,7 +249,6 @@ describe("watermark domain rules", () => {
       localJobs: boolean;
       meta: { token: string; igUserId: string; pageId: string; version: string };
       youtube: { token: string };
-      tiktok: { token: string };
       socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
       gemini: {
         apiKey: string;
@@ -546,7 +545,6 @@ it("records General and Custom image phases in the global logs", async ({ onTest
     localJobs: boolean;
     meta: { token: string; igUserId: string; pageId: string; version: string };
     youtube: { token: string };
-    tiktok: { token: string };
     socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
     gemini: {
       apiKey: string;
@@ -661,7 +659,6 @@ describe("watermark API routes", () => {
       localJobs: boolean;
       meta: { token: string; igUserId: string; pageId: string; version: string };
       youtube: { token: string };
-      tiktok: { token: string };
       socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
       gemini: {
         apiKey: string;
@@ -1236,7 +1233,6 @@ describe("General static-script classification, pause prompt, and auto-export", 
       localJobs: boolean;
       meta: { token: string; igUserId: string; pageId: string; version: string };
       youtube: { token: string };
-      tiktok: { token: string };
       socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
       gemini: {
         apiKey: string;

@@ -12,6 +12,7 @@ Anyone can sign up (turn it off with `ALLOW_SIGNUP=false`). Each account is a **
 - **Requests:** `app/app.ts` serves `/api/auth/*` and `/api/health`; every other `/api/*` and `/media/*` request needs a session cookie (`aip_session`, 30 days, only its SHA-256 is stored) and is handed to that tenant's routes. `/pub/results/*` stays public so Meta can download media.
 - **Auth:** PBKDF2 passwords peppered with `APP_SECRET`, 5 failed logins lock the account for a minute, a password change or reset logs out every session of the user. Forgot password emails a one-time link valid for 30 minutes (Resend when `RESEND_API_KEY` is set, otherwise the link is written to the log).
 - **API keys:** each tenant enters its own Meta, YouTube, Gemini and Cloudflare keys in Settings → Connections; the server never reads third-party keys from `.env` or Worker secrets. They are stored in `tenant_keys`, encrypted with AES-256-GCM (key derived from `APP_SECRET`, bound to the tenant and key name) and only the last 4 characters are ever shown. TikTok, YouTube and Meta are linked per tenant with OAuth through the server's own TikTok app, Google OAuth client and Meta app (`/api/connections/{tiktok,youtube,meta}`); the grants are stored encrypted in the tenant's settings, and a linked Meta Page's token and IDs are saved as the tenant's Meta keys. A tenant's own pasted YouTube credentials take precedence over a linked channel. The reference-image folder, the watermark tool (which uses the owner's own Gemini key) and the Workers AI binding stay owner-only.
+- **Integrations are plugins:** every third-party service (Meta, YouTube, TikTok, Gemini, Cloudflare Workers AI) is a plugin in `server/src/plugins/<id>/`, listed in `plugins/registry.ts`. Its manifest names its credential fields (the allowed `tenant_keys` names come from the manifests), its OAuth provider and its capabilities; `create()` builds the tenant's clients. `app/integrations.ts` builds every plugin per tenant and hands the core the first enabled plugin's client for each adapter; a plugin a tenant turned off (`tenant_integrations`) is built without keys or linked accounts, so nothing uses it. The core never imports a plugin (`architecture.test.ts`). See [PLUGINS.md](PLUGINS.md).
 - **Jobs:** the every-minute cron finds tenants with due posts in one index-only query and queues `{tenantId, publishId}`; the hourly cron queues one `{tenantId, hourly}` message per tenant (trend plan, insights, analytics, housekeeping). Locally, `node/local-job-schedule.ts` loops over the tenants.
 
 ## Cloudflare deployment
@@ -58,15 +59,15 @@ flowchart LR
 
 ## Request flows
 
-| Flow | Where work happens |
-| --- | --- |
-| Generate a prompt | `POST /api/candidates/:id/prompt` awaits Gemini and returns the prompt and draft in the same response. The Cloudflare deployment routes Gemini requests through AI Gateway. |
-| Define the persona | The Persona tab saves the profile and the short look (`settings`), a gallery of up to 24 images (`persona_media`, images only, files under `persona/` in the media store) and style presets (`style_presets`, seeded with starters). Up to 4 pinned gallery images are the identity references. |
-| Generate an image | `POST /api/candidates/:id/generate-image` (Studio step 2) and `POST /api/persona/render` (Persona tab, free idea) both go through `PersonaRenderService`: pinned references + look + style preset + scene, one Workers AI call per request. It uses the tenant's own `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (REST API); only the owner tenant falls back to the Worker's `AI` binding. Studio saves the picture as a result to review; the Persona tab returns it without storing it. |
-| Refresh trends | The API or hourly cron enqueues one message per source. A consumer fetches one Meta page, reads existing IDs in one query, and writes posts and trimmed snapshots in one D1 batch. |
-| Watermark removal | Local Node.js / Solare only (`server/src/modules/watermark/`). Runs custom static scripts (FFmpeg/FFprobe) to clean generated images and videos before publishing. Hidden on Cloudflare (`CF_BUILD=1`). |
-| Publish | The API publishes a draft immediately. The every-minute cron queues due scheduled posts and the consumer publishes them. Both paths claim the post in D1 and save each platform result so retries skip completed platforms. Meta downloads finished media via `/pub/results/*` on both Cloudflare and Node.js. |
-| Analytics | Instagram, Facebook, YouTube and TikTok use the same DB-backed feed and refresh routes. YouTube Details requests daily activity for the visible videos via `GET /api/analytics/youtube?daily=1`. Daily reports use Pacific dates. Missing metrics are null. Stores hourly readings per post (`social_post_metrics`) and also displays Instagram publishing insights. Hourly housekeeping prunes `source = 'analytics'` readings older than 90 days. |
+| Flow               | Where work happens                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generate a prompt  | `POST /api/candidates/:id/prompt` awaits Gemini and returns the prompt and draft in the same response. The Cloudflare deployment routes Gemini requests through AI Gateway.                                                                                                                                                                                                                                                                                                                       |
+| Define the persona | The Persona tab saves the profile and the short look (`settings`), a gallery of up to 24 images (`persona_media`, images only, files under `persona/` in the media store) and style presets (`style_presets`, seeded with starters). Up to 4 pinned gallery images are the identity references.                                                                                                                                                                                                   |
+| Generate an image  | `POST /api/candidates/:id/generate-image` (Studio step 2) and `POST /api/persona/render` (Persona tab, free idea) both go through `PersonaRenderService`: pinned references + look + style preset + scene, one Workers AI call per request. It uses the tenant's own `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (REST API); only the owner tenant falls back to the Worker's `AI` binding. Studio saves the picture as a result to review; the Persona tab returns it without storing it. |
+| Refresh trends     | The API or hourly cron enqueues one message per source. A consumer fetches one Meta page, reads existing IDs in one query, and writes posts and trimmed snapshots in one D1 batch.                                                                                                                                                                                                                                                                                                                |
+| Watermark removal  | Local Node.js / Solare only (`server/src/modules/watermark/`). Runs custom static scripts (FFmpeg/FFprobe) to clean generated images and videos before publishing. Hidden on Cloudflare (`CF_BUILD=1`).                                                                                                                                                                                                                                                                                           |
+| Publish            | The API publishes a draft immediately. The every-minute cron queues due scheduled posts and the consumer publishes them. Both paths claim the post in D1 and save each platform result so retries skip completed platforms. Meta downloads finished media via `/pub/results/*` on both Cloudflare and Node.js.                                                                                                                                                                                    |
+| Analytics          | Instagram, Facebook, YouTube and TikTok use the same DB-backed feed and refresh routes. YouTube Details requests daily activity for the visible videos via `GET /api/analytics/youtube?daily=1`. Daily reports use Pacific dates. Missing metrics are null. Stores hourly readings per post (`social_post_metrics`) and also displays Instagram publishing insights. Hourly housekeeping prunes `source = 'analytics'` readings older than 90 days.                                               |
 
 ## Node.js / Solare deployment
 
@@ -75,12 +76,12 @@ flowchart LR
 
 ## Publishing formats
 
-| Format | Instagram | Facebook Page |
-| --- | --- | --- |
-| Photo | One image | One image |
-| Reel | One video | One hosted video uploaded through the Reel API |
-| Story | One image or video for eligible accounts | One image or video for eligible Pages |
-| Carousel | 2 to 10 images and videos | 2 to 10 photos attached to a feed post |
+| Format   | Instagram                                | Facebook Page                                  |
+| -------- | ---------------------------------------- | ---------------------------------------------- |
+| Photo    | One image                                | One image                                      |
+| Reel     | One video                                | One hosted video uploaded through the Reel API |
+| Story    | One image or video for eligible accounts | One image or video for eligible Pages          |
+| Carousel | 2 to 10 images and videos                | 2 to 10 photos attached to a feed post         |
 
 Old drafts infer the format from their media. Explicit Story selection is required. The current Flow upload limit is 25 MB per file. The feed-insights collector skips Stories.
 
@@ -118,3 +119,4 @@ The server uses plain TypeScript factory functions instead of a reflection-based
 
 - [Cloudflare deployment](CLOUDFLARE.md)
 - [Database ERD](ERD.md)
+- [Integration plugins](PLUGINS.md)

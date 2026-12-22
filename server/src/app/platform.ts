@@ -19,6 +19,7 @@ import { DbSink } from "@/modules/shared/infra/logging/db-sink";
 import { buildContainer, RETENTION_DAYS, type Container } from "./build";
 import type { Runtime } from "./runtime";
 import { tenantConfig } from "./tenant-config";
+import { PLUGINS, pluginKeyDefs } from "@/plugins/registry";
 
 export type Platform = ReturnType<typeof buildPlatform>;
 
@@ -53,6 +54,7 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     appSecret: config.appSecret,
     passwordRounds: runtime.passwordRounds,
     signupOpen: config.signupOpen,
+    keyDefs: pluginKeyDefs(),
   });
   const cache: Map<string, CachedTenant> = new Map();
 
@@ -63,10 +65,25 @@ export function buildPlatform(config: Config, runtime: Runtime) {
 
   async function build(tenantId: string): Promise<Container> {
     const legacy: boolean = tenantId === LEGACY_TENANT_ID;
-    const keys: TenantKeys = await accounts.tenantKeyService.values(tenantId);
-    const container: Container = buildContainer(tenantConfig(config, keys, legacy), runtime, {
+    const [keys, disabledIds]: [TenantKeys, string[]] = await Promise.all([
+      accounts.tenantKeyService.values(tenantId),
+      accounts.tenantIntegrationRepo.disabled(tenantId),
+    ]);
+    const disabledPlugins: ReadonlySet<string> = new Set(disabledIds);
+    // A plugin that is off gives the core none of its keys (Meta's page ID, the Gemini key, ...).
+    const enabledKeys: TenantKeys = { ...keys };
+    for (const plugin of PLUGINS)
+      if (disabledPlugins.has(plugin.manifest.id))
+        for (const field of plugin.manifest.credentials) delete enabledKeys[field.name];
+    const container: Container = buildContainer(tenantConfig(config, enabledKeys, legacy), runtime, {
       id: tenantId,
       legacy,
+      keyValues: enabledKeys,
+      disabledPlugins,
+      setPluginEnabled: async (pluginId: string, enabled: boolean): Promise<void> => {
+        await accounts.tenantIntegrationRepo.setEnabled(tenantId, pluginId, enabled, clock.now());
+        invalidate(tenantId);
+      },
       keys: {
         list: (): Promise<TenantKeyInfo[]> => accounts.tenantKeyService.list(tenantId),
         set: async (name: string, value: string): Promise<void> => {

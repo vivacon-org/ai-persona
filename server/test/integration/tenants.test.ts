@@ -195,6 +195,48 @@ describe("tenants: accounts and isolation", () => {
     });
     expect(res.status).toBe(403);
   });
+  it("integrations: listed from the plugins; switched off and on per tenant; Disconnect deletes the keys", async () => {
+    type View = { id: string; enabled: boolean; keys: { name: string; set: boolean }[]; connection: unknown };
+    // Own accounts: earlier tests sign the shared ones out.
+    const alice: Session = await register("carol@example.com", "carol password");
+    const bob: Session = await register("dave@example.com", "dave password");
+    const list = async (cookie: string): Promise<View[]> => readJson<View[]>(await get("/api/integrations", cookie));
+    const first: Response = await get("/api/integrations", alice.cookie);
+    expect(first.status, await first.clone().text()).toBe(200);
+    const ids: string[] = (await list(alice.cookie)).map((view) => view.id);
+    expect(ids).toEqual(["meta", "youtube", "tiktok", "gemini", "cloudflare"]);
+    expect((await list(alice.cookie)).find((view) => view.id === "tiktok")?.keys.map((key) => key.name)).toEqual([
+      "TIKTOK_ACCESS_TOKEN",
+    ]);
+
+    expect((await json("/api/keys/GEMINI_API_KEY", { value: "alice-gemini-key" }, alice.cookie, "PUT")).status).toBe(
+      200,
+    );
+    expect((await json("/api/integrations/gemini", { enabled: false }, alice.cookie, "PUT")).status).toBe(200);
+    expect((await list(alice.cookie)).find((view) => view.id === "gemini")?.enabled).toBe(false);
+    expect((await list(bob.cookie)).find((view) => view.id === "gemini")?.enabled).toBe(true);
+    // Off: the core gets no Gemini key, and the key itself is kept.
+    expect((await platform.tenantContainer(alice.tenantId)).integrations.clients.geminiClient.configured).toBe(false);
+    expect(await readJson(await json("/api/integrations/gemini/test", {}, alice.cookie))).toEqual({
+      ok: false,
+      message: "This integration is turned off.",
+    });
+    expect((await json("/api/integrations/gemini", { enabled: true }, alice.cookie, "PUT")).status).toBe(200);
+    expect((await platform.tenantContainer(alice.tenantId)).integrations.clients.geminiClient.configured).toBe(true);
+
+    expect(
+      (
+        await app.request("/api/integrations/gemini/connection", {
+          method: "DELETE",
+          headers: { cookie: alice.cookie },
+        })
+      ).status,
+    ).toBe(200);
+    expect((await list(alice.cookie)).find((view) => view.id === "gemini")?.keys[0]?.set).toBe(false);
+    expect((await json("/api/integrations/nope", { enabled: false }, alice.cookie, "PUT")).status).toBe(404);
+    expect((await json("/api/integrations/gemini", { enabled: "no" }, alice.cookie, "PUT")).status).toBe(400);
+    expect((await get("/api/integrations", "")).status).toBe(401);
+  });
 });
 
 describe("TenantMediaStore", () => {

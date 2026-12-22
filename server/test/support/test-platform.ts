@@ -3,7 +3,8 @@ import type { Platform } from "@/app/platform";
 import type { Runtime } from "@/app/runtime";
 import { buildAccountsModule, type AccountsModule } from "@/modules/accounts";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
-import { MemoryMailer, ownerScope } from "./helpers";
+import { keysFromConfig, MemoryMailer, ownerScope } from "./helpers";
+import { pluginKeyDefs } from "@/plugins/registry";
 
 const platforms: WeakMap<Container, Platform> = new WeakMap();
 
@@ -24,6 +25,7 @@ export function platformAround(
     appSecret: container.config.appSecret,
     passwordRounds: runtime.passwordRounds,
     signupOpen: container.config.signupOpen,
+    keyDefs: pluginKeyDefs(),
   });
   const platform: Platform = {
     runtime: runtime.name,
@@ -48,7 +50,7 @@ export function platformAround(
 
 /** buildContainer for the owner tenant, with a platform around it (see testPlatform). */
 export function testContainer(config: Config, runtime: Runtime): Container {
-  const container: Container = buildContainer(config, runtime, ownerScope());
+  const container: Container = buildContainer(config, runtime, ownerScope("owner", true, keysFromConfig(config)));
   platformAround(container, runtime);
   return container;
 }
