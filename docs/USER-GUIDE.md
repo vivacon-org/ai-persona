@@ -68,7 +68,19 @@ Your account is private: your persona, media, posts, analytics and keys are visi
   Facebook Page; the app checks each format's rules before posting.
 - If one platform fails, a retry only posts to the ones that did not succeed.
 
-## 8. Follow results (Today and Dashboard)
+## 8. Answer comments (Inbox tab)
+
+- Comments from Instagram, your Facebook Page and YouTube, and Instagram mentions, are in one list. They arrive within
+  seconds when the server has Meta's instant comments turned on, otherwise every hour; **Refresh** checks now.
+- Filter by **Lead** (asks to buy or work together), **Question**, **Spam** or network. This is a quick guess from the
+  words, used only for sorting: nothing is hidden or answered by itself.
+- Write a reply, or press **Draft with AI** for a suggestion in your persona's voice. Nothing is posted until you press
+  **Send reply**.
+- **Mark as done** closes a comment without answering. **Hide comment** hides it on Instagram or Facebook.
+- YouTube linked with **Connect** is read-only: open the comment on YouTube to answer. TikTok does not share comment texts.
+- Comments are deleted from the app after 90 days.
+
+## 9. Follow results (Today and Dashboard)
 
 - **Today** shows what is waiting at each step.
 - **Dashboard** shows reach and engagement for Instagram, Facebook, YouTube and TikTok. Post insights are collected

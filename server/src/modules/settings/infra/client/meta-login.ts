@@ -64,6 +64,20 @@ export class MetaLogin {
     await this.graph("me?fields=id", token);
   }
 
+  /**
+   * Asks Meta to push this Page's (and its Instagram account's) comments to the app's webhook. Apps without the
+   * Instagram fields may refuse them: the Page feed alone is asked for then.
+   */
+  async subscribe(page: MetaPage): Promise<void> {
+    const ask = (fields: string): Promise<JsonObject> =>
+      this.json(
+        `${META_GRAPH_URL}${this.config.meta.version}/${page.id}/subscribed_apps?subscribed_fields=${fields}`,
+        { Authorization: `Bearer ${page.token}` },
+        "POST",
+      );
+    await ask("feed,comments,mentions").catch(() => ask("feed"));
+  }
+
   private async token(params: Record<string, string>): Promise<string> {
     const url: string = `${META_GRAPH_URL}${this.config.meta.version}/oauth/access_token?${new URLSearchParams(params)}`;
     const token: JsonValue | undefined = (await this.json(url, {})).access_token;
@@ -75,8 +89,13 @@ export class MetaLogin {
     return this.json(`${META_GRAPH_URL}${this.config.meta.version}/${path}`, { Authorization: `Bearer ${token}` });
   }
 
-  private async json(url: string, headers: Record<string, string>): Promise<JsonObject> {
+  private async json(
+    url: string,
+    headers: Record<string, string>,
+    method: "GET" | "POST" = "GET",
+  ): Promise<JsonObject> {
     const response: Response = await this.fetcher(url, {
+      ...(method === "POST" ? { method } : {}),
       headers,
       redirect: "manual",
       signal: AbortSignal.timeout(10_000),

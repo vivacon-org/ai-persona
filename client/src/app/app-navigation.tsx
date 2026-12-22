@@ -14,6 +14,7 @@ const WORKFLOW_TABS: readonly (readonly [Tab, TranslationKey])[] = [
   ["candidates", I18N_KEYS.STUDIO],
   ["watermark", I18N_KEYS.WATERMARK],
   ["publish", I18N_KEYS.POSTS],
+  ["inbox", I18N_KEYS.INBOX],
 ];
 
 export function isNavigationTab(value: string): value is Tab {
@@ -24,6 +25,7 @@ function badgeOf(tab: Tab, counts: Counts | null): number {
   if (!counts) return 0;
   if (tab === "candidates") return counts.needPrompt + counts.needImages + counts.toReview;
   if (tab === "publish") return counts.drafts + counts.failed;
+  if (tab === "inbox") return counts.inbox;
   return 0;
 }
 

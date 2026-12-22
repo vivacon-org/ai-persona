@@ -8,9 +8,12 @@ import type { Plugin } from "@/plugins/plugin";
 import { findPlugin, PLUGINS } from "@/plugins/registry";
 import type { Integrations } from "./integrations";
 import type { IntegrationView } from "./integration-view";
+import { webhookPath, webhookSecrets } from "./webhook-routes";
+import type { Config } from "@/modules/shared/domain/valueobject/config";
 
 export type IntegrationRoutesDeps = {
   operator: boolean;
+  config: Config;
   integrations: Integrations;
   tenantKeys: {
     list(): Promise<TenantKeyInfo[]>;
@@ -44,7 +47,7 @@ export function integrationRoutes(app: Hono, deps: IntegrationRoutesDeps): void 
       deps.tenantKeys.list(),
       deps.socialOAuthService.status(new URL(ctx.req.url).origin, deps.operator),
     ]);
-    const views: IntegrationView[] = PLUGINS.map(({ manifest }) => ({
+    const views: IntegrationView[] = PLUGINS.map(({ manifest, webhook }) => ({
       id: manifest.id,
       name: manifest.name,
       category: manifest.category,
@@ -55,6 +58,13 @@ export function integrationRoutes(app: Hono, deps: IntegrationRoutesDeps): void 
       keys: keys.filter((key) => key.group === manifest.id),
       connection: connections.find((connection) => connection.provider === manifest.oauth?.provider) ?? null,
       connectHint: manifest.oauth?.hint ?? null,
+      webhook:
+        webhook && deps.operator
+          ? {
+              callbackUrl: (deps.config.appUrl ?? new URL(ctx.req.url).origin) + webhookPath(manifest.id),
+              ready: webhookSecrets(deps.config, manifest.id) !== null,
+            }
+          : null,
     }));
     return ctx.json(views);
   });

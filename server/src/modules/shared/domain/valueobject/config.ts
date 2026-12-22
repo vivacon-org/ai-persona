@@ -16,6 +16,8 @@ export type Config = {
     /** The operator's Meta app (Facebook Login for Business); each tenant links its own Facebook Page and Instagram. */
     meta: { clientId: string; clientSecret: string; redirectUri: string; loginConfigId?: string };
   };
+  /** What the operator typed in each provider's webhook console. Empty: webhooks are off and comments arrive by sync. */
+  webhooks: { meta: { verifyToken: string } };
   gemini: {
     apiKey: string;
     baseUrl?: string;

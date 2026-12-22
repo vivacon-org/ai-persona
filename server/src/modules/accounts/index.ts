@@ -9,6 +9,7 @@ export type { SessionInfo } from "./domain/valueobject/session-info";
 export type { TenantKeys } from "./domain/valueobject/tenant-keys";
 export type { TenantKeyInfo } from "./domain/valueobject/tenant-key-info";
 export { TENANT_KEY_MAX, type TenantKeyDef } from "./domain/valueobject/tenant-key-def";
+export type { WebhookAccountRepo } from "./domain/port/webhook-account-repo";
 export type { TenantIntegrationRepo } from "./domain/port/tenant-integration-repo";
 export { LEGACY_TENANT_ID, LEGACY_USER_ID } from "./domain/valueobject/legacy-tenant";
 export { SESSION_COOKIE, SESSION_DAYS } from "./domain/valueobject/session-settings";

@@ -12,12 +12,13 @@ import type { AnalyticsPlatform } from "../../modules/publishing";
  * Run `npm run cf:types` after editing `server/wrangler.jsonc` to refresh `server/worker-configuration.d.ts`.
  */
 
-/** What a job does: one source, one insight, one publish, one analytics sync, or one tenant's hourly planning. */
+/** What a job does: one source, one insight, one publish, one analytics sync, one inbox sync, or one tenant's hourly planning. */
 export type QueueWork =
   | { sourceId: string }
   | { insightPubId: string }
   | { publishId: string }
   | { analyticsPlatform: AnalyticsPlatform }
+  | { inboxSync: true }
   | { hourly: true };
 
 /**

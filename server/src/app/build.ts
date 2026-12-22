@@ -10,6 +10,7 @@ import {
   type PublicationRepo,
   type PublishingModule,
 } from "@/modules/publishing";
+import { buildInboxModule, type InboxModule } from "@/modules/inbox";
 import { buildSettingsModule, SystemStatusService, type SettingsModule } from "@/modules/settings";
 import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
@@ -40,13 +41,21 @@ export type Container = ReturnType<typeof buildContainer>;
  * studio_publications and their insights (social_post_metrics where source = 'insights_job'), settings, hashtag_quota (30 per week at most),
  * and the Persona tab's gallery and style presets (persona_media, style_presets: hand-made lists, capped on write by PERSONA_LIMITS).
  */
-export const RETENTION_DAYS: { logs: number; apiCalls: number; sourceStats: number; analytics: number } = {
+export const RETENTION_DAYS: {
+  logs: number;
+  apiCalls: number;
+  sourceStats: number;
+  analytics: number;
+  inbox: number;
+} = {
   logs: DbSink.KEEP_DAYS,
   /** Gemini rate limiter: looks back one (Pacific) day at most. */
   apiCalls: 2,
   /** Follower growth shows 7 days. */
   sourceStats: 8,
   analytics: 90,
+  /** Other people's comments: kept only as long as they are useful. */
+  inbox: 90,
 };
 
 /** The tenant a container serves. Everything the container reads or writes belongs to this tenant only. */
@@ -61,6 +70,11 @@ export type TenantScope = {
     remove(name: string): Promise<void>;
     /** Several keys in one transaction (null removes one). */
     update(values: Record<string, string | null>): Promise<void>;
+  };
+  /** The provider accounts whose webhook events reach this tenant. */
+  webhookAccounts: {
+    replace(pluginId: string, accountIds: readonly string[], live: boolean): Promise<void>;
+    live(): Promise<boolean>;
   };
   /** The tenant's decrypted keys, handed to its plugins (each gets only its own fields). */
   keyValues: TenantKeys;
@@ -102,6 +116,7 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     clock,
     onTuningChange: syncTrends,
     tenantKeys: tenant.keys,
+    webhookAccounts: tenant.webhookAccounts,
   });
   const quotaLimiter: QuotaLimiter = tenantQuotaLimiter(runtime.database, tenantId, config);
   // Every third-party service is a plugin (server/src/plugins/): built from the tenant's own keys and linked accounts.
@@ -111,7 +126,19 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     linkedAccounts: settings.socialOAuthService,
     // The server's Workers AI binding is the operator's own: never offered to other tenants.
     serverImageGenerator: tenant.legacy ? (runtime.imageGenerator ?? null) : null,
-    context: { tenantId, config, settingsRepo: settings.settingsRepo, quotaLimiter, clock },
+    settingsRepo: settings.settingsRepo,
+    context: {
+      tenantId,
+      config: {
+        metaGraphVersion: config.meta.version,
+        gemini: {
+          ...(config.gemini.baseUrl ? { baseUrl: config.gemini.baseUrl } : {}),
+          ...(config.gemini.gatewayToken ? { gatewayToken: config.gemini.gatewayToken } : {}),
+        },
+      },
+      quotaLimiter,
+      clock,
+    },
   });
   const shared: SharedModule = buildSharedModule({
     database: runtime.database,
@@ -177,6 +204,16 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     publicationRepo,
   });
 
+  const { inboxService }: InboxModule = buildInboxModule({
+    database: shared.database,
+    tenantId,
+    channels: integrations.clients.inboxChannels,
+    geminiClient: shared.geminiClient,
+    textModels: config.gemini.textModels,
+    personaProvider: settings.personaRepo,
+    clock: shared.clock,
+  });
+
   const systemStatusService: SystemStatusService = new SystemStatusService(shared);
   const analyticsRepo: AnalyticsRepo = new AnalyticsRepo(shared.database, tenantId);
   const analyticsService: AnalyticsService = new AnalyticsService(
@@ -207,6 +244,7 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     await shared.quotaLimiter.prune(ago(RETENTION_DAYS.apiCalls));
     await trends.trendStatsService.pruneSourceStats(ago(RETENTION_DAYS.sourceStats));
     await analyticsRepo.prune(ago(RETENTION_DAYS.analytics));
+    await inboxService.prune(ago(RETENTION_DAYS.inbox));
   }
 
   return {
@@ -238,6 +276,8 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     publishingService: publishing.publishingService,
     insightsService: publishing.insightsService,
     analyticsService,
+    inboxService,
+    inboxLive: tenant.webhookAccounts.live,
     scheduledAnalytics,
     /** Hourly on both runtimes: renews linked OAuth tokens before they expire (see SocialOAuth.keepAlive). */
     refreshConnections: (): Promise<void> =>

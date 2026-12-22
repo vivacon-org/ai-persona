@@ -5,6 +5,7 @@ import type { Database } from "@/modules/shared/infra/persistence/model/database
 import type { LogRepo } from "./domain/port/log-repo";
 import type { PersonaRepo } from "./domain/port/persona-repo";
 import type { TenantKeyWriter } from "./domain/port/tenant-key-writer";
+import type { WebhookAccountWriter } from "./domain/port/webhook-account-writer";
 import { LogService } from "./domain/service/logs";
 import { TuningService } from "./domain/service/tuning";
 import { PersonaRepoImpl } from "./infra/persistence/persona-repo-impl";
@@ -32,6 +33,7 @@ export type SettingsModuleDeps = {
   onTuningChange: () => void;
   /** The tenant's encrypted API keys: a linked Meta Page is saved there. */
   tenantKeys?: TenantKeyWriter;
+  webhookAccounts?: WebhookAccountWriter;
 };
 
 /** Wires one tenant's settings, persona text, tuning, connections and app log. */
@@ -42,6 +44,7 @@ export function buildSettingsModule({
   clock,
   onTuningChange,
   tenantKeys,
+  webhookAccounts,
 }: SettingsModuleDeps): SettingsModule {
   const settingsRepo: SettingsRepoImpl = new SettingsRepoImpl(database, tenantId);
   const logRepo: LogRepo = new LogRepoImpl(database, tenantId);
@@ -53,6 +56,13 @@ export function buildSettingsModule({
     personaRepo,
     tuningService,
     logService,
-    socialOAuthService: new SocialOAuth(settingsRepo, config, undefined, tenantKeys ?? null, tenantId),
+    socialOAuthService: new SocialOAuth(
+      settingsRepo,
+      config,
+      undefined,
+      tenantKeys ?? null,
+      tenantId,
+      webhookAccounts ?? null,
+    ),
   };
 }

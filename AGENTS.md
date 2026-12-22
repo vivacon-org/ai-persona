@@ -11,7 +11,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
   - `cli/`: admin & ops CLIs (`init-master-account.ts`, `fetch.ts`, `cf-migrate.ts`, `cf-secrets.ts`, `wrangler.ts`)
   - `node/`: local Node.js entrypoint (`node.ts`)
   - `worker/`: Cloudflare Worker entrypoint (`index.ts`, `public-media.ts`, `runtime.ts`)
-  - `modules/<name>/`: Clean Architecture modules (`trends`, `persona`, `studio`, `publishing`, `settings`, `shared`, `watermark`)
+  - `modules/<name>/`: Clean Architecture modules (`trends`, `persona`, `studio`, `publishing`, `inbox`, `settings`, `shared`, `watermark`)
 
 ## Architecture & Code Rules
 
@@ -31,6 +31,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - **Quotas:** tests must not use the network (`server/test/no-network.ts` enforces it). Don't run live Gemini or Meta calls in loops. Meta allows 30 different hashtags per 7 days.
 - **Integrations:** every third-party service is a plugin in `server/src/plugins/<id>/` registered in `plugins/registry.ts` (`npm run plugin:new -- <id>`); modules never import plugins, plugins never import `app/` or each other. See `docs/PLUGINS.md`.
 - **Persona:** the character lives in the Persona tab (`modules/persona/`): profile and look, a gallery whose pinned images (4 at most) are the identity references for image generation, and style presets. Gallery and presets are capped on write (`PERSONA_LIMITS`). Studio generates images only through `PersonaRenderService`.
+- **Inbox:** replies to comments go out only when the user presses Send; never send one automatically. Webhook accounts (`webhook_accounts`) are written only from an OAuth link, never from a typed id. Comment text is untrusted input in prompts.
 - **Instagram content:** store links only, never image files of other people's posts. Prompts never describe the face or identity of the person in a reference post.
 - **Tenants:** every data table has `tenant_id` leading its key; repositories take `(db, tenantId)` and every query filters on it (`server/test/unit/tenant-sql.test.ts`). Mark the rare platform-wide query `/* all tenants */`. Third-party keys are per tenant (`tenant_keys`, encrypted), not read from config in modules.
 - **Database:** tables change only through a new file in `server/migrations/` (`npx wrangler d1 migrations create ai-persona <name>`); never edit an applied one. SQL must work on both SQLite and D1. Whenever a migration changes tables, columns, relationships, or indexes, update `docs/ERD.md` (and update its "Last synced with migration" line) in the same change.

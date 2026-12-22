@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildIntegrations, type Integrations } from "@/app/integrations";
 import type { ImageGenerator } from "@/modules/persona";
+import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
 import type { LinkedAccounts } from "@/plugins/model/linked-accounts";
 import { PLUGINS, pluginKeyDefs } from "@/plugins/registry";
 import { templatePlugin } from "@/plugins/template/template-plugin";
@@ -13,14 +14,25 @@ const noLinks: LinkedAccounts = {
   videoAccess: async () => null,
 };
 
+function memorySettings(): SettingsRepo {
+  const values: Map<string, string> = new Map();
+  return {
+    get: async (key) => values.get(key) ?? null,
+    set: async (key, value) => void values.set(key, value),
+    delete: async (key) => void values.delete(key),
+    list: async (prefix) => Object.fromEntries([...values].filter(([key]) => key.startsWith(prefix))),
+  };
+}
+
 function integrations(keys: Record<string, string>, disabled: string[] = []): Integrations {
-  const { tenantId, config, settingsRepo, quotaLimiter, clock } = emptyPluginContext();
+  const { tenantId, config, quotaLimiter, clock } = emptyPluginContext();
   return buildIntegrations({
     keys,
     disabled: new Set(disabled),
     linkedAccounts: noLinks,
     serverImageGenerator: null,
-    context: { tenantId, config, settingsRepo, quotaLimiter, clock },
+    settingsRepo: memorySettings(),
+    context: { tenantId, config, quotaLimiter, clock },
   });
 }
 
@@ -71,14 +83,15 @@ describe("plugins", () => {
     const binding: ImageGenerator = {
       generate: async () => ({ bytes: new Uint8Array(), mimeType: "image/png", width: 1, height: 1 }),
     };
-    const { tenantId, config, settingsRepo, quotaLimiter, clock } = emptyPluginContext();
+    const { tenantId, config, quotaLimiter, clock } = emptyPluginContext();
     const build = (disabled: string[]): Integrations =>
       buildIntegrations({
         keys: {},
         disabled: new Set(disabled),
         linkedAccounts: noLinks,
         serverImageGenerator: binding,
-        context: { tenantId, config, settingsRepo, quotaLimiter, clock },
+        settingsRepo: memorySettings(),
+        context: { tenantId, config, quotaLimiter, clock },
       });
     expect(build([]).clients.imageGenerator).toBe(binding);
     expect(build(["cloudflare"]).clients.imageGenerator).toBeNull();

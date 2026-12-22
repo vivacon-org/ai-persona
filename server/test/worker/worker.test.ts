@@ -1,4 +1,5 @@
 import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
+import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Miniflare, type Response as MiniflareResponse } from "miniflare";
@@ -79,6 +80,8 @@ beforeAll(async () => {
             META_GRAPH_VERSION: text("v26.0"),
             // Third-party keys are never read from the environment: they are set below, in Settings, for the owner.
             META_ACCESS_TOKEN: text("ignored-env-token"),
+            META_APP_SECRET: text("test-meta-secret"),
+            META_WEBHOOK_VERIFY_TOKEN: text("test-verify"),
             TIKTOK_CLIENT_KEY: text("test-tiktok-client"),
             TIKTOK_CLIENT_SECRET: text("test-tiktok-secret"),
             TIKTOK_REDIRECT_URI: text("https://app.test/api/connections/tiktok/callback"),
@@ -315,6 +318,8 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
       "hashtag_quota",
       "social_posts",
       "social_post_metrics",
+      "inbox_items",
+      "webhook_accounts",
       "api_calls",
       "settings",
       "logs",
@@ -339,6 +344,10 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
       "social_post_metrics_analytics_at",
       "social_post_metrics_publication",
       "trend_sources_kind_name",
+      "inbox_items_status",
+      "inbox_items_received",
+      "inbox_items_reply",
+      "webhook_accounts_account",
     ])
       expect(indexes).toContain(idx);
   });
@@ -396,6 +405,42 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     expect((await mf.dispatchFetch("https://app.test/pub/results/v.mov")).headers.get("content-type")).toBe(
       "video/quicktime",
     );
+  });
+
+  it("a signed Meta webhook lands in the tenant's inbox in D1; an unsigned one is refused", async () => {
+    await db
+      .prepare(
+        "INSERT INTO webhook_accounts (tenant_id, plugin_id, account_id, live, updated_at) VALUES ('owner', 'meta', '1', 1, 0)",
+      )
+      .run();
+    const body: string = JSON.stringify({
+      object: "instagram",
+      entry: [
+        {
+          id: "1",
+          time: Math.floor(Date.now() / 1000),
+          changes: [{ field: "comments", value: { id: "c1", text: "Where?", from: { id: "9", username: "fan" } } }],
+        },
+      ],
+    });
+    const signature: string = "sha256=" + createHmac("sha256", "test-meta-secret").update(body).digest("hex");
+    const push = (headers: Record<string, string>): Promise<MiniflareResponse> =>
+      mf.dispatchFetch("https://app.test/api/webhooks/meta", { method: "POST", body, headers });
+    expect((await push({})).status).toBe(403);
+    expect((await push({ "X-Hub-Signature-256": signature })).status).toBe(200);
+    expect((await push({ "X-Hub-Signature-256": signature })).status).toBe(200);
+    expect(await (await call("/api/inbox")).json()).toMatchObject({
+      live: true,
+      items: [{ id: "instagram:c1", text: "Where?", intent: "question", status: "open" }],
+    });
+  });
+
+  it("queue: an inbox sync that Meta refuses is logged and acked", async () => {
+    const r = await (
+      await mf.getWorker()
+    ).queue("ai-persona-fetch", [{ id: "m-inbox", timestamp: new Date(), attempts: 1, body: { inboxSync: true } }]);
+    expect(r.explicitAcks).toContain("m-inbox");
+    expect((await logs()).some((l) => l.level === "warn" && l.msg.startsWith("Inbox instagram:"))).toBe(true);
   });
 
   it("hourly cron runs and logs its summary to D1", async () => {

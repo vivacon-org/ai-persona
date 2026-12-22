@@ -9,6 +9,8 @@ import { TenantKeyService } from "./domain/service/tenant-key-service";
 import { PasswordResetRepoImpl } from "./infra/persistence/password-reset-repo-impl";
 import { SessionRepoImpl } from "./infra/persistence/session-repo-impl";
 import type { TenantKeyDef } from "./domain/valueobject/tenant-key-def";
+import { WebhookAccountRepoImpl } from "./infra/persistence/webhook-account-repo-impl";
+import type { WebhookAccountRepo } from "./domain/port/webhook-account-repo";
 import { TenantIntegrationRepoImpl } from "./infra/persistence/tenant-integration-repo-impl";
 import { TenantKeyRepoImpl } from "./infra/persistence/tenant-key-repo-impl";
 import { TenantRepoImpl } from "./infra/persistence/tenant-repo-impl";
@@ -21,6 +23,7 @@ export type AccountsModule = {
   tenantKeyService: TenantKeyService;
   tenantRepo: TenantRepo;
   tenantIntegrationRepo: TenantIntegrationRepo;
+  webhookAccountRepo: WebhookAccountRepo;
 };
 
 export type AccountsModuleDeps = {
@@ -59,5 +62,6 @@ export function buildAccountsModule(deps: AccountsModuleDeps): AccountsModule {
     ),
     tenantRepo: new TenantRepoImpl(deps.database),
     tenantIntegrationRepo: new TenantIntegrationRepoImpl(deps.database),
+    webhookAccountRepo: new WebhookAccountRepoImpl(deps.database),
   };
 }

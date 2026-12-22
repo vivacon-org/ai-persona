@@ -1,7 +1,7 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0025_tenant_integrations.sql`.
+> Last synced with migration: `0026_inbox_and_webhook_accounts.sql`.
 
 Renders natively in the VS Code Markdown Preview and GitHub via Mermaid `erDiagram`.
 
@@ -12,6 +12,8 @@ erDiagram
     users ||--o{ password_resets : "asks to reset"
     tenants ||--o{ tenant_keys : "owns API keys (encrypted)"
     tenants ||--o{ tenant_integrations : "turns plugins on or off"
+    tenants ||--o{ webhook_accounts : "linked by OAuth, gets events"
+    tenants ||--o{ inbox_items : "comments and mentions"
     tenants ||--o{ trend_sources : "scopes every data table by tenant_id"
     trend_sources ||--o{ trend_source_stats : "tracks followers"
     trend_sources ||--o{ trend_posts : "fetches"
@@ -72,6 +74,35 @@ erDiagram
         TEXT tenant_id PK "FK to tenants.id"
         TEXT plugin_id PK "meta, youtube, tiktok, gemini, cloudflare (plugins/registry.ts)"
         INTEGER enabled "0 = off; no row = on"
+        INTEGER updated_at
+    }
+
+    webhook_accounts {
+        TEXT tenant_id PK "FK to tenants.id"
+        TEXT plugin_id PK "meta"
+        TEXT account_id PK "Facebook Page or Instagram account id, proven by OAuth"
+        INTEGER live "1 = the provider accepted the subscription"
+        INTEGER updated_at
+    }
+
+    inbox_items {
+        TEXT tenant_id PK "FK to tenants.id"
+        TEXT id PK "platform:external_id"
+        TEXT platform "instagram, facebook, youtube"
+        TEXT kind "comment, mention"
+        TEXT external_id
+        TEXT parent_id "the comment it answers"
+        TEXT post_id "the network's post id"
+        TEXT permalink
+        TEXT author
+        TEXT text "empty until the next sync for a mention"
+        TEXT intent "lead, question, spam, other"
+        TEXT status "open, sending, done, hidden"
+        TEXT draft "AI suggestion or unsent reply"
+        TEXT reply_text
+        TEXT reply_id
+        TEXT error "why the last reply failed"
+        INTEGER received_at
         INTEGER updated_at
     }
 
@@ -319,6 +350,10 @@ erDiagram
 | `password_resets`           | `password_resets_expires`                      | `(expires_at)`                                                           | Pruning expired links                                                                      |
 | `studio_publications`       | `studio_publications_tenant_status_scheduled`  | `(tenant_id, status, scheduled_at)`                                      | One tenant's due check (`dueScheduledIds`)                                                 |
 | `studio_publications`       | `studio_publications_tenant_status_updated`    | `(tenant_id, status, updated_at)`                                        | One tenant's stale-publishing check                                                        |
+| `inbox_items`               | `inbox_items_status`                           | `(tenant_id, status, received_at DESC, id)`                              | Inbox lists, badge count and mentions to fill in                                           |
+| `inbox_items`               | `inbox_items_reply`                            | `(tenant_id, reply_id) WHERE reply_id IS NOT NULL`                       | Recognise our own replies in webhook events                                                |
+| `inbox_items`               | `inbox_items_received`                         | `(tenant_id, received_at)`                                               | Pruning after 90 days                                                                      |
+| `webhook_accounts`          | `webhook_accounts_account`                     | `(plugin_id, account_id, tenant_id)`                                     | Which tenants an event is for (index only, all tenants)                                    |
 
 ## Tenancy
 
@@ -328,6 +363,6 @@ erDiagram
 
 ## Retention & Query Rules
 
-- **Pruned hourly:** platform housekeeping (`server/src/app/platform.ts`) prunes `logs` (7 d, all tenants), expired `sessions` and `password_resets`; each tenant's `housekeeping` (`server/src/app/build.ts`) prunes `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
-- **Kept indefinitely:** `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, `tenants`, `users`, `tenant_keys` (one row per key name), `tenant_integrations` (one row per plugin at most), and `persona_media` / `style_presets` (hand-made lists capped on write by `PERSONA_LIMITS`: 24 media, 30 presets).
+- **Pruned hourly:** platform housekeeping (`server/src/app/platform.ts`) prunes `logs` (7 d, all tenants), expired `sessions` and `password_resets`; each tenant's `housekeeping` (`server/src/app/build.ts`) prunes `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `inbox_items` (90 d: other people's comments), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
+- **Kept indefinitely:** `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, `tenants`, `users`, `tenant_keys` (one row per key name), `tenant_integrations` (one row per plugin at most), `webhook_accounts` (two rows per linked Page; deleted on Disconnect), and `persona_media` / `style_presets` (hand-made lists capped on write by `PERSONA_LIMITS`: 24 media, 30 presets).
 - **Single-query joins & explicit columns:** prefer `JOIN` + explicit column lists over `SELECT *` or N+1 queries.

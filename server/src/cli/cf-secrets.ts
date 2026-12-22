@@ -21,6 +21,7 @@ const NAMES: string[] = [
   "META_APP_SECRET",
   "META_REDIRECT_URI",
   "META_LOGIN_CONFIG_ID",
+  "META_WEBHOOK_VERIFY_TOKEN",
 ];
 
 const env: Record<string, string> = parseEnv(readFileSync(join(projectRoot(), ".env"), "utf8"));

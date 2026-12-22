@@ -14,6 +14,7 @@ import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/
 import { b64u, randomBytes, Signer, unb64u } from "@/modules/shared/infra/config/secrets";
 import type { SettingsRepoImpl } from "@/modules/settings/infra/persistence/settings-repo-impl";
 import type { TenantKeyWriter } from "@/modules/settings/domain/port/tenant-key-writer";
+import type { WebhookAccountWriter } from "@/modules/settings/domain/port/webhook-account-writer";
 import { MetaLogin } from "./meta-login";
 import type { MetaPage } from "./model/meta-page";
 import { ProviderRejectedError } from "./model/provider-rejected-error";
@@ -109,6 +110,10 @@ const providers: Record<SocialProvider, ProviderSpec> = {
 
 export { socialCallbackPath };
 
+/** Asked for only when the operator turned webhooks on: a Meta app without them would refuse the whole login. */
+const META_INBOX_SCOPES: string =
+  "instagram_manage_comments,pages_manage_metadata,pages_read_user_content,pages_manage_engagement";
+
 function isLoopback(url: URL): boolean {
   return url.hostname === "localhost" || url.hostname === "127.0.0.1";
 }
@@ -124,6 +129,7 @@ export class SocialOAuth {
     private tenantKeys: TenantKeyWriter | null = null,
     /** Bound into every grant's encryption, so a grant copied to another tenant does not decrypt. */
     private tenantId: string = "owner",
+    private webhookAccounts: WebhookAccountWriter | null = null,
   ) {
     this.signer = new Signer(config.appSecret);
   }
@@ -169,7 +175,8 @@ export class SocialOAuth {
   }
 
   async authorize(provider: SocialProvider, state: string): Promise<string> {
-    const { authorize, scope, clientParam, authorizeParams }: ProviderSpec = providers[provider];
+    const { authorize, scope: baseScope, clientParam, authorizeParams }: ProviderSpec = providers[provider];
+    const scope: string = provider === "meta" && this.webhooksOn ? `${baseScope},${META_INBOX_SCOPES}` : baseScope;
     const url: URL = new URL(provider === "meta" ? new MetaLogin(this.config, this.fetcher).dialogUrl() : authorize);
     const config: Config["socialOAuth"][SocialProvider] = this.config.socialOAuth[provider];
     // A Facebook Login for Business configuration, when set, replaces the scope list.
@@ -234,6 +241,34 @@ export class SocialOAuth {
     });
   }
 
+  private get webhooksOn(): boolean {
+    return this.config.webhooks.meta.verifyToken !== "";
+  }
+
+  /**
+   * Sends this Page's comments to the tenant's inbox. The Page comes from Meta's own answer about the user, never from
+   * an id somebody typed. Without the permission the link still works, and comments arrive by the hourly sync.
+   */
+  private async listen(page: MetaPage): Promise<void> {
+    if (!this.webhookAccounts) return;
+    const live: boolean =
+      this.webhooksOn &&
+      (await new MetaLogin(this.config, this.fetcher).subscribe(page).then(
+        () => true,
+        () => false,
+      ));
+    await this.webhookAccounts.replace("meta", [page.id, ...(page.instagram ? [page.instagram.id] : [])], live);
+  }
+
+  /** Daily: subscribes Pages linked before webhooks were turned on, and repairs a lost subscription. */
+  private async renewListening(current: StoredConnection): Promise<void> {
+    if (!this.webhooksOn || !this.webhookAccounts) return;
+    const { accessToken } = await this.decryptGrant("meta", current.grant);
+    const pages: MetaPage[] = await new MetaLogin(this.config, this.fetcher).pages(accessToken);
+    const page: MetaPage | undefined = pages.find((candidate) => candidate.id === current.account?.id);
+    if (page) await this.listen(page);
+  }
+
   private async connectMeta(code: string): Promise<void> {
     const login: MetaLogin = new MetaLogin(this.config, this.fetcher);
     const userToken: string = await login.userToken(code);
@@ -266,6 +301,7 @@ export class SocialOAuth {
       META_PAGE_ID: page.id,
       META_IG_USER_ID: page.instagram?.id ?? null,
     });
+    await this.listen(page);
   }
 
   /** TikTok: whether the linked account's grant includes video.list (false when none is linked). */
@@ -358,6 +394,7 @@ export class SocialOAuth {
           if (!this.config.meta.token) continue;
           await new MetaLogin(this.config, this.fetcher).check(this.config.meta.token);
           await this.save(provider, { ...withoutError(current), checkedAt: now });
+          await this.renewListening(current).catch(() => log.warn("Could not renew the meta webhook subscription."));
           continue;
         }
         const grant: Grant = await this.decryptGrant(provider, current.grant);
@@ -385,6 +422,7 @@ export class SocialOAuth {
       // A linked Meta Page filled the tenant's Meta keys: unlinking clears them.
       if (provider === "meta" && linked && this.tenantKeys)
         await this.tenantKeys.update({ META_ACCESS_TOKEN: null, META_PAGE_ID: null, META_IG_USER_ID: null });
+      if (provider === "meta") await this.webhookAccounts?.replace("meta", [], false);
     });
   }
 

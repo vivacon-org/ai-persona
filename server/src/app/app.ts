@@ -19,12 +19,14 @@ import { expectOptionalNonNegInt } from "@/modules/shared/infra/http/request-val
 import type { FetchProgress, FetchSummary } from "@/modules/trends";
 import type { Container } from "./build";
 import type { Platform } from "./platform";
+import { webhookRoutes } from "./webhook-routes";
 import { computeCounts } from "./pipeline-counts";
 import { postRoutes } from "@/modules/publishing/routes";
 import { analyticsRoutes } from "@/modules/publishing/analytics-routes";
 import { settingsRoutes } from "@/modules/settings/routes";
 import { socialRoutes } from "@/modules/settings/social-routes";
 import { integrationRoutes } from "./integration-routes";
+import { inboxRoutes } from "@/modules/inbox";
 import { personaRoutes } from "@/modules/persona/routes";
 import { studioRoutes } from "@/modules/studio/routes";
 import { trendRoutes } from "@/modules/trends/routes";
@@ -104,7 +106,7 @@ function routeNotifier(onRoute: (route: string, request?: Request) => void): Mid
 
 /**
  * The HTTP app the web client talks to. The same app runs on Node and on Cloudflare Workers.
- * Without a session only /api/health and /api/auth/* answer. Every other /api and /media request is handed to the
+ * Without a session only /api/health, /api/auth/* and /api/webhooks/* (signed by the provider) answer. Every other /api and /media request is handed to the
  * app of the session's tenant (makeTenantApp), which can only reach that tenant's data.
  */
 export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
@@ -140,6 +142,8 @@ export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
     onSignup: (tenantId) => platform.onSignup(tenantId),
   });
 
+  webhookRoutes(app, platform);
+
   const tenantApps: WeakMap<Container, Hono> = new WeakMap();
   const toTenant: (context: Context) => Promise<Response> = async (context) => {
     const session: SessionInfo | null = await sessionOf(context, platform.accountService);
@@ -172,6 +176,7 @@ export function makeTenantApp(container: Container, options: AppOptions = {}): H
   });
   settingsRoutes(app, container);
   personaRoutes(app, container);
+  inboxRoutes(app, container);
   const { onFetch, fetchProgress } = options;
   trendRoutes(app, container, {
     ...(onFetch ? { onFetch: (ids: string[]): Promise<FetchStarted> => onFetch(container, ids) } : {}),

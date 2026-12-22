@@ -13,4 +13,6 @@ export type Integration = {
   keys: KeyInfo[];
   connection: SocialConnection | null;
   connectHint: string | null;
+  /** The operator only: the webhook address to register with the provider. */
+  webhook: { callbackUrl: string; ready: boolean } | null;
 };

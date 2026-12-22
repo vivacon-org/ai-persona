@@ -1,3 +1,4 @@
+import type { InboxService } from "@/modules/inbox";
 import type { PostsService } from "@/modules/publishing";
 import type { CandidatesService } from "@/modules/studio";
 
@@ -9,17 +10,21 @@ export type PipelineCounts = {
   drafts: number;
   failed: number;
   scheduled: number;
+  /** Comments waiting for an answer. */
+  inbox: number;
 };
 
 /** Cross-module pipeline counts for the sidebar and setup screen (joins Studio + Publishing). */
 export async function computeCounts(container: {
   candidatesService: CandidatesService;
   postsService: PostsService;
+  inboxService: InboxService;
 }): Promise<PipelineCounts> {
-  const [candidates, results, publications] = await Promise.all([
+  const [candidates, results, publications, inbox] = await Promise.all([
     container.candidatesService.list(),
     container.candidatesService.listResults(),
     container.postsService.list(),
+    container.inboxService.openCount(),
   ]);
   const hasResults: Set<string> = new Set(
     results.map((result) => result.candidateId).filter((id): id is string => Boolean(id)),
@@ -58,5 +63,6 @@ export async function computeCounts(container: {
     drafts: publications.filter((publication) => publication.status === "draft").length,
     failed: publications.filter((publication) => publication.status === "failed").length,
     scheduled: publications.filter((publication) => publication.status === "scheduled").length,
+    inbox,
   };
 }
