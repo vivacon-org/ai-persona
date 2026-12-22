@@ -87,13 +87,13 @@ export class FeatureProviders {
       const names: string = offering.map((entry) => entry.plugin.manifest.name).join(", ");
       return {
         entry: offering.find((entry) => connected.has(entry)) ?? null,
-        message: `Connect a provider in Settings → Integrations to use this: ${names}.`,
+        message: `Connect a provider in Settings → Connections to use this: ${names}.`,
       };
     }
     const entry: PluginEntry | undefined = offering.find((candidate) => candidate.plugin.manifest.id === chosenId);
     return {
       entry: entry && connected.has(entry) ? entry : null,
-      message: `${entry?.plugin.manifest.name ?? chosenId} is chosen for this but is not connected. Connect it, or choose another provider in Settings → Integrations.`,
+      message: `${entry?.plugin.manifest.name ?? chosenId} is chosen for this but is not connected. Connect it, or choose another provider in Settings → Connections.`,
     };
   }
 

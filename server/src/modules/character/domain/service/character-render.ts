@@ -26,7 +26,7 @@ export class CharacterRenderService {
 
   async render(request: RenderRequest): Promise<GeneratedImage> {
     if (!this.imageGenerator) {
-      throw new DomainError("Connect an image AI in Settings → Integrations first.", "unavailable");
+      throw new DomainError("Connect an image AI in Settings → Connections first.", "unavailable");
     }
     const scene: string = request.scene.trim().slice(0, CHARACTER_LIMITS.scene);
     const preset: StylePreset | null = request.presetId

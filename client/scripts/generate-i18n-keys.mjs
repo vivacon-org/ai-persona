@@ -26,7 +26,7 @@ const names = {
   "{{value1}} is chosen for this but is not connected. Connect it, or choose another provider in Settings.":
     "CHOSEN_NOT_CONNECTED",
   "{{value1}} is not connected yet.": "NETWORK_NOT_CONNECTED",
-  "{{value1}} is not connected. Connect it in Settings → Integrations, or take it off this post.":
+  "{{value1}} is not connected. Connect it in Settings → Connections, or take it off this post.":
     "NETWORK_NOT_CONNECTED_POST",
   "Delete {{value1}}?": "DELETE_PERSONA_TITLE",
   "Everything of this persona in this app is deleted for good: posts, drafts, pictures, trends, comments, numbers and connected accounts. This cannot be undone.":

@@ -53,7 +53,7 @@ export class PostLookup {
       const name: string = publisher?.name ?? platform.charAt(0).toUpperCase() + platform.slice(1);
       issues.push({
         level: "error",
-        text: `${name} is not connected. Connect it in Settings → Integrations, or take it off this post.`,
+        text: `${name} is not connected. Connect it in Settings → Connections, or take it off this post.`,
       });
     }
     return issues;
