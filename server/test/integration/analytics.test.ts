@@ -262,7 +262,7 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
   await refresh("instagram");
   expect((await load("instagram")).posts[0]?.history[0]?.counts.likes).toBe(4);
   await runtime.database.run(
-    "INSERT INTO social_posts (tenant_id, platform, post_id, publication_id, first_seen_at, last_seen_at) VALUES ('owner', ?, ?, ?, ?, ?)",
+    "INSERT INTO social_posts (persona_id, platform, post_id, publication_id, first_seen_at, last_seen_at) VALUES ('owner', ?, ?, ?, ?, ?)",
     "instagram",
     "studio-post",
     "publication",

@@ -51,10 +51,10 @@ describe("webhooks: POST /api/webhooks/meta", () => {
   let runtime: Runtime;
   let platform: Platform;
   let app: Hono;
-  let alice: { cookie: string; tenantId: string };
-  let bob: { cookie: string; tenantId: string };
+  let alice: { cookie: string; personaId: string };
+  let bob: { cookie: string; personaId: string };
 
-  async function register(email: string, igUserId: string): Promise<{ cookie: string; tenantId: string }> {
+  async function register(email: string, igUserId: string): Promise<{ cookie: string; personaId: string }> {
     const headers = { "Content-Type": "application/json" };
     const res: Response = await app.request("/api/auth/register", {
       method: "POST",
@@ -76,12 +76,12 @@ describe("webhooks: POST /api/webhooks/meta", () => {
           })
         ).status,
       ).toBe(200);
-    return { cookie, tenantId: (await platform.accountService.session(cookie.split("=")[1]))!.tenantId };
+    return { cookie, personaId: (await platform.accountService.session(cookie.split("=")[1]))!.personaId };
   }
-  const link = (tenantId: string, accountId: string): Promise<void> =>
+  const link = (personaId: string, accountId: string): Promise<void> =>
     runtime.database.run(
-      "INSERT INTO webhook_accounts (tenant_id, plugin_id, account_id, live, updated_at) VALUES (?, 'meta', ?, 1, 0)",
-      tenantId,
+      "INSERT INTO webhook_accounts (persona_id, plugin_id, account_id, live, updated_at) VALUES (?, 'meta', ?, 1, 0)",
+      personaId,
       accountId,
     );
   const push = (body: string, secret: string = APP_SECRET): Promise<Response> | Response =>
@@ -101,8 +101,8 @@ describe("webhooks: POST /api/webhooks/meta", () => {
     app = makeApp(platform);
     alice = await register("alice@example.com", "ig-alice");
     bob = await register("bob@example.com", "ig-bob");
-    await link(alice.tenantId, "ig-alice");
-    await link(alice.tenantId, "page-ig-alice");
+    await link(alice.personaId, "ig-alice");
+    await link(alice.personaId, "page-ig-alice");
   });
 
   it("answers Meta's handshake only with the right verify token", async () => {
@@ -126,7 +126,7 @@ describe("webhooks: POST /api/webhooks/meta", () => {
     expect(await inbox(alice.cookie)).toEqual([]);
   });
 
-  it("puts a comment in the inbox of the tenant that linked the account, once, and in no other", async () => {
+  it("puts a comment in the inbox of the persona that linked the account, once, and in no other", async () => {
     const body: string = instagram("ig-alice", comment("c1", "How much is this?"));
     expect((await push(body)).status).toBe(200);
     expect((await push(body)).status).toBe(200);
@@ -139,7 +139,7 @@ describe("webhooks: POST /api/webhooks/meta", () => {
     });
   });
 
-  it("gives nothing to a tenant that only typed the account id, or that connected another account since", async () => {
+  it("gives nothing to a persona that only typed the account id, or that connected another account since", async () => {
     // Bob types Alice's id in Settings: no OAuth link, so no row in webhook_accounts.
     await app.request("/api/keys/META_IG_USER_ID", {
       method: "PUT",
@@ -147,7 +147,7 @@ describe("webhooks: POST /api/webhooks/meta", () => {
       body: JSON.stringify({ value: "ig-alice" }),
     });
     // A row left from an account Alice no longer uses.
-    await link(alice.tenantId, "ig-old");
+    await link(alice.personaId, "ig-old");
     await push(instagram("ig-alice", comment("c1", "hi")));
     await push(instagram("ig-old", comment("c2", "hi")));
     expect(await inbox(bob.cookie)).toEqual([]);
@@ -160,7 +160,7 @@ describe("webhooks: POST /api/webhooks/meta", () => {
     expect((await inbox(alice.cookie)).map((item) => item.text).sort()).toEqual(["one", "two"]);
   });
 
-  it("ignores events while the tenant has the integration turned off", async () => {
+  it("ignores events while the persona has the integration turned off", async () => {
     await app.request("/api/integrations/meta", {
       method: "PUT",
       headers: { "Content-Type": "application/json", cookie: alice.cookie },
@@ -200,7 +200,7 @@ describe("webhooks: POST /api/webhooks/meta", () => {
   });
 
   it("asks Meta to send the events again when they could not be saved", async () => {
-    const container = await platform.tenantContainer(alice.tenantId);
+    const container = await platform.personaContainer(alice.personaId);
     vi.spyOn(container.inboxService, "receive").mockRejectedValueOnce(new Error("database is busy"));
     const body: string = instagram("ig-alice", comment("c1", "hi"));
     expect((await push(body)).status).toBe(500);
@@ -240,10 +240,10 @@ describe("inbox: replies", () => {
     };
     const { inboxService } = buildInboxModule({
       database,
-      tenantId: "owner",
+      personaId: "owner",
       channels: [fake],
       textAi: { listModels: async () => [], json: answer } as unknown as TextAi,
-      personaProvider: { profile: async () => "Celine", look: async () => "", characterName: async () => "Celine" },
+      characterProvider: { profile: async () => "Celine", look: async () => "", characterName: async () => "Celine" },
       clock: { now: () => Date.now() },
     });
     return inboxService;
@@ -448,7 +448,7 @@ describe("webhook subscription when a Page is linked", () => {
       });
     };
     const oauth: SocialOAuth = socialOAuth(new SettingsRepoImpl(database, "owner"), config, fetcher, {
-      tenantKeys: { update: async () => undefined },
+      personaKeys: { update: async () => undefined },
       webhookAccounts: { replace },
     });
     expect(new URL(await oauth.authorize("meta", "s")).searchParams.get("scope")).toContain(

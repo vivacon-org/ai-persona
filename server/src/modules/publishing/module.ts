@@ -1,6 +1,6 @@
 import type { Clock } from "@/modules/shared/domain/port/clock";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
-import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
+import type { CharacterProvider } from "@/modules/shared/domain/port/character-provider";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import type { AiWriter, CandidateRepo, ResultRepo } from "@/modules/studio";
 import type { PostRepo } from "@/modules/trends";
@@ -25,14 +25,14 @@ export type PublishingModule = {
 /** What the publishing module needs from the rest of the app. Named so same-typed values cannot be swapped silently. */
 export type PublishingModuleDeps = {
   database: Database;
-  /** Every repository reads and writes this tenant's rows only. */
-  tenantId: string;
+  /** Every repository reads and writes this persona's rows only. */
+  personaId: string;
   mediaStore: MediaStore;
   /** The networks posts can go to, and the ones whose numbers can be read: from the enabled plugins. */
   publishers: readonly Publisher[];
   insightsFeeds: readonly InsightsFeed[];
   aiWriter: AiWriter;
-  personaProvider: PersonaProvider;
+  characterProvider: CharacterProvider;
   postRepo: PostRepo;
   candidateRepo: CandidateRepo;
   resultRepo: ResultRepo;
@@ -49,14 +49,14 @@ export function buildPublishingModule(deps: PublishingModuleDeps): PublishingMod
     publishers,
     insightsFeeds,
     aiWriter,
-    personaProvider,
+    characterProvider,
     postRepo,
     candidateRepo,
     resultRepo,
     clock,
   }: PublishingModuleDeps = deps;
-  const publicationRepo: PublicationRepo = deps.publicationRepo ?? new PublicationRepoImpl(database, deps.tenantId);
-  const metricsRepo: MetricsRepo = new MetricsRepoImpl(database, deps.tenantId);
+  const publicationRepo: PublicationRepo = deps.publicationRepo ?? new PublicationRepoImpl(database, deps.personaId);
+  const metricsRepo: MetricsRepo = new MetricsRepoImpl(database, deps.personaId);
   const postLookupService: PostLookup = new PostLookup(publicationRepo, resultRepo, publishers);
   const postsService: PostsService = new PostsService({
     publicationRepo,
@@ -64,7 +64,7 @@ export function buildPublishingModule(deps: PublishingModuleDeps): PublishingMod
     candidateRepo,
     postRepo,
     aiWriter,
-    personaProvider,
+    characterProvider,
     clock,
     postLookupService,
     publishers,

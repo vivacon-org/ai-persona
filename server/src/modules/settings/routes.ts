@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import type { TenantKeyInfo } from "@/modules/accounts";
+import type { PersonaKeyInfo } from "@/modules/accounts";
 import type { WatermarkFeature } from "@/app/watermark-feature";
 import type { InboxService } from "@/modules/inbox";
 import type { PostsService } from "@/modules/publishing";
@@ -9,7 +9,7 @@ import { pacificDayStart } from "@/modules/shared/infra/client/rate-limiter";
 import type { CandidatesService } from "@/modules/studio";
 import { computeCounts } from "@/app/pipeline-counts";
 import type { SourcesService, TrendStatsService } from "@/modules/trends";
-import type { PersonaRepo } from "./domain/port/persona-repo";
+import type { CharacterRepo } from "./domain/port/character-repo";
 import type { LogService } from "./domain/service/logs";
 import type { ModelList } from "@/modules/shared/infra/client/model/model-list";
 import type { Integrations } from "@/app/integrations";
@@ -21,14 +21,14 @@ import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 
 export type SettingsRoutesDeps = {
   config: Config;
-  /** This tenant's own API keys (encrypted at rest; the browser only sees hints). */
-  tenantKeys: {
-    list(): Promise<TenantKeyInfo[]>;
+  /** This persona's own API keys (encrypted at rest; the browser only sees hints). */
+  personaKeys: {
+    list(): Promise<PersonaKeyInfo[]>;
     update(values: Record<string, string | null>): Promise<void>;
   };
   /** The Test button, the connected services and what each part of the app can use. */
   integrations: Pick<Integrations, "test" | "services" | "features">;
-  personaRepo: PersonaRepo;
+  characterRepo: CharacterRepo;
   tuningService: TuningService;
   /** The models of the text AI in use. */
   modelList: ModelList;
@@ -49,30 +49,30 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps): void {
   });
   app.get("/api/keys", async (ctx) => {
     ctx.header("Cache-Control", "no-store");
-    return ctx.json(await container.tenantKeys.list());
+    return ctx.json(await container.personaKeys.list());
   });
   app.put(
     "/api/keys/:name",
     jsonBody((data) => ({ value: expectString(data, "value") })),
     async (ctx) => {
-      await container.tenantKeys.update({ [ctx.req.param("name")]: ctx.req.valid("json").value });
-      return ctx.json(await container.tenantKeys.list());
+      await container.personaKeys.update({ [ctx.req.param("name")]: ctx.req.valid("json").value });
+      return ctx.json(await container.personaKeys.list());
     },
   );
   app.delete("/api/keys/:name", async (ctx) => {
-    await container.tenantKeys.update({ [ctx.req.param("name")]: null });
-    return ctx.json(await container.tenantKeys.list());
+    await container.personaKeys.update({ [ctx.req.param("name")]: null });
+    return ctx.json(await container.personaKeys.list());
   });
   // Kept for older clients: the Integrations page calls POST /api/integrations/:id/test.
   app.post("/api/keys/test/:group", async (ctx) => ctx.json(await container.integrations.test(ctx.req.param("group"))));
 
   // Persona: her profile text, used in every text AI call, and her look in a few lines, used by the image model.
-  const personaView: () => Promise<{ text: string; look: string; name: string | null }> = async () => ({
-    text: await container.personaRepo.profile(),
-    look: await container.personaRepo.look(),
-    name: await container.personaRepo.characterName(),
+  const characterView: () => Promise<{ text: string; look: string; name: string | null }> = async () => ({
+    text: await container.characterRepo.profile(),
+    look: await container.characterRepo.look(),
+    name: await container.characterRepo.characterName(),
   });
-  app.get("/api/persona", async (ctx) => ctx.json(await personaView()));
+  app.get("/api/persona", async (ctx) => ctx.json(await characterView()));
   app.put(
     "/api/persona",
     jsonBody((data): { text?: string; look?: string } => {
@@ -87,9 +87,9 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps): void {
     }),
     async (ctx) => {
       const payload: { text?: string; look?: string } = ctx.req.valid("json");
-      if (payload.text !== undefined) await container.personaRepo.save(payload.text);
-      if (payload.look !== undefined) await container.personaRepo.saveLook(payload.look);
-      return ctx.json(await personaView());
+      if (payload.text !== undefined) await container.characterRepo.save(payload.text);
+      if (payload.look !== undefined) await container.characterRepo.saveLook(payload.look);
+      return ctx.json(await characterView());
     },
   );
 

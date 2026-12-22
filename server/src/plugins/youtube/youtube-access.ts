@@ -6,7 +6,7 @@ import { YoutubeError } from "./youtube-error";
 
 /**
  * Each server or Worker instance shares one in-flight exchange and keeps access tokens in memory.
- * The tenant's own credentials (access token, or client + refresh token) win; otherwise the linked channel is used.
+ * The persona's own credentials (access token, or client + refresh token) win; otherwise the linked channel is used.
  */
 export class YoutubeAccess {
   private token: string;
@@ -26,7 +26,7 @@ export class YoutubeAccess {
     return Boolean(clientId && clientSecret && refreshToken);
   }
 
-  /** The tenant's own credentials are set (a linked channel is checked by ready()). */
+  /** The persona's own credentials are set (a linked channel is checked by ready()). */
   get configured(): boolean {
     return !!this.credentials.token || this.canRefresh;
   }

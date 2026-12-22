@@ -1,6 +1,6 @@
-import type { FeatureChoices, TenantKeys } from "@/modules/accounts";
+import type { FeatureChoices, PersonaKeys } from "@/modules/accounts";
 import type { InboxChannel } from "@/modules/inbox";
-import type { ImageGenerator } from "@/modules/persona";
+import type { ImageGenerator } from "@/modules/character";
 import type { AnalyticsSource, InsightsFeed, Publisher } from "@/modules/publishing";
 import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
 import type { TextAi } from "@/modules/shared/domain/port/text-ai";
@@ -14,7 +14,7 @@ import type { FeatureView } from "./feature-view";
 import type { PluginEntry } from "./plugin-entry";
 import type { ServiceView } from "./service-view";
 
-/** The core's ports, served by whichever providers the tenant connected and chose. */
+/** The core's ports, served by whichever providers the persona connected and chose. */
 export type IntegrationAdapters = {
   textAi: TextAi;
   imageGenerator: ImageGenerator;
@@ -25,7 +25,7 @@ export type IntegrationAdapters = {
   inboxChannels: readonly InboxChannel[];
 };
 
-/** One tenant's plugins: what they provide, which are on, and their Test button. */
+/** One persona's plugins: what they provide, which are on, and their Test button. */
 export type Integrations = {
   plugins: readonly Plugin[];
   adapters: IntegrationAdapters;
@@ -41,11 +41,11 @@ export type Integrations = {
 
 export type IntegrationsInput = {
   plugins: readonly Plugin[];
-  /** The tenant's decrypted keys; each plugin only gets its own fields. */
-  keys: TenantKeys;
-  /** Plugins the tenant turned off: built without credentials or a linked account, so they do nothing. */
+  /** The persona's decrypted keys; each plugin only gets its own fields. */
+  keys: PersonaKeys;
+  /** Plugins the persona turned off: built without credentials or a linked account, so they do nothing. */
   disabled: ReadonlySet<string>;
-  /** Which provider the tenant chose for each part of the app. */
+  /** Which provider the persona chose for each part of the app. */
   choices: FeatureChoices;
   linkedAccounts: {
     linked(provider: string): Promise<boolean>;
@@ -57,7 +57,7 @@ export type IntegrationsInput = {
   context: Omit<PluginContext, "credentials" | "linkedAccount" | "state">;
 };
 
-/** A plugin's own corner of the tenant's settings: it cannot read linked accounts or another plugin's values. */
+/** A plugin's own corner of the persona's settings: it cannot read linked accounts or another plugin's values. */
 function pluginState(settingsRepo: SettingsRepo, pluginId: string): PluginState {
   const key = (name: string): string => `state.plugin.${pluginId}.${name}`;
   return {
@@ -117,7 +117,7 @@ function chosenAdapters(providers: FeatureProviders): IntegrationAdapters {
   };
 }
 
-/** Builds every plugin for one tenant (no I/O) and connects the core's ports to them. */
+/** Builds every plugin for one persona (no I/O) and connects the core's ports to them. */
 export function buildIntegrations(input: IntegrationsInput): Integrations {
   const entries: PluginEntry[] = input.plugins.map((plugin) => buildEntry(plugin, input));
   const enabled: PluginEntry[] = entries.filter((entry) => entry.enabled);

@@ -7,7 +7,7 @@ import { hashtagsIn, normalizeName } from "@/modules/shared/domain/util/instagra
 import { newId, stripUndefined } from "@/modules/shared/domain/util/utils";
 import type { AiWriter, CandidateRepo, ResultRepo, PostDraft, Candidate, Idea, FlowResult } from "@/modules/studio";
 import type { Clock } from "@/modules/shared/domain/port/clock";
-import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
+import type { CharacterProvider } from "@/modules/shared/domain/port/character-provider";
 import type { PostRepo, Post } from "@/modules/trends";
 import type { PublicationRepo } from "@/modules/publishing/domain/port/publication-repo";
 import type { Publisher } from "@/modules/publishing/domain/port/publisher";
@@ -24,7 +24,7 @@ export type PostsServiceDeps = {
   candidateRepo: CandidateRepo;
   postRepo: PostRepo;
   aiWriter: AiWriter;
-  personaProvider: PersonaProvider;
+  characterProvider: CharacterProvider;
   clock: Clock;
   postLookupService: PostLookup;
   /** The networks a post can go to. */
@@ -37,7 +37,7 @@ export class PostsService {
   private readonly candidateRepo: CandidateRepo;
   private readonly postRepo: PostRepo;
   private readonly aiWriter: AiWriter;
-  private readonly personaProvider: PersonaProvider;
+  private readonly characterProvider: CharacterProvider;
   private readonly clock: Clock;
   private readonly postLookupService: PostLookup;
   private readonly publishers: readonly Publisher[];
@@ -48,7 +48,7 @@ export class PostsService {
     this.candidateRepo = deps.candidateRepo;
     this.postRepo = deps.postRepo;
     this.aiWriter = deps.aiWriter;
-    this.personaProvider = deps.personaProvider;
+    this.characterProvider = deps.characterProvider;
     this.clock = deps.clock;
     this.postLookupService = deps.postLookupService;
     this.publishers = deps.publishers;
@@ -128,7 +128,7 @@ export class PostsService {
       idea: Idea | null;
     } | null = await this.sourceOf(publication.resultIds);
     const draft: PostDraft = cleanDraft(
-      await this.aiWriter.caption(source?.idea?.brief ?? null, note, await this.personaProvider.profile()),
+      await this.aiWriter.caption(source?.idea?.brief ?? null, note, await this.characterProvider.profile()),
     );
     return this.update(id, draft);
   }

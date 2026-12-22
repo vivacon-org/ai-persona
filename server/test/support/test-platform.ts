@@ -10,7 +10,7 @@ const platforms: WeakMap<Container, Platform> = new WeakMap();
 
 /**
  * A platform around one container (every session resolves to it), with real accounts on the runtime's database.
- * For tests of the tenant API through the real app: login, sessions and the tenant dispatch.
+ * For tests of the persona API through the real app: login, sessions and the persona dispatch.
  */
 export function platformAround(
   container: Container,
@@ -34,16 +34,16 @@ export function platformAround(
     log: container.log,
     accountService: accounts.accountService,
     personasService: accounts.personasService,
-    tenantKeyService: accounts.tenantKeyService,
-    tenantIds: async () => [container.tenantId],
-    tenantContainer: async () => container,
+    personaKeyService: accounts.personaKeyService,
+    personaIds: async () => [container.personaId],
+    personaContainer: async () => container,
     invalidate: () => undefined,
     onSignup: async () => undefined,
     onNewPersona: async () => undefined,
     onPersonaDeleted: async () => undefined,
     pendingPosts: async () => ({ scheduled: 0, publishing: 0 }),
     receiveWebhook: async () => undefined,
-    tenantsWithDuePublications: async () => [],
+    personasWithDuePublications: async () => [],
     housekeeping: async () => undefined,
     healthCheck: async () => {
       await runtime.database.get("SELECT 1");
@@ -54,7 +54,7 @@ export function platformAround(
   return platform;
 }
 
-/** buildContainer for the owner tenant, with a platform around it (see testPlatform). */
+/** buildContainer for the owner persona, with a platform around it (see testPlatform). */
 export function testContainer(config: Config, runtime: Runtime): Container {
   const container: Container = buildContainer(config, runtime, ownerScope("owner", true, keysFromConfig(config)));
   platformAround(container, runtime);

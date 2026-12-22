@@ -144,7 +144,7 @@ describe("logs", () => {
     expect(await (await app.request("/api/health")).json()).toEqual({ ok: true, runtime: "local" });
     expect((await app.request("/api/logs")).status).toBe(401);
     await platform.accountService.setOwnerAccount("me@example.com", "right password");
-    const c: Container = await platform.tenantContainer("owner");
+    const c: Container = await platform.personaContainer("owner");
     const cookie: string | undefined = (
       await app.request("/api/auth/login", {
         method: "POST",

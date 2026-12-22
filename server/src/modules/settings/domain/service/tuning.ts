@@ -160,12 +160,12 @@ export class TuningService {
     this.write(values);
   }
 
-  /** What the tenant changed, as stored (a setting left at its default is not in it). */
+  /** What the persona changed, as stored (a setting left at its default is not in it). */
   saved(): Promise<Record<string, string>> {
     return this.settingsRepo.list("tune.");
   }
 
-  /** Takes over another tenant's changes (from its saved()). */
+  /** Takes over another persona's changes (from its saved()). */
   async adopt(saved: Readonly<Record<string, string>>): Promise<void> {
     for (const def of TUNING) {
       const value: string | undefined = saved["tune." + def.key];

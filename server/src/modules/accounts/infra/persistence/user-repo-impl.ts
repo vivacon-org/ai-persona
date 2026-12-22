@@ -1,11 +1,12 @@
 import type { Database, SqlRow } from "@/modules/shared/infra/persistence/model/database";
-import type { Tenant } from "@/modules/accounts/domain/entity/tenant";
+import type { Persona } from "@/modules/accounts/domain/entity/persona";
 import type { User } from "@/modules/accounts/domain/entity/user";
 import type { UserRepo } from "@/modules/accounts/domain/port/user-repo";
 
-const USER_COLUMNS: string = "id, tenant_id, email, password_hash, failed_logins, locked_until, created_at, updated_at";
+const USER_COLUMNS: string =
+  "id, persona_id, email, password_hash, failed_logins, locked_until, created_at, updated_at";
 
-/** Platform table (not tenant data): users are looked up by email before anyone knows their tenant. */
+/** Platform table (not persona data): users are looked up by email before anyone knows their persona. */
 export class UserRepoImpl implements UserRepo {
   constructor(private db: Database) {}
   async find(id: string): Promise<User | null> {
@@ -16,17 +17,17 @@ export class UserRepoImpl implements UserRepo {
     const row: SqlRow | undefined = await this.db.get(`SELECT ${USER_COLUMNS} FROM users WHERE email = ?`, email);
     return row ? toUser(row) : null;
   }
-  async create(user: User, tenant: Tenant | null): Promise<boolean> {
+  async create(user: User, persona: Persona | null): Promise<boolean> {
     if (await this.findByEmail(user.email)) return false;
     try {
       await this.db.batch([
-        ...(tenant
+        ...(persona
           ? [
               {
-                // The owner tenant can exist before its account (migration 0024): it only gets its user here.
-                sql: `INSERT INTO tenants (id, user_id, name, keys_version, created_at) VALUES (?, ?, ?, ?, ?)
-                  ON CONFLICT (id) DO UPDATE SET user_id = excluded.user_id WHERE tenants.user_id IS NULL`,
-                params: [tenant.id, user.id, tenant.name, tenant.keysVersion, tenant.createdAt],
+                // The owner persona can exist before its account (migration 0024): it only gets its user here.
+                sql: `INSERT INTO personas (id, user_id, name, keys_version, created_at) VALUES (?, ?, ?, ?, ?)
+                  ON CONFLICT (id) DO UPDATE SET user_id = excluded.user_id WHERE personas.user_id IS NULL`,
+                params: [persona.id, user.id, persona.name, persona.keysVersion, persona.createdAt],
               },
             ]
           : []),
@@ -34,7 +35,7 @@ export class UserRepoImpl implements UserRepo {
           sql: `INSERT INTO users (${USER_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           params: [
             user.id,
-            user.tenantId,
+            user.personaId,
             user.email,
             user.passwordHash,
             user.failedLogins,
@@ -77,8 +78,8 @@ export class UserRepoImpl implements UserRepo {
       id,
     );
   }
-  async setTenant(id: string, tenantId: string, now: number): Promise<void> {
-    await this.db.run("UPDATE users SET tenant_id = ?, updated_at = ? WHERE id = ?", tenantId, now, id);
+  async setPersona(id: string, personaId: string, now: number): Promise<void> {
+    await this.db.run("UPDATE users SET persona_id = ?, updated_at = ? WHERE id = ?", personaId, now, id);
   }
   async setEmail(id: string, email: string, now: number): Promise<boolean> {
     const other: User | null = await this.findByEmail(email);
@@ -90,7 +91,7 @@ export class UserRepoImpl implements UserRepo {
 
 const toUser: (row: SqlRow) => User = (row: SqlRow): User => ({
   id: String(row.id),
-  tenantId: String(row.tenant_id),
+  personaId: String(row.persona_id),
   email: String(row.email),
   passwordHash: String(row.password_hash),
   failedLogins: Number(row.failed_logins ?? 0),

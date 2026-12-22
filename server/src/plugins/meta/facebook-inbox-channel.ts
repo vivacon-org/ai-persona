@@ -5,7 +5,7 @@ import { MetaError } from "./meta-error";
 import type { MetaClient } from "./meta-client";
 import { INBOX_PAGE, rowsOf, sendReply, stringOf } from "./meta-comment-payload";
 
-/** Comments on the tenant's Facebook Page. */
+/** Comments on the persona's Facebook Page. */
 export class FacebookInboxChannel implements InboxChannel {
   readonly platform: "facebook" = "facebook" as const;
   readonly name: string = "Facebook";

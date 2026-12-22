@@ -1,9 +1,9 @@
-import type { TenantKeyInfo } from "@/modules/accounts";
+import type { PersonaKeyInfo } from "@/modules/accounts";
 import type { SocialConnection } from "@/modules/settings";
 import type { PluginCapability } from "@/plugins/model/plugin-capability";
 import type { PluginCategory } from "@/plugins/model/plugin-category";
 
-/** One plugin as the Integrations page sees it: its manifest and this tenant's state. Never a secret. */
+/** One plugin as the Integrations page sees it: its manifest and this persona's state. Never a secret. */
 export type IntegrationView = {
   id: string;
   name: string;
@@ -13,7 +13,7 @@ export type IntegrationView = {
   capabilities: readonly PluginCapability[];
   enabled: boolean;
   /** The plugin's credential fields: set or not, and a hint (last 4 characters of a secret). */
-  keys: TenantKeyInfo[];
+  keys: PersonaKeyInfo[];
   /** The OAuth link (Connect button), or null for a plugin without OAuth. */
   connection: SocialConnection | null;
   /** What linking does, shown under the Connect button. */

@@ -2,14 +2,14 @@ import type { Clock } from "@/modules/shared/domain/port/clock";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import { AuthError } from "@/modules/shared/domain/valueobject/auth-error";
 import { errorMessage } from "@/modules/shared/domain/util/error-message";
-import type { Tenant } from "@/modules/accounts/domain/entity/tenant";
+import type { Persona } from "@/modules/accounts/domain/entity/persona";
 import type { User } from "@/modules/accounts/domain/entity/user";
 import type { AuthCrypto } from "@/modules/accounts/domain/port/auth-crypto";
 import type { Mailer } from "@/modules/accounts/domain/port/mailer";
 import type { PasswordResetRepo } from "@/modules/accounts/domain/port/password-reset-repo";
 import type { SessionRepo } from "@/modules/accounts/domain/port/session-repo";
 import type { UserRepo } from "@/modules/accounts/domain/port/user-repo";
-import { LEGACY_TENANT_ID, LEGACY_USER_ID } from "@/modules/accounts/domain/valueobject/legacy-tenant";
+import { LEGACY_PERSONA_ID, LEGACY_USER_ID } from "@/modules/accounts/domain/valueobject/legacy-persona";
 import type { LoginResult } from "@/modules/accounts/domain/valueobject/login-result";
 import { PERSONA_NAME_MAX } from "@/modules/accounts/domain/valueobject/persona-info";
 import type { SessionInfo } from "@/modules/accounts/domain/valueobject/session-info";
@@ -57,7 +57,7 @@ function checkPassword(password: string): void {
 }
 
 /**
- * Sign-up, login, logout, sessions and password resets. Each sign-up makes a new tenant: the user's first
+ * Sign-up, login, logout, sessions and password resets. Each sign-up makes a new persona: the user's first
  * persona, an isolated workspace. Sessions are random tokens; only their SHA-256 is stored, so a leaked database holds no usable cookie.
  */
 export class AccountService {
@@ -73,7 +73,7 @@ export class AccountService {
     return this.deps.signupOpen;
   }
 
-  /** Makes a new tenant and its first user, and logs them in. */
+  /** Makes a new persona and its first user, and logs them in. */
   async register(input: {
     email: string;
     password: string;
@@ -85,7 +85,7 @@ export class AccountService {
     checkPassword(input.password);
     const now: number = this.deps.clock.now();
     const userId: string = this.deps.authCrypto.newId("u_");
-    const tenant: Tenant = {
+    const persona: Persona = {
       id: this.deps.authCrypto.newId("t_"),
       userId,
       name: (input.name ?? "").trim().slice(0, PERSONA_NAME_MAX) || email.split("@")[0] || email,
@@ -94,7 +94,7 @@ export class AccountService {
     };
     const user: User = {
       id: userId,
-      tenantId: tenant.id,
+      personaId: persona.id,
       email,
       passwordHash: await this.deps.authCrypto.hashPassword(input.password),
       failedLogins: 0,
@@ -102,9 +102,9 @@ export class AccountService {
       createdAt: now,
       updatedAt: now,
     };
-    if (!(await this.deps.userRepo.create(user, tenant)))
+    if (!(await this.deps.userRepo.create(user, persona)))
       throw new AuthError("An account with this email already exists. Log in or reset the password.", 409);
-    this.deps.log.info("New account", { tenant: tenant.id });
+    this.deps.log.info("New account", { persona: persona.id });
     return this.startSession(user, input.userAgent ?? null);
   }
 
@@ -158,11 +158,11 @@ export class AccountService {
    * Opens another persona of the user (the caller checked it is theirs). The session is replaced, not edited: a copy of
    * the app that still has the old one cached can then never answer with the previous persona's data.
    */
-  async openPersona(session: SessionInfo, tenantId: string, userAgent: string | null = null): Promise<LoginResult> {
+  async openPersona(session: SessionInfo, personaId: string, userAgent: string | null = null): Promise<LoginResult> {
     const user: User | null = await this.deps.userRepo.find(session.userId);
     if (!user) throw new AuthError("Please log in", 401);
-    await this.deps.userRepo.setTenant(user.id, tenantId, this.deps.clock.now());
-    const result: LoginResult = await this.startSession({ ...user, tenantId }, userAgent);
+    await this.deps.userRepo.setPersona(user.id, personaId, this.deps.clock.now());
+    const result: LoginResult = await this.startSession({ ...user, personaId }, userAgent);
     this.cache.delete(session.sessionId);
     await this.deps.sessionRepo.remove(session.sessionId);
     return result;
@@ -177,9 +177,9 @@ export class AccountService {
   }
 
   /** Forgets cached sessions of this copy of the app (after a password change or key change). */
-  forgetCachedSessions(tenantId?: string): void {
-    if (!tenantId) return this.cache.clear();
-    for (const [id, entry] of this.cache) if (entry.info.tenantId === tenantId) this.cache.delete(id);
+  forgetCachedSessions(personaId?: string): void {
+    if (!personaId) return this.cache.clear();
+    for (const [id, entry] of this.cache) if (entry.info.personaId === personaId) this.cache.delete(id);
   }
 
   /**
@@ -246,7 +246,7 @@ export class AccountService {
   }
 
   /**
-   * The server command (npm run account): creates the operator's account in the 'owner' tenant, or changes its
+   * The server command (npm run account): creates the operator's account in the 'owner' persona, or changes its
    * email and/or password. Logs that account out everywhere.
    */
   async setOwnerAccount(emailInput: string, password: string): Promise<void> {
@@ -259,7 +259,7 @@ export class AccountService {
       const created: boolean = await this.deps.userRepo.create(
         {
           id: LEGACY_USER_ID,
-          tenantId: LEGACY_TENANT_ID,
+          personaId: LEGACY_PERSONA_ID,
           email,
           passwordHash: hash,
           failedLogins: 0,
@@ -267,7 +267,7 @@ export class AccountService {
           createdAt: now,
           updatedAt: now,
         },
-        { id: LEGACY_TENANT_ID, userId: LEGACY_USER_ID, name: "Owner", keysVersion: 0, createdAt: now },
+        { id: LEGACY_PERSONA_ID, userId: LEGACY_USER_ID, name: "Owner", keysVersion: 0, createdAt: now },
       );
       if (!created) throw new AuthError("Another account already uses this email", 409);
       return;
@@ -297,11 +297,11 @@ export class AccountService {
     await this.deps.sessionRepo.create({
       id: await this.deps.authCrypto.hashToken(token),
       userId: user.id,
-      tenantId: user.tenantId,
+      personaId: user.personaId,
       createdAt: now,
       expiresAt: now + SESSION_DAYS * DAY,
       userAgent: userAgent ? userAgent.slice(0, 300) : null,
     });
-    return { token, userId: user.id, tenantId: user.tenantId, email: user.email };
+    return { token, userId: user.id, personaId: user.personaId, email: user.email };
   }
 }

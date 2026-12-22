@@ -1,5 +1,5 @@
 import type { InboxChannel } from "@/modules/inbox";
-import type { ImageGenerator } from "@/modules/persona";
+import type { ImageGenerator } from "@/modules/character";
 import type { AnalyticsSource, InsightsFeed, Publisher } from "@/modules/publishing";
 import type { TextAi } from "@/modules/shared/domain/port/text-ai";
 import type { TrendFeed } from "@/modules/trends";

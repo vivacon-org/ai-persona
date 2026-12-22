@@ -7,9 +7,9 @@ export type Config = {
   /** Local server only: run the background jobs (fetch, publish scheduled posts, insights, cleanup). LOCAL_JOBS=off when Cloudflare runs them. */
   localJobs: boolean;
   /** The Graph API version the operator runs on. Customers' third-party keys are never here: they go straight from the
-   * tenant's encrypted keys to the plugin that declares them (gemini.apiKey is for the local watermark tool only). */
+   * persona's encrypted keys to the plugin that declares them (gemini.apiKey is for the local watermark tool only). */
   meta: { version: string };
-  /** The operator's app per provider (by plugin id); each tenant links its own accounts with it. */
+  /** The operator's app per provider (by plugin id); each persona links its own accounts with it. */
   socialOAuth: Record<string, OAuthApp>;
   /** What the operator typed in each provider's webhook console (by plugin id). Missing: comments arrive by sync. */
   webhooks: Record<string, { verifyToken: string }>;
@@ -33,12 +33,12 @@ export type Config = {
   publicMediaBaseUrl: string | null;
   /** The git commit this copy was deployed from (BUILD_COMMIT, set by the CI deploy); null when run by hand. */
   buildCommit: string | null;
-  /** Injected at runtime (.env / wrangler secret). Peppers password hashes and keys the encryption of tenants' API keys. */
+  /** Injected at runtime (.env / wrangler secret). Peppers password hashes and keys the encryption of personas' API keys. */
   appSecret: string;
   /** Public address of the app (APP_URL, else PUBLIC_BASE_URL), used in password reset links; null: the request's origin. */
   appUrl: string | null;
   /** The operator's mail provider (Resend) for password reset emails. Empty: emails go to the server log. */
   mail: { resendApiKey: string; from: string };
-  /** ALLOW_SIGNUP (default on): anyone can create an account (a new tenant). Off: existing accounts only. */
+  /** ALLOW_SIGNUP (default on): anyone can create an account (a new persona). Off: existing accounts only. */
   signupOpen: boolean;
 };

@@ -12,11 +12,11 @@ import { buildSettingsModule, type SettingsModule } from "@/modules/settings";
 import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import { DbSink } from "@/modules/shared/infra/logging/db-sink";
-import { TenantMediaStore } from "@/modules/shared/infra/storage/tenant-media-store";
-import { buildSharedModule, tenantQuotaLimiter, type SharedModule } from "@/modules/shared/module";
+import { PersonaMediaStore } from "@/modules/shared/infra/storage/persona-media-store";
+import { buildSharedModule, personaQuotaLimiter, type SharedModule } from "@/modules/shared/module";
 import type { QuotaLimiter } from "@/modules/shared/infra/client/model/quota-limiter";
-import type { FeatureChoices, TenantKeyInfo, TenantKeys } from "@/modules/accounts";
-import { buildPersonaModule, type PersonaModule } from "@/modules/persona";
+import type { FeatureChoices, PersonaKeyInfo, PersonaKeys } from "@/modules/accounts";
+import { buildCharacterModule, type CharacterModule } from "@/modules/character";
 import {
   buildStudioModule,
   CandidateRepoImpl,
@@ -39,7 +39,7 @@ export type Container = ReturnType<typeof buildContainer>;
  * How long rows are kept (housekeeping, hourly on both runtimes). Every table that grows is listed here or trimmed on write:
  * trend_post_snapshots (PostRepoImpl.addSnapshot), trend_posts (TrendFetcher.prune). Kept for good: trend_sources, studio_ideas, studio_idea_assets in use,
  * studio_publications and their insights (social_post_metrics where source = 'insights_job'), settings, hashtag_quota (30 per week at most),
- * and the Persona tab's gallery and style presets (persona_media, style_presets: hand-made lists, capped on write by PERSONA_LIMITS).
+ * and the Persona tab's gallery and style presets (character_media, style_presets: hand-made lists, capped on write by CHARACTER_LIMITS).
  */
 export const RETENTION_DAYS: {
   logs: number;
@@ -58,45 +58,45 @@ export const RETENTION_DAYS: {
   inbox: 90,
 };
 
-/** The tenant a container serves. Everything the container reads or writes belongs to this tenant only. */
-export type TenantScope = {
+/** The persona a container serves. Everything the container reads or writes belongs to this persona only. */
+export type PersonaScope = {
   id: string;
-  /** The owner tenant of the single-user app: may use the server's own local tools (see LEGACY_TENANT_ID). */
+  /** The persona made from the single-user app: may use the server's own local tools (see LEGACY_PERSONA_ID). */
   legacy: boolean;
   /** Any persona of the operator's own account: sees server setup details and may use the server's Workers AI. */
   operator: boolean;
-  /** The tenant's API keys, for Settings (saving one rebuilds the container). */
+  /** The persona's API keys, for Settings (saving one rebuilds the container). */
   keys: {
-    list(): Promise<TenantKeyInfo[]>;
+    list(): Promise<PersonaKeyInfo[]>;
     /** Saves or removes (null) keys in one transaction. */
     update(values: Record<string, string | null>): Promise<void>;
   };
-  /** The provider accounts whose webhook events reach this tenant. */
+  /** The provider accounts whose webhook events reach this persona. */
   webhookAccounts: {
     replace(pluginId: string, accountIds: readonly string[], live: boolean): Promise<void>;
     live(): Promise<boolean>;
   };
-  /** The tenant's decrypted keys, handed to its plugins (each gets only its own fields). */
-  keyValues: TenantKeys;
-  /** Plugins the tenant turned off on the Integrations page. */
+  /** The persona's decrypted keys, handed to its plugins (each gets only its own fields). */
+  keyValues: PersonaKeys;
+  /** Plugins the persona turned off on the Integrations page. */
   disabledPlugins: ReadonlySet<string>;
   /** Turns a plugin on or off (rebuilds the container). */
   setPluginEnabled(pluginId: string, enabled: boolean): Promise<void>;
-  /** Which providers the tenant chose for each part of the app. */
+  /** Which providers the persona chose for each part of the app. */
   featureChoices: FeatureChoices;
   /** Saves one feature's choice (rebuilds the container). */
   setFeatureChoice(feature: string, choice: Readonly<Record<string, boolean>>): Promise<void>;
 };
 
 /**
- * Composition root of one tenant, shared by the Mac and Cloudflare: wires modules together for that tenant's
+ * Composition root of one persona, shared by the Mac and Cloudflare: wires modules together for that persona's
  * config (its own API keys and settings) and data. What differs between runtimes comes in runtime.
  */
-export function buildContainer(config: Config, runtime: Runtime, tenant: TenantScope) {
+export function buildContainer(config: Config, runtime: Runtime, persona: PersonaScope) {
   if (!config.appSecret)
     throw new Error("APP_SECRET is empty: add it to ~/ai-persona/.env (Mac) or run npm run cf:secrets (Cloudflare)");
   const clock: Clock = { now: () => Date.now() };
-  const tenantId: string = tenant.id;
+  const personaId: string = persona.id;
 
   // One options object shared with TrendsService, updated in place when a setting changes.
   const trendOptions: {
@@ -121,92 +121,92 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
   };
   const settings: SettingsModule = buildSettingsModule({
     database: runtime.database,
-    tenantId,
+    personaId,
     config,
     clock,
     onTuningChange: syncTrends,
-    tenantKeys: tenant.keys,
-    webhookAccounts: tenant.webhookAccounts,
+    personaKeys: persona.keys,
+    webhookAccounts: persona.webhookAccounts,
     oauthProviders: plugins.flatMap((plugin) => plugin.oauth?.(pluginConfig) ?? []),
-    keys: tenant.keyValues,
+    keys: persona.keyValues,
   });
-  const quotaLimiter: QuotaLimiter = tenantQuotaLimiter(runtime.database, tenantId, config);
-  // Every third-party service is a plugin (server/src/plugins/): built from the tenant's own keys and linked accounts.
-  const hashtagCache: HashtagCache = new HashtagCacheImpl(runtime.database, tenantId);
+  const quotaLimiter: QuotaLimiter = personaQuotaLimiter(runtime.database, personaId, config);
+  // Every third-party service is a plugin (server/src/plugins/): built from the persona's own keys and linked accounts.
+  const hashtagCache: HashtagCache = new HashtagCacheImpl(runtime.database, personaId);
   const integrations: Integrations = buildIntegrations({
     plugins,
-    keys: tenant.keyValues,
-    disabled: tenant.disabledPlugins,
-    choices: tenant.featureChoices,
+    keys: persona.keyValues,
+    disabled: persona.disabledPlugins,
+    choices: persona.featureChoices,
     linkedAccounts: settings.socialOAuthService,
     settingsRepo: settings.settingsRepo,
     context: {
-      tenantId,
+      personaId,
       config: pluginConfig,
       quotaLimiter,
       hashtagCache,
-      // The server's Workers AI binding is the operator's own: never offered to other tenants.
-      aiBinding: tenant.operator ? (runtime.aiBinding ?? null) : null,
+      // The server's Workers AI binding is the operator's own: never offered to other personas.
+      aiBinding: persona.operator ? (runtime.aiBinding ?? null) : null,
       clock,
     },
   });
   const { adapters }: Integrations = integrations;
   const shared: SharedModule = buildSharedModule({
     database: runtime.database,
-    mediaStore: new TenantMediaStore(runtime.media, tenantId, tenant.legacy),
+    mediaStore: new PersonaMediaStore(runtime.media, personaId, persona.legacy),
     logSinks: runtime.logSinks,
     logSinkRepo: settings.logService,
     quotaLimiter,
     textAi: adapters.textAi,
   });
-  const candidateRepo: CandidateRepo = new CandidateRepoImpl(shared.database, tenantId);
-  const resultRepo: ResultRepo = new ResultRepoImpl(shared.database, tenantId);
-  const publicationRepo: PublicationRepo = new PublicationRepoImpl(shared.database, tenantId);
+  const candidateRepo: CandidateRepo = new CandidateRepoImpl(shared.database, personaId);
+  const resultRepo: ResultRepo = new ResultRepoImpl(shared.database, personaId);
+  const publicationRepo: PublicationRepo = new PublicationRepoImpl(shared.database, personaId);
   const publicationUsage: PublicationUsage = {
     usedResultIds: (): Promise<Set<string>> => publicationRepo.assetIds(),
     pendingResultIds: (): Promise<Set<string>> => publicationRepo.assetIds({ notStatus: PublicationStatus.PUBLISHED }),
   };
   const trends: TrendsModule = buildTrendsModule({
     database: shared.database,
-    tenantId,
+    personaId,
     trendFeed: adapters.trendFeed,
     hashtagCache,
     clock: shared.clock,
     trendOptions,
   });
-  const persona: PersonaModule = buildPersonaModule({
+  const character: CharacterModule = buildCharacterModule({
     database: shared.database,
-    tenantId,
+    personaId,
     mediaStore: shared.mediaStore,
-    personaProvider: settings.personaRepo,
+    characterProvider: settings.characterRepo,
     clock: shared.clock,
     imageGenerator: adapters.imageGenerator,
-    // A folder on the server's disk: the operator's own pictures, never offered to other tenants.
-    folderRefStore: tenant.legacy ? (runtime.personaRefStore ?? null) : null,
+    // A folder on the server's disk: the operator's own pictures, never offered to other personas.
+    folderRefStore: persona.legacy ? (runtime.characterRefStore ?? null) : null,
   });
   const studio: StudioModule = buildStudioModule({
     database: shared.database,
-    tenantId,
+    personaId,
     mediaStore: shared.mediaStore,
     textAi: adapters.textAi,
-    personaProvider: settings.personaRepo,
+    characterProvider: settings.characterRepo,
     postRepo: trends.postRepo,
     postRefresher: trends.trendFetchService,
     publicationUsage,
     clock: shared.clock,
     candidateRepo,
     resultRepo,
-    personaRenderService: persona.personaRenderService,
-    personaLibraryService: persona.personaLibraryService,
+    characterRenderService: character.characterRenderService,
+    characterLibraryService: character.characterLibraryService,
   });
   const publishing: PublishingModule = buildPublishingModule({
     database: shared.database,
-    tenantId,
+    personaId,
     mediaStore: shared.mediaStore,
     publishers: adapters.publishers,
     insightsFeeds: adapters.insightsFeeds,
     aiWriter: studio.aiWriter,
-    personaProvider: settings.personaRepo,
+    characterProvider: settings.characterRepo,
     postRepo: trends.postRepo,
     candidateRepo,
     resultRepo,
@@ -216,14 +216,14 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
 
   const { inboxService }: InboxModule = buildInboxModule({
     database: shared.database,
-    tenantId,
+    personaId,
     channels: adapters.inboxChannels,
     textAi: adapters.textAi,
-    personaProvider: settings.personaRepo,
+    characterProvider: settings.characterRepo,
     clock: shared.clock,
   });
 
-  const analyticsRepo: AnalyticsRepo = new AnalyticsRepo(shared.database, tenantId);
+  const analyticsRepo: AnalyticsRepo = new AnalyticsRepo(shared.database, personaId);
   const analyticsService: AnalyticsService = new AnalyticsService(
     adapters.analyticsSources,
     analyticsRepo,
@@ -231,7 +231,7 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     RETENTION_DAYS.analytics,
   );
 
-  /** Hourly on both runtimes, per tenant: old trend posts, discarded Flow images (all images past mediaMaxAgeDays on KV), rows past RETENTION_DAYS. The app log is pruned for all tenants at once (platform housekeeping). */
+  /** Hourly on both runtimes, per persona: old trend posts, discarded Flow images (all images past mediaMaxAgeDays on KV), rows past RETENTION_DAYS. The app log is pruned for all personas at once (platform housekeeping). */
   async function housekeeping(): Promise<void> {
     const ago: (days: number) => number = (days: number) => shared.clock.now() - days * DAY;
     await trends.trendFetchService.prune();
@@ -246,22 +246,22 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
   }
 
   return {
-    tenantId,
+    personaId,
     /** The owner account runs the service: it alone sees server setup details and the local tools. */
-    operator: tenant.operator,
+    operator: persona.operator,
     runtime: runtime.name,
     config,
     log: shared.log,
-    tenantKeys: tenant.keys,
+    personaKeys: persona.keys,
     integrations,
-    setPluginEnabled: tenant.setPluginEnabled,
-    setFeatureChoice: tenant.setFeatureChoice,
+    setPluginEnabled: persona.setPluginEnabled,
+    setFeatureChoice: persona.setFeatureChoice,
     modelList: shared.modelList,
     socialOAuthService: settings.socialOAuthService,
     tuningService: settings.tuningService,
-    personaRepo: settings.personaRepo,
-    personaLibraryService: persona.personaLibraryService,
-    personaRenderService: persona.personaRenderService,
+    characterRepo: settings.characterRepo,
+    characterLibraryService: character.characterLibraryService,
+    characterRenderService: character.characterRenderService,
     logService: settings.logService,
     sourcesService: trends.sourcesService,
     trendFetchService: trends.trendFetchService,
@@ -273,12 +273,12 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
     insightsService: publishing.insightsService,
     analyticsService,
     inboxService,
-    inboxLive: tenant.webhookAccounts.live,
+    inboxLive: persona.webhookAccounts.live,
     /** Hourly on both runtimes: renews linked OAuth tokens before they expire (see SocialOAuth.keepAlive). */
     refreshConnections: (): Promise<void> =>
-      settings.socialOAuthService.keepAlive(shared.log, (provider) => !tenant.disabledPlugins.has(provider)),
-    // Local-only tools of the operator: never offered to other tenants.
-    watermark: tenant.legacy ? (runtime.watermark?.(shared.log, config.gemini.apiKey) ?? null) : null,
+      settings.socialOAuthService.keepAlive(shared.log, (provider) => !persona.disabledPlugins.has(provider)),
+    // Local-only tools of the operator: never offered to other personas.
+    watermark: persona.legacy ? (runtime.watermark?.(shared.log, config.gemini.apiKey) ?? null) : null,
     housekeeping,
   };
 }

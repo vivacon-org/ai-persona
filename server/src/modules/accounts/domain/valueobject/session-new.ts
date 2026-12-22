@@ -2,7 +2,7 @@
 export type SessionNew = {
   id: string;
   userId: string;
-  tenantId: string;
+  personaId: string;
   createdAt: number;
   expiresAt: number;
   userAgent: string | null;

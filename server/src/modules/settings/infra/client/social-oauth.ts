@@ -1,4 +1,4 @@
-import type { TenantKeyWriter } from "@/modules/settings/domain/port/tenant-key-writer";
+import type { PersonaKeyWriter } from "@/modules/settings/domain/port/persona-key-writer";
 import type { WebhookAccountWriter } from "@/modules/settings/domain/port/webhook-account-writer";
 import type { SettingsRepoImpl } from "@/modules/settings/infra/persistence/settings-repo-impl";
 import { DAY } from "@/modules/shared/domain/port/clock";
@@ -50,12 +50,12 @@ export type SocialOAuthDeps = {
   config: Config;
   /** Every provider a user can delegate access to; each comes from its plugin. */
   providers: readonly OAuthProvider[];
-  /** Bound into every grant's encryption, so a grant copied to another tenant does not decrypt. */
-  tenantId: string;
+  /** Bound into every grant's encryption, so a grant copied to another persona does not decrypt. */
+  personaId: string;
   /** Where an account that works through keys saves them. */
-  tenantKeys: TenantKeyWriter | null;
+  personaKeys: PersonaKeyWriter | null;
   webhookAccounts: WebhookAccountWriter | null;
-  /** The tenant's saved keys. */
+  /** The persona's saved keys. */
   keys: Readonly<Partial<Record<string, string>>>;
   fetcher?: typeof fetch;
 };
@@ -67,13 +67,13 @@ export class SocialOAuth {
   private signer: Signer;
   private config: Config;
   private settingsRepo: SettingsRepoImpl;
-  private tenantId: string;
+  private personaId: string;
   private fetcher: typeof fetch;
 
   constructor(private deps: SocialOAuthDeps) {
     this.config = deps.config;
     this.settingsRepo = deps.settingsRepo;
-    this.tenantId = deps.tenantId;
+    this.personaId = deps.personaId;
     this.fetcher = deps.fetcher ?? ((input, init) => fetch(input, init));
     this.signer = new Signer(deps.config.appSecret);
   }
@@ -118,7 +118,7 @@ export class SocialOAuth {
   private async verifier(provider: OAuthProvider, state: string): Promise<string | null> {
     const callback: URL | null = this.callback(provider.id);
     if (!callback || !provider.usesPkce(callback)) return null;
-    return this.signer.sign(`desktop-pkce:${this.tenantId}:${provider.id}:${callback.href}:${state}`);
+    return this.signer.sign(`desktop-pkce:${this.personaId}:${provider.id}:${callback.href}:${state}`);
   }
 
   async authorize(id: string, state: string): Promise<string> {
@@ -165,14 +165,14 @@ export class SocialOAuth {
   /** Saves the keys an account works through (one transaction, so a job never sees half of them) and listens to it. */
   private async use(provider: OAuthProvider, account: OAuthAccount): Promise<void> {
     if (account.keys) {
-      if (!this.deps.tenantKeys) throw new Error(`${provider.name} keys cannot be saved here.`);
-      await this.deps.tenantKeys.update(account.keys);
+      if (!this.deps.personaKeys) throw new Error(`${provider.name} keys cannot be saved here.`);
+      await this.deps.personaKeys.update(account.keys);
     }
     await this.listen(provider, account);
   }
 
   /**
-   * Sends this account's comments to the tenant's inbox. The account comes from the provider's own answer about the
+   * Sends this account's comments to the persona's inbox. The account comes from the provider's own answer about the
    * user, never from an id somebody typed. If the provider refuses, the link still works and comments arrive by sync.
    */
   private async listen(provider: OAuthProvider, account: OAuthAccount): Promise<void> {
@@ -199,7 +199,7 @@ export class SocialOAuth {
     if (account) await this.listen(provider, account);
   }
 
-  /** Whether this tenant has linked an account with the server's current app (no network call). */
+  /** Whether this persona has linked an account with the server's current app (no network call). */
   async linked(provider: string): Promise<boolean> {
     return (await this.currentConnection(provider)) !== null;
   }
@@ -252,7 +252,7 @@ export class SocialOAuth {
   }
 
   /**
-   * Hourly, per tenant: renews linked tokens before they expire, so a grant never lapses for lack of use, and checks
+   * Hourly, per persona: renews linked tokens before they expire, so a grant never lapses for lack of use, and checks
    * once a day the grants that do not expire but can be revoked. A grant the provider turns down is flagged for
    * Settings; network errors are only logged and retried next hour.
    * include: providers whose integration is on (a turned-off one is left alone).
@@ -298,9 +298,9 @@ export class SocialOAuth {
     await this.withConnection(id, async () => {
       const linked: boolean = (await this.read(id)) !== null;
       await this.settingsRepo.delete(`connection.${id}`);
-      // A linked account that filled the tenant's keys: unlinking clears them. Pasted keys stay.
+      // A linked account that filled the persona's keys: unlinking clears them. Pasted keys stay.
       if (linked && provider.accountKeys)
-        await this.deps.tenantKeys?.update(Object.fromEntries(provider.accountKeys.map((name) => [name, null])));
+        await this.deps.personaKeys?.update(Object.fromEntries(provider.accountKeys.map((name) => [name, null])));
       if (provider.subscribe) await this.deps.webhookAccounts?.replace(id, [], false);
     });
   }
@@ -352,14 +352,14 @@ export class SocialOAuth {
     return crypto.subtle.importKey("raw", material, "AES-GCM", false, ["encrypt", "decrypt"]);
   }
 
-  /** v2 binds the tenant, the provider and the app's client; v1 (before multi-tenancy) only the last two. */
+  /** v2 binds the persona, the provider and the app's client; v1 (before multi-tenancy) only the last two. */
   private encryptionParams(
     provider: string,
     iv: Uint8Array<ArrayBuffer>,
     version: "v1" | "v2" = "v2",
   ): { name: "AES-GCM"; iv: Uint8Array<ArrayBuffer>; additionalData: Uint8Array<ArrayBuffer> } {
     const clientId: string = this.app(provider).clientId;
-    const bound: string = version === "v2" ? `${this.tenantId}:${provider}:${clientId}` : `${provider}:${clientId}`;
+    const bound: string = version === "v2" ? `${this.personaId}:${provider}:${clientId}` : `${provider}:${clientId}`;
     return { name: "AES-GCM", iv, additionalData: new TextEncoder().encode(bound) };
   }
 

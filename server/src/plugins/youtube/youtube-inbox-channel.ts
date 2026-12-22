@@ -13,7 +13,7 @@ function authorId(snippet: JsonObject): string | null {
   return stringOf(asJsonObject(snippet.authorChannelId).value);
 }
 
-/** Comments on the tenant's YouTube videos. YouTube has no comment webhook: they arrive by sync only. */
+/** Comments on the persona's YouTube videos. YouTube has no comment webhook: they arrive by sync only. */
 export class YoutubeInboxChannel implements InboxChannel {
   readonly platform: "youtube" = "youtube" as const;
   readonly name: string = "YouTube";

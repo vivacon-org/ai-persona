@@ -202,7 +202,7 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
       ]),
     );
     const stored: { value: string } | null = await db
-      .prepare("SELECT value FROM settings WHERE tenant_id = 'owner' AND key = 'connection.tiktok'")
+      .prepare("SELECT value FROM settings WHERE persona_id = 'owner' AND key = 'connection.tiktok'")
       .first();
     expect(stored?.value).toContain('"grant":"v2.');
     expect(stored?.value).not.toContain("rotated");
@@ -348,7 +348,7 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
       "inbox_items_received",
       "inbox_items_reply",
       "webhook_accounts_account",
-      "tenants_user",
+      "personas_user",
     ])
       expect(indexes).toContain(idx);
   });
@@ -401,10 +401,10 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     const names: string[] = (await kv.list()).keys.map(({ name }) => name);
     expect(names).toContain("results/stays.jpg");
     expect(names.filter((name) => name.includes(second))).toEqual([]);
-    for (const table of ["tenant_keys", "style_presets", "settings", "sessions"])
-      expect((await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE tenant_id = ?`).bind(second).first())?.n).toBe(
-        0,
-      );
+    for (const table of ["persona_keys", "style_presets", "settings", "sessions"])
+      expect(
+        (await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE persona_id = ?`).bind(second).first())?.n,
+      ).toBe(0);
     await kv.delete("results/stays.jpg");
   });
 
@@ -447,10 +447,10 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     );
   });
 
-  it("a signed Meta webhook lands in the tenant's inbox in D1; an unsigned one is refused", async () => {
+  it("a signed Meta webhook lands in the persona's inbox in D1; an unsigned one is refused", async () => {
     await db
       .prepare(
-        "INSERT INTO webhook_accounts (tenant_id, plugin_id, account_id, live, updated_at) VALUES ('owner', 'meta', '1', 1, 0)",
+        "INSERT INTO webhook_accounts (persona_id, plugin_id, account_id, live, updated_at) VALUES ('owner', 'meta', '1', 1, 0)",
       )
       .run();
     const body: string = JSON.stringify({
@@ -578,6 +578,15 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     expect(outbound.length).toBeGreaterThan(0);
     expect(outbound.every((u) => !u.includes("test-token") || u.startsWith("https://graph."))).toBe(true);
     expect((await logs()).some((l) => l.level === "warn" && l.msg.startsWith(id + ":"))).toBe(true);
+  });
+
+  it("queue: a message from before migration 0030 still runs for its own persona, never for the owner", async () => {
+    await (
+      await mf.getWorker()
+    ).queue("ai-persona-fetch", [
+      { id: "m-old", timestamp: new Date(), attempts: 1, body: { tenantId: "t_queued_before", inboxSync: true } },
+    ]);
+    expect((await logs()).map(({ msg }) => msg)).toContain("Queue job: Unknown persona t_queued_before");
   });
 
   it("queue: handles insightPubId and publishId messages safely and acks them", async () => {

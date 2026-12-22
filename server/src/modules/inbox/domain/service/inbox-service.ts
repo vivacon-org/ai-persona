@@ -9,7 +9,7 @@ import type { InboxPlatform } from "@/modules/inbox/domain/valueobject/inbox-pla
 import type { InboxView } from "@/modules/inbox/domain/valueobject/inbox-status";
 import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
 import type { Log } from "@/modules/shared/domain/port/logger";
-import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
+import type { CharacterProvider } from "@/modules/shared/domain/port/character-provider";
 import { errorMessage } from "@/modules/shared/domain/util/error-message";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { triage } from "./triage";
@@ -21,7 +21,7 @@ export type InboxServiceDeps = {
   /** Every enabled plugin's networks. */
   channels: readonly InboxChannel[];
   replyWriter: ReplyWriter;
-  personaProvider: PersonaProvider;
+  characterProvider: CharacterProvider;
   clock: Clock;
 };
 
@@ -107,7 +107,7 @@ export class InboxService {
     const item: InboxItem = await this.require(id);
     if (!item.text.trim()) throw new DomainError("This comment has no text to answer yet.", "invalid");
     const draft: string = await this.deps.replyWriter.suggest({
-      persona: await this.deps.personaProvider.profile(),
+      persona: await this.deps.characterProvider.profile(),
       platform: item.platform,
       author: item.author,
       comment: item.text,

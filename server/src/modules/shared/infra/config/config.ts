@@ -39,7 +39,7 @@ function parseBoolFlag(raw: string, fallback: boolean): boolean {
 /**
  * Config from the environment: .env on the Mac, Worker vars and secrets on Cloudflare.
  * Only the operator's secrets and deploy values come from there. Third-party keys (Meta, YouTube, Gemini, Cloudflare)
- * are each tenant's own, saved encrypted in the database (Settings → Connections) and filled in by tenantConfig.
+ * are each persona's own, saved encrypted in the database (Settings → Connections) and filled in by personaConfig.
  * Tuning (models, limits, fetch timing) lives in the database.
  */
 export function configFrom(values: Record<string, string | undefined>, root = ""): Config {

@@ -35,13 +35,13 @@ export type SharedModuleDeps = {
   textAi: Pick<TextAi, "listModels">;
 };
 
-/** One tenant's AI rate limiter: the quota belongs to the account's AI key, so calls of all its personas count. */
-export function tenantQuotaLimiter(database: Database, tenantId: string, config: Config): QuotaLimiter {
-  const callLogRepo: CallLogRepo = new CallLogRepoImpl(database, tenantId);
+/** One persona's AI rate limiter: the quota belongs to the account's AI key, so calls of all its personas count. */
+export function personaQuotaLimiter(database: Database, personaId: string, config: Config): QuotaLimiter {
+  const callLogRepo: CallLogRepo = new CallLogRepoImpl(database, personaId);
   return new RateLimiter(callLogRepo, config.gemini.limits);
 }
 
-/** Wires shared infrastructure (logging, model catalog) for one tenant. */
+/** Wires shared infrastructure (logging, model catalog) for one persona. */
 export function buildSharedModule({
   database,
   mediaStore,

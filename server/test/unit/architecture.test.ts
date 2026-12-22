@@ -43,10 +43,10 @@ function importsIn(filePath: string, opts: { includeTypeOnly?: boolean } = {}): 
     });
 }
 
-const DEPLOYED_MODULES: readonly ["accounts", "trends", "persona", "studio", "publishing", "inbox", "settings"] = [
+const DEPLOYED_MODULES: readonly ["accounts", "trends", "character", "studio", "publishing", "inbox", "settings"] = [
   "accounts",
   "trends",
-  "persona",
+  "character",
   "studio",
   "publishing",
   "inbox",
@@ -55,7 +55,7 @@ const DEPLOYED_MODULES: readonly ["accounts", "trends", "persona", "studio", "pu
 const ALL_DOMAIN_MODULES: readonly [
   "accounts",
   "trends",
-  "persona",
+  "character",
   "studio",
   "publishing",
   "inbox",
@@ -148,7 +148,7 @@ describe("modular monolith architecture boundaries", () => {
   });
 
   it("enforces Repo/Service naming suffixes on injected domain constructor dependencies", () => {
-    for (const mod of ["trends", "persona", "studio", "publishing", "inbox"] as const) {
+    for (const mod of ["trends", "character", "studio", "publishing", "inbox"] as const) {
       for (const file of walkTs(resolve(ROOT, "server/src/modules", mod, "domain"))) {
         const src: string = readFileSync(file, "utf8");
         for (const m of src.matchAll(/\b(?:private|public|readonly)\s+(\w+)\s*:\s*([A-Z]\w*Repo)\b/g)) {

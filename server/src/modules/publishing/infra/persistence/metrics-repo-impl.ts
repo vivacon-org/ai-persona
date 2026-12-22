@@ -5,7 +5,7 @@ import type { MetricsRow } from "@/modules/publishing/domain/valueobject/metrics
 export class MetricsRepoImpl implements MetricsRepo {
   constructor(
     private db: Database,
-    private tenantId: string,
+    private personaId: string,
   ) {}
   async add(metrics: MetricsRow): Promise<void> {
     const postId: string = metrics.mediaId ?? `pub:${metrics.publicationId}`;
@@ -13,20 +13,20 @@ export class MetricsRepoImpl implements MetricsRepo {
     const statements: { sql: string; params: SqlValue[] }[] = [];
     if (metrics.mediaId) {
       statements.push({
-        sql: `INSERT INTO social_posts (tenant_id, platform, post_id, publication_id, first_seen_at, last_seen_at)
+        sql: `INSERT INTO social_posts (persona_id, platform, post_id, publication_id, first_seen_at, last_seen_at)
           VALUES (?, ?, ?, ?, ?, ?)
-          ON CONFLICT (tenant_id, platform, post_id) DO UPDATE SET
+          ON CONFLICT (persona_id, platform, post_id) DO UPDATE SET
             publication_id = COALESCE(social_posts.publication_id, excluded.publication_id),
             last_seen_at = MAX(social_posts.last_seen_at, excluded.last_seen_at)`,
-        params: [this.tenantId, metrics.platform, metrics.mediaId, metrics.publicationId, metrics.at, metrics.at],
+        params: [this.personaId, metrics.platform, metrics.mediaId, metrics.publicationId, metrics.at, metrics.at],
       });
     }
     statements.push({
       sql: `INSERT INTO social_post_metrics (
-        tenant_id, platform, post_id, bucket, source, at, publication_id,
+        persona_id, platform, post_id, bucket, source, at, publication_id,
         reach, likes, comments, saved, shares, views, reactions, extra, error
       ) VALUES (?, ?, ?, ?, 'insights_job', ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)
-      ON CONFLICT (tenant_id, platform, post_id, bucket, source) DO UPDATE SET
+      ON CONFLICT (persona_id, platform, post_id, bucket, source) DO UPDATE SET
         at = excluded.at,
         publication_id = excluded.publication_id,
         reach = excluded.reach,
@@ -37,7 +37,7 @@ export class MetricsRepoImpl implements MetricsRepo {
         views = excluded.views,
         error = excluded.error`,
       params: [
-        this.tenantId,
+        this.personaId,
         metrics.platform,
         postId,
         bucket,
@@ -59,9 +59,9 @@ export class MetricsRepoImpl implements MetricsRepo {
       await this.db.all(
         `SELECT publication_id, platform, at, post_id, reach, likes, comments, saved, shares, views, error
          FROM social_post_metrics
-         WHERE tenant_id = ? AND source = 'insights_job'
+         WHERE persona_id = ? AND source = 'insights_job'
          ORDER BY publication_id, at, platform, post_id`,
-        this.tenantId,
+        this.personaId,
       )
     ).map((row) => {
       const postId: string = row.post_id as string;

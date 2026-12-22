@@ -15,14 +15,14 @@ export type AccountRoutesDeps = {
   personasService: PersonasService;
   /** Public address of the app for links in emails (APP_URL); the request's own origin when not set. */
   appUrl: string | null;
-  /** Runs once for each new account (its tenant), e.g. to give it starter data. */
-  onSignup?: (tenantId: string) => Promise<void>;
+  /** Runs once for each new account (its persona), e.g. to give it starter data. */
+  onSignup?: (personaId: string) => Promise<void>;
   /** Runs once for each further persona, with the persona it was made from. */
-  onNewPersona?: (tenantId: string, fromTenantId: string) => Promise<void>;
+  onNewPersona?: (personaId: string, fromPersonaId: string) => Promise<void>;
   /** Posts of a persona that are waiting to go out, and that are going out right now. */
-  pendingPosts: (tenantId: string) => Promise<{ scheduled: number; publishing: number }>;
+  pendingPosts: (personaId: string) => Promise<{ scheduled: number; publishing: number }>;
   /** Runs once a persona is deleted: deletes its data and files. */
-  onPersonaDeleted: (tenantId: string) => Promise<void>;
+  onPersonaDeleted: (personaId: string) => Promise<void>;
 };
 
 /** The session of a request, or null. */
@@ -70,7 +70,7 @@ export function accountRoutes(
       loggedIn: Boolean(session),
       email: session?.email ?? null,
       signupOpen: accountService.signupOpen,
-      personaId: session?.tenantId ?? null,
+      personaId: session?.personaId ?? null,
       personas: session ? await personasService.list(session.userId) : [],
     });
   });
@@ -84,7 +84,7 @@ export function accountRoutes(
     async (ctx) => {
       const payload: { email: string; password: string; name: string } = ctx.req.valid("json");
       const result: LoginResult = await accountService.register({ ...payload, userAgent: userAgent(ctx) });
-      await onSignup?.(result.tenantId);
+      await onSignup?.(result.personaId);
       startSession(ctx, result);
       return ctx.json({ ok: true, email: result.email });
     },
@@ -149,8 +149,8 @@ export function accountRoutes(
   // Makes a persona and opens it.
   app.post("/api/personas", personaName, async (ctx) => {
     const session: SessionInfo = await requireSession(ctx);
-    const id: string = await personasService.create(session.userId, session.tenantId, ctx.req.valid("json").name);
-    await onNewPersona?.(id, session.tenantId);
+    const id: string = await personasService.create(session.userId, session.personaId, ctx.req.valid("json").name);
+    await onNewPersona?.(id, session.personaId);
     startSession(ctx, await accountService.openPersona(session, id, userAgent(ctx)));
     return ctx.json({ ok: true, personaId: id });
   });
@@ -161,7 +161,7 @@ export function accountRoutes(
   });
   /** Whether the persona can be deleted now (throws why not), and how many scheduled posts would never go out. */
   const checkDeletion = async (session: SessionInfo, id: string): Promise<{ scheduledPosts: number }> => {
-    await personasService.requireDeletable(session.userId, session.tenantId, id);
+    await personasService.requireDeletable(session.userId, session.personaId, id);
     const { scheduled, publishing }: { scheduled: number; publishing: number } = await pendingPosts(id);
     if (publishing)
       throw new AuthError("A post of this persona is going out right now. Try again in a few minutes.", 409);
@@ -174,7 +174,7 @@ export function accountRoutes(
     const session: SessionInfo = await requireSession(ctx);
     const id: string = ctx.req.param("id");
     await checkDeletion(session, id);
-    await personasService.remove(session.userId, session.tenantId, id);
+    await personasService.remove(session.userId, session.personaId, id);
     await onPersonaDeleted(id);
     return ctx.json({ ok: true });
   });

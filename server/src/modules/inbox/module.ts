@@ -1,5 +1,5 @@
 import type { Clock } from "@/modules/shared/domain/port/clock";
-import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
+import type { CharacterProvider } from "@/modules/shared/domain/port/character-provider";
 import type { TextAi } from "@/modules/shared/domain/port/text-ai";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import type { InboxChannel } from "./domain/port/inbox-channel";
@@ -11,22 +11,22 @@ export type InboxModule = { inboxService: InboxService };
 
 export type InboxModuleDeps = {
   database: Database;
-  tenantId: string;
+  personaId: string;
   /** Every enabled plugin's networks. */
   channels: readonly InboxChannel[];
   textAi: TextAi;
-  personaProvider: PersonaProvider;
+  characterProvider: CharacterProvider;
   clock: Clock;
 };
 
-/** Wires one tenant's inbox. */
+/** Wires one persona's inbox. */
 export function buildInboxModule(deps: InboxModuleDeps): InboxModule {
   return {
     inboxService: new InboxService({
-      inboxRepo: new InboxRepoImpl(deps.database, deps.tenantId),
+      inboxRepo: new InboxRepoImpl(deps.database, deps.personaId),
       channels: deps.channels,
       replyWriter: new TextAiReplyWriter(deps.textAi),
-      personaProvider: deps.personaProvider,
+      characterProvider: deps.characterProvider,
       clock: deps.clock,
     }),
   };

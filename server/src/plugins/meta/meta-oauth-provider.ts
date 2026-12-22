@@ -27,7 +27,7 @@ const INBOX_SCOPES: readonly string[] = [
 
 /**
  * Facebook Login for Business. The account in use is a Facebook Page (with its Instagram account): its token and ids
- * become the tenant's Meta keys, so everything else works the same as with pasted keys.
+ * become the persona's Meta keys, so everything else works the same as with pasted keys.
  */
 export class MetaOAuthProvider implements OAuthProvider {
   readonly id: string = "meta";

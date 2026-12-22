@@ -2,7 +2,7 @@ import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value"
 import type { YoutubePayload, YoutubeVideoMetadata } from "./model/youtube-payload";
 
 export interface YoutubeClient {
-  /** The tenant's own YouTube credentials are set. */
+  /** The persona's own YouTube credentials are set. */
   readonly configured: boolean;
   /** Own credentials are set or a channel is linked through OAuth. */
   ready(): Promise<boolean>;

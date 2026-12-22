@@ -9,7 +9,7 @@ import type { Plugin } from "@/plugins/plugin";
 export function emptyPluginContext(credentials: Record<string, string> = {}): PluginContext {
   const settings: Map<string, string> = new Map();
   return {
-    tenantId: "contract",
+    personaId: "contract",
     config: { metaGraphVersion: "v26.0", gemini: { textModels: [], limits: {} } },
     credentials,
     linkedAccount: null,

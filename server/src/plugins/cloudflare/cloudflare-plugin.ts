@@ -1,5 +1,5 @@
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
-import type { ImageGenerator } from "@/modules/persona";
+import type { ImageGenerator } from "@/modules/character";
 import { CloudflareImageGenerator } from "./cloudflare-image-generator";
 
 const MISSING_KEYS: string = "Set the Cloudflare account ID and API token";

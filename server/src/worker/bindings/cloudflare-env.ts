@@ -12,7 +12,7 @@ import type { Platform } from "../../modules/publishing";
  * Run `npm run cf:types` after editing `server/wrangler.jsonc` to refresh `server/worker-configuration.d.ts`.
  */
 
-/** What a job does: one source, one insight, one publish, one analytics sync, one inbox sync, or one tenant's hourly planning. */
+/** What a job does: one source, one insight, one publish, one analytics sync, one inbox sync, or one persona's hourly planning. */
 export type QueueWork =
   | { sourceId: string }
   | { insightPubId: string }
@@ -22,10 +22,14 @@ export type QueueWork =
   | { hourly: true };
 
 /**
- * Job payloads sent through the `FETCH_QUEUE` Cloudflare Queue (one job per message), each for one tenant.
- * Messages queued before tenants existed have no tenantId: they belong to the owner tenant.
+ * Job payloads sent through the `FETCH_QUEUE` Cloudflare Queue (one job per message), each for one persona.
+ * Messages queued before there were several personas name none: they belong to the owner persona.
  */
-export type QueueJob = QueueWork & { tenantId?: string };
+export type QueueJob = QueueWork & {
+  personaId?: string;
+  /** The same id in messages queued by a version before migration 0030. Without it they would run for the owner. */
+  tenantId?: string;
+};
 
 /**
  * Built-in Cloudflare storage bindings configured in `wrangler.jsonc` (one of the two):

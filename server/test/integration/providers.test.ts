@@ -15,7 +15,7 @@ import type { Plugin } from "@/plugins/plugin";
 import { fakePlugin } from "../support/fake-plugin";
 import { FakePublisher, MemoryMailer, MemoryStore, readJson, testConfig } from "../support/helpers";
 
-type Session = { cookie: string; tenantId: string };
+type Session = { cookie: string; personaId: string };
 
 /** A network this app has never heard of: nothing in the core names it. */
 const analytics = (connected: boolean): AnalyticsSource => ({
@@ -85,7 +85,7 @@ describe("providers the core has never heard of", () => {
     });
     const cookie: string = res.headers.get("set-cookie")?.split(";")[0] ?? "";
     const session = await platform.accountService.session(cookie.split("=")[1]);
-    return { cookie, tenantId: session?.tenantId ?? "" };
+    return { cookie, personaId: session?.personaId ?? "" };
   }
 
   beforeAll(async () => {
@@ -138,7 +138,7 @@ describe("providers the core has never heard of", () => {
     expect(await get("/api/inbox", bob)).toMatchObject({ items: [], channels: [] });
   });
 
-  it("the customer picks the text AI; the choice is the tenant's own and can go back to automatic", async () => {
+  it("the customer picks the text AI; the choice is the persona's own and can go back to automatic", async () => {
     const draft = async (session: Session): Promise<Response> =>
       send("/api/inbox/moonbook:c1/draft", "POST", {}, session);
     expect((await draft(alice)).status).toBe(503);

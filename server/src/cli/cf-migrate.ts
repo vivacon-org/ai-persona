@@ -17,13 +17,13 @@ import {
   type D1Target,
 } from "./wrangler";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
-import { LEGACY_TENANT_ID } from "@/modules/accounts";
+import { LEGACY_PERSONA_ID } from "@/modules/accounts";
 
 // npm run cf:migrate -- --remote   copies the local data to Cloudflare: database rows to D1, Flow images to KV or R2
 // (whichever wrangler.jsonc turns on). With KV, images older than 5 days go at the next hourly cleanup unless a post waits for them.
 // (--local: to wrangler dev on this Mac, for a test.) Safe to run again: rows are replaced, not doubled.
-// Copied for every tenant: accounts (same APP_SECRET needed: it peppers passwords and encrypts API keys) and data.
-// Not copied: sessions, reset links, Meta usage state, and the log. Images: each tenant's folder of the media store.
+// Copied for every persona: accounts (same APP_SECRET needed: it peppers passwords and encrypts API keys) and data.
+// Not copied: sessions, reset links, Meta usage state, and the log. Images: each persona's folder of the media store.
 
 const target: D1Target | null = targetFromArgs();
 if (!target) {
@@ -46,10 +46,10 @@ const SKIP: Set<string> = new Set([
   "logs",
   "sessions",
   "password_resets",
-  "deleted_tenants",
+  "deleted_personas",
 ]);
 const WHERE: Record<string, string> = { settings: " WHERE key NOT LIKE 'state.%'" };
-const ACCOUNT_TABLES: Set<string> = new Set(["users", "tenants"]);
+const ACCOUNT_TABLES: Set<string> = new Set(["users", "personas"]);
 const tables: string[] = (
   db
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
@@ -89,16 +89,16 @@ try {
 }
 
 // 2. Flow images.
-// The same layout as TenantMediaStore: the owner's files where they always were, other tenants' under their own folder.
+// The same layout as PersonaMediaStore: the owner's files where they always were, other personas' under their own folder.
 const keys: string[] = (
-  db.prepare("SELECT tenant_id, file FROM studio_idea_assets /* all tenants */").all() as {
-    tenant_id: string;
+  db.prepare("SELECT persona_id, file FROM studio_idea_assets /* all personas */").all() as {
+    persona_id: string;
     file: string;
   }[]
 ).map((row) => {
-  if (row.tenant_id === LEGACY_TENANT_ID) return row.file;
+  if (row.persona_id === LEGACY_PERSONA_ID) return row.file;
   const [top, ...rest] = row.file.split("/");
-  return [top, row.tenant_id, ...rest].join("/");
+  return [top, row.persona_id, ...rest].join("/");
 });
 let copied: number = 0;
 const missing: string[] = [];

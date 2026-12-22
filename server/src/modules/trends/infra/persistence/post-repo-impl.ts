@@ -10,15 +10,15 @@ import { RATE_GAP_MS } from "@/modules/trends/domain/service/scoring";
 const POST_COLUMNS: string =
   "id, source_id, username, permalink, media_type, product_type, caption, posted_at, media, likes, comments, first_seen_at, last_seen_at, status";
 
-const UPDATE_POST_FIELDS = `ON CONFLICT(tenant_id, id) DO UPDATE SET
+const UPDATE_POST_FIELDS = `ON CONFLICT(persona_id, id) DO UPDATE SET
   username=excluded.username, permalink=excluded.permalink, media_type=excluded.media_type, product_type=excluded.product_type,
   caption=excluded.caption, likes=excluded.likes, comments=excluded.comments, last_seen_at=excluded.last_seen_at,`;
 const INSERT_SNAPSHOT =
-  "INSERT OR REPLACE INTO trend_post_snapshots (tenant_id, post_id, at, likes, comments) VALUES (?,?,?,?,?)";
-/** Parameters: tenant, post, tenant, post, tenant, post, gap. */
-const TRIM_SNAPSHOTS = `DELETE FROM trend_post_snapshots WHERE tenant_id = ? AND post_id = ? AND at < (
-  SELECT MAX(at) FROM trend_post_snapshots WHERE tenant_id = ? AND post_id = ?
-  AND at <= (SELECT MAX(at) FROM trend_post_snapshots WHERE tenant_id = ? AND post_id = ?) - ?)`;
+  "INSERT OR REPLACE INTO trend_post_snapshots (persona_id, post_id, at, likes, comments) VALUES (?,?,?,?,?)";
+/** Parameters: persona, post, persona, post, persona, post, gap. */
+const TRIM_SNAPSHOTS = `DELETE FROM trend_post_snapshots WHERE persona_id = ? AND post_id = ? AND at < (
+  SELECT MAX(at) FROM trend_post_snapshots WHERE persona_id = ? AND post_id = ?
+  AND at <= (SELECT MAX(at) FROM trend_post_snapshots WHERE persona_id = ? AND post_id = ?) - ?)`;
 const FETCHED_POST_COLUMNS: string = [
   "id",
   "sourceId",
@@ -37,21 +37,21 @@ const FETCHED_POST_COLUMNS: string = [
 ]
   .map((field) => `json_extract(value, '$.${field}')`)
   .join(", ");
-/** Parameters: tenant, page JSON. */
-const WRITE_FETCHED_POSTS: string = `INSERT INTO trend_posts (tenant_id, ${POST_COLUMNS})
+/** Parameters: persona, page JSON. */
+const WRITE_FETCHED_POSTS: string = `INSERT INTO trend_posts (persona_id, ${POST_COLUMNS})
   SELECT ?, ${FETCHED_POST_COLUMNS} FROM json_each(?) WHERE true
   ${UPDATE_POST_FIELDS} media=CASE WHEN excluded.media = '[]' THEN trend_posts.media ELSE excluded.media END
   WHERE excluded.last_seen_at >= trend_posts.last_seen_at`;
-/** Parameters: tenant, page JSON. */
-const WRITE_FETCHED_SNAPSHOTS = `INSERT OR REPLACE INTO trend_post_snapshots (tenant_id, post_id, at, likes, comments)
+/** Parameters: persona, page JSON. */
+const WRITE_FETCHED_SNAPSHOTS = `INSERT OR REPLACE INTO trend_post_snapshots (persona_id, post_id, at, likes, comments)
   SELECT ?, json_extract(value, '$.id'), json_extract(value, '$.lastSeenAt'), json_extract(value, '$.likes'), json_extract(value, '$.comments')
   FROM json_each(?)`;
-/** Parameters: tenant, ids JSON, gap. */
-const TRIM_FETCHED_SNAPSHOTS = `DELETE FROM trend_post_snapshots WHERE tenant_id = ? AND post_id IN (SELECT value FROM json_each(?))
+/** Parameters: persona, ids JSON, gap. */
+const TRIM_FETCHED_SNAPSHOTS = `DELETE FROM trend_post_snapshots WHERE persona_id = ? AND post_id IN (SELECT value FROM json_each(?))
   AND at < (SELECT MAX(older.at) FROM trend_post_snapshots older
-    WHERE older.tenant_id = trend_post_snapshots.tenant_id AND older.post_id = trend_post_snapshots.post_id
+    WHERE older.persona_id = trend_post_snapshots.persona_id AND older.post_id = trend_post_snapshots.post_id
     AND older.at <= (SELECT MAX(newest.at) FROM trend_post_snapshots newest
-      WHERE newest.tenant_id = trend_post_snapshots.tenant_id AND newest.post_id = trend_post_snapshots.post_id) - ?)`;
+      WHERE newest.persona_id = trend_post_snapshots.persona_id AND newest.post_id = trend_post_snapshots.post_id) - ?)`;
 
 function postParams(post: Post): SqlValue[] {
   return [
@@ -75,12 +75,12 @@ function postParams(post: Post): SqlValue[] {
 export class PostRepoImpl implements PostRepo {
   constructor(
     private db: Database,
-    private tenantId: string,
+    private personaId: string,
   ) {}
   async find(id: string): Promise<Post | null> {
     const row: SqlRow | undefined = await this.db.get(
-      `SELECT ${POST_COLUMNS} FROM trend_posts WHERE tenant_id = ? AND id = ?`,
-      this.tenantId,
+      `SELECT ${POST_COLUMNS} FROM trend_posts WHERE persona_id = ? AND id = ?`,
+      this.personaId,
       id,
     );
     return row ? toPost(row) : null;
@@ -91,8 +91,8 @@ export class PostRepoImpl implements PostRepo {
     for (let i: number = 0; i < unique.length; i += 900) {
       const chunk: string[] = unique.slice(i, i + 900);
       const rows: SqlRow[] = await this.db.all(
-        `SELECT ${POST_COLUMNS} FROM trend_posts WHERE tenant_id = ? AND id IN (${placeholders(chunk.length)})`,
-        this.tenantId,
+        `SELECT ${POST_COLUMNS} FROM trend_posts WHERE persona_id = ? AND id IN (${placeholders(chunk.length)})`,
+        this.personaId,
         ...chunk,
       );
       for (const row of rows) out.set(row.id as string, toPost(row));
@@ -102,17 +102,17 @@ export class PostRepoImpl implements PostRepo {
   async listSince(since: number): Promise<Post[]> {
     return (
       await this.db.all(
-        `SELECT ${POST_COLUMNS} FROM trend_posts WHERE tenant_id = ? AND first_seen_at >= ? ORDER BY id`,
-        this.tenantId,
+        `SELECT ${POST_COLUMNS} FROM trend_posts WHERE persona_id = ? AND first_seen_at >= ? ORDER BY id`,
+        this.personaId,
         since,
       )
     ).map(toPost);
   }
   private saveStmt(post: Post): { sql: string; params: SqlValue[] } {
     return {
-      sql: `INSERT INTO trend_posts (tenant_id, ${POST_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      sql: `INSERT INTO trend_posts (persona_id, ${POST_COLUMNS}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ${UPDATE_POST_FIELDS} media=excluded.media, status=excluded.status`,
-      params: [this.tenantId, ...postParams(post)],
+      params: [this.personaId, ...postParams(post)],
     };
   }
   async save(post: Post): Promise<void> {
@@ -127,25 +127,25 @@ export class PostRepoImpl implements PostRepo {
     const ids: string[] = [...new Set(posts.map((post) => post.id))];
     const idsJson: string = JSON.stringify(ids);
     const existing: SqlRow | undefined = await this.db.get(
-      "SELECT COUNT(*) AS count FROM trend_posts WHERE tenant_id = ? AND id IN (SELECT value FROM json_each(?))",
-      this.tenantId,
+      "SELECT COUNT(*) AS count FROM trend_posts WHERE persona_id = ? AND id IN (SELECT value FROM json_each(?))",
+      this.personaId,
       idsJson,
     );
     const pageJson: string = JSON.stringify(posts);
     await this.db.batch([
-      { sql: WRITE_FETCHED_POSTS, params: [this.tenantId, pageJson] },
-      { sql: WRITE_FETCHED_SNAPSHOTS, params: [this.tenantId, pageJson] },
-      { sql: TRIM_FETCHED_SNAPSHOTS, params: [this.tenantId, idsJson, RATE_GAP_MS] },
+      { sql: WRITE_FETCHED_POSTS, params: [this.personaId, pageJson] },
+      { sql: WRITE_FETCHED_SNAPSHOTS, params: [this.personaId, pageJson] },
+      { sql: TRIM_FETCHED_SNAPSHOTS, params: [this.personaId, idsJson, RATE_GAP_MS] },
     ]);
     return ids.length - Number(existing?.count ?? 0);
   }
   private snapshotStmts(snapshot: Snapshot): { sql: string; params: SqlValue[] }[] {
-    const tenant: string = this.tenantId;
+    const persona: string = this.personaId;
     return [
-      { sql: INSERT_SNAPSHOT, params: [tenant, snapshot.postId, snapshot.at, snapshot.likes, snapshot.comments] },
+      { sql: INSERT_SNAPSHOT, params: [persona, snapshot.postId, snapshot.at, snapshot.likes, snapshot.comments] },
       {
         sql: TRIM_SNAPSHOTS,
-        params: [tenant, snapshot.postId, tenant, snapshot.postId, tenant, snapshot.postId, RATE_GAP_MS],
+        params: [persona, snapshot.postId, persona, snapshot.postId, persona, snapshot.postId, RATE_GAP_MS],
       },
     ];
   }
@@ -159,9 +159,9 @@ export class PostRepoImpl implements PostRepo {
     const out: Map<string, Snapshot[]> = new Map<string, Snapshot[]>();
     const rows: SqlRow[] = await this.db.all(
       `SELECT s.post_id, s.at, s.likes, s.comments FROM trend_post_snapshots s
-       JOIN trend_posts p ON p.tenant_id = s.tenant_id AND p.id = s.post_id
-       WHERE p.tenant_id = ? AND p.first_seen_at >= ? ORDER BY s.post_id, s.at`,
-      this.tenantId,
+       JOIN trend_posts p ON p.persona_id = s.persona_id AND p.id = s.post_id
+       WHERE p.persona_id = ? AND p.first_seen_at >= ? ORDER BY s.post_id, s.at`,
+      this.personaId,
       since,
     );
     for (const row of rows) {
@@ -178,18 +178,18 @@ export class PostRepoImpl implements PostRepo {
     return out;
   }
   async prune(olderThan: number): Promise<number> {
-    // Parameters: tenant, olderThan, tenant.
-    const where = `tenant_id = ? AND ((posted_at < ? AND status != 'picked')
-      OR (status = 'new' AND source_id NOT IN (SELECT id FROM trend_sources WHERE tenant_id = ?)))`;
-    const params: SqlValue[] = [this.tenantId, olderThan, this.tenantId];
+    // Parameters: persona, olderThan, persona.
+    const where = `persona_id = ? AND ((posted_at < ? AND status != 'picked')
+      OR (status = 'new' AND source_id NOT IN (SELECT id FROM trend_sources WHERE persona_id = ?)))`;
+    const params: SqlValue[] = [this.personaId, olderThan, this.personaId];
     const count: number = Number(
       (await this.db.get(`SELECT COUNT(*) AS n FROM trend_posts WHERE ${where}`, ...params))?.n ?? 0,
     );
     if (count) {
       await this.db.batch([
         {
-          sql: `DELETE FROM trend_post_snapshots WHERE tenant_id = ? AND post_id IN (SELECT id FROM trend_posts WHERE ${where})`,
-          params: [this.tenantId, ...params],
+          sql: `DELETE FROM trend_post_snapshots WHERE persona_id = ? AND post_id IN (SELECT id FROM trend_posts WHERE ${where})`,
+          params: [this.personaId, ...params],
         },
         { sql: `DELETE FROM trend_posts WHERE ${where}`, params },
       ]);
@@ -198,16 +198,16 @@ export class PostRepoImpl implements PostRepo {
   }
   async clearNew(sourceId?: string): Promise<number> {
     const where: string = sourceId
-      ? "tenant_id = ? AND status = 'new' AND source_id = ?"
-      : "tenant_id = ? AND status = 'new'";
-    const args: string[] = sourceId ? [this.tenantId, sourceId] : [this.tenantId];
+      ? "persona_id = ? AND status = 'new' AND source_id = ?"
+      : "persona_id = ? AND status = 'new'";
+    const args: string[] = sourceId ? [this.personaId, sourceId] : [this.personaId];
     const count: number = Number(
       (await this.db.get(`SELECT COUNT(*) AS n FROM trend_posts WHERE ${where}`, ...args))?.n ?? 0,
     );
     await this.db.batch([
       {
-        sql: `DELETE FROM trend_post_snapshots WHERE tenant_id = ? AND post_id IN (SELECT id FROM trend_posts WHERE ${where})`,
-        params: [this.tenantId, ...args],
+        sql: `DELETE FROM trend_post_snapshots WHERE persona_id = ? AND post_id IN (SELECT id FROM trend_posts WHERE ${where})`,
+        params: [this.personaId, ...args],
       },
       { sql: `DELETE FROM trend_posts WHERE ${where}`, params: args },
     ]);

@@ -26,7 +26,7 @@ import { socialRoutes } from "@/modules/settings/social-routes";
 import { featureRoutes } from "./feature-routes";
 import { integrationRoutes } from "./integration-routes";
 import { inboxRoutes } from "@/modules/inbox";
-import { personaRoutes } from "@/modules/persona/routes";
+import { characterRoutes } from "@/modules/character/routes";
 import { studioRoutes } from "@/modules/studio/routes";
 import { trendRoutes } from "@/modules/trends/routes";
 
@@ -35,7 +35,7 @@ const PERSONA_HEADER = "x-persona";
 
 type FetchStarted = FetchSummary | { queued: number } | { started: boolean };
 
-/** One request id per request, shared by the outer app and the tenant app that answers it. */
+/** One request id per request, shared by the outer app and the persona app that answers it. */
 const requestIds: WeakMap<Request, string> = new WeakMap();
 const sharedRequestId: MiddlewareHandler = requestId({
   generator: (context) => {
@@ -46,14 +46,14 @@ const sharedRequestId: MiddlewareHandler = requestId({
 });
 
 export type AppOptions = {
-  /** Starts a trend fetch of one tenant in the background (Node: in process; Cloudflare: a queue). */
-  onFetch?: (tenant: Container, ids: string[]) => Promise<FetchStarted>;
-  fetchProgress?: (tenant: Container) => FetchProgress | null;
+  /** Starts a trend fetch of one persona in the background (Node: in process; Cloudflare: a queue). */
+  onFetch?: (persona: Container, ids: string[]) => Promise<FetchStarted>;
+  fetchProgress?: (persona: Container) => FetchProgress | null;
   /** Told the matched route pattern of each request (e.g. /api/candidates/:id/results), for request timing logs. */
   onRoute?: (route: string, request?: Request) => void;
 };
 
-/** JSON errors for the API; anything unexpected is logged (to the tenant's log inside a tenant app). */
+/** JSON errors for the API; anything unexpected is logged (to the persona's log inside a persona app). */
 function errorHandler(log: Log): (error: Error, context: Context) => Response {
   return (error, context) => {
     if (error instanceof HTTPException) return error.getResponse();
@@ -86,12 +86,12 @@ function errorHandler(log: Log): (error: Error, context: Context) => Response {
   };
 }
 
-/** Requests whose route was already told (by the tenant app, before the outer app sees the answer). */
+/** Requests whose route was already told (by the persona app, before the outer app sees the answer). */
 const routedRequests: WeakSet<Request> = new WeakSet();
 
 /**
  * Tells onRoute the endpoint pattern of each request, once (not a middleware: "use" routes are method ALL).
- * A request refused before it reached a tenant's routes (no session) is told as the matched pattern, e.g. "/api/*".
+ * A request refused before it reached a persona's routes (no session) is told as the matched pattern, e.g. "/api/*".
  */
 function routeNotifier(onRoute: (route: string, request?: Request) => void): MiddlewareHandler {
   return async (context, next) => {
@@ -108,7 +108,7 @@ function routeNotifier(onRoute: (route: string, request?: Request) => void): Mid
 /**
  * The HTTP app the web client talks to. The same app runs on Node and on Cloudflare Workers.
  * Without a session only /api/health, /api/auth/* and /api/webhooks/* (signed by the provider) answer. Every other /api and /media request is handed to the
- * app of the session's tenant (makeTenantApp), which can only reach that tenant's data.
+ * app of the session's persona (makePersonaApp), which can only reach that persona's data.
  */
 export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
   const app: Hono = new Hono();
@@ -141,38 +141,38 @@ export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
     accountService: platform.accountService,
     personasService: platform.personasService,
     appUrl: platform.config.appUrl,
-    onSignup: (tenantId) => platform.onSignup(tenantId),
-    onNewPersona: (tenantId, fromTenantId) => platform.onNewPersona(tenantId, fromTenantId),
-    pendingPosts: (tenantId) => platform.pendingPosts(tenantId),
-    onPersonaDeleted: (tenantId) => platform.onPersonaDeleted(tenantId),
+    onSignup: (personaId) => platform.onSignup(personaId),
+    onNewPersona: (personaId, fromPersonaId) => platform.onNewPersona(personaId, fromPersonaId),
+    pendingPosts: (personaId) => platform.pendingPosts(personaId),
+    onPersonaDeleted: (personaId) => platform.onPersonaDeleted(personaId),
   });
 
   webhookRoutes(app, platform);
 
-  const tenantApps: WeakMap<Container, Hono> = new WeakMap();
-  const toTenant: (context: Context) => Promise<Response> = async (context) => {
+  const personaApps: WeakMap<Container, Hono> = new WeakMap();
+  const toPersona: (context: Context) => Promise<Response> = async (context) => {
     const session: SessionInfo | null = await sessionOf(context, platform.accountService);
     if (!session) return context.json({ error: "Please log in" }, 401);
     // The browser says which persona its page shows. Another tab may have opened a different one since: refuse, so a
     // post or a reply never goes out from the wrong persona's accounts.
     const shown: string | undefined = context.req.header(PERSONA_HEADER);
-    if (shown && shown !== session.tenantId)
+    if (shown && shown !== session.personaId)
       return context.json({ error: "Another persona was opened in another tab.", code: "PERSONA_CHANGED" }, 409);
-    const container: Container = await platform.tenantContainer(session.tenantId, session.keysVersion);
-    let tenantApp: Hono | undefined = tenantApps.get(container);
-    if (!tenantApp) {
-      tenantApp = makeTenantApp(container, options);
-      tenantApps.set(container, tenantApp);
+    const container: Container = await platform.personaContainer(session.personaId, session.keysVersion);
+    let personaApp: Hono | undefined = personaApps.get(container);
+    if (!personaApp) {
+      personaApp = makePersonaApp(container, options);
+      personaApps.set(container, personaApp);
     }
-    return tenantApp.fetch(context.req.raw);
+    return personaApp.fetch(context.req.raw);
   };
-  app.all("/api/*", toTenant);
-  app.all("/media/*", toTenant);
+  app.all("/api/*", toPersona);
+  app.all("/media/*", toPersona);
   return app;
 }
 
-/** The API of one tenant. Only makeApp calls it, after checking the session; container belongs to that tenant. */
-export function makeTenantApp(container: Container, options: AppOptions = {}): Hono {
+/** The API of one persona. Only makeApp calls it, after checking the session; container belongs to that persona. */
+export function makePersonaApp(container: Container, options: AppOptions = {}): Hono {
   const app: Hono = new Hono();
   app.use("/api/*", sharedRequestId);
   if (options.onRoute) app.use("*", routeNotifier(options.onRoute));
@@ -186,7 +186,7 @@ export function makeTenantApp(container: Container, options: AppOptions = {}): H
     await next();
   });
   settingsRoutes(app, container);
-  personaRoutes(app, container);
+  characterRoutes(app, container);
   inboxRoutes(app, container);
   const { onFetch, fetchProgress } = options;
   trendRoutes(app, container, {

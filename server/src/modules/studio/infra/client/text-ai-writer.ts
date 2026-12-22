@@ -73,7 +73,7 @@ ${intro}
 ${sharedRules("video", "who is filming (selfie at arm's length, a friend's phone, mirror selfie, phone on a timer or propped on a ledge)", videoRules)}`;
 }
 
-/** Prompts and captions, written by whichever text AI the tenant uses. */
+/** Prompts and captions, written by whichever text AI the persona uses. */
 export class TextAiWriter implements AiWriter {
   constructor(private textAi: TextAi) {}
 

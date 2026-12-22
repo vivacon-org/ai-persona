@@ -98,7 +98,7 @@ function pageEvent(accountId: string, field: JsonValue | undefined, value: JsonO
   ];
 }
 
-/** Meta Webhooks: one callback URL for every tenant's Instagram account and Facebook Page. */
+/** Meta Webhooks: one callback URL for every persona's Instagram account and Facebook Page. */
 export const metaWebhook: PluginWebhook = {
   handshake(query: URLSearchParams, secrets: WebhookSecrets): string | null {
     const challenge: string | null = query.get("hub.challenge");

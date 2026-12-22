@@ -2,7 +2,7 @@ import type { ExecutionContext } from "@cloudflare/workers-types";
 import { makeApp } from "@/app/app";
 import type { Container } from "@/app/build";
 import { buildPlatform, type Platform } from "@/app/platform";
-import { LEGACY_TENANT_ID } from "@/modules/accounts";
+import { LEGACY_PERSONA_ID } from "@/modules/accounts";
 import { configFrom } from "@/modules/shared/infra/config/config";
 import { CloudflareD1Provider } from "@/modules/shared/infra/persistence/cloudflare-d1-provider";
 import { PublicationScheduleImpl, stalePublishingCutoff } from "@/modules/publishing";
@@ -20,8 +20,8 @@ import { errorMessage } from "@/modules/shared/domain/util/error-message";
 // Cloudflare Worker entry point: same API and web client as local; only the runtime (worker/runtime.ts) differs.
 // Cloudflare invokes the 3 handlers exported below:
 //   - fetch:     HTTP requests to /api/*, /media/*, /pub/* (static assets are served directly from env.ASSETS)
-//   - scheduled: Cron "0 * * * *" (one planning job per tenant, platform housekeeping) and "* * * * *" (publish scheduled posts)
-//   - queue:     One job per message, each for one tenant (trend fetch, insight collection, scheduled publish, hourly planning)
+//   - scheduled: Cron "0 * * * *" (one planning job per persona, platform housekeeping) and "* * * * *" (publish scheduled posts)
+//   - queue:     One job per message, each for one persona (trend fetch, insight collection, scheduled publish, hourly planning)
 // Target the Free plan budget (10 ms CPU / 50 subrequests per call): each source is its own queue message
 // so trend fetches never add up, and the every-minute cron fast-paths via a single D1 lookup before DI setup.
 
@@ -101,22 +101,22 @@ async function handleRequest(
 async function handleCron(event: { cron: string }, env: CloudflareEnv): Promise<boolean> {
   if (event.cron === "* * * * *") {
     // One index lookup before any setup: most minutes nothing is due.
-    const tenantIds: string[] = await tenantsWithDuePublications(env);
-    if (!tenantIds.length) return false;
+    const personaIds: string[] = await personasWithDuePublications(env);
+    if (!personaIds.length) return false;
     const appPlatform: Platform = await platform(env);
     let queued: number = 0;
     try {
-      for (const tenantId of tenantIds) {
+      for (const personaId of personaIds) {
         try {
-          const tenant: Container = await appPlatform.tenantContainer(tenantId);
-          const dueIds: string[] = await tenant.publishingService.dueIds(tenant.log);
+          const persona: Container = await appPlatform.personaContainer(personaId);
+          const dueIds: string[] = await persona.publishingService.dueIds(persona.log);
           await enqueueJobs(
             env,
-            dueIds.map((id) => ({ tenantId, publishId: id })),
+            dueIds.map((id) => ({ personaId, publishId: id })),
           );
           queued += dueIds.length;
         } catch (error) {
-          appPlatform.log.error(`Cron ${event.cron}: ${errorMessage(error)}`, { tenant: tenantId });
+          appPlatform.log.error(`Cron ${event.cron}: ${errorMessage(error)}`, { persona: personaId });
         }
       }
       return queued > 0;
@@ -126,14 +126,14 @@ async function handleCron(event: { cron: string }, env: CloudflareEnv): Promise<
   }
   const appPlatform: Platform = await platform(env);
   try {
-    const tenantIds: string[] = await appPlatform.tenantIds();
-    // Each tenant plans its own hour in its own queue message (its own CPU and subrequest budget).
+    const personaIds: string[] = await appPlatform.personaIds();
+    // Each persona plans its own hour in its own queue message (its own CPU and subrequest budget).
     await enqueueJobs(
       env,
-      tenantIds.map((tenantId) => ({ tenantId, hourly: true })),
+      personaIds.map((personaId) => ({ personaId, hourly: true })),
     );
     await appPlatform.housekeeping();
-    appPlatform.log.info(`Hourly: ${tenantIds.length} tenant(s) queued for planning`);
+    appPlatform.log.info(`Hourly: ${personaIds.length} persona(s) queued for planning`);
     return true;
   } catch (error) {
     appPlatform.log.error(`Cron ${event.cron}: ${errorMessage(error)}`);
@@ -143,30 +143,30 @@ async function handleCron(event: { cron: string }, env: CloudflareEnv): Promise<
   }
 }
 
-/** One tenant's hourly work: queue its due sources, insights and analytics, then prune its old data. */
-async function planHour(tenant: Container, env: CloudflareEnv): Promise<void> {
-  await tenant.integrations.sync(true);
+/** One persona's hourly work: queue its due sources, insights and analytics, then prune its old data. */
+async function planHour(persona: Container, env: CloudflareEnv): Promise<void> {
+  await persona.integrations.sync(true);
   const [sourceIds, insightIds] = await Promise.all([
-    tenant.trendFetchService.fetchPlan("due", tenant.log),
-    tenant.insightsService.dueIds(),
+    persona.trendFetchService.fetchPlan("due", persona.log),
+    persona.insightsService.dueIds(),
   ]);
   const work: QueueWork[] = [
     ...sourceIds.map((id) => ({ sourceId: id })),
     ...insightIds.map((id) => ({ insightPubId: id })),
-    ...(await tenant.analyticsService.readyPlatforms()).map((analyticsPlatform) => ({ analyticsPlatform })),
+    ...(await persona.analyticsService.readyPlatforms()).map((analyticsPlatform) => ({ analyticsPlatform })),
     { inboxSync: true },
   ];
   await enqueueJobs(
     env,
-    work.map((job) => ({ ...job, tenantId: tenant.tenantId })),
+    work.map((job) => ({ ...job, personaId: persona.personaId })),
   );
-  await tenant.refreshConnections().catch((error: Error) => tenant.log.warn(`Connections: ${error.message}`));
-  await tenant.housekeeping();
-  const usage: string = (await tenant.integrations.services())
+  await persona.refreshConnections().catch((error: Error) => persona.log.warn(`Connections: ${error.message}`));
+  await persona.housekeeping();
+  const usage: string = (await persona.integrations.services())
     .filter((service) => service.connected && service.usage?.percent != null)
     .map((service) => `, ${service.name} usage ${service.usage?.percent}%`)
     .join("");
-  tenant.log.info(`Hourly: ${sourceIds.length} source(s) queued, ${insightIds.length} insight(s) queued${usage}`);
+  persona.log.info(`Hourly: ${sourceIds.length} source(s) queued, ${insightIds.length} insight(s) queued${usage}`);
 }
 
 async function handleQueue(batch: { messages: { body: QueueJob; ack(): void }[] }, env: CloudflareEnv) {
@@ -174,16 +174,16 @@ async function handleQueue(batch: { messages: { body: QueueJob; ack(): void }[] 
   const refreshed: Set<Container> = new Set();
   for (const message of batch.messages) {
     const job: QueueJob = message.body;
-    const tenantId: string = job.tenantId ?? LEGACY_TENANT_ID;
+    const personaId: string = job.personaId ?? job.tenantId ?? LEGACY_PERSONA_ID;
     try {
-      const tenant: Container = await appPlatform.tenantContainer(tenantId);
-      if (!refreshed.has(tenant)) {
-        refreshed.add(tenant);
-        await tenant.tuningService.refresh();
+      const persona: Container = await appPlatform.personaContainer(personaId);
+      if (!refreshed.has(persona)) {
+        refreshed.add(persona);
+        await persona.tuningService.refresh();
       }
-      await runJob(tenant, job, env);
+      await runJob(persona, job, env);
     } catch (error) {
-      appPlatform.log.error(`Queue job: ${errorMessage(error)}`, { tenant: tenantId });
+      appPlatform.log.error(`Queue job: ${errorMessage(error)}`, { persona: personaId });
     }
     // Cloudflare built-in Queue message.ack: marks this job done so Cloudflare won't retry it
     message.ack();
@@ -191,25 +191,25 @@ async function handleQueue(batch: { messages: { body: QueueJob; ack(): void }[] 
   await appPlatform.flush();
 }
 
-async function runJob(tenant: Container, job: QueueJob, env: CloudflareEnv): Promise<void> {
+async function runJob(persona: Container, job: QueueJob, env: CloudflareEnv): Promise<void> {
   if ("sourceId" in job) {
     const fetchResult: { posts: number; newPosts: number; error: string | null } =
-      await tenant.trendFetchService.fetchSource(job.sourceId);
-    if (fetchResult.error) tenant.log.warn(`${job.sourceId}: ${fetchResult.error}`, { source: job.sourceId });
+      await persona.trendFetchService.fetchSource(job.sourceId);
+    if (fetchResult.error) persona.log.warn(`${job.sourceId}: ${fetchResult.error}`, { source: job.sourceId });
     else if (fetchResult.newPosts > 0)
-      tenant.log.info(`${job.sourceId}: ${fetchResult.posts} posts, ${fetchResult.newPosts} new`, {
+      persona.log.info(`${job.sourceId}: ${fetchResult.posts} posts, ${fetchResult.newPosts} new`, {
         source: job.sourceId,
       });
   } else if ("insightPubId" in job) {
-    await tenant.insightsService.collectOne(job.insightPubId, tenant.log);
+    await persona.insightsService.collectOne(job.insightPubId, persona.log);
   } else if ("publishId" in job) {
-    await tenant.publishingService.publishOne(job.publishId, tenant.log);
+    await persona.publishingService.publishOne(job.publishId, persona.log);
   } else if ("inboxSync" in job) {
-    await tenant.inboxService.sync(tenant.log);
+    await persona.inboxService.sync(persona.log);
   } else if ("hourly" in job) {
-    await planHour(tenant, env);
-  } else if ((await tenant.analyticsService.readyPlatforms()).includes(job.analyticsPlatform)) {
-    await tenant.analyticsService.sync(job.analyticsPlatform);
+    await planHour(persona, env);
+  } else if ((await persona.analyticsService.readyPlatforms()).includes(job.analyticsPlatform)) {
+    await persona.analyticsService.sync(job.analyticsPlatform);
   }
 }
 
@@ -258,7 +258,7 @@ function honoApp(env: CloudflareEnv, origin: string): Promise<CachedApp> {
     .then((appPlatform) => ({
       appPlatform,
       app: makeApp(appPlatform, {
-        onFetch: (tenant, ids) => enqueueFetch(env, tenant.tenantId, ids),
+        onFetch: (persona, ids) => enqueueFetch(env, persona.personaId, ids),
         onRoute: (route, request) => {
           if (request) routeCallbacks.get(request)?.(route);
         },
@@ -279,20 +279,20 @@ async function enqueueJobs(env: CloudflareEnv, jobs: QueueJob[]) {
   return { queued: jobs.length };
 }
 
-async function enqueueFetch(env: CloudflareEnv, tenantId: string, ids: string[]) {
+async function enqueueFetch(env: CloudflareEnv, personaId: string, ids: string[]) {
   return enqueueJobs(
     env,
-    ids.map((id) => ({ tenantId, sourceId: id })),
+    ids.map((id) => ({ personaId, sourceId: id })),
   );
 }
 
 /**
- * The tenants with a scheduled post due (or stuck), straight from D1 before any setup: the every-minute cron
+ * The personas with a scheduled post due (or stuck), straight from D1 before any setup: the every-minute cron
  * mostly finds none. Same query and stale cutoff as PublishingService.dueIds.
  */
-async function tenantsWithDuePublications(env: CloudflareEnv): Promise<string[]> {
+async function personasWithDuePublications(env: CloudflareEnv): Promise<string[]> {
   const now: number = Date.now();
-  return new PublicationScheduleImpl(new CloudflareD1Provider(env.DB)).tenantsDueOrStale(
+  return new PublicationScheduleImpl(new CloudflareD1Provider(env.DB)).personasDueOrStale(
     now,
     stalePublishingCutoff(now),
   );

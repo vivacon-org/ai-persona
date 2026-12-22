@@ -25,8 +25,8 @@ export type TrendsModule = {
 /** What the trends module needs from the rest of the app. */
 export type TrendsModuleDeps = {
   database: Database;
-  /** Every repository reads and writes this tenant's rows only. */
-  tenantId: string;
+  /** Every repository reads and writes this persona's rows only. */
+  personaId: string;
   trendFeed: TrendFeed;
   /** Shared with the plugin that reads hashtags, which must stay inside the weekly budget. */
   hashtagCache: HashtagCache;
@@ -38,15 +38,15 @@ export type TrendsModuleDeps = {
 /** Wires watched sources, trend fetching, ranking, hashtag budget, and follower growth. */
 export function buildTrendsModule({
   database,
-  tenantId,
+  personaId,
   trendFeed,
   hashtagCache,
   clock,
   trendOptions,
 }: TrendsModuleDeps): TrendsModule {
-  const sourceRepo: SourceRepo = new SourceRepoImpl(database, tenantId);
-  const postRepo: PostRepo = new PostRepoImpl(database, tenantId);
-  const sourceStatsRepo: SourceStatsRepo = new SourceStatsRepoImpl(database, tenantId);
+  const sourceRepo: SourceRepo = new SourceRepoImpl(database, personaId);
+  const postRepo: PostRepo = new PostRepoImpl(database, personaId);
+  const sourceStatsRepo: SourceStatsRepo = new SourceStatsRepoImpl(database, personaId);
   const trendFetchService: TrendFetcher = new TrendFetcher({
     sourceRepo,
     postRepo,

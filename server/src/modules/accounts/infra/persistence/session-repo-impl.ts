@@ -7,22 +7,22 @@ export class SessionRepoImpl implements SessionRepo {
   constructor(private db: Database) {}
   async create(session: SessionNew): Promise<void> {
     await this.db.run(
-      "INSERT INTO sessions (id, user_id, tenant_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?, ?)",
+      "INSERT INTO sessions (id, user_id, persona_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?, ?)",
       session.id,
       session.userId,
-      session.tenantId,
+      session.personaId,
       session.createdAt,
       session.expiresAt,
       session.userAgent,
     );
   }
-  /** One query: the session, its user (who still owns the tenant) and the tenant's keys version. */
+  /** One query: the session, its user (who still owns the persona) and the persona's keys version. */
   async find(id: string, now: number): Promise<SessionInfo | null> {
     const row: SqlRow | undefined = await this.db.get(
-      `SELECT s.id, s.user_id, s.tenant_id, s.expires_at, u.email, t.keys_version
+      `SELECT s.id, s.user_id, s.persona_id, s.expires_at, u.email, t.keys_version
        FROM sessions s
        JOIN users u ON u.id = s.user_id
-       JOIN tenants t ON t.id = s.tenant_id AND t.user_id = s.user_id
+       JOIN personas t ON t.id = s.persona_id AND t.user_id = s.user_id
        WHERE s.id = ? AND s.expires_at > ?`,
       id,
       now,
@@ -31,7 +31,7 @@ export class SessionRepoImpl implements SessionRepo {
       ? {
           sessionId: String(row.id),
           userId: String(row.user_id),
-          tenantId: String(row.tenant_id),
+          personaId: String(row.persona_id),
           email: String(row.email),
           keysVersion: Number(row.keys_version ?? 0),
           expiresAt: Number(row.expires_at),

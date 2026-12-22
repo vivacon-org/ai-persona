@@ -1,4 +1,4 @@
-/** The account the tenant linked to this plugin through OAuth. */
+/** The account the persona linked to this plugin through OAuth. */
 export interface LinkedAccount {
   /** Whether one is linked with the server's current app (no network call). */
   linked(): Promise<boolean>;

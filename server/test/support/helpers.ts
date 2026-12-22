@@ -2,13 +2,13 @@ import type { Config } from "@/modules/shared/domain/valueobject/config";
 import type { AccountProfile, FeedPage, FetchedPost, TrendFeed } from "@/modules/trends";
 import type { AiWriter } from "@/modules/studio";
 import type { MediaFolderStore } from "@/modules/shared/domain/port/media-folder-store";
-import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
+import type { CharacterProvider } from "@/modules/shared/domain/port/character-provider";
 import type { Publisher, PublishRequest } from "@/modules/publishing";
 import type { Brief, PostDraft } from "@/modules/studio";
 import type { PlatformResult } from "@/modules/publishing";
 import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
-import type { TenantScope } from "@/app/build";
-import type { Mailer, MailMessage, TenantKeys } from "@/modules/accounts";
+import type { PersonaScope } from "@/app/build";
+import type { Mailer, MailMessage, PersonaKeys } from "@/modules/accounts";
 
 export const HOUR = 3_600_000;
 
@@ -128,7 +128,7 @@ export class FakeAi implements AiWriter {
   }
 }
 
-export const persona: PersonaProvider = {
+export const persona: CharacterProvider = {
   profile: async () => "Name: Celine Melita",
   look: async () => "",
   characterName: async () => "Celine Melita",
@@ -179,16 +179,16 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
 });
 
 /** The saved keys a test config stands for (gemini.apiKey also feeds the watermark tool, so tests set it on the config). */
-export function keysFromConfig(config: Config): TenantKeys {
+export function keysFromConfig(config: Config): PersonaKeys {
   return config.gemini.apiKey ? { GEMINI_API_KEY: config.gemini.apiKey } : {};
 }
 
-/** The owner tenant's scope for buildContainer in tests (keys are kept in memory). */
+/** The owner persona's scope for buildContainer in tests (keys are kept in memory). */
 export function ownerScope(
   id: string = "owner",
   legacy: boolean = id === "owner",
-  keyValues: TenantKeys = {},
-): TenantScope {
+  keyValues: PersonaKeys = {},
+): PersonaScope {
   const keys: Map<string, string> = new Map();
   const disabledPlugins: Set<string> = new Set();
   return {

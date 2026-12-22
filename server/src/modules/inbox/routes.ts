@@ -9,7 +9,7 @@ import { INBOX_VIEWS, type InboxView } from "./domain/valueobject/inbox-status";
 export type InboxRoutesDeps = {
   inboxService: InboxService;
   log: Log;
-  /** Whether a provider pushes new comments to this tenant (webhook), or they only arrive by sync. */
+  /** Whether a provider pushes new comments to this persona (webhook), or they only arrive by sync. */
   inboxLive(): Promise<boolean>;
 };
 
