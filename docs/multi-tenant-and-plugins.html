@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Persona: multi-tenancy and plugins</title>
+<style>
+:root{color-scheme:light dark;
+--bg:#eef1f6;--card:#fff;--ink:#172033;--muted:#56607a;--line:#c5cddb;
+--shared:#3557a6;--shared-bg:#e3eafb;--tenant:#0b7a5f;--tenant-bg:#dcf3eb;--plugin:#a84c06;--plugin-bg:#fdebd9;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{
+--bg:#10141d;--card:#1a202c;--ink:#e8ecf5;--muted:#a0aabf;--line:#38425a;
+--shared:#93b1f7;--shared-bg:#1e2b4d;--tenant:#5fd3b0;--tenant-bg:#123a30;--plugin:#f5a662;--plugin-bg:#432612;--bad:#ff9088}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:0 auto;padding:48px 24px 80px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.1;letter-spacing:-.025em;margin:0 0 12px;text-wrap:balance}
+h2{font-size:30px;letter-spacing:-.02em;line-height:1.2;margin:0 0 8px}
+h3{font-size:19px;line-height:1.3;margin:40px 0 12px}
+p{margin:0 0 12px;max-width:70ch}
+section{margin-top:72px}
+code{font:.86em/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.muted{color:var(--muted)}.small{font-size:14px;line-height:1.45}
+.legend{display:flex;flex-wrap:wrap;gap:8px 22px;margin:20px 0 0;padding:0;list-style:none;font-size:14px}
+.legend li{display:flex;align-items:center;gap:8px}
+.legend i{width:16px;height:16px;border-radius:4px;border:2px solid}
+.shared{border-color:var(--shared)!important;background:var(--shared-bg)}
+.tenant{border-color:var(--tenant)!important;background:var(--tenant-bg)}
+.plugin{border-color:var(--plugin)!important;background:var(--plugin-bg)}
+.box{border:2px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--card);min-width:0}
+.box b{display:block;line-height:1.3}
+.box.shared{background:var(--shared-bg)}.box.tenant{background:var(--tenant-bg)}.box.plugin{background:var(--plugin-bg)}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.down{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;height:34px}
+.down span{position:relative}
+.down span::before{content:"";position:absolute;left:50%;top:3px;bottom:8px;border-left:2px solid var(--muted)}
+.down span::after{content:"";position:absolute;left:calc(50% - 4px);bottom:5px;width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.map{margin-top:28px}
+.tenants{display:grid;grid-template-columns:minmax(0,1fr) 150px 150px;gap:14px}
+.inside{display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,1.3fr);align-items:center;margin-top:12px}
+.inside .arrow,.flow .arrow{text-align:center;color:var(--muted);font-size:20px}
+.inside .box{align-self:stretch}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s;margin-left:15px}
+.steps li{counter-increment:s;position:relative;padding:0 0 20px 32px}
+.steps li:last-child{padding-bottom:0}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:-2px;top:28px;bottom:2px;border-left:2px solid var(--line)}
+.steps li::before{content:counter(s);position:absolute;left:-16px;top:-2px;width:30px;height:30px;border-radius:50%;background:var(--card);border:2px solid var(--shared);color:var(--shared);font-weight:700;font-size:14px;display:grid;place-items:center}
+.steps li.t::before{border-color:var(--tenant);color:var(--tenant)}
+.steps b{display:block}
+.steps span{color:var(--muted);font-size:15px;display:block;max-width:70ch}
+.scroll{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:620px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:11px 16px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0}
+thead th{color:var(--muted);font-weight:600;font-size:14px}
+.flow{display:grid;grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr) 26px minmax(0,1fr) 26px minmax(0,1fr);align-items:center}
+.flow .box{align-self:stretch}
+.contract{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1fr);gap:14px}
+.contract ul{margin:8px 0 0;padding-left:18px;font-size:15px}
+.contract li{margin:3px 0}
+.board{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.8fr) minmax(0,1.15fr);column-gap:76px;margin-top:18px}
+.board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.board path{fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:4 5}
+.board path.on{stroke:var(--plugin);stroke-dasharray:none}
+.board path.on.core{stroke:var(--tenant)}
+.col{display:flex;flex-direction:column;justify-content:space-between;gap:12px;position:relative;z-index:1}
+.col>h4{margin:0;font-size:14px;color:var(--muted);font-weight:600}
+.node{border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:10px 14px;font:inherit;text-align:left;min-width:0}
+.node b{display:block;line-height:1.3}
+.node small{color:var(--muted);font-size:13.5px;line-height:1.35;display:block}
+button.node{display:flex;gap:12px;align-items:center;justify-content:space-between;cursor:pointer;width:100%}
+button.node:focus-visible{outline:3px solid var(--shared);outline-offset:2px}
+.switch{flex:none;width:38px;height:22px;border-radius:11px;background:var(--muted);position:relative}
+.switch::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:var(--card);top:3px;left:3px;transition:left .15s}
+[aria-pressed=true]{border-color:var(--plugin);background:var(--plugin-bg)}
+[aria-pressed=true] .switch{background:var(--plugin)}
+[aria-pressed=true] .switch::after{left:19px}
+.adapter.on{border-color:var(--plugin)}
+.feature.on{border-color:var(--tenant);background:var(--tenant-bg)}
+.adapter:not(.on),.feature:not(.on){border-style:dashed}
+.feature:not(.on) small{color:var(--bad)}
+.layers{display:grid;grid-template-columns:104px repeat(6,minmax(0,1fr));grid-template-rows:auto 34px auto 34px auto;column-gap:10px;margin-top:20px}
+.layers .band{grid-column:1/-1;border-radius:12px;background:var(--card);border:1px solid var(--line);margin:0 -10px}
+.layers .name{grid-column:1;align-self:center;font-size:14px;line-height:1.35;z-index:1}
+.layers .name b{display:block}
+.part{display:grid;grid-column:var(--c);grid-row:1/-1;grid-template-rows:subgrid;z-index:1}
+.part .node{margin:12px 0;padding:9px 10px;font-size:15px;overflow-wrap:anywhere}
+.part .tenant,.part .plugin{border-width:2px}
+.part .port{border-style:dashed;border-color:var(--ink);text-align:center;align-content:center}
+.part .stack{display:grid;gap:8px;margin:12px 0;align-content:start}.part .stack .node{margin:0}
+.wire{position:relative}
+.wire::before{content:"";position:absolute;left:50%;top:-10px;bottom:-10px;border-left:2px solid var(--muted)}
+.wire::after{content:"";position:absolute;left:calc(50% - 4px);width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0}
+.wire.asks::after{bottom:-8px;transform:rotate(45deg)}
+.wire.fits::after{top:-8px;transform:rotate(225deg)}
+.sim{display:grid;grid-template-columns:minmax(0,1.1fr) 40px minmax(0,1fr);align-items:center;margin-top:16px}
+.sim>.arrow{text-align:center;color:var(--muted);font-size:20px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tabs button,.pick{border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:15px;padding:7px 12px;cursor:pointer}
+.tabs button[aria-pressed=true]{border-color:var(--tenant);background:var(--tenant-bg)}
+.tabs button:focus-visible,.sim input:focus-visible,.sim select:focus-visible{outline:3px solid var(--shared);outline-offset:2px}
+.sim .row{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.sim .row:first-child{border-top:0;padding-top:0}
+.sim label{display:inline-flex;gap:7px;align-items:center;font-size:15px}
+.sim input{width:17px;height:17px;accent-color:var(--plugin)}
+.result p{margin:8px 0 0}
+.result.stop{border-color:var(--bad);border-style:dashed}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px}
+.two ul{margin:8px 0 0;padding-left:18px;font-size:15px}
+pre{margin:10px 0 0;font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto}
+.limits{margin:0;padding-left:22px}
+.limits li{margin-bottom:12px;max-width:74ch}
+@media (prefers-reduced-motion:reduce){.switch::after{transition:none}}
+@media (max-width:820px){
+main{padding:32px 16px 56px}section{margin-top:56px}
+.three,.contract,.flow,.tenants{grid-template-columns:minmax(0,1fr)}
+.flow .arrow,.inside .arrow{transform:rotate(90deg);height:26px;line-height:26px}
+.inside{grid-template-columns:minmax(0,1fr)}
+.down{grid-template-columns:1fr}.down span+span{display:none}
+.sim,.two{grid-template-columns:minmax(0,1fr)}.sim>.arrow{transform:rotate(90deg)}
+.layers{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:14px}.layers .band,.layers .name{display:none}
+.part{grid-column:1;grid-row:auto;grid-template-rows:none;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr) 20px minmax(0,1fr);align-items:center}
+.part .node,.part .stack{margin:0}.part .port{font-size:13px}
+.wire{height:2px}.wire::before{left:0;right:0;top:0;bottom:auto;border-left:0;border-top:2px solid var(--muted)}
+.wire.asks::after{left:auto;right:2px;top:-4px;bottom:auto;transform:rotate(-45deg)}.wire.fits::after{left:2px;top:-4px;transform:rotate(135deg)}
+.board{grid-template-columns:minmax(0,1fr);row-gap:28px}.board svg{display:none}}
+</style>
+</head>
+<body><main>
+<header>
+<h1>Multi-tenancy and plugins</h1>
+<p>Multi-tenancy decides <strong>whose</strong> data and keys a request may use. Plugins decide <strong>which outside services</strong> that customer can use. They meet in one place: the container built for each tenant.</p>
+<ul class="legend">
+<li><i class="shared"></i>Shared by everyone</li>
+<li><i class="tenant"></i>Belongs to one tenant</li>
+<li><i class="plugin"></i>Plugin</li>
+</ul>
+</header>
+
+<section style="margin-top:44px">
+<h2>The whole system</h2>
+<p class="muted">A tenant is one customer account. Everything that arrives is matched to a tenant before any feature code runs.</p>
+<div class="map">
+<div class="three">
+<div class="box"><b>Browser</b><span class="small muted">Tenant found from the login cookie</span></div>
+<div class="box"><b>Meta webhook</b><span class="small muted">Tenant found from the linked account, after the signature check</span></div>
+<div class="box"><b>Timers and queue</b><span class="small muted">Tenant id is written in each job</span></div>
+</div>
+<div class="down"><span></span><span></span><span></span></div>
+<div class="box shared"><b>Platform</b><span class="small">Sign-up, login, encrypted keys and the tenant lookup. Keeps the containers of the tenants used last in memory (32, our own number; any number of customers can sign up) and rebuilds one when its keys, switches or provider choices change. <code>app/platform.ts</code></span></div>
+<div class="down"><span></span><span></span><span></span></div>
+<div class="tenants">
+<div class="box tenant"><b>Tenant A's container</b>
+<div class="inside">
+<div class="box plugin"><b>Plugins</b><span class="small">Meta, YouTube, TikTok, Gemini, Cloudflare. Each built with tenant A's own keys.</span></div>
+<div class="arrow" aria-hidden="true">→</div>
+<div class="box"><b>Feature modules</b><span class="small">Trends, Persona, Studio, Publishing, Inbox, Settings. They ask for a part of the app, such as text AI or publishing, and never name a provider.</span></div>
+</div></div>
+<div class="box tenant"><b>Tenant B</b><span class="small">Same parts, B's keys</span></div>
+<div class="box tenant"><b>Tenant C</b><span class="small">Same parts, C's keys</span></div>
+</div>
+<div class="down"><span></span><span></span><span></span></div>
+<div class="three">
+<div class="box shared"><b>Database</b><span class="small">SQLite on Solare, D1 on Cloudflare. One database, rows split by <code>tenant_id</code>.</span></div>
+<div class="box shared"><b>Media files</b><span class="small">One store, one folder per tenant.</span></div>
+<div class="box shared"><b>Server settings</b><span class="small"><code>APP_SECRET</code> and the app ids for Meta, Google and TikTok login. Never a customer's key.</span></div>
+</div>
+</div>
+</section>
+
+<section>
+<h2>Multi-tenancy</h2>
+<p class="muted">Merged to main.</p>
+<h3>What happens when a user opens a page</h3>
+<ol class="steps">
+<li><b>The browser sends its session cookie</b><span>Only a hash of the cookie is stored. No valid session means a 401 answer.</span></li>
+<li><b>The session names the tenant</b><span>It also carries the tenant's keys version, so a key changed on another copy of the server is noticed.</span></li>
+<li><b>The platform finds or builds that tenant's container</b><span>Building decrypts the tenant's keys, leaves out those of plugins that are off, and creates the plugins.</span></li>
+<li class="t"><b>The request moves to the tenant's own app</b><span>Its services and repositories were created for this tenant id. They have no way to ask for another one.</span></li>
+<li class="t"><b>Every query filters on the tenant id</b><span>A test reads the SQL in the code and fails if a query on a tenant table leaves it out. The few that must read all tenants, such as the timers, are marked.</span></li>
+</ol>
+
+<h3>What keeps customers apart</h3>
+<div class="scroll"><table>
+<thead><tr><th>What</th><th>How it is separated</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>Rows</td><td><code>tenant_id</code> comes first in every data table's key</td><td><code>server/migrations/</code></td></tr>
+<tr><td>Files</td><td>Stored under <code>results/&lt;tenant&gt;/…</code>; paths that try to leave the folder are refused</td><td><code>tenant-media-store.ts</code></td></tr>
+<tr><td>Service keys</td><td>Encrypted, and locked to one tenant and one key name</td><td><code>aes-secret-cipher.ts</code></td></tr>
+<tr><td>Social logins</td><td>Encrypted in the tenant's own settings</td><td><code>social-oauth.ts</code></td></tr>
+<tr><td>AI and Meta limits</td><td>Counted per tenant</td><td><code>build.ts</code></td></tr>
+<tr><td>Webhook events</td><td>Go only to tenants that linked the account by logging in to Meta</td><td><code>webhook_accounts</code></td></tr>
+</tbody></table></div>
+<p class="small muted" style="margin-top:12px">The original single-user data belongs to a tenant called <code>owner</code>. Its files stay where they were, without a tenant folder.</p>
+
+<h3>The life of a customer's key</h3>
+<div class="flow">
+<div class="box"><b>Pasted in Settings</b><span class="small muted">Or saved by Connect for a Facebook Page</span></div><div class="arrow" aria-hidden="true">→</div>
+<div class="box shared"><b>Encrypted</b><span class="small">AES-256-GCM, with a key made from <code>APP_SECRET</code></span></div><div class="arrow" aria-hidden="true">→</div>
+<div class="box tenant"><b>Stored</b><span class="small"><code>tenant_keys</code>. The browser only gets a hint back; plain ids are shown in full.</span></div><div class="arrow" aria-hidden="true">→</div>
+<div class="box plugin"><b>Handed to one plugin</b><span class="small">Decrypted when the container is built</span></div>
+</div>
+<p class="small muted" style="margin-top:12px">If <code>APP_SECRET</code> changes, every customer must enter their keys again and reset their password.</p>
+
+<h3>Background work</h3>
+<div class="scroll"><table>
+<thead><tr><th>When</th><th>What runs for each tenant</th><th>Solare</th><th>Cloudflare</th></tr></thead>
+<tbody>
+<tr><td>Every minute</td><td>Publish posts that are due</td><td>In the server</td><td>One queue message per post</td></tr>
+<tr><td>Every 10 minutes, or every hour on Cloudflare</td><td>Read the trend sources that are due</td><td>In the server</td><td>One queue message per source</td></tr>
+<tr><td>Every hour</td><td>Post insights, analytics, comments, connection renewal and cleanup</td><td>One tenant after another</td><td>One planning message per tenant, then one per piece of work</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>Plugins</h2>
+<p class="muted">On <code>feat/integration-plugins</code>, not merged yet.</p>
+<h3>The core asks, a plugin answers</h3>
+<p>The core never says “Gemini” or “Instagram”. It asks through a <strong>port</strong>: a small interface that the core owns. A plugin fits into the port from the other side. Both arrows point at the port, so the core does not know which plugin is behind it.</p>
+<div class="layers">
+<div class="band" style="grid-row:1"></div><div class="band" style="grid-row:5"></div>
+<div class="name" style="grid-row:1"><b>Core</b><span class="muted">What the app does</span></div>
+<div class="name" style="grid-row:3"><b>Ports</b><span class="muted">How it asks</span></div>
+<div class="name" style="grid-row:5"><b>Plugins</b><span class="muted">Who can do it today</span></div>
+<div class="part" style="--c:2"><div class="node tenant"><b>Prompts, captions, replies</b><small>One provider</small></div><div class="wire asks"></div><div class="node port"><code>TextAi</code></div><div class="wire fits"></div><div class="stack"><div class="node plugin"><b>Gemini</b></div></div></div>
+<div class="part" style="--c:3"><div class="node tenant"><b>Persona pictures</b><small>One provider</small></div><div class="wire asks"></div><div class="node port"><code>ImageGenerator</code></div><div class="wire fits"></div><div class="stack"><div class="node plugin"><b>Cloudflare</b></div></div></div>
+<div class="part" style="--c:4"><div class="node tenant"><b>Trends</b><small>One provider</small></div><div class="wire asks"></div><div class="node port"><code>TrendFeed</code></div><div class="wire fits"></div><div class="stack"><div class="node plugin"><b>Meta</b><small>Instagram</small></div></div></div>
+<div class="part" style="--c:5"><div class="node tenant"><b>Publishing</b><small>All connected</small></div><div class="wire asks"></div><div class="node port"><code>Publisher</code></div><div class="wire fits"></div><div class="stack"><div class="node plugin"><b>Meta</b><small>Instagram, Facebook</small></div></div></div>
+<div class="part" style="--c:6"><div class="node tenant"><b>Post numbers</b><small>All connected</small></div><div class="wire asks"></div><div class="node port"><code>AnalyticsSource</code></div><div class="wire fits"></div><div class="stack"><div class="node plugin"><b>Meta</b><small>Instagram, Facebook</small></div><div class="node plugin"><b>YouTube</b></div><div class="node plugin"><b>TikTok</b></div></div></div>
+<div class="part" style="--c:7"><div class="node tenant"><b>Comments</b><small>All connected</small></div><div class="wire asks"></div><div class="node port"><code>InboxChannel</code></div><div class="wire fits"></div><div class="stack"><div class="node plugin"><b>Meta</b><small>Instagram, Facebook</small></div><div class="node plugin"><b>YouTube</b></div></div></div>
+</div>
+<p class="small muted" style="margin-top:12px">Post numbers have a second port, <code>InsightsFeed</code>, for single posts made with the app. Meta fills it for Instagram.</p>
+
+<h3>Who answers one call</h3>
+<p>Between the port and the plugins sits <code>app/feature-providers.ts</code>. It looks at what this customer connected and chose. Change the settings to see its answer.</p>
+<div class="tabs" id="simTabs" role="group" aria-label="Part of the app"></div>
+<div class="sim"><div class="box" id="simSet"></div><div class="arrow" aria-hidden="true">→</div><div class="box result" id="simOut" aria-live="polite"></div></div>
+<p class="small muted" style="margin-top:12px">“Second text AI” is an invented example. It shows what happens once a second provider exists.</p>
+
+<h3>Turn a service off and see what the customer loses</h3>
+<p class="small muted">Switches are per tenant. A plugin that is off is built without keys, so nothing can use it. Its keys stay saved.</p>
+<div class="board" id="board"><svg aria-hidden="true"></svg>
+<div class="col" id="plugins"><h4>Plugins</h4></div>
+<div class="col" id="adapters"><h4>What the core receives</h4></div>
+<div class="col" id="features" aria-live="polite"><h4>Features</h4></div>
+</div>
+
+<h3>What a plugin is</h3>
+<div class="contract">
+<div class="box tenant"><b>It is given</b><ul><li>Its own keys, decrypted</li><li>The linked account, if it uses login</li><li>Its own small storage area</li><li>A few server settings, such as the Meta API version</li><li>The tenant's AI limiter</li></ul></div>
+<div class="box plugin"><b>It contains</b><ul><li><code>manifest</code>: name, key fields, the parts of the app it can do</li><li><code>oauth()</code>: optional, how an account is linked</li><li><code>create()</code>: builds it for one tenant, without network calls</li><li><code>test()</code>: the Test button</li><li><code>webhook</code>: optional, for services that push events</li></ul></div>
+<div class="box"><b>You get from it</b><ul><li>A card in Settings → Integrations</li><li>The list of keys a customer may save</li><li>An on/off switch per tenant</li><li>A provider to choose for each part it can do</li></ul></div>
+</div>
+
+<h3>Inside one plugin: Meta</h3>
+<p>All knowledge about Meta sits in <code>server/src/plugins/meta/</code>. Each file on the left fits one opening in the app.</p>
+<div class="scroll"><table>
+<thead><tr><th>File in the plugin</th><th>Fits into</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>meta-plugin.ts</code></td><td><code>Plugin</code></td><td>The manifest, and <code>create()</code> that builds the parts below with one tenant's keys</td></tr>
+<tr><td><code>meta-oauth-provider.ts</code></td><td><code>OAuthProvider</code></td><td>The Connect button</td></tr>
+<tr><td><code>meta-webhook.ts</code></td><td><code>PluginWebhook</code></td><td>Checks Meta's signature and reads its events</td></tr>
+<tr><td><code>instagram-publisher.ts</code>, <code>facebook-publisher.ts</code></td><td><code>Publisher</code></td><td>Posts, with each network's own rules</td></tr>
+<tr><td><code>meta-trend-feed.ts</code></td><td><code>TrendFeed</code></td><td>Reads accounts and hashtags</td></tr>
+<tr><td><code>meta-analytics-source.ts</code>, <code>instagram-insights-feed.ts</code></td><td><code>AnalyticsSource</code>, <code>InsightsFeed</code></td><td>Reads post numbers</td></tr>
+<tr><td><code>instagram-inbox-channel.ts</code>, <code>facebook-inbox-channel.ts</code></td><td><code>InboxChannel</code></td><td>Reads, answers and hides comments</td></tr>
+<tr><td><code>meta-client-impl.ts</code></td><td>Nothing: private to the plugin</td><td>Calls the Meta Graph API for the parts above</td></tr>
+</tbody></table></div>
+
+<h3>Adding a new network</h3>
+<div class="two">
+<div class="box plugin"><b>What you write</b><pre>server/src/plugins/
+  registry.ts            + one line
+  newnetwork/
+    newnetwork-plugin.ts   manifest, create()
+    newnetwork-client.ts   calls its API
+    newnetwork-publisher.ts  fits Publisher</pre><p class="small" style="margin:10px 0 0">Start with <code>npm run plugin:new -- newnetwork</code>. Add a file for each other port it can fill.</p></div>
+<div class="box"><b>What stays as it is</b><ul><li>The feature modules</li><li>The database tables</li><li>The screens: its card, its keys and its place under Settings → Providers appear by themselves</li><li>The other plugins</li></ul></div>
+</div>
+<p style="margin-top:14px">A test stops the modules from importing or naming plugins, and plugins from importing each other. Another test adds an invented network and a second text AI as plugins and runs them through the app.</p>
+
+<h3>A comment arriving from Meta</h3>
+<ol class="steps">
+<li><b>Meta posts to <code>/api/webhooks/meta</code></b><span>The address answers 404 until the server's verify token and app secret are set.</span></li>
+<li><b>The signature is checked on the raw body</b><span>A wrong or missing signature gets 403 and nothing is read.</span></li>
+<li><b>The account id is matched to tenants</b><span>Only accounts proven by a Meta login are in the list. Two customers can share one Page.</span></li>
+<li class="t"><b>Each tenant's Inbox saves the comment</b><span>Only if Meta is on and this is still the connected account. The same event twice makes one row.</span></li>
+<li class="t"><b>The user answers</b><span>The text AI can draft a reply. It goes out only when the user presses Send.</span></li>
+</ol>
+<p class="small muted" style="margin-top:14px">If saving fails, the server answers 500 and Meta sends the event again. An hourly check also fetches recent comments.</p>
+</section>
+
+<section>
+<h2>Known limits</h2>
+<ol class="limits">
+<li><strong>One account per network per tenant.</strong> A customer cannot run two Instagram accounts at once. Keys and connections would need an account id.</li>
+<li><strong>Turning Meta off fails scheduled posts.</strong> They fail when they come due, instead of waiting.</li>
+<li><strong>Model and rate settings are Gemini's.</strong> A second text AI can be added and chosen, but has no settings screen for its models yet.</li>
+<li><strong>The 30-hashtag budget is Instagram's rule.</strong> It sits in the Trends module. A second trends service would need its own budget.</li>
+<li><strong>Posts can only go to Instagram and Facebook today.</strong> Another network needs a plugin that can publish.</li>
+</ol>
+</section>
+</main>
+<script>
+const plugins=[["meta","Meta","Instagram and Facebook"],["youtube","YouTube","Read-only when linked with Connect"],["tiktok","TikTok","Read-only"],["gemini","Google Gemini","Text AI"],["cloudflare","Cloudflare","Image AI"]];
+const adapters=[["trends",["meta"]],["publishers",["meta"]],["analytics",["meta","youtube","tiktok"]],["inbox",["meta","youtube"]],["textAi",["gemini"]],["imageAi",["cloudflare"]]];
+const NAMES={meta:"Instagram and Facebook",youtube:"YouTube",tiktok:"TikTok"};
+const list=(ids,on)=>ids.filter(id=>on.has(id)).map(id=>NAMES[id]).join(", ");
+const features=[
+["Trends",["trends"],on=>on.has("meta")?"Watches accounts and hashtags":"Stops fetching new posts"],
+["Publishing",["publishers"],on=>on.has("meta")?"Instagram and Facebook Page":"Scheduled posts fail when due"],
+["Analytics",["analytics"],on=>list(["meta","youtube","tiktok"],on)||"No new numbers"],
+["Inbox",["inbox","textAi"],on=>{const l=list(["meta","youtube"],on);return l?l+(on.has("gemini")?", with AI drafts":", no AI drafts"):"No new comments"}],
+["Studio text",["textAi"],on=>on.has("gemini")?"Prompts and captions":"Cannot write prompts or captions"],
+["Persona and Studio images",["imageAi"],on=>on.has("cloudflare")?"Generated in the app":"Upload images from Google Flow instead"]];
+const on=new Set(plugins.map(p=>p[0])),$=id=>document.getElementById(id),board=$("board"),svg=board.querySelector("svg");
+const el=(tag,cls,html,parent)=>{const n=document.createElement(tag);n.className=cls;n.innerHTML=html;parent.append(n);return n};
+const pn={},an={},fn={};
+for(const [id,name,note] of plugins){const b=pn[id]=el("button","node","<span><b>"+name+"</b><small>"+note+"</small></span><span class='switch'></span>",$("plugins"));b.type="button";b.onclick=()=>{on.has(id)?on.delete(id):on.add(id);draw()}}
+for(const [id] of adapters)an[id]=el("div","node adapter","<code>"+id+"</code>",$("adapters"));
+for(const [name] of features)fn[name]=el("div","node feature","<b>"+name+"</b><small></small>",$("features"));
+function line(a,b,cls){const o=board.getBoundingClientRect(),p=a.getBoundingClientRect(),q=b.getBoundingClientRect();
+const x1=p.right-o.left,y1=p.top+p.height/2-o.top,x2=q.left-o.left,y2=q.top+q.height/2-o.top,m=(x1+x2)/2;
+const n=document.createElementNS("http://www.w3.org/2000/svg","path");n.setAttribute("d","M"+x1+" "+y1+"C"+m+" "+y1+" "+m+" "+y2+" "+x2+" "+y2);n.setAttribute("class",cls);svg.append(n)}
+function draw(){
+for(const [id] of plugins)pn[id].setAttribute("aria-pressed",on.has(id));
+const live={};for(const [id,from] of adapters){live[id]=from.some(p=>on.has(p));an[id].classList.toggle("on",live[id])}
+for(const [name,uses,text] of features){fn[name].classList.toggle("on",live[uses[0]]);fn[name].querySelector("small").textContent=text(on)}
+svg.replaceChildren();const lines=[];
+for(const [id,from] of adapters)for(const p of from)lines.push([pn[p],an[id],on.has(p)?"on":""]);
+for(const [name,uses] of features)for(const a of uses)lines.push([an[a],fn[name],live[a]?"on core":""]);
+lines.sort((a,b)=>a[2].length-b[2].length).forEach(l=>line(...l))}
+const parts={
+text:{name:"Text AI",one:true,does:"Writes the prompt, caption or reply",list:[["gemini","Google Gemini",true],["second","Second text AI",true]]},
+comments:{name:"Comments",does:"Reads comments from",list:[["meta","Meta",true],["youtube","YouTube",false]]}};
+for(const p of Object.values(parts)){p.choice="";p.con={};p.use={};for(const [id,,c] of p.list){p.con[id]=c;p.use[id]=true}}
+let cur="text";const simSet=$("simSet"),simOut=$("simOut");
+for(const [id,p] of Object.entries(parts)){const b=el("button","",p.name,$("simTabs"));b.type="button";b.dataset.id=id;b.onclick=()=>{cur=id;simForm()}}
+function simForm(){const p=parts[cur];
+for(const b of $("simTabs").children)b.setAttribute("aria-pressed",b.dataset.id===cur);
+simSet.innerHTML=p.list.map(([id,n])=>"<div class='row'><b>"+n+"</b><span><label><input type='checkbox' data-con='"+id+"'"+(p.con[id]?" checked":"")+"> Connected</label>"+(p.one?"":" &nbsp; <label><input type='checkbox' data-use='"+id+"'> Use it</label>")+"</span></div>").join("")+(p.one?"<div class='row'><label for='simPick'><b>Customer's choice</b></label><select class='pick' id='simPick'><option value=''>Automatic</option>"+p.list.map(([id,n])=>"<option value='"+id+"'>"+n+"</option>").join("")+"</select></div>":"");
+if(p.one)$("simPick").value=p.choice;simAnswer()}
+simSet.onchange=e=>{const p=parts[cur],t=e.target;if(t.dataset.con)p.con[t.dataset.con]=t.checked;else if(t.dataset.use)p.use[t.dataset.use]=t.checked;else p.choice=t.value;simAnswer()};
+function simAnswer(){const p=parts[cur],ready=p.list.filter(([id])=>p.con[id]);
+const used=p.one?(p.choice?ready.filter(([id])=>id===p.choice):ready.slice(0,1)):ready.filter(([id])=>p.use[id]);
+const names=l=>l.map(x=>x[1]).join(" and ");
+if(!p.one){const ticked=p.list.filter(([id])=>p.use[id]);for(const i of simSet.querySelectorAll("[data-use]")){i.checked=p.use[i.dataset.use];i.disabled=ticked.length===1&&i.checked}}
+let title,text;
+if(used.length){title=p.one?used[0][1]+" answers":names(used)+(used.length>1?" answer":" answers");
+text=p.one?p.does+". "+(p.choice?"The customer chose it.":"Automatic takes the first connected provider."):p.does+" "+names(used)+". Every connected provider takes part unless it is unticked."}
+else if(!ready.length){title="Nobody can answer";text="The screen says: connect one of these in Settings: "+p.list.map(x=>x[1]).join(", ")+"."}
+else{const want=p.one?p.list.filter(([id])=>id===p.choice):p.list.filter(([id])=>p.use[id]);title="The app waits";
+text=names(want)+" is chosen but not connected. "+names(ready)+" is connected, but the app does not switch to it by itself: that would spend another account's quota."}
+simOut.classList.toggle("stop",!used.length);simOut.classList.toggle("plugin",!!used.length);
+simOut.innerHTML="<b>"+title+"</b><p>"+text+"</p>"}
+simForm();
+draw();new ResizeObserver(draw).observe(board);
+</script>
+</body></html>
