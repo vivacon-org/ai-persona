@@ -107,7 +107,11 @@ Do you run several Instagram accounts, or several characters? Make a persona for
 - If you open another persona in a second browser tab, the first tab stops and asks which one to go on with. Nothing is
   sent from the wrong account.
 - AI limits count for all your personas together, because they use the same key.
-- You can have 10 personas. Renaming is possible; deleting one is not possible yet.
+- You can have 10 personas. The **⋯** button beside a persona renames or deletes it.
+- **Deleting is for good.** It removes the persona's posts, drafts, pictures, trends, comments, numbers and connected
+  accounts from the app, and its scheduled posts never go out. Posts that are already published stay online. You type
+  the name to confirm. To delete the persona that is open, open another one first. The very first persona of a
+  self-hosted server cannot be deleted.
 
 ## Good to know
 

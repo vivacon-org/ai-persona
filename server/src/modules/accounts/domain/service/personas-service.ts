@@ -3,6 +3,7 @@ import { AuthError } from "@/modules/shared/domain/valueobject/auth-error";
 import type { Tenant } from "@/modules/accounts/domain/entity/tenant";
 import type { AuthCrypto } from "@/modules/accounts/domain/port/auth-crypto";
 import type { TenantRepo } from "@/modules/accounts/domain/port/tenant-repo";
+import { LEGACY_TENANT_ID } from "@/modules/accounts/domain/valueobject/legacy-tenant";
 import { MAX_PERSONAS, PERSONA_NAME_MAX, type PersonaInfo } from "@/modules/accounts/domain/valueobject/persona-info";
 import type { TenantKeyService } from "./tenant-key-service";
 
@@ -45,6 +46,24 @@ export class PersonasService {
     const name: string = checkName(rawName);
     await this.requireOwn(userId, id);
     await this.tenantRepo.rename(id, name);
+  }
+
+  /** Refuses the open persona (so one always stays) and the server's own first one (its local tools and files). */
+  async requireDeletable(userId: string, openId: string, id: string): Promise<void> {
+    await this.requireOwn(userId, id);
+    if (id === openId) throw new AuthError("This persona is open. Open another one first, then delete it.", 409);
+    if (id === LEGACY_TENANT_ID)
+      throw new AuthError(
+        "This is the server's first persona. The watermark tool and the server's own files belong to it, so it cannot be deleted.",
+        409,
+      );
+  }
+
+  /** Deletes the persona itself; its data and files are the platform's work (TenantEraser). */
+  async remove(userId: string, openId: string, id: string): Promise<void> {
+    await this.requireDeletable(userId, openId, id);
+    if (!(await this.tenantRepo.remove(id, userId, openId, this.clock.now())))
+      throw new AuthError("Unknown persona", 404);
   }
 
   /** The same answer for a persona of somebody else and one that does not exist. */

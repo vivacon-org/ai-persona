@@ -33,8 +33,8 @@ export type QueueJob = QueueWork & { tenantId?: string };
  *   - KV (`kv_namespaces[].binding: "MEDIA_KV"`)
  */
 export type MediaBindings = {
-  MEDIA?: Pick<R2Bucket, "get" | "put" | "delete">;
-  MEDIA_KV?: Pick<KVNamespace, "get" | "put" | "delete">;
+  MEDIA?: Pick<R2Bucket, "get" | "put" | "delete" | "list">;
+  MEDIA_KV?: Pick<KVNamespace, "get" | "put" | "delete" | "list">;
 };
 
 /**

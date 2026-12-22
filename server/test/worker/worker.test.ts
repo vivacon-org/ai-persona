@@ -387,6 +387,27 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     expect(await (await call("/api/sources")).json()).not.toEqual([]);
   });
 
+  it("deletes that persona on D1 and KV: its rows and files go, the open one's stay", async () => {
+    const status = async (): Promise<{ id: string }[]> =>
+      ((await (await call("/api/auth/status")).json()) as { personas: { id: string }[] }).personas;
+    const second: string = (await status()).find(({ id }) => id !== "owner")!.id;
+    const kv: Awaited<ReturnType<Miniflare["getKVNamespace"]>> = await mf.getKVNamespace("MEDIA_KV");
+    for (const key of [`results/${second}/a.jpg`, `persona/${second}/b.jpg`, "results/stays.jpg"])
+      await kv.put(key, "x");
+    expect((await call("/api/personas/owner", { method: "DELETE" })).status).toBe(409);
+    expect(await (await call(`/api/personas/${second}/deletion`)).json()).toEqual({ scheduledPosts: 0 });
+    expect((await call(`/api/personas/${second}`, { method: "DELETE" })).status).toBe(200);
+    expect(await status()).toEqual([expect.objectContaining({ id: "owner" })]);
+    const names: string[] = (await kv.list()).keys.map(({ name }) => name);
+    expect(names).toContain("results/stays.jpg");
+    expect(names.filter((name) => name.includes(second))).toEqual([]);
+    for (const table of ["tenant_keys", "style_presets", "settings", "sessions"])
+      expect((await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE tenant_id = ?`).bind(second).first())?.n).toBe(
+        0,
+      );
+    await kv.delete("results/stays.jpg");
+  });
+
   it("/pub/results serves Flow images from KV without login (for Meta), nothing else", async () => {
     const bucket: Awaited<ReturnType<Miniflare["getKVNamespace"]>> = await mf.getKVNamespace("MEDIA_KV");
     await bucket.put("results/a.jpg", new Uint8Array([1, 2, 3]).buffer);

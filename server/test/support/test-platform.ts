@@ -40,6 +40,8 @@ export function platformAround(
     invalidate: () => undefined,
     onSignup: async () => undefined,
     onNewPersona: async () => undefined,
+    onPersonaDeleted: async () => undefined,
+    pendingPosts: async () => ({ scheduled: 0, publishing: 0 }),
     receiveWebhook: async () => undefined,
     tenantsWithDuePublications: async () => [],
     housekeeping: async () => undefined,

@@ -311,7 +311,7 @@ describe("Cloudflare image stores", () => {
   /** A KV namespace in memory, with the calls the Worker makes. */
   const memoryKv: () => { data: Map<string, Uint8Array<ArrayBufferLike>> } & Pick<
     KVNamespace,
-    "get" | "put" | "delete"
+    "get" | "put" | "delete" | "list"
   > = () => {
     const data: Map<string, Uint8Array<ArrayBufferLike>> = new Map<string, Uint8Array>();
     return {
@@ -326,12 +326,19 @@ describe("Cloudflare image stores", () => {
       async delete(key: string) {
         data.delete(key);
       },
+      // Pages of two, so callers must follow the cursor.
+      list: (async ({ prefix = "" }: { prefix?: string } = {}) => {
+        const found: string[] = [...data.keys()].filter((key) => key.startsWith(prefix));
+        return { keys: found.slice(0, 2).map((name) => ({ name })), list_complete: found.length <= 2, cursor: "next" };
+      }) as unknown as KVNamespace["list"],
     };
   };
 
   it("KV stores, reads and deletes images; public links only for Flow results", async () => {
-    const kv: { data: Map<string, Uint8Array<ArrayBufferLike>> } & Pick<KVNamespace, "get" | "put" | "delete"> =
-      memoryKv();
+    const kv: { data: Map<string, Uint8Array<ArrayBufferLike>> } & Pick<
+      KVNamespace,
+      "get" | "put" | "delete" | "list"
+    > = memoryKv();
     const store: MediaStore = new KvMediaStore(kv, "https://app.test/pub/");
     expect(await store.put("results/a.jpg", new Uint8Array([1, 2, 3]))).toBe("results/a.jpg");
     expect([...(await store.read("results/a.jpg"))]).toEqual([1, 2, 3]);
@@ -342,16 +349,38 @@ describe("Cloudflare image stores", () => {
     await store.remove("results/a.jpg"); // already gone: no error
   });
 
+  it("empties one folder and nothing beside it, page by page (KV and R2)", async () => {
+    const files: string[] = ["results/t_a/1", "results/t_a/2", "results/t_a/3", "results/t_a/4", "results/t_a/5"];
+    const others: string[] = ["results/t_ab/1", "results/1", "persona/t_a/1"];
+    const kv = memoryKv();
+    const r2Files: Set<string> = new Set([...files, ...others]);
+    const r2 = {
+      delete: async (keys: string[]) => keys.forEach((key) => r2Files.delete(key)),
+      list: async ({ prefix }: { prefix: string }) => {
+        const found: string[] = [...r2Files].filter((key) => key.startsWith(prefix));
+        return { objects: found.slice(0, 2).map((key) => ({ key })), truncated: found.length > 2, cursor: "next" };
+      },
+    } as unknown as R2Bucket;
+    const store: KvMediaStore = new KvMediaStore(kv, null);
+    for (const key of [...files, ...others]) await store.put(key, new Uint8Array([1]));
+    await store.removeFolder("results/t_a");
+    await new R2MediaStore(r2, null).removeFolder("results/t_a");
+    expect([...kv.data.keys()]).toEqual(others);
+    expect([...r2Files]).toEqual(others);
+    await store.removeFolder("results/t_a"); // already empty: no error
+  });
+
   it("KV refuses an image over 25 MB instead of failing later", async () => {
     const store: MediaStore = new KvMediaStore(memoryKv(), null);
     await expect(store.put("results/big.jpg", new Uint8Array(KvMediaStore.MAX_BYTES + 1))).rejects.toThrow(/25 MB/);
   });
 
   it("the Worker uses the store wrangler.jsonc gives it: R2 keeps images, KV keeps them KV_MAX_AGE_DAYS", () => {
-    const r2: Pick<R2Bucket, "get" | "put" | "delete"> = {
+    const r2: Pick<R2Bucket, "get" | "put" | "delete" | "list"> = {
       get: async () => null,
       put: async () => ({}) as R2Object,
       delete: async () => undefined,
+      list: async () => ({ objects: [], delimitedPrefixes: [], truncated: false }),
     };
     expect(cloudflareMedia({ MEDIA: r2 }, null)).toMatchObject({ media: expect.any(R2MediaStore), maxAgeDays: null });
     expect(cloudflareMedia({ MEDIA_KV: memoryKv() }, null)).toMatchObject({

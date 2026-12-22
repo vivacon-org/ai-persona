@@ -1,3 +1,4 @@
+export { ActionMenu, type MenuAction } from "./action-menu";
 export { AppDropdown, type AppDropdownOption, type AppDropdownProps } from "./app-dropdown";
 export { Badge, type BadgeTone } from "./badge";
 export { Button, ButtonLink } from "./button";

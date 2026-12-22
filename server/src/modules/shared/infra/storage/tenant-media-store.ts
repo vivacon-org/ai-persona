@@ -1,4 +1,5 @@
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import { MEDIA_FOLDERS } from "@/modules/shared/domain/valueobject/media-folders";
 
 /**
  * Tenant ids made at sign-up start with "t_". Refused as the owner's second segment in any letter case: a
@@ -38,6 +39,8 @@ export class TenantMediaStore implements MediaStore {
   }
 
   async put(key: string, bytes: Uint8Array): Promise<string> {
+    if (!MEDIA_FOLDERS.some((folder) => key.startsWith(`${folder}/`)))
+      throw new Error("Unknown media folder: add it to MEDIA_FOLDERS, so it is deleted with the persona");
     await this.inner.put(this.physical(key), bytes);
     return key;
   }

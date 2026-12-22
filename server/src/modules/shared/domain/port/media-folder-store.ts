@@ -1,0 +1,7 @@
+import type { MediaStore } from "./media-store";
+
+/** The runtime's own store, for all tenants. Only the platform gets this one: a tenant's code sees its own files. */
+export interface MediaFolderStore extends MediaStore {
+  /** Deletes every file under a folder such as "results/t_abc". No error when there are none. */
+  removeFolder(folder: string): Promise<void>;
+}

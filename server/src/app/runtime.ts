@@ -1,5 +1,5 @@
 import type { Log } from "@/modules/shared/domain/port/logger";
-import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import type { MediaFolderStore } from "@/modules/shared/domain/port/media-folder-store";
 import type { LogSink } from "@/modules/shared/infra/logging/model/log-sink";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import type { PersonaRefStore } from "@/modules/persona";
@@ -20,7 +20,7 @@ export type Runtime = {
   /** node:sqlite locally, D1 on Cloudflare (same SQL). */
   database: Database;
   /** Folder on the Mac; R2 bucket or KV namespace on Cloudflare. */
-  media: MediaStore;
+  media: MediaFolderStore;
   /** Days a Flow image is kept before CleanupService.staleImages deletes it; null keeps images (folder, R2). */
   mediaMaxAgeDays: number | null;
   /** Where log lines go besides the database: console + daily file on the Mac, Workers Logs (console JSON) on Cloudflare. */

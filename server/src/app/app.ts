@@ -143,6 +143,8 @@ export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
     appUrl: platform.config.appUrl,
     onSignup: (tenantId) => platform.onSignup(tenantId),
     onNewPersona: (tenantId, fromTenantId) => platform.onNewPersona(tenantId, fromTenantId),
+    pendingPosts: (tenantId) => platform.pendingPosts(tenantId),
+    onPersonaDeleted: (tenantId) => platform.onPersonaDeleted(tenantId),
   });
 
   webhookRoutes(app, platform);

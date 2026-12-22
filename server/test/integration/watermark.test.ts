@@ -37,7 +37,7 @@ import type { Hono } from "hono";
 import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
 import type { WatermarkFeature } from "@/app/watermark-feature";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
-import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import type { MediaFolderStore } from "@/modules/shared/domain/port/media-folder-store";
 import type { LogSink } from "@/modules/shared/infra/logging/model/log-sink";
 import type { PreparedWatermarkScript } from "@/modules/watermark/infra/model/prepared-watermark-script";
 
@@ -685,7 +685,7 @@ describe("watermark API routes", () => {
       watermark: () => WatermarkFeature;
       name: "local" | "cloudflare";
       database: Database;
-      media: MediaStore;
+      media: MediaFolderStore;
       mediaMaxAgeDays: number | null;
       logSinks: LogSink[];
       passwordRounds: number;
@@ -1259,7 +1259,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
       watermark: () => WatermarkFeature;
       name: "local" | "cloudflare";
       database: Database;
-      media: MediaStore;
+      media: MediaFolderStore;
       mediaMaxAgeDays: number | null;
       logSinks: LogSink[];
       passwordRounds: number;

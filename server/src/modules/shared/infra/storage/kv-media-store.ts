@@ -12,7 +12,7 @@ export const KV_MAX_AGE_DAYS = 5;
 export class KvMediaStore extends CloudMediaStore {
   static MAX_BYTES: number = 25 * 1024 * 1024;
   constructor(
-    private kv: Pick<KVNamespace, "get" | "put" | "delete">,
+    private kv: Pick<KVNamespace, "get" | "put" | "delete" | "list">,
     publicBase: string | null,
   ) {
     super(publicBase);
@@ -29,5 +29,13 @@ export class KvMediaStore extends CloudMediaStore {
   }
   async remove(key: string): Promise<void> {
     await this.kv.delete(key);
+  }
+  async removeFolder(folder: string): Promise<void> {
+    let cursor: string | undefined;
+    do {
+      const page = await this.kv.list({ prefix: `${folder}/`, ...(cursor ? { cursor } : {}) });
+      for (const { name } of page.keys) await this.kv.delete(name);
+      cursor = page.list_complete ? undefined : page.cursor;
+    } while (cursor);
   }
 }
