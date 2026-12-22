@@ -3,8 +3,7 @@ import type { Persona } from "@/modules/accounts/domain/entity/persona";
 import type { User } from "@/modules/accounts/domain/entity/user";
 import type { UserRepo } from "@/modules/accounts/domain/port/user-repo";
 
-const USER_COLUMNS: string =
-  "id, persona_id, email, password_hash, failed_logins, locked_until, created_at, updated_at";
+const USER_COLUMNS: string = "id, persona_id, email, password_hash, created_at, updated_at";
 
 /** Platform table (not persona data): users are looked up by email before anyone knows their persona. */
 export class UserRepoImpl implements UserRepo {
@@ -32,17 +31,8 @@ export class UserRepoImpl implements UserRepo {
             ]
           : []),
         {
-          sql: `INSERT INTO users (${USER_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          params: [
-            user.id,
-            user.personaId,
-            user.email,
-            user.passwordHash,
-            user.failedLogins,
-            user.lockedUntil,
-            user.createdAt,
-            user.updatedAt,
-          ],
+          sql: `INSERT INTO users (${USER_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?)`,
+          params: [user.id, user.personaId, user.email, user.passwordHash, user.createdAt, user.updatedAt],
         },
       ]);
       return true;
@@ -52,31 +42,8 @@ export class UserRepoImpl implements UserRepo {
       throw error;
     }
   }
-  async recordFailure(id: string, maxFailures: number, lockUntil: number, now: number): Promise<void> {
-    // One statement, so parallel wrong guesses cannot overwrite each other's count (SET reads the old values).
-    await this.db.run(
-      `UPDATE users SET
-         failed_logins = CASE WHEN failed_logins + 1 >= ? THEN 0 ELSE failed_logins + 1 END,
-         locked_until = CASE WHEN failed_logins + 1 >= ? THEN ? ELSE locked_until END,
-         updated_at = ?
-       WHERE id = ?`,
-      maxFailures,
-      maxFailures,
-      lockUntil,
-      now,
-      id,
-    );
-  }
-  async clearFailures(id: string, now: number): Promise<void> {
-    await this.db.run("UPDATE users SET failed_logins = 0, locked_until = 0, updated_at = ? WHERE id = ?", now, id);
-  }
   async setPassword(id: string, passwordHash: string, now: number): Promise<void> {
-    await this.db.run(
-      "UPDATE users SET password_hash = ?, failed_logins = 0, locked_until = 0, updated_at = ? WHERE id = ?",
-      passwordHash,
-      now,
-      id,
-    );
+    await this.db.run("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?", passwordHash, now, id);
   }
   async setPersona(id: string, personaId: string, now: number): Promise<void> {
     await this.db.run("UPDATE users SET persona_id = ?, updated_at = ? WHERE id = ?", personaId, now, id);
@@ -94,8 +61,6 @@ const toUser: (row: SqlRow) => User = (row: SqlRow): User => ({
   personaId: String(row.persona_id),
   email: String(row.email),
   passwordHash: String(row.password_hash),
-  failedLogins: Number(row.failed_logins ?? 0),
-  lockedUntil: Number(row.locked_until ?? 0),
   createdAt: Number(row.created_at),
   updatedAt: Number(row.updated_at),
 });

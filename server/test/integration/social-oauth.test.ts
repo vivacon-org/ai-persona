@@ -51,7 +51,8 @@ describe("social account linking", () => {
     await testPlatform(container).accountService.setOwnerAccount("owner@example.com", "correct horse");
     const app: Hono = makeApp(testPlatform(container));
     const session: string =
-      "aip_session=" + (await testPlatform(container).accountService.login("owner@example.com", "correct horse")).token;
+      "aip_session=" +
+      (await testPlatform(container).accountService.login("owner@example.com", "correct horse")).session!.token;
     expect((await app.request(prefix)).status).toBe(401);
     expect(
       (

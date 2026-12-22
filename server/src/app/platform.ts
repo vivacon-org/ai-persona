@@ -276,6 +276,7 @@ export function buildPlatform(config: Config, runtime: Runtime) {
 
   return {
     runtime: runtime.name,
+    clientIp: runtime.clientIp ?? ((): null => null),
     config,
     plugins,
     log,

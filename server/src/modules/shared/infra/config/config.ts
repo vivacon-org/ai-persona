@@ -71,6 +71,7 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
     buildCommit: readValue("BUILD_COMMIT") || null,
     appSecret: readValue("APP_SECRET"),
     appUrl: appUrl || null,
+    clientIpHeader: readValue("CLIENT_IP_HEADER").toLowerCase() || null,
     mail: { resendApiKey: readValue("RESEND_API_KEY"), from: readValue("MAIL_FROM") },
     signupOpen: parseBoolFlag(readValue("ALLOW_SIGNUP"), true),
   };

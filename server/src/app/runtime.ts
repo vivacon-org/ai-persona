@@ -1,3 +1,4 @@
+import type { Context } from "hono";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import type { MediaFolderStore } from "@/modules/shared/domain/port/media-folder-store";
 import type { LogSink } from "@/modules/shared/infra/logging/model/log-sink";
@@ -27,6 +28,8 @@ export type Runtime = {
   logSinks: LogSink[];
   /** PBKDF2 rounds for password hashes (lighter on Cloudflare's free plan: 10 ms CPU per request). */
   passwordRounds: number;
+  /** The address a request came from, for counting login attempts. Left out or null: not known, so not counted. */
+  clientIp?: (ctx: Context) => string | null;
   /** Optional watermark processing backend (owner only); General removal uses the owner's own Gemini key. */
   watermark?: ((log: Log, geminiApiKey: string) => WatermarkFeature) | null;
   /** The server's own Workers AI (only on Cloudflare), for the owner persona when it set no Cloudflare keys. */

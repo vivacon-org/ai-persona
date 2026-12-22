@@ -22,6 +22,11 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 2. You are logged in. On shared computers, log out from **Settings → Personas & account → Log out**; a session lasts 30 days.
 3. Forgot your password? Choose **Forgot password** on the login page and follow the emailed link (valid 30 minutes).
    Changing or resetting your password logs you out everywhere.
+4. Recommended: turn on **two-factor login** in **Settings → Personas & account**. Scan the QR code with an authenticator
+   app (Google Authenticator, 1Password, ...), enter the code it shows, and save the 10 recovery codes. Each one logs you
+   in once if you lose your phone. A password reset does not turn two-factor login off, so keep the codes.
+5. After 5 wrong passwords or codes you have to wait: 1 minute, then 2, 4, up to an hour. A browser you logged in with
+   before is counted apart, so somebody else guessing your password does not lock you out there.
 
 ## 3. Connect your services (Settings → Connections)
 

@@ -38,8 +38,9 @@ export function tr(key: TranslationKey, values?: Interpolation): string {
   return i18n.t(key, { ...values });
 }
 
-/** Server messages that carry a name: the pattern finds it, the key says it in the user's language. */
+/** Server messages that carry a name or number: the pattern finds it, the key says it in the user's language. */
 const NAMED_MESSAGES: readonly (readonly [RegExp, TranslationKey])[] = [
+  [/^Too many tries\. Wait (\d+) s\.$/, I18N_KEYS.TOO_MANY_TRIES_WAIT],
   [/^Connect a provider in Settings → Connections to use this: (.+)\.$/, I18N_KEYS.CONNECT_ONE_OF],
   [
     /^(.+) is chosen for this but is not connected\. Connect it, or choose another provider in Settings → Connections\.$/,

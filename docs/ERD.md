@@ -1,7 +1,7 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0030_tenant_to_persona.sql`.
+> Last synced with migration: `0031_login_protection.sql`.
 
 Renders natively in the VS Code Markdown Preview and GitHub via Mermaid `erDiagram`.
 
@@ -11,6 +11,9 @@ erDiagram
     personas |o--o{ users : "opened last by"
     users ||--o{ sessions : "logs in"
     users ||--o{ password_resets : "asks to reset"
+    users ||--o| user_two_factor : "authenticator app"
+    users ||--o{ user_recovery_codes : "when the app is lost"
+    users ||--o{ login_challenges : "still owes a code"
     personas ||--o{ persona_keys : "owns API keys (encrypted)"
     personas ||--o{ persona_integrations : "turns plugins on or off"
     personas ||--o{ persona_feature_providers : "chooses providers"
@@ -48,8 +51,8 @@ erDiagram
         TEXT persona_id "FK to personas.id: the persona login opens (last used)"
         TEXT email UK "lower-cased"
         TEXT password_hash "PBKDF2-SHA256"
-        INTEGER failed_logins
-        INTEGER locked_until
+        INTEGER failed_logins "unused since 0031 (auth_throttles)"
+        INTEGER locked_until "unused since 0031 (auth_throttles)"
         INTEGER created_at
         INTEGER updated_at
     }
@@ -69,6 +72,32 @@ erDiagram
         INTEGER created_at
         INTEGER expires_at "30 min"
         INTEGER used_at "set once: a link works one time"
+    }
+
+    user_two_factor {
+        TEXT user_id PK "FK to users.id"
+        TEXT secret "TOTP secret, AES-256-GCM, bound to the user"
+        INTEGER last_step "time step of the last accepted code: a code works once"
+        INTEGER enabled_at "NULL: set up, first code not entered yet"
+        INTEGER created_at
+    }
+
+    user_recovery_codes {
+        TEXT user_id PK "FK to users.id"
+        TEXT code_hash PK "HMAC of the code; the row is deleted when it is used"
+    }
+
+    login_challenges {
+        TEXT id PK "SHA-256 of the token the browser holds between password and code"
+        TEXT user_id "FK to users.id"
+        INTEGER expires_at "10 min"
+    }
+
+    auth_throttles {
+        TEXT id PK "HMAC of what is counted: account, network or user"
+        INTEGER failures "attempts so far"
+        INTEGER locked_until "0 when not locked"
+        INTEGER expires_at "then the count starts again"
     }
 
     persona_keys {
@@ -365,6 +394,9 @@ erDiagram
 | `sessions`                  | `sessions_expires`                             | `(expires_at)`                                                            | Pruning expired sessions                                                                     |
 | `password_resets`           | `password_resets_user`                         | `(user_id, created_at DESC, id)`                                          | One reset email per minute                                                                   |
 | `password_resets`           | `password_resets_expires`                      | `(expires_at)`                                                            | Pruning expired links                                                                        |
+| `login_challenges`          | `login_challenges_user`                        | `(user_id)`                                                               | Ending unfinished logins after a password change                                             |
+| `login_challenges`          | `login_challenges_expires`                     | `(expires_at)`                                                            | Pruning unfinished logins                                                                    |
+| `auth_throttles`            | `auth_throttles_expires`                       | `(expires_at)`                                                            | Pruning old attempt counts                                                                   |
 | `studio_publications`       | `studio_publications_persona_status_scheduled` | `(persona_id, status, scheduled_at)`                                      | One persona's due check (`dueScheduledIds`)                                                  |
 | `studio_publications`       | `studio_publications_persona_status_updated`   | `(persona_id, status, updated_at)`                                        | One persona's stale-publishing check                                                         |
 | `inbox_items`               | `inbox_items_status`                           | `(persona_id, status, received_at DESC, id)`                              | Inbox lists, badge count and mentions to fill in                                             |
@@ -382,6 +414,6 @@ erDiagram
 
 ## Retention & Query Rules
 
-- **Pruned hourly:** platform housekeeping (`server/src/app/platform.ts`) prunes `logs` (7 d, all personas), expired `sessions` and `password_resets`, and `deleted_personas` (1 d, erasing what is left of each persona every hour until then); each persona's `housekeeping` (`server/src/app/build.ts`) prunes `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `inbox_items` (90 d: other people's comments), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
-- **Kept indefinitely:** `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, `personas`, `users`, `persona_keys` (one row per key name), `persona_integrations` (one row per plugin at most), `persona_feature_providers` (one row per part and plugin at most), `webhook_accounts` (two rows per linked Page; deleted on Disconnect), and `character_media` / `style_presets` (hand-made lists capped on write by `CHARACTER_LIMITS`: 24 media, 30 presets).
+- **Pruned hourly:** platform housekeeping (`server/src/app/platform.ts`) prunes `logs` (7 d, all personas), expired `sessions`, `password_resets`, `login_challenges` and `auth_throttles`, and `deleted_personas` (1 d, erasing what is left of each persona every hour until then); each persona's `housekeeping` (`server/src/app/build.ts`) prunes `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `inbox_items` (90 d: other people's comments), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
+- **Kept indefinitely:** `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, `personas`, `users`, `user_two_factor` (one row per user), `user_recovery_codes` (10 per user), `persona_keys` (one row per key name), `persona_integrations` (one row per plugin at most), `persona_feature_providers` (one row per part and plugin at most), `webhook_accounts` (two rows per linked Page; deleted on Disconnect), and `character_media` / `style_presets` (hand-made lists capped on write by `CHARACTER_LIMITS`: 24 media, 30 presets).
 - **Single-query joins & explicit columns:** prefer `JOIN` + explicit column lists over `SELECT *` or N+1 queries.

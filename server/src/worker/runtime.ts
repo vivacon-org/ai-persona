@@ -40,6 +40,8 @@ export function cloudflareRuntime(
     mediaMaxAgeDays: maxAgeDays,
     logSinks: [new ConsoleSink(true)],
     passwordRounds: PASSWORD_ROUNDS.cloudflare,
+    // Set by Cloudflare itself: a client cannot send its own value.
+    clientIp: (ctx) => ctx.req.header("cf-connecting-ip") ?? null,
     watermark: null,
     aiBinding: env.AI ?? null,
   };

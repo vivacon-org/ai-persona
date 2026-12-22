@@ -37,6 +37,8 @@ export type Config = {
   appSecret: string;
   /** Public address of the app (APP_URL, else PUBLIC_BASE_URL), used in password reset links; null: the request's origin. */
   appUrl: string | null;
+  /** Node behind a proxy: the header in which that proxy writes the client's address (CLIENT_IP_HEADER); null: no proxy. */
+  clientIpHeader: string | null;
   /** The operator's mail provider (Resend) for password reset emails. Empty: emails go to the server log. */
   mail: { resendApiKey: string; from: string };
   /** ALLOW_SIGNUP (default on): anyone can create an account (a new persona). Off: existing accounts only. */

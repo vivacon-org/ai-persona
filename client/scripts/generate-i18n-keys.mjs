@@ -44,6 +44,26 @@ const names = {
   "This is the server's first persona. The watermark tool and the server's own files belong to it, so it cannot be deleted.":
     "SERVER_FIRST_PERSONA",
   "A post of this persona is going out right now. Try again in a few minutes.": "SERVER_POST_GOING_OUT",
+  "Two-factor login": "TWO_FACTOR_LOGIN",
+  "After the password, login also asks for a code from an app on your phone. A stolen password alone is then useless.":
+    "TWO_FACTOR_EXPLAINED",
+  Off: "TWO_FACTOR_IS_OFF",
+  "Turn on two-factor login": "TURN_ON_TWO_FACTOR",
+  "Turn off two-factor login": "TURN_OFF_TWO_FACTOR",
+  "Two-factor login is off now.": "TWO_FACTOR_NOW_OFF",
+  "Recovery codes left: {{value1}}": "RECOVERY_CODES_LEFT",
+  "Scan this with an authenticator app (Google Authenticator, 1Password, ...), then enter the code it shows.":
+    "SCAN_WITH_AUTHENTICATOR",
+  "QR code for the authenticator app": "TWO_FACTOR_QR_CODE",
+  "Cannot scan it? Enter this key in the app:": "TYPE_KEY_INSTEAD",
+  "Code from the app": "CODE_FROM_APP",
+  "Code from the app, or a recovery code": "CODE_OR_RECOVERY_CODE",
+  "Save these recovery codes somewhere safe. Each one logs you in once if you lose your phone. They are not shown again.":
+    "SAVE_RECOVERY_CODES",
+  "I saved them": "SAVED_MY_CODES",
+  "Enter the code from your authenticator app.": "ENTER_LOGIN_CODE",
+  "Log out other devices": "LOG_OUT_OTHER_DEVICES",
+  "Other devices are logged out.": "OTHER_DEVICES_LOGGED_OUT",
   "Post pages": "DASHBOARD_PAGINATION",
   "Previous page": "DASHBOARD_PREVIOUS_PAGE",
   "Next page": "DASHBOARD_NEXT_PAGE",

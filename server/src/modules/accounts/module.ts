@@ -4,9 +4,16 @@ import type { Database } from "@/modules/shared/infra/persistence/model/database
 import type { Mailer } from "./domain/port/mailer";
 import type { PersonaIntegrationRepo } from "./domain/port/persona-integration-repo";
 import type { PersonaRepo } from "./domain/port/persona-repo";
+import type { AuthCrypto } from "./domain/port/auth-crypto";
+import type { SecretCipher } from "./domain/port/secret-cipher";
 import { AccountService } from "./domain/service/account-service";
+import { ThrottleService } from "./domain/service/throttle-service";
+import { TwoFactorService } from "./domain/service/two-factor-service";
 import { PersonasService } from "./domain/service/personas-service";
 import { PersonaKeyService } from "./domain/service/persona-key-service";
+import { LoginChallengeRepoImpl } from "./infra/persistence/login-challenge-repo-impl";
+import { ThrottleRepoImpl } from "./infra/persistence/throttle-repo-impl";
+import { TwoFactorRepoImpl } from "./infra/persistence/two-factor-repo-impl";
 import { PasswordResetRepoImpl } from "./infra/persistence/password-reset-repo-impl";
 import { SessionRepoImpl } from "./infra/persistence/session-repo-impl";
 import type { PersonaKeyDef } from "./domain/valueobject/persona-key-def";
@@ -17,6 +24,7 @@ import { PersonaKeyRepoImpl } from "./infra/persistence/persona-key-repo-impl";
 import { PersonaRepoImpl } from "./infra/persistence/persona-repo-impl";
 import { UserRepoImpl } from "./infra/persistence/user-repo-impl";
 import { AesSecretCipher } from "./infra/security/aes-secret-cipher";
+import { TotpCodes } from "./infra/security/totp-codes";
 import { WebAuthCrypto } from "./infra/security/web-auth-crypto";
 
 export type AccountsModule = {
@@ -42,14 +50,15 @@ export type AccountsModuleDeps = {
   keyDefs: readonly PersonaKeyDef[];
 };
 
-/** Wires accounts: personas, users, sessions, password resets and each persona's encrypted API keys. */
+/** Wires accounts: personas, users, sessions, login protection, two-factor login, password resets and each persona's encrypted API keys. */
 export function buildAccountsModule(deps: AccountsModuleDeps): AccountsModule {
-  const authCrypto: WebAuthCrypto = new WebAuthCrypto(deps.appSecret, deps.passwordRounds);
+  const authCrypto: AuthCrypto = new WebAuthCrypto(deps.appSecret, deps.passwordRounds);
+  const secretCipher: SecretCipher = new AesSecretCipher(deps.appSecret);
   const personaRepo: PersonaRepo = new PersonaRepoImpl(deps.database);
   const personaKeyService: PersonaKeyService = new PersonaKeyService(
     new PersonaKeyRepoImpl(deps.database),
     personaRepo,
-    new AesSecretCipher(deps.appSecret),
+    secretCipher,
     deps.clock,
     deps.log,
     deps.keyDefs,
@@ -59,6 +68,15 @@ export function buildAccountsModule(deps: AccountsModuleDeps): AccountsModule {
       userRepo: new UserRepoImpl(deps.database),
       sessionRepo: new SessionRepoImpl(deps.database),
       passwordResetRepo: new PasswordResetRepoImpl(deps.database),
+      loginChallengeRepo: new LoginChallengeRepoImpl(deps.database),
+      throttleService: new ThrottleService(new ThrottleRepoImpl(deps.database), authCrypto, deps.clock, deps.log),
+      twoFactorService: new TwoFactorService(
+        new TwoFactorRepoImpl(deps.database),
+        new TotpCodes(),
+        secretCipher,
+        authCrypto,
+        deps.clock,
+      ),
       authCrypto,
       mailer: deps.mailer,
       clock: deps.clock,

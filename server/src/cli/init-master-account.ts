@@ -72,7 +72,7 @@ if (password !== (await ask("Same password again: ", true))) {
 }
 try {
   await auth.setOwnerAccount(email, password);
-  console.log(`Saved. Log in as ${email.toLowerCase()}.`);
+  console.log(`Saved. Log in as ${email.toLowerCase()}. Two-factor login is off: turn it on again in Settings.`);
   process.exit(0);
 } catch (error) {
   console.log(`${errorMessage(error)}. Nothing changed.`);

@@ -5,23 +5,30 @@ import { errorMessage } from "@/modules/shared/domain/util/error-message";
 import type { Persona } from "@/modules/accounts/domain/entity/persona";
 import type { User } from "@/modules/accounts/domain/entity/user";
 import type { AuthCrypto } from "@/modules/accounts/domain/port/auth-crypto";
+import type { LoginChallengeRepo } from "@/modules/accounts/domain/port/login-challenge-repo";
 import type { Mailer } from "@/modules/accounts/domain/port/mailer";
 import type { PasswordResetRepo } from "@/modules/accounts/domain/port/password-reset-repo";
 import type { SessionRepo } from "@/modules/accounts/domain/port/session-repo";
 import type { UserRepo } from "@/modules/accounts/domain/port/user-repo";
 import { LEGACY_PERSONA_ID, LEGACY_USER_ID } from "@/modules/accounts/domain/valueobject/legacy-persona";
+import { clientNetwork } from "@/modules/accounts/domain/valueobject/client-network";
+import type { LoginClient } from "@/modules/accounts/domain/valueobject/login-client";
+import type { LoginOutcome } from "@/modules/accounts/domain/valueobject/login-outcome";
 import type { LoginResult } from "@/modules/accounts/domain/valueobject/login-result";
 import { PERSONA_NAME_MAX } from "@/modules/accounts/domain/valueobject/persona-info";
 import type { SessionInfo } from "@/modules/accounts/domain/valueobject/session-info";
+import type { TwoFactorSetup } from "@/modules/accounts/domain/valueobject/two-factor-setup";
+import type { TwoFactorStatus } from "@/modules/accounts/domain/valueobject/two-factor-status";
 import {
-  LOCK_MS,
-  MAX_FAILED_LOGINS,
-  PASSWORD_MAX,
-  PASSWORD_MIN,
+  CHALLENGE_MINUTES,
   RESET_EMAIL_GAP_MS,
   RESET_TOKEN_MINUTES,
   SESSION_DAYS,
 } from "@/modules/accounts/domain/valueobject/session-settings";
+import { DeviceTokens } from "./device-tokens";
+import { checkPassword } from "./password-policy";
+import type { ThrottleService } from "./throttle-service";
+import type { TwoFactorService } from "./two-factor-service";
 
 const DAY = 86_400_000;
 const EMAIL: RegExp = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -33,6 +40,9 @@ export type AccountServiceDeps = {
   userRepo: UserRepo;
   sessionRepo: SessionRepo;
   passwordResetRepo: PasswordResetRepo;
+  loginChallengeRepo: LoginChallengeRepo;
+  throttleService: ThrottleService;
+  twoFactorService: TwoFactorService;
   authCrypto: AuthCrypto;
   mailer: Mailer;
   clock: Clock;
@@ -51,11 +61,6 @@ function checkEmail(email: string): string {
   return normalized;
 }
 
-function checkPassword(password: string): void {
-  if (password.length < PASSWORD_MIN) throw new AuthError(`Use at least ${PASSWORD_MIN} characters`, 400);
-  if (password.length > PASSWORD_MAX) throw new AuthError(`Use at most ${PASSWORD_MAX} characters`, 400);
-}
-
 /**
  * Sign-up, login, logout, sessions and password resets. Each sign-up makes a new persona: the user's first
  * persona, an isolated workspace. Sessions are random tokens; only their SHA-256 is stored, so a leaked database holds no usable cookie.
@@ -63,10 +68,12 @@ function checkPassword(password: string): void {
 export class AccountService {
   private readonly deps: AccountServiceDeps;
   private readonly cache: Map<string, { info: SessionInfo; until: number }> = new Map();
+  private readonly deviceTokens: DeviceTokens;
   private dummyHash: Promise<string> | null = null;
 
   constructor(deps: AccountServiceDeps) {
     this.deps = deps;
+    this.deviceTokens = new DeviceTokens(deps.authCrypto);
   }
 
   get signupOpen(): boolean {
@@ -78,11 +85,12 @@ export class AccountService {
     email: string;
     password: string;
     name?: string;
-    userAgent?: string | null;
+    client?: LoginClient;
   }): Promise<LoginResult> {
     if (!this.deps.signupOpen) throw new AuthError("Sign-up is closed on this server", 403);
     const email: string = checkEmail(input.email);
-    checkPassword(input.password);
+    checkPassword(input.password, email);
+    await this.deps.throttleService.attempt("register", clientNetwork(input.client?.ip ?? null));
     const now: number = this.deps.clock.now();
     const userId: string = this.deps.authCrypto.newId("u_");
     const persona: Persona = {
@@ -97,45 +105,63 @@ export class AccountService {
       personaId: persona.id,
       email,
       passwordHash: await this.deps.authCrypto.hashPassword(input.password),
-      failedLogins: 0,
-      lockedUntil: 0,
       createdAt: now,
       updatedAt: now,
     };
     if (!(await this.deps.userRepo.create(user, persona)))
       throw new AuthError("An account with this email already exists. Log in or reset the password.", 409);
     this.deps.log.info("New account", { persona: persona.id });
-    return this.startSession(user, input.userAgent ?? null);
+    return this.startSession(user, input.client ?? {});
   }
 
-  async login(emailInput: string, password: string, userAgent: string | null = null): Promise<LoginResult> {
-    const email: string = normalizeEmail(emailInput);
-    const now: number = this.deps.clock.now();
-    const user: User | null = email ? await this.deps.userRepo.findByEmail(email) : null;
-    if (!user) {
-      // Same work as a real check, so the answer time does not tell which emails have an account.
-      this.dummyHash ??= this.deps.authCrypto.hashPassword("not-a-real-password");
-      await this.deps.authCrypto.verifyPassword(password, await this.dummyHash);
-      throw new AuthError("Wrong email or password", 401);
-    }
-    if (now < user.lockedUntil)
-      throw new AuthError(`Too many tries. Wait ${Math.ceil((user.lockedUntil - now) / 1000)} s.`, 429);
-    const check: { ok: boolean; rehash: boolean } = await this.deps.authCrypto.verifyPassword(
+  /**
+   * Checks email and password. With two-factor login on, the answer is a challenge for completeLogin, not a session.
+   * An unknown email is counted, locked and answered like a known one, so nothing here tells which emails have an account.
+   */
+  async login(emailInput: string, password: string, client: LoginClient = {}): Promise<LoginOutcome> {
+    const { throttleService, authCrypto, userRepo } = this.deps;
+    const email: string = normalizeEmail(emailInput).slice(0, 254);
+    const network: string | null = clientNetwork(client.ip ?? null);
+    const subject: string = await this.attemptSubject(email, client);
+    await throttleService.attempt("login-network", network);
+    await throttleService.attempt("login", subject);
+    const user: User | null = email ? await userRepo.findByEmail(email) : null;
+    // Same work without a user as with one, so the answer time tells nothing either.
+    this.dummyHash ??= authCrypto.hashPassword("not-a-real-password");
+    const check: { ok: boolean; rehash: boolean } = await authCrypto.verifyPassword(
       password,
-      user.passwordHash,
+      user?.passwordHash ?? (await this.dummyHash),
     );
-    if (!check.ok) {
-      await this.deps.userRepo.recordFailure(user.id, MAX_FAILED_LOGINS, now + LOCK_MS, now);
-      throw new AuthError("Wrong email or password", 401);
-    }
-    // A burst of parallel guesses all pass the first check: one that matched after the lock was set still fails.
-    const lockedUntil: number = (await this.deps.userRepo.find(user.id))?.lockedUntil ?? 0;
-    if (this.deps.clock.now() < lockedUntil)
-      throw new AuthError(`Too many tries. Wait ${Math.ceil((lockedUntil - this.deps.clock.now()) / 1000)} s.`, 429);
+    if (!user || !check.ok) throw new AuthError("Wrong email or password", 401);
+    await throttleService.clear("login", subject);
+    await throttleService.giveBack("login-network", network);
     if (check.rehash)
-      await this.deps.userRepo.setPassword(user.id, await this.deps.authCrypto.hashPassword(password), now);
-    if (user.failedLogins || user.lockedUntil) await this.deps.userRepo.clearFailures(user.id, now);
-    return this.startSession(user, userAgent);
+      await userRepo.setPassword(user.id, await authCrypto.hashPassword(password), this.deps.clock.now());
+    if (!(await this.deps.twoFactorService.enabled(user.id)))
+      return { session: await this.startSession(user, client), challenge: null };
+    const challenge: string = authCrypto.newToken();
+    await this.deps.loginChallengeRepo.create({
+      id: await authCrypto.hashToken(challenge),
+      userId: user.id,
+      expiresAt: this.deps.clock.now() + CHALLENGE_MINUTES * 60_000,
+    });
+    return { session: null, challenge };
+  }
+
+  /** Second step of a login with two-factor on: a code of the authenticator app, or a recovery code. */
+  async completeLogin(challenge: string, code: string, client: LoginClient = {}): Promise<LoginResult> {
+    const { authCrypto, loginChallengeRepo, throttleService, twoFactorService, userRepo, clock } = this.deps;
+    const expired: AuthError = new AuthError("This login has expired. Log in again.", 401);
+    const id: string = await authCrypto.hashToken(challenge);
+    const userId: string | null = await loginChallengeRepo.find(id, clock.now());
+    const user: User | null = userId ? await userRepo.find(userId) : null;
+    if (!user) throw expired;
+    const subject: string = await this.attemptSubject(user.email, client);
+    await throttleService.attempt("two-factor", subject);
+    if (!(await twoFactorService.verify(user.id, code))) throw new AuthError("Wrong code", 400);
+    if (!(await loginChallengeRepo.consume(id, clock.now()))) throw expired;
+    await throttleService.clear("two-factor", subject);
+    return this.startSession(user, client);
   }
 
   /** The session behind a cookie token, or null (missing, unknown, expired). */
@@ -158,11 +184,11 @@ export class AccountService {
    * Opens another persona of the user (the caller checked it is theirs). The session is replaced, not edited: a copy of
    * the app that still has the old one cached can then never answer with the previous persona's data.
    */
-  async openPersona(session: SessionInfo, personaId: string, userAgent: string | null = null): Promise<LoginResult> {
+  async openPersona(session: SessionInfo, personaId: string, client: LoginClient = {}): Promise<LoginResult> {
     const user: User | null = await this.deps.userRepo.find(session.userId);
     if (!user) throw new AuthError("Please log in", 401);
     await this.deps.userRepo.setPersona(user.id, personaId, this.deps.clock.now());
-    const result: LoginResult = await this.startSession({ ...user, personaId }, userAgent);
+    const result: LoginResult = await this.startSession({ ...user, personaId }, client);
     this.cache.delete(session.sessionId);
     await this.deps.sessionRepo.remove(session.sessionId);
     return result;
@@ -176,6 +202,12 @@ export class AccountService {
     await this.deps.sessionRepo.remove(id);
   }
 
+  /** Ends every other session of the user. Other copies of the app may accept them for up to 30 s. */
+  async logoutOthers(session: SessionInfo): Promise<void> {
+    await this.deps.sessionRepo.removeForUser(session.userId, session.sessionId);
+    this.forgetUserSessions(session.userId);
+  }
+
   /** Forgets cached sessions of this copy of the app (after a password change or key change). */
   forgetCachedSessions(personaId?: string): void {
     if (!personaId) return this.cache.clear();
@@ -186,7 +218,12 @@ export class AccountService {
    * Emails a single-use reset link. Says nothing about whether the email has an account (the caller always answers
    * the same), and sends at most one email per account per minute.
    */
-  async requestPasswordReset(emailInput: string, linkFor: (token: string) => string): Promise<void> {
+  async requestPasswordReset(
+    emailInput: string,
+    linkFor: (token: string) => string,
+    client: LoginClient = {},
+  ): Promise<void> {
+    await this.deps.throttleService.attempt("forgot", clientNetwork(client.ip ?? null));
     const email: string = normalizeEmail(emailInput);
     if (!EMAIL.test(email)) return;
     const user: User | null = await this.deps.userRepo.findByEmail(email);
@@ -219,39 +256,89 @@ export class AccountService {
     }
   }
 
-  /** Sets a new password from a reset link, and logs the account out everywhere. */
-  async resetPassword(token: string, password: string): Promise<void> {
-    checkPassword(password);
+  /**
+   * Sets a new password from a reset link, and logs the account out everywhere. Returns the device token of this
+   * browser: its owner read the account's email, so a lock caused by somebody else does not hold it.
+   */
+  async resetPassword(token: string, password: string): Promise<{ deviceToken: string }> {
     const now: number = this.deps.clock.now();
+    checkPassword(password, "");
     const userId: string | null = token
       ? await this.deps.passwordResetRepo.consume(await this.deps.authCrypto.hashToken(token), now)
       : null;
-    if (!userId) throw new AuthError("This reset link is invalid or has expired. Ask for a new one.", 400);
-    await this.deps.userRepo.setPassword(userId, await this.deps.authCrypto.hashPassword(password), now);
-    await this.deps.sessionRepo.removeForUser(userId);
-    this.cache.clear();
+    const user: User | null = userId ? await this.deps.userRepo.find(userId) : null;
+    if (!user) throw new AuthError("This reset link is invalid or has expired. Ask for a new one.", 400);
+    await this.deps.userRepo.setPassword(user.id, await this.deps.authCrypto.hashPassword(password), now);
+    await this.deps.sessionRepo.removeForUser(user.id);
+    await this.deps.loginChallengeRepo.removeForUser(user.id);
+    this.forgetUserSessions(user.id);
+    await this.notify(
+      user,
+      "Your AI Persona password was changed",
+      "The password of your AI Persona account was reset.",
+    );
+    return { deviceToken: await this.deviceTokens.issue(user.email) };
   }
 
   /** Changes the password of a logged-in user; every other session of that user ends. */
   async changePassword(session: SessionInfo, current: string, next: string): Promise<void> {
-    checkPassword(next);
-    const user: User | null = await this.deps.userRepo.find(session.userId);
-    if (!user) throw new AuthError("Please log in", 401);
-    if (!(await this.deps.authCrypto.verifyPassword(current, user.passwordHash)).ok)
-      throw new AuthError("The current password is wrong", 400);
+    checkPassword(next, session.email);
+    const user: User = await this.confirmPassword(session, current);
     const now: number = this.deps.clock.now();
     await this.deps.userRepo.setPassword(user.id, await this.deps.authCrypto.hashPassword(next), now);
-    await this.deps.sessionRepo.removeForUser(user.id, session.sessionId);
-    for (const [id, entry] of this.cache) if (entry.info.userId === user.id) this.cache.delete(id);
+    await this.deps.loginChallengeRepo.removeForUser(user.id);
+    await this.logoutOthers(session);
+    await this.notify(
+      user,
+      "Your AI Persona password was changed",
+      "The password of your AI Persona account was changed.",
+    );
+  }
+
+  twoFactorStatus(session: SessionInfo): Promise<TwoFactorStatus> {
+    return this.deps.twoFactorService.status(session.userId);
+  }
+
+  /** First step of turning two-factor login on: the secret for the authenticator app. */
+  async beginTwoFactor(session: SessionInfo, password: string): Promise<TwoFactorSetup> {
+    const user: User = await this.confirmPassword(session, password);
+    return this.deps.twoFactorService.begin(user.id, user.email);
+  }
+
+  /** Turns two-factor login on with the first code. Other sessions end: they never gave a code. */
+  async enableTwoFactor(session: SessionInfo, code: string): Promise<string[]> {
+    const codes: string[] = await this.deps.twoFactorService.enable(session.userId, code);
+    await this.logoutOthers(session);
+    await this.notify(
+      { id: session.userId, email: session.email },
+      "Two-factor login is on",
+      "Two-factor login was turned on for your AI Persona account.",
+    );
+    return codes;
+  }
+
+  async disableTwoFactor(session: SessionInfo, password: string, code: string): Promise<void> {
+    const user: User = await this.confirmPassword(session, password);
+    await this.confirmCode(user.id, code);
+    await this.deps.twoFactorService.disable(user.id);
+    await this.notify(user, "Two-factor login is off", "Two-factor login was turned off for your AI Persona account.");
+  }
+
+  /** New recovery codes; the old ones stop working. */
+  async renewRecoveryCodes(session: SessionInfo, password: string, code: string): Promise<string[]> {
+    const user: User = await this.confirmPassword(session, password);
+    await this.confirmCode(user.id, code);
+    return this.deps.twoFactorService.renewRecoveryCodes(user.id);
   }
 
   /**
    * The server command (npm run account): creates the operator's account in the 'owner' persona, or changes its
-   * email and/or password. Logs that account out everywhere.
+   * email and/or password. Logs that account out everywhere and turns its two-factor login off: whoever runs the server
+   * can always get back in.
    */
   async setOwnerAccount(emailInput: string, password: string): Promise<void> {
     const email: string = checkEmail(emailInput);
-    checkPassword(password);
+    checkPassword(password, email);
     const now: number = this.deps.clock.now();
     const hash: string = await this.deps.authCrypto.hashPassword(password);
     const existing: User | null = await this.deps.userRepo.find(LEGACY_USER_ID);
@@ -262,8 +349,6 @@ export class AccountService {
           personaId: LEGACY_PERSONA_ID,
           email,
           passwordHash: hash,
-          failedLogins: 0,
-          lockedUntil: 0,
           createdAt: now,
           updatedAt: now,
         },
@@ -275,6 +360,8 @@ export class AccountService {
     if (existing.email !== email && !(await this.deps.userRepo.setEmail(existing.id, email, now)))
       throw new AuthError("Another account already uses this email", 409);
     await this.deps.userRepo.setPassword(existing.id, hash, now);
+    await this.deps.twoFactorService.disable(existing.id);
+    await this.deps.throttleService.clear("login", email);
     await this.deps.sessionRepo.removeForUser(existing.id);
     this.cache.clear();
   }
@@ -284,14 +371,61 @@ export class AccountService {
     return (await this.deps.userRepo.find(LEGACY_USER_ID))?.email ?? null;
   }
 
-  /** Hourly: expired sessions and reset links. */
+  /** Hourly: expired sessions, reset links, unfinished logins and attempt counts. */
   async prune(): Promise<void> {
     const now: number = this.deps.clock.now();
     await this.deps.sessionRepo.pruneExpired(now);
     await this.deps.passwordResetRepo.pruneExpired(now - DAY);
+    await this.deps.loginChallengeRepo.pruneExpired(now);
+    await this.deps.throttleService.prune();
   }
 
-  private async startSession(user: User, userAgent: string | null): Promise<LoginResult> {
+  /** Asks a logged-in user for the password again: 400, not 401, because a 401 would log the browser out. */
+  private async confirmPassword(session: SessionInfo, password: string): Promise<User> {
+    const user: User | null = await this.deps.userRepo.find(session.userId);
+    if (!user) throw new AuthError("Please log in", 401);
+    await this.deps.throttleService.attempt("password", user.id);
+    if (!(await this.deps.authCrypto.verifyPassword(password, user.passwordHash)).ok)
+      throw new AuthError("The current password is wrong", 400);
+    await this.deps.throttleService.clear("password", user.id);
+    return user;
+  }
+
+  private async confirmCode(userId: string, code: string): Promise<void> {
+    await this.deps.throttleService.attempt("two-factor", userId);
+    if (!(await this.deps.twoFactorService.verify(userId, code))) throw new AuthError("Wrong code", 400);
+    await this.deps.throttleService.clear("two-factor", userId);
+  }
+
+  /** Whose attempts are counted: the account's, apart for each browser that logged in to it before. */
+  private async attemptSubject(email: string, client: LoginClient): Promise<string> {
+    const device: string | null = await this.deviceTokens.read(email, client.deviceToken);
+    return device ? `${email}:${device}` : email;
+  }
+
+  private forgetUserSessions(userId: string): void {
+    for (const [id, entry] of this.cache) if (entry.info.userId === userId) this.cache.delete(id);
+  }
+
+  /** Tells the user about a change to their login. The change is done, so a failed email only goes to the log. */
+  private async notify(user: Pick<User, "id" | "email">, subject: string, what: string): Promise<void> {
+    try {
+      await this.deps.mailer.send({
+        to: user.email,
+        subject,
+        text: [what, "", "If it was not you, reset your password now with Forgot password on the login page."].join(
+          "\n",
+        ),
+      });
+    } catch (error) {
+      this.deps.log.error(`Security email failed: ${errorMessage(error)}`, { user: user.id });
+    }
+  }
+
+  private async startSession(user: User, client: LoginClient): Promise<LoginResult> {
+    const known: string | null = await this.deviceTokens.read(user.email, client.deviceToken);
+    const deviceToken: string =
+      known && client.deviceToken ? client.deviceToken : await this.deviceTokens.issue(user.email);
     const token: string = this.deps.authCrypto.newToken();
     const now: number = this.deps.clock.now();
     await this.deps.sessionRepo.create({
@@ -300,8 +434,8 @@ export class AccountService {
       personaId: user.personaId,
       createdAt: now,
       expiresAt: now + SESSION_DAYS * DAY,
-      userAgent: userAgent ? userAgent.slice(0, 300) : null,
+      userAgent: client.userAgent ? client.userAgent.slice(0, 300) : null,
     });
-    return { token, userId: user.id, personaId: user.personaId, email: user.email };
+    return { token, deviceToken, userId: user.id, personaId: user.personaId, email: user.email };
   }
 }

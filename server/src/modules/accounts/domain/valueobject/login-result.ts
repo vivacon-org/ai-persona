@@ -1,2 +1,9 @@
-/** A new session: token goes into the cookie, never into the database. */
-export type LoginResult = { token: string; userId: string; personaId: string; email: string };
+/** A new session: the tokens go into cookies, never into the database. */
+export type LoginResult = {
+  token: string;
+  /** Marks this browser as one that logged in before (see DeviceTokens). */
+  deviceToken: string;
+  userId: string;
+  personaId: string;
+  email: string;
+};

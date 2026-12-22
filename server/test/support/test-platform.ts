@@ -29,6 +29,7 @@ export function platformAround(
   });
   const platform: Platform = {
     runtime: runtime.name,
+    clientIp: runtime.clientIp ?? (() => null),
     config: container.config,
     plugins: container.integrations.plugins,
     log: container.log,
@@ -76,5 +77,5 @@ export async function ownerCookie(
 ): Promise<string> {
   const { accountService } = testPlatform(container);
   if (!(await accountService.ownerEmail())) await accountService.setOwnerAccount(email, password);
-  return "aip_session=" + (await accountService.login(email, password)).token;
+  return "aip_session=" + (await accountService.login(email, password)).session!.token;
 }

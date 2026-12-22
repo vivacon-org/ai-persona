@@ -6,10 +6,11 @@ import { api } from "@/shared/api";
 import type { AuthStatus, State, TabProps } from "@/shared/types";
 import { errorMessage } from "@/shared/utils";
 import { useEffect, useState, type JSX } from "react";
+import { TwoFactorSettings } from "./two-factor-settings";
 
 const PASSWORD_MIN: number = 8;
 
-/** Who is logged in, change password (logs out the other devices), and log out. */
+/** Who is logged in, change password (logs out the other devices), two-factor login, and log out here or elsewhere. */
 export function AccountPanel({ notify, active }: Pick<TabProps, "notify" | "active">): JSX.Element {
   const [email, setEmail]: State<string | null> = useState<string | null>(null);
   const [current, setCurrent]: State<string> = useState("");
@@ -48,6 +49,16 @@ export function AccountPanel({ notify, active }: Pick<TabProps, "notify" | "acti
             </span>
           )}
           <span className={classes.grow} />
+          <Button
+            onClick={() =>
+              api("/api/auth/logout-others", { method: "POST" }).then(
+                () => notify(tr(I18N_KEYS.OTHER_DEVICES_LOGGED_OUT)),
+                (caught: unknown) => notify(errorMessage(caught), "error"),
+              )
+            }
+          >
+            {tr(I18N_KEYS.LOG_OUT_OTHER_DEVICES)}
+          </Button>
           <Button
             type="button"
             variant="danger"
@@ -97,6 +108,7 @@ export function AccountPanel({ notify, active }: Pick<TabProps, "notify" | "acti
             </Button>
           </div>
         </form>
+        <TwoFactorSettings notify={notify} active={active} />
       </div>
     </Panel>
   );

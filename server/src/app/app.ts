@@ -1,10 +1,8 @@
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
 import { matchedRoutes, routePath } from "hono/route";
-import { secureHeaders } from "hono/secure-headers";
 import { accountRoutes, sessionOf, type SessionInfo } from "@/modules/accounts";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import { AuthError } from "@/modules/shared/domain/valueobject/auth-error";
@@ -16,7 +14,9 @@ import { parseBody } from "@/modules/shared/infra/http/request-body";
 import { expectOptionalNonNegInt } from "@/modules/shared/infra/http/request-validators";
 import type { FetchProgress, FetchSummary } from "@/modules/trends";
 import type { Container } from "./build";
+import { csrfProtection } from "./csrf-protection";
 import type { Platform } from "./platform";
+import { securityHeaders } from "./security-headers";
 import { webhookRoutes } from "./webhook-routes";
 import { computeCounts } from "./pipeline-counts";
 import { postRoutes } from "@/modules/publishing/routes";
@@ -112,11 +112,8 @@ function routeNotifier(onRoute: (route: string, request?: Request) => void): Mid
  */
 export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
   const app: Hono = new Hono();
-  app.use("*", secureHeaders());
-  const csrfMiddleware: MiddlewareHandler = csrf();
-  app.use("/api/*", (context, next) =>
-    context.req.header("origin") || context.req.header("sec-fetch-site") ? csrfMiddleware(context, next) : next(),
-  );
+  app.use("*", securityHeaders());
+  app.use("/api/*", csrfProtection(platform.config.appUrl));
   app.use(
     "/api/*",
     bodyLimit({
@@ -141,6 +138,7 @@ export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
     accountService: platform.accountService,
     personasService: platform.personasService,
     appUrl: platform.config.appUrl,
+    clientIp: platform.clientIp,
     onSignup: (personaId) => platform.onSignup(personaId),
     onNewPersona: (personaId, fromPersonaId) => platform.onNewPersona(personaId, fromPersonaId),
     pendingPosts: (personaId) => platform.pendingPosts(personaId),

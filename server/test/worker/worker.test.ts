@@ -37,6 +37,18 @@ const call: (path: string, init?: RequestInit) => Promise<MiniflareResponse> = (
 const logs: () => Promise<{ level: string; msg: string }[]> = async () =>
   (await db.prepare("SELECT level, msg FROM logs ORDER BY at, msg").all()).results as { level: string; msg: string }[];
 
+/** What an authenticator app shows for a base32 secret now. */
+function totp(secret: string): string {
+  const bits: string = [...secret]
+    .map((char) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(char).toString(2).padStart(5, "0"))
+    .join("");
+  const counter: Buffer = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const key: Buffer = Buffer.from(bits.match(/.{8}/g)!.map((byte) => Number.parseInt(byte, 2)));
+  const mac: Buffer = createHmac("sha1", key).update(counter).digest();
+  return String((mac.readUInt32BE(mac[19]! & 0xf) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
 beforeAll(async () => {
   const text: (value: string) => { type: "text"; value: string } = (value: string) => ({
     type: "text" as const,
@@ -206,6 +218,32 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
       .first();
     expect(stored?.value).toContain('"grant":"v2.');
     expect(stored?.value).not.toContain("rotated");
+  });
+
+  it("counts wrong logins in D1, and asks for a two-factor code or a recovery code", async () => {
+    const send = (path: string, body: unknown, session: string = cookie): Promise<MiniflareResponse> =>
+      call(path, { method: "POST", body: JSON.stringify(body), headers: { cookie: session } });
+    const guesses: number[] = await Promise.all(
+      Array.from(
+        { length: 8 },
+        async () => (await send("/api/auth/login", { email: "x@example.com", password: "no" }, "")).status,
+      ),
+    );
+    expect(guesses.toSorted()).toEqual([401, 401, 401, 401, 401, 429, 429, 429]);
+
+    const password = "correct horse";
+    const { secret } = (await (await send("/api/auth/two-factor/setup", { password })).json()) as { secret: string };
+    const code: string = totp(secret);
+    const enabled: MiniflareResponse = await send("/api/auth/two-factor/enable", { code });
+    expect(enabled.status).toBe(200);
+    const { recoveryCodes } = (await enabled.json()) as { recoveryCodes: string[] };
+    const login: MiniflareResponse = await send("/api/auth/login", { email: "owner@example.com", password }, "");
+    const { challenge } = (await login.json()) as { challenge: string };
+    expect(login.headers.get("set-cookie")).toBeNull();
+    expect((await send("/api/auth/login/code", { challenge, code }, "")).status).toBe(400); // used already
+    expect((await send("/api/auth/login/code", { challenge, code: recoveryCodes[0] }, "")).status).toBe(200);
+    expect((await send("/api/auth/two-factor/disable", { password, code: recoveryCodes[1] })).status).toBe(200);
+    expect(await (await call("/api/auth/two-factor")).json()).toEqual({ enabled: false, recoveryCodesLeft: 0 });
   });
 
   it("claims a publication atomically in D1", async () => {

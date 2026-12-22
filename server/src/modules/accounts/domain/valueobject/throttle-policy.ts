@@ -1,0 +1,28 @@
+/** How many attempts something gets before it is locked, and for how long. */
+export type ThrottlePolicy = {
+  /** Attempts before the first lock. Every attempt after it locks again, for twice as long. */
+  maxAttempts: number;
+  lockMs: number;
+  maxLockMs: number;
+  /** The count starts again after this long without an attempt. At least maxLockMs. */
+  forgetMs: number;
+};
+
+const MINUTE = 60_000;
+const HOUR: number = 60 * MINUTE;
+
+export type ThrottleKind = "login" | "login-network" | "two-factor" | "password" | "register" | "forgot";
+
+export const THROTTLE_POLICIES: Readonly<Record<ThrottleKind, ThrottlePolicy>> = {
+  /** Wrong passwords of one account. */
+  login: { maxAttempts: 5, lockMs: MINUTE, maxLockMs: HOUR, forgetMs: 24 * HOUR },
+  /** Wrong passwords from one network, over all accounts. High, because an office shares one address. */
+  "login-network": { maxAttempts: 50, lockMs: MINUTE, maxLockMs: 15 * MINUTE, forgetMs: 15 * MINUTE },
+  "two-factor": { maxAttempts: 5, lockMs: MINUTE, maxLockMs: HOUR, forgetMs: 24 * HOUR },
+  /** The current password, asked again of a logged-in user. */
+  password: { maxAttempts: 5, lockMs: MINUTE, maxLockMs: HOUR, forgetMs: 24 * HOUR },
+  /** New accounts from one network. */
+  register: { maxAttempts: 10, lockMs: 10 * MINUTE, maxLockMs: HOUR, forgetMs: HOUR },
+  /** Reset emails asked for from one network. */
+  forgot: { maxAttempts: 10, lockMs: 10 * MINUTE, maxLockMs: HOUR, forgetMs: HOUR },
+};
