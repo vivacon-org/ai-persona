@@ -156,13 +156,13 @@ export const CONNECTION_NOT_AVAILABLE_YET: TranslationKey = "This connection is 
 export const CONNECTION_READ_ONLY_COMMENTS: TranslationKey =
   "This connection can only read comments. Answer on the network itself.";
 export const CONNECT_ACCOUNT_AGAIN_SETTINGS: TranslationKey = "Connect this account again in Settings first.";
-export const CONNECT_IMAGE_AI_SETTINGS: TranslationKey = "Connect an image AI in Settings → Integrations first.";
+export const CONNECT_IMAGE_AI_SETTINGS: TranslationKey = "Connect an image AI in Settings → Connections first.";
 export const CONNECT_ONE_OF: TranslationKey = "To use this, connect one of these in Settings: {{value1}}.";
 export const CONNECT_SERVICES: TranslationKey = "Connect services";
 export const CONNECT_SERVICES_CHOOSE_WHAT: TranslationKey =
   "Connect services, choose what to follow, and manage your account.";
 export const CONNECT_SERVICE_CAN_READ: TranslationKey =
-  "Connect a service that can read trends in Settings → Integrations first.";
+  "Connect a service that can read trends in Settings → Connections first.";
 export const CONNECT_YOUTUBE_SET_YOUTUBE: TranslationKey =
   "Connect YouTube or set the YouTube access token or refresh credentials in Settings → Connections.";
 export const CONTINUING_WITH_AI_SESSION: TranslationKey = "Continuing with AI session";
@@ -526,7 +526,7 @@ export const NETWORK: TranslationKey = "Network";
 export const NETWORK_CANNOT_PUBLISHED: TranslationKey = "This network cannot be published to.";
 export const NETWORK_NOT_CONNECTED: TranslationKey = "{{value1}} is not connected yet.";
 export const NETWORK_NOT_CONNECTED_POST: TranslationKey =
-  "{{value1}} is not connected. Connect it in Settings → Integrations, or take it off this post.";
+  "{{value1}} is not connected. Connect it in Settings → Connections, or take it off this post.";
 export const NEVER: TranslationKey = "never";
 export const NEW_AI_CAPTION_USES: TranslationKey = "New AI caption (uses 1 AI call)";
 export const NEW_COMMENTS_ARRIVE_WITHIN: TranslationKey = "New comments arrive within seconds.";

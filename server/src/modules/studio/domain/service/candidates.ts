@@ -384,7 +384,7 @@ export class CandidatesService {
     opts: { prompt?: string; width?: number; height?: number; presetId?: string | null; direction?: string } = {},
   ): Promise<FlowResult> {
     if (!this.characterRenderService)
-      throw new DomainError("Connect an image AI in Settings → Integrations first.", "unavailable");
+      throw new DomainError("Connect an image AI in Settings → Connections first.", "unavailable");
     const candidate: Candidate = await this.require(id);
     const idea: Idea | null | undefined = candidate.ideas[candidate.mediaIndex];
     const scene: string = (opts.prompt ?? idea?.prompt ?? "").trim();

@@ -97,7 +97,7 @@ export class AnalyticsService {
   async sync(platform: Platform, mode: "merge" | "replace" = "merge"): Promise<{ synced: number }> {
     const source: AnalyticsSource = this.source(platform);
     if (!(await source.ready()))
-      throw new DomainError(`${source.name} is not connected. Connect it in Settings → Integrations.`, "unavailable");
+      throw new DomainError(`${source.name} is not connected. Connect it in Settings → Connections.`, "unavailable");
     const { posts }: AnalyticsPage = await source.page(undefined);
     await this.snapshotsRepo.record(platform, posts, this.clock.now(), mode);
     return { synced: posts.length };

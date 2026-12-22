@@ -200,7 +200,7 @@ export class TrendFetcher {
   async fetchPlan(mode: "due" | "refresh" | "all", log: Log = quietLog): Promise<string[]> {
     if (!(await this.trendFeed.ready())) {
       if (mode === "due") return [];
-      throw new DomainError("Connect a service that can read trends in Settings → Integrations first.", "unavailable");
+      throw new DomainError("Connect a service that can read trends in Settings → Connections first.", "unavailable");
     }
     const busy: boolean = await this.trendFeed.busy();
     if (busy) log.warn("The trend provider is close to its limit: this round reads accounts only");
