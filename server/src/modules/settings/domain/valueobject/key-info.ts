@@ -10,11 +10,15 @@ export const KEY_DEFS: readonly Omit<KeyInfo, "set" | "hint">[] = [
   { name: "YOUTUBE_CLIENT_ID", label: "YouTube client ID", secret: true, group: "youtube" },
   { name: "YOUTUBE_CLIENT_SECRET", label: "YouTube client secret", secret: true, group: "youtube" },
   { name: "YOUTUBE_REFRESH_TOKEN", label: "YouTube refresh token", secret: true, group: "youtube" },
+  { name: "TIKTOK_ACCESS_TOKEN", label: "TikTok access token", secret: true, group: "tiktok" },
+  { name: "TIKTOK_CLIENT_KEY", label: "TikTok client key", secret: true, group: "tiktok" },
+  { name: "TIKTOK_CLIENT_SECRET", label: "TikTok client secret", secret: true, group: "tiktok" },
+  { name: "TIKTOK_REFRESH_TOKEN", label: "TikTok refresh token", secret: true, group: "tiktok" },
   { name: "GEMINI_API_KEY", label: "Gemini API key", secret: true, group: "gemini" },
   { name: "ANTIGRAVITY_API_KEY", label: "Antigravity API key", secret: true, group: "antigravity" },
 ] as const;
 
-export type KeyGroup = "meta" | "youtube" | "gemini" | "antigravity";
+export type KeyGroup = "meta" | "youtube" | "tiktok" | "gemini" | "antigravity";
 
 export type KeyInfo = {
   name: string;

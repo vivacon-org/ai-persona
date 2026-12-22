@@ -60,6 +60,7 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
     },
     socialOAuth: {
       tiktok: {
+        accessToken: readValue("TIKTOK_ACCESS_TOKEN"),
         clientId: readValue("TIKTOK_CLIENT_KEY"),
         clientSecret: readValue("TIKTOK_CLIENT_SECRET"),
         redirectUri: readValue("TIKTOK_REDIRECT_URI"),

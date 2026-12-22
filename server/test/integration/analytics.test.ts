@@ -1,4 +1,5 @@
 import { YoutubeClientImpl } from "../../src/modules/shared/infra/client/youtube-client-impl";
+import { TiktokClientImpl } from "@/modules/shared/infra/client/tiktok-client-impl";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -111,10 +112,10 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
         ],
       });
     }),
-    async () => "test",
-    async (url, init) => {
+    new TiktokClientImpl("test", async (url, init) => {
       expect(String(url)).toContain("/v2/video/list/");
       expect(init?.method).toBe("POST");
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test");
       return Response.json({
         error: { code: "ok" },
         data: {
@@ -123,7 +124,7 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
           ],
         },
       });
-    },
+    }),
   );
   const repo: AnalyticsRepo = new AnalyticsRepo(runtime.database);
   container.analyticsService = new AnalyticsService(analyticsClient, repo, clock, 90);
@@ -275,6 +276,39 @@ it("handles missing and expired YouTube tokens without exposing provider respons
   await expect(expired.check()).rejects.toThrow(
     /^YouTube access token is invalid or expired\. Replace YOUTUBE_ACCESS_TOKEN\.$/,
   );
+});
+
+it("handles missing, expired, and unauthorized TikTok tokens without exposing provider responses", async () => {
+  const missing: TiktokClientImpl = new TiktokClientImpl("");
+  expect(await missing.configured()).toBe(false);
+  await expect(missing.check()).rejects.toThrow("Set TIKTOK_ACCESS_TOKEN");
+  const expired: TiktokClientImpl = new TiktokClientImpl(
+    "expired",
+    async () => new Response("private body", { status: 401 }),
+  );
+  await expect(expired.check()).rejects.toThrow(
+    /^TikTok access token is invalid or expired\. Replace TIKTOK_ACCESS_TOKEN\.$/,
+  );
+  const forbidden: TiktokClientImpl = new TiktokClientImpl("token", async () =>
+    Response.json({ error: { code: "scope_not_authorized", message: "private detail" } }),
+  );
+  await expect(forbidden.check()).rejects.toThrow(
+    /^TikTok permission missing\. Authorize user\.info\.basic and video\.list\.$/,
+  );
+});
+
+it("checks Meta credentials with or without an Instagram user ID", async () => {
+  await expect(new MetaClientImpl("", "").check()).rejects.toThrow("No token set");
+  const withIg: MetaClientImpl = new MetaClientImpl("token", "ig-1", "v21.0", async (input) => {
+    expect(String(input)).toContain("/ig-1?fields=username");
+    return Response.json({ username: "celine" });
+  });
+  expect(await withIg.check()).toBe("Token works: Instagram @celine");
+  const withoutIg: MetaClientImpl = new MetaClientImpl("token", "", "v21.0", async (input) => {
+    expect(String(input)).toContain("/me?fields=name");
+    return Response.json({ name: "Celine Studio" });
+  });
+  expect(await withoutIg.check()).toBe("Token works (Celine Studio), but the Instagram user ID is empty");
 });
 
 it("batches YouTube dates by video and drops rows before each publication", async () => {

@@ -80,6 +80,7 @@ export function buildContainer(config: Config, runtime: Runtime) {
     logSinks: runtime.logSinks,
     settingsRepo: settings.settingsRepo,
     logSinkRepo: settings.logService,
+    tiktokTokenSource: settings.socialOAuthService,
   });
   const candidateRepo: CandidateRepo = new CandidateRepoImpl(shared.database);
   const resultRepo: ResultRepo = new ResultRepoImpl(shared.database);
@@ -131,19 +132,17 @@ export function buildContainer(config: Config, runtime: Runtime) {
     publicationRepo,
   });
 
-  const systemStatusService: SystemStatusService = new SystemStatusService(config, shared);
+  const systemStatusService: SystemStatusService = new SystemStatusService(shared);
   const analyticsRepo: AnalyticsRepo = new AnalyticsRepo(shared.database);
   const analyticsService: AnalyticsService = new AnalyticsService(
-    new AnalyticsClient(shared.metaClient, config.meta.pageId, shared.youtubeClient, () =>
-      settings.socialOAuthService.videoAccess(),
-    ),
+    new AnalyticsClient(shared.metaClient, config.meta.pageId, shared.youtubeClient, shared.tiktokClient),
     analyticsRepo,
     shared.clock,
     RETENTION_DAYS.analytics,
   );
 
   async function scheduledAnalytics(): Promise<AnalyticsPlatform[]> {
-    const tiktok: boolean = await settings.socialOAuthService.canReadVideos().catch(() => false);
+    const tiktok: boolean = await shared.tiktokClient.configured().catch(() => false);
     return analyticsPlatforms.filter((platform) => {
       if (platform === "tiktok") return tiktok;
       if (platform === "youtube") return shared.youtubeClient.configured;
@@ -175,6 +174,7 @@ export function buildContainer(config: Config, runtime: Runtime) {
     log: shared.log,
     metaClient: shared.metaClient,
     youtubeClient: shared.youtubeClient,
+    tiktokClient: shared.tiktokClient,
     authService: settings.authService,
     socialOAuthService: settings.socialOAuthService,
     tuningService: settings.tuningService,

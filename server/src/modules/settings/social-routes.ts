@@ -42,7 +42,7 @@ export function socialRoutes(app: Hono, { socialOAuthService, config, log }: Soc
     const callback: URL | null = socialOAuthService.callback(provider);
     if (!callback || !socialOAuthService.configured(provider))
       return ctx.json({ error: "Configure this provider on the server first." }, 503);
-    if (ctx.req.header("origin") !== callback.origin)
+    if (ctx.req.header("origin") !== callback.origin || new URL(ctx.req.url).origin !== callback.origin)
       return ctx.json({ error: "Open the app at the configured callback origin." }, 403);
     const session: string = getCookie(ctx, SESSION_COOKIE) ?? "";
     const state: string = b64u(randomBytes(32));
@@ -55,7 +55,7 @@ export function socialRoutes(app: Hono, { socialOAuthService, config, log }: Soc
       sameSite: "Lax",
       maxAge: stateLifetime,
     });
-    return ctx.json({ url: socialOAuthService.authorize(provider, state) });
+    return ctx.json({ url: await socialOAuthService.authorize(provider, state) });
   });
   app.get(path, async (ctx) => {
     const result: (outcome: string) => Response = (outcome) => ctx.redirect(`/?connection=${outcome}#setup`);
@@ -66,6 +66,7 @@ export function socialRoutes(app: Hono, { socialOAuthService, config, log }: Soc
     const binding: string = JSON.stringify([provider, callback?.href, session, state, expires]);
     if (
       !callback ||
+      new URL(ctx.req.url).origin !== callback.origin ||
       !socialOAuthService.configured(provider) ||
       !state ||
       state !== ctx.req.query("state") ||
@@ -80,7 +81,7 @@ export function socialRoutes(app: Hono, { socialOAuthService, config, log }: Soc
     const code: string | undefined = ctx.req.query("code");
     if (ctx.req.query("error") || !code) return result("denied");
     try {
-      await socialOAuthService.connect(provider, code);
+      await socialOAuthService.connect(provider, code, state);
       return result("linked");
     } catch {
       log.warn(`Could not connect ${provider} through OAuth.`);

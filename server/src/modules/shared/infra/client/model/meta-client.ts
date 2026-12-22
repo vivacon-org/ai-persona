@@ -6,6 +6,7 @@ export interface MetaClient {
   readonly usage: number;
   readonly pausedUntil: number | null;
   readonly configured: boolean;
+  check(): Promise<string>;
   sync(force?: boolean): Promise<void>;
   get<T = MetaPayload>(path: string, query?: Record<string, string>, token?: string): Promise<T>;
   post<T = MetaPayload>(path: string, body: Record<string, string>, token?: string): Promise<T>;

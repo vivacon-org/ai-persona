@@ -142,7 +142,7 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   meta: { token: "", igUserId: "", pageId: "", version: "v26.0" },
   youtube: { token: "" },
   socialOAuth: {
-    tiktok: { clientId: "", clientSecret: "", redirectUri: "", refreshToken: "" },
+    tiktok: { accessToken: "", clientId: "", clientSecret: "", redirectUri: "", refreshToken: "" },
   },
   gemini: { apiKey: "", textModels: ["m"], limits: {} },
   antigravity: { apiKey: "" },

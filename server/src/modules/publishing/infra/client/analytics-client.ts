@@ -1,8 +1,12 @@
 import { completeCounts, type DailyActivity } from "@/modules/publishing/domain/valueobject/analytics-post";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import type { YoutubeClient } from "@/modules/shared/infra/client/model/youtube-client";
+import type { TiktokClient } from "@/modules/shared/infra/client/model/tiktok-client";
+import type { TiktokPayload } from "@/modules/shared/infra/client/model/tiktok-payload";
+import { TiktokClientImpl } from "@/modules/shared/infra/client/tiktok-client-impl";
+import { TiktokError } from "@/modules/shared/infra/client/tiktok-error";
 import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/json-value";
-import { TIKTOK_VIDEOS_URL, YOUTUBE_WATCH_URL } from "@/modules/shared/infra/client/social-urls";
+import { YOUTUBE_WATCH_URL } from "@/modules/shared/infra/client/social-urls";
 import { MetaError } from "@/modules/shared/infra/client/meta-error";
 import type { MetaClient } from "@/modules/shared/infra/client/model/meta-client";
 import type {
@@ -22,8 +26,7 @@ export class AnalyticsClient {
     private metaClient: MetaClient,
     private pageId: string,
     private youtubeClient: YoutubeClient,
-    private tiktokAccess: () => Promise<string | null> = async () => null,
-    private http: typeof fetch = (input, init) => fetch(input, init),
+    private tiktokClient: TiktokClient = new TiktokClientImpl(""),
   ) {}
 
   async page(platform: AnalyticsPlatform, cursor: string | undefined): Promise<AnalyticsPage> {
@@ -166,24 +169,13 @@ export class AnalyticsClient {
   }
 
   private async tiktok(cursor: string | undefined): Promise<AnalyticsPage> {
-    const token: string | null = await this.tiktokAccess();
-    if (!token) return { posts: [], next: null };
+    if (!(await this.tiktokClient.configured())) return { posts: [], next: null };
     const fields: string =
       "id,title,video_description,create_time,share_url,cover_image_url,view_count,like_count,comment_count,share_count";
-    const response: Response = await this.http(TIKTOK_VIDEOS_URL + "?fields=" + fields, {
-      method: "POST",
-      redirect: "manual",
-      signal: AbortSignal.timeout(10000),
-      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      body: JSON.stringify({ max_count: Number(PAGE_SIZE), ...(cursor ? { cursor: Number(cursor) } : {}) }),
-    });
-    const payload: JsonObject = object(await response.json().catch(() => null));
+    const payload: TiktokPayload = await this.tiktokClient.listVideos(fields, Number(PAGE_SIZE), cursor);
     const data: JsonObject = object(payload.data);
-    if (!response.ok || object(payload.error).code !== "ok" || !Array.isArray(data.videos))
-      throw new DomainError(
-        "Could not read TikTok videos. Check the video.list permission in Settings.",
-        "unavailable",
-      );
+    if (!Array.isArray(data.videos))
+      throw new TiktokError("Could not read TikTok videos. Check the video.list permission in Settings.");
     const posts: AnalyticsPost[] = [];
     for (const video of items(data.videos)) {
       const id: string | null = string(video.id);

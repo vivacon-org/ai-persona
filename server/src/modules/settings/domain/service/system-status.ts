@@ -1,4 +1,3 @@
-import type { Config } from "@/modules/shared/domain/valueobject/config";
 import type { KeyTestDeps } from "@/modules/settings/domain/port/key-test-deps";
 import type { SystemClients } from "@/modules/settings/domain/port/system-clients";
 import type { KeyGroup } from "@/modules/settings/domain/valueobject/key-info";
@@ -6,10 +5,7 @@ import { testKeys } from "./keys";
 
 /** Reads external client status, available models, quota usage, and runs key checks for Settings. */
 export class SystemStatusService {
-  constructor(
-    private config: Config,
-    private clients: SystemClients,
-  ) {}
+  constructor(private clients: SystemClients) {}
 
   listAvailableModels(): Promise<string[]> {
     return this.clients.modelList.list();
@@ -35,10 +31,10 @@ export class SystemStatusService {
   testKeys(group: KeyGroup, watermark?: KeyTestDeps["watermark"]): Promise<{ ok: boolean; message: string }> {
     return testKeys(
       {
-        config: this.config,
-        youtubeClient: this.clients.youtubeClient,
-        geminiClient: this.clients.geminiClient,
         metaClient: this.clients.metaClient,
+        youtubeClient: this.clients.youtubeClient,
+        tiktokClient: this.clients.tiktokClient,
+        geminiClient: this.clients.geminiClient,
         watermark: watermark ?? null,
       },
       group,
