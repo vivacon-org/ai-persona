@@ -13,6 +13,7 @@ import { LEGACY_PERSONA_ID } from "@/modules/accounts";
 import type { Container } from "./build";
 import { buildPlatform, type Platform } from "./platform";
 import { LocalCharacterRefStore } from "./local-character-ref-store";
+import { nodeClientIp } from "./node-client-ip";
 import type { Runtime, WatermarkFeature } from "./runtime";
 
 export type { Container, Platform };
@@ -62,6 +63,7 @@ export async function localRuntime(config: Config, dbPath?: string): Promise<Run
     media: new LocalMediaStore(join(config.dataDir, "media"), config.publicMediaBaseUrl),
     logSinks: [new ConsoleSink(false), new FileSink(join(config.root, "server", "logs"))],
     passwordRounds: PASSWORD_ROUNDS.local,
+    clientIp: nodeClientIp(config.clientIpHeader),
     mediaMaxAgeDays: null, // the disk is big: keep images
     watermark: await loadLocalWatermark(config),
     characterRefStore: config.imageGen?.refDir ? new LocalCharacterRefStore(config.imageGen.refDir) : null,

@@ -6,9 +6,6 @@ export type User = {
   /** Trimmed and lower-cased. Unique across the app. */
   email: string;
   passwordHash: string;
-  failedLogins: number;
-  /** Epoch ms; 0 when not locked. */
-  lockedUntil: number;
   createdAt: number;
   updatedAt: number;
 };

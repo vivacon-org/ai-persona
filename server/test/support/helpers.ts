@@ -174,6 +174,7 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   publicMediaBaseUrl: null,
   appSecret: "test-secret",
   appUrl: null,
+  clientIpHeader: null,
   mail: { resendApiKey: "", from: "" },
   signupOpen: true,
 });

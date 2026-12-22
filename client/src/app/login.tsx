@@ -11,11 +11,6 @@ type Mode = "login" | "register" | "forgot";
 
 const PASSWORD_MIN: number = 8;
 
-function translateLoginError(message: string): string {
-  const retry: RegExpMatchArray | null = /^Too many tries\. Wait (\d+) s\.$/.exec(message);
-  return retry?.[1] ? tr(I18N_KEYS.TOO_MANY_TRIES_WAIT, { value1: retry[1] }) : translateExternalText(message);
-}
-
 function LegalLinks() {
   return (
     <nav className={classes.small} aria-label="Legal" lang="en">
@@ -54,9 +49,59 @@ function AuthCard({
 function ErrorLine({ error }: { error: string }) {
   return error ? (
     <p className={classes.errorText} role="alert">
-      {translateLoginError(error)}
+      {translateExternalText(error)}
     </p>
   ) : null;
+}
+
+/** The second step of a login with two-factor on. */
+function LoginCode({
+  challenge,
+  onDone,
+  onBack,
+}: {
+  challenge: string;
+  onDone: () => void;
+  onBack: () => void;
+}): JSX.Element {
+  const [code, setCode]: State<string> = useState("");
+  const [error, setError]: State<string> = useState("");
+  const [busy, setBusy]: State<boolean> = useState(false);
+  const submit = async (event: React.FormEvent): Promise<void> => {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+    try {
+      await api("/api/auth/login/code", { json: { challenge, code } });
+      onDone();
+    } catch (caught) {
+      setError(errorMessage(caught));
+      setCode("");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <AuthCard title={tr(I18N_KEYS.TWO_FACTOR_LOGIN)} intro={tr(I18N_KEYS.ENTER_LOGIN_CODE)} onSubmit={submit}>
+      <label>
+        {tr(I18N_KEYS.CODE_OR_RECOVERY_CODE)}
+        <input
+          autoFocus
+          autoComplete="one-time-code"
+          maxLength={40}
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+        />
+      </label>
+      <ErrorLine error={error} />
+      <Button variant="primary" type="submit" disabled={busy || !code.trim()}>
+        {busy ? "…" : tr(I18N_KEYS.LOG_IN)}
+      </Button>
+      <Button variant="link" onClick={onBack}>
+        {tr(I18N_KEYS.BACK_TO_LOG_IN)}
+      </Button>
+    </AuthCard>
+  );
 }
 
 /** Log in, create an account (when sign-up is open), or ask for a password reset link. */
@@ -65,6 +110,7 @@ export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }
   const [email, setEmail]: State<string> = useState("");
   const [password, setPassword]: State<string> = useState("");
   const [error, setError]: State<string> = useState("");
+  const [challenge, setChallenge]: State<string | null> = useState<string | null>(null);
   const [sent, setSent]: State<boolean> = useState(false);
   const [busy, setBusy]: State<boolean> = useState(false);
   const switchTo: (next: Mode) => void = (next: Mode) => {
@@ -83,8 +129,12 @@ export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }
         setSent(true);
         return;
       }
-      await api(mode === "register" ? "/api/auth/register" : "/api/auth/login", { json: { email, password } });
-      onDone();
+      const answer: { challenge?: string } = await api(mode === "register" ? "/api/auth/register" : "/api/auth/login", {
+        json: { email, password },
+      });
+      if (!answer.challenge) return onDone();
+      setPassword("");
+      setChallenge(answer.challenge);
     } catch (caught) {
       setError(errorMessage(caught));
       setPassword("");
@@ -105,6 +155,7 @@ export function Login({ auth, onDone }: { auth: AuthStatus; onDone: () => void }
     </label>
   );
 
+  if (challenge) return <LoginCode challenge={challenge} onDone={onDone} onBack={() => setChallenge(null)} />;
   if (mode === "forgot")
     return (
       <AuthCard title={tr(I18N_KEYS.RESET_YOUR_PASSWORD)} intro={tr(I18N_KEYS.ENTER_EMAIL_SEND_LINK)} onSubmit={submit}>

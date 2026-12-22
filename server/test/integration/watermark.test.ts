@@ -270,6 +270,7 @@ describe("watermark domain rules", () => {
       appUrl: string | null;
       mail: { resendApiKey: string; from: string };
       signupOpen: boolean;
+      clientIpHeader: string | null;
     } = { ...testConfig(dir), features };
     const rt: Runtime = await localRuntime(cfg, ":memory:");
     const c: ReturnType<typeof buildContainer> = testContainer(cfg, rt);
@@ -566,6 +567,7 @@ it("records General and Custom image phases in the global logs", async ({ onTest
     appUrl: string | null;
     mail: { resendApiKey: string; from: string };
     signupOpen: boolean;
+    clientIpHeader: string | null;
   } = { ...testConfig(root), features: { watermarkGeneralTab: true } };
   const rt: Runtime = await localRuntime(cfg, ":memory:");
   const recorded: string[] = [];
@@ -581,7 +583,8 @@ it("records General and Custom image phases in the global logs", async ({ onTest
   });
   await testPlatform(c).accountService.setOwnerAccount("owner@example.com", "correct horse");
   const app: Hono = makeApp(testPlatform(c));
-  const token: string = (await testPlatform(c).accountService.login("owner@example.com", "correct horse")).token;
+  const token: string = (await testPlatform(c).accountService.login("owner@example.com", "correct horse")).session!
+    .token;
   const headers: { cookie: string } = { cookie: `aip_session=${token}` };
   for (const { base, name, options } of [
     { base: "/api/watermark", name: "general.png", options: { model: "gemini-4-neon" } },
@@ -680,6 +683,7 @@ describe("watermark API routes", () => {
       appUrl: string | null;
       mail: { resendApiKey: string; from: string };
       signupOpen: boolean;
+      clientIpHeader: string | null;
     } = { ...testConfig(root), features: { watermarkGeneralTab: true } };
     const rt: {
       watermark: () => WatermarkFeature;
@@ -1254,6 +1258,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
       appUrl: string | null;
       mail: { resendApiKey: string; from: string };
       signupOpen: boolean;
+      clientIpHeader: string | null;
     } = { ...testConfig(join(root, "http")), features: { watermarkGeneralTab: true } };
     const rt: {
       watermark: () => WatermarkFeature;

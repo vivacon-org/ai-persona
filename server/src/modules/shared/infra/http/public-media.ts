@@ -55,6 +55,7 @@ export async function servePublicMedia(request: Request, pathname: string, media
     "Content-Type": contentType(key),
     "Cache-Control": `public, max-age=${CACHE_SECONDS}`,
     "Accept-Ranges": "bytes",
+    "X-Content-Type-Options": "nosniff",
     "Content-Length": String(bytes.length),
   });
 

@@ -143,7 +143,8 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
   expect((await app.request(`${base}/instagram`)).status).toBe(401);
   const headers: Record<string, string> = {
     cookie:
-      "aip_session=" + (await testPlatform(container).accountService.login("owner@example.com", "correct horse")).token,
+      "aip_session=" +
+      (await testPlatform(container).accountService.login("owner@example.com", "correct horse")).session!.token,
   };
   const load: (path: string) => Promise<AnalyticsView> = async (path) =>
     readJson(await app.request(`${base}/${path}`, { headers }));

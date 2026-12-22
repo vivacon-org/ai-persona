@@ -50,4 +50,5 @@ PROD:
 - [Personas and plugins in pictures](docs/multi-tenant-and-plugins.html) (open in a browser)
 - [Agent & contributor rules](AGENTS.md)
 - [Deployment: Cloudflare and Node.js hosts](docs/CLOUDFLARE.md)
+- [Security](docs/SECURITY.md)
 - [Database ERD](docs/ERD.md)

@@ -1,4 +1,5 @@
 import type { Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { AuthError } from "@/modules/shared/domain/valueobject/auth-error";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
@@ -6,15 +7,23 @@ import { jsonBody } from "@/modules/shared/infra/http/request-body";
 import { expectOptionalString, expectString } from "@/modules/shared/infra/http/request-validators";
 import type { AccountService } from "./domain/service/account-service";
 import type { PersonasService } from "./domain/service/personas-service";
+import type { LoginClient } from "./domain/valueobject/login-client";
+import type { LoginOutcome } from "./domain/valueobject/login-outcome";
 import type { LoginResult } from "./domain/valueobject/login-result";
 import type { SessionInfo } from "./domain/valueobject/session-info";
-import { SESSION_COOKIE, SESSION_DAYS } from "./domain/valueobject/session-settings";
+import { DEVICE_COOKIE, DEVICE_DAYS, SESSION_COOKIE, SESSION_DAYS } from "./domain/valueobject/session-settings";
+import { twoFactorRoutes } from "./two-factor-routes";
+
+/** Logins and sign-ups are a few short texts: far below an upload. */
+const MAX_AUTH_BODY: number = 16 * 1024;
 
 export type AccountRoutesDeps = {
   accountService: AccountService;
   personasService: PersonasService;
   /** Public address of the app for links in emails (APP_URL); the request's own origin when not set. */
   appUrl: string | null;
+  /** The address a request came from, for counting login attempts; null when it is not known. */
+  clientIp: (ctx: Context) => string | null;
   /** Runs once for each new account (its persona), e.g. to give it starter data. */
   onSignup?: (personaId: string) => Promise<void>;
   /** Runs once for each further persona, with the persona it was made from. */
@@ -37,22 +46,42 @@ export function accountRoutes(
     accountService,
     personasService,
     appUrl,
+    clientIp,
     onSignup,
     onNewPersona,
     pendingPosts,
     onPersonaDeleted,
   }: AccountRoutesDeps,
 ): void {
-  const startSession: (ctx: Context, result: LoginResult) => void = (ctx: Context, result: LoginResult) =>
+  // Behind a TLS proxy the request URL is http: APP_URL tells the public scheme.
+  const secure = (ctx: Context): boolean =>
+    new URL(ctx.req.url).protocol === "https:" || (appUrl ?? "").startsWith("https:");
+  const rememberDevice = (ctx: Context, deviceToken: string): void =>
+    setCookie(ctx, DEVICE_COOKIE, deviceToken, {
+      httpOnly: true,
+      sameSite: "Strict",
+      path: "/api/auth",
+      maxAge: DEVICE_DAYS * 86_400,
+      secure: secure(ctx),
+    });
+  const startSession = (ctx: Context, result: LoginResult): void =>
     setCookie(ctx, SESSION_COOKIE, result.token, {
       httpOnly: true,
+      // Not Strict: the browser comes back from a provider's OAuth page with this cookie.
       sameSite: "Lax",
       path: "/",
       maxAge: SESSION_DAYS * 86_400,
-      // Behind a TLS proxy the request URL is http: APP_URL tells the public scheme.
-      secure: new URL(ctx.req.url).protocol === "https:" || (appUrl ?? "").startsWith("https:"),
+      secure: secure(ctx),
     });
-  const userAgent: (ctx: Context) => string | null = (ctx: Context) => ctx.req.header("user-agent") ?? null;
+  const clientOf = (ctx: Context): LoginClient => ({
+    userAgent: ctx.req.header("user-agent") ?? null,
+    ip: clientIp(ctx),
+    deviceToken: getCookie(ctx, DEVICE_COOKIE),
+  });
+  app.use(
+    "/api/auth/*",
+    bodyLimit({ maxSize: MAX_AUTH_BODY, onError: (ctx) => ctx.json({ error: "Request body is too large" }, 413) }),
+  );
   app.use("/api/auth/*", async (ctx, next) => {
     ctx.header("Cache-Control", "no-store");
     await next();
@@ -83,9 +112,10 @@ export function accountRoutes(
     })),
     async (ctx) => {
       const payload: { email: string; password: string; name: string } = ctx.req.valid("json");
-      const result: LoginResult = await accountService.register({ ...payload, userAgent: userAgent(ctx) });
+      const result: LoginResult = await accountService.register({ ...payload, client: clientOf(ctx) });
       await onSignup?.(result.personaId);
       startSession(ctx, result);
+      rememberDevice(ctx, result.deviceToken);
       return ctx.json({ ok: true, email: result.email });
     },
   );
@@ -97,14 +127,36 @@ export function accountRoutes(
     })),
     async (ctx) => {
       const payload: { email: string; password: string } = ctx.req.valid("json");
-      const result: LoginResult = await accountService.login(payload.email, payload.password, userAgent(ctx));
+      const { session, challenge }: LoginOutcome = await accountService.login(
+        payload.email,
+        payload.password,
+        clientOf(ctx),
+      );
+      if (!session) return ctx.json({ ok: false, challenge });
+      startSession(ctx, session);
+      rememberDevice(ctx, session.deviceToken);
+      return ctx.json({ ok: true, email: session.email });
+    },
+  );
+  // The second step when two-factor login is on.
+  app.post(
+    "/api/auth/login/code",
+    jsonBody((data) => ({ challenge: expectString(data, "challenge", 200), code: expectString(data, "code", 40) })),
+    async (ctx) => {
+      const payload: { challenge: string; code: string } = ctx.req.valid("json");
+      const result: LoginResult = await accountService.completeLogin(payload.challenge, payload.code, clientOf(ctx));
       startSession(ctx, result);
+      rememberDevice(ctx, result.deviceToken);
       return ctx.json({ ok: true, email: result.email });
     },
   );
   app.post("/api/auth/logout", async (ctx) => {
     await accountService.logout(getCookie(ctx, SESSION_COOKIE));
     deleteCookie(ctx, SESSION_COOKIE, { path: "/" });
+    return ctx.json({ ok: true });
+  });
+  app.post("/api/auth/logout-others", async (ctx) => {
+    await accountService.logoutOthers(await requireSession(ctx));
     return ctx.json({ ok: true });
   });
   // Always the same answer, so it never tells whether an email has an account.
@@ -121,6 +173,7 @@ export function accountRoutes(
       await accountService.requestPasswordReset(
         ctx.req.valid("json").email,
         (token) => `${base}/#reset-password/${encodeURIComponent(token)}`,
+        clientOf(ctx),
       );
       return ctx.json({ ok: true });
     },
@@ -130,7 +183,8 @@ export function accountRoutes(
     jsonBody((data) => ({ token: expectString(data, "token"), password: expectString(data, "password") })),
     async (ctx) => {
       const payload: { token: string; password: string } = ctx.req.valid("json");
-      await accountService.resetPassword(payload.token, payload.password);
+      const { deviceToken } = await accountService.resetPassword(payload.token, payload.password);
+      rememberDevice(ctx, deviceToken);
       return ctx.json({ ok: true });
     },
   );
@@ -145,13 +199,15 @@ export function accountRoutes(
     },
   );
 
+  twoFactorRoutes(app, accountService, requireSession);
+
   const personaName = jsonBody((data) => ({ name: expectString(data, "name") }));
   // Makes a persona and opens it.
   app.post("/api/personas", personaName, async (ctx) => {
     const session: SessionInfo = await requireSession(ctx);
     const id: string = await personasService.create(session.userId, session.personaId, ctx.req.valid("json").name);
     await onNewPersona?.(id, session.personaId);
-    startSession(ctx, await accountService.openPersona(session, id, userAgent(ctx)));
+    startSession(ctx, await accountService.openPersona(session, id, clientOf(ctx)));
     return ctx.json({ ok: true, personaId: id });
   });
   app.patch("/api/personas/:id", personaName, async (ctx) => {
@@ -182,7 +238,7 @@ export function accountRoutes(
     const session: SessionInfo = await requireSession(ctx);
     const id: string = ctx.req.param("id");
     await personasService.requireOwn(session.userId, id);
-    startSession(ctx, await accountService.openPersona(session, id, userAgent(ctx)));
+    startSession(ctx, await accountService.openPersona(session, id, clientOf(ctx)));
     return ctx.json({ ok: true, personaId: id });
   });
 }

@@ -42,6 +42,8 @@ declare const styles: {
   personaInitial: string;
   personaList: string;
   personaNew: string;
+  "secret-text": string;
+  secretText: string;
   "service-chip": string;
   "service-chips": string;
   serviceChip: string;

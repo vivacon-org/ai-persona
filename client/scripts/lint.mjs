@@ -146,7 +146,8 @@ function hasInlineTranslationKey(node) {
 function scan(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const file = resolve(directory, entry.name);
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*$/.test(entry.name)) {
+    // Cloudflare fixes the name of the _headers file.
+    if (entry.name !== "_headers" && !/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*$/.test(entry.name)) {
       const name = relative(root, file).replaceAll("\\", "/");
       diagnostics.push(`${name}:1:1 error Use lowercase kebab-case for client paths.`);
     }
