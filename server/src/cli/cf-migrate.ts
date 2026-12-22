@@ -17,11 +17,13 @@ import {
   type D1Target,
 } from "./wrangler";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
+import { LEGACY_TENANT_ID } from "@/modules/accounts";
 
 // npm run cf:migrate -- --remote   copies the local data to Cloudflare: database rows to D1, Flow images to KV or R2
 // (whichever wrangler.jsonc turns on). With KV, images older than 5 days go at the next hourly cleanup unless a post waits for them.
 // (--local: to wrangler dev on this Mac, for a test.) Safe to run again: rows are replaced, not doubled.
-// Not copied: the login (run npm run account -- --remote), lockout and Meta usage state, and the log.
+// Copied for every tenant: accounts (same APP_SECRET needed: it peppers passwords and encrypts API keys) and data.
+// Not copied: sessions, reset links, Meta usage state, and the log. Images: each tenant's folder of the media store.
 
 const target: D1Target | null = targetFromArgs();
 if (!target) {
@@ -37,8 +39,10 @@ if (!schemaReady(target, loadMigrations().length)) {
 }
 
 const db: DatabaseSync = new DatabaseSync(join(config.dataDir, "app.sqlite"), { readOnly: true });
-const SKIP: Set<string> = new Set(["schema_version", "d1_migrations", "logs"]);
-const WHERE: Record<string, string> = { settings: " WHERE key NOT LIKE 'auth.%' AND key NOT LIKE 'state.%'" };
+// Sessions and reset links stay on this computer (everyone logs in again on Cloudflare).
+const SKIP: Set<string> = new Set(["schema_version", "d1_migrations", "logs", "sessions", "password_resets"]);
+const WHERE: Record<string, string> = { settings: " WHERE key NOT LIKE 'state.%'" };
+const ACCOUNT_TABLES: Set<string> = new Set(["users", "tenants"]);
 const tables: string[] = (
   db
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
@@ -53,10 +57,20 @@ const lines: string[] = [];
 for (const table of tables) {
   const rows: SqlRow[] = db.prepare(`SELECT * FROM ${table}${WHERE[table] ?? ""}`).all() as SqlRow[];
   counts[table] = rows.length;
-  for (const row of rows)
+  for (const row of rows) {
+    const columns: string[] = Object.keys(row);
+    const values: string = Object.values(row).map(lit).join(", ");
+    // Accounts upsert by id: OR REPLACE would silently delete a cloud user whose email matches (unique index), so an
+    // email owned by another cloud account makes the import fail instead.
     lines.push(
-      `INSERT OR REPLACE INTO ${table} (${Object.keys(row).join(", ")}) VALUES (${Object.values(row).map(lit).join(", ")});`,
+      ACCOUNT_TABLES.has(table)
+        ? `INSERT INTO ${table} (${columns.join(", ")}) VALUES (${values}) ON CONFLICT(id) DO UPDATE SET ${columns
+            .filter((column) => column !== "id")
+            .map((column) => `${column} = excluded.${column}`)
+            .join(", ")};`
+        : `INSERT OR REPLACE INTO ${table} (${columns.join(", ")}) VALUES (${values});`,
     );
+  }
 }
 const sqlFile: string = join(config.dataDir, "cf-import.sql");
 writeFileSync(sqlFile, lines.join("\n") + "\n");
@@ -68,9 +82,17 @@ try {
 }
 
 // 2. Flow images.
-const keys: string[] = (db.prepare("SELECT file FROM studio_idea_assets").all() as { file: string }[]).map(
-  (row) => row.file,
-);
+// The same layout as TenantMediaStore: the owner's files where they always were, other tenants' under their own folder.
+const keys: string[] = (
+  db.prepare("SELECT tenant_id, file FROM studio_idea_assets /* all tenants */").all() as {
+    tenant_id: string;
+    file: string;
+  }[]
+).map((row) => {
+  if (row.tenant_id === LEGACY_TENANT_ID) return row.file;
+  const [top, ...rest] = row.file.split("/");
+  return [top, row.tenant_id, ...rest].join("/");
+});
 let copied: number = 0;
 const missing: string[] = [];
 for (const key of keys) {

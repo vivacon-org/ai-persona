@@ -9,10 +9,10 @@ import { loadMigrations } from "@/modules/shared/infra/persistence/sqlite-provid
 import { PASSWORD_ROUNDS } from "@/modules/shared/infra/config/secrets";
 import { CandidateRepoImpl } from "@/modules/studio";
 import { PublicationRepoImpl, type PublicationRepo } from "@/modules/publishing";
-import { SettingsRepoImpl } from "@/modules/settings";
 import { PublicationStatus, type Publication } from "@/modules/publishing";
 import type { Candidate } from "@/modules/studio";
-import { Auth } from "@/modules/settings";
+import { buildAccountsModule, LogMailer } from "@/modules/accounts";
+import { AppLogger } from "@/modules/shared/infra/logging/app-logger";
 import type { Platform, PublishMode, PublicationFormat, PlatformResult } from "@/modules/publishing/index";
 
 // The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, KV and a queue.
@@ -76,14 +76,12 @@ beforeAll(async () => {
             FETCH_QUEUE: { type: "queue", name: "ai-persona-fetch" }, // no consumer: the test hands messages to the queue handler itself
             ASSETS: { type: "assets" },
             APP_SECRET: text(SECRET),
-            META_ACCESS_TOKEN: text("test-token"),
-            GEMINI_API_KEY: text("test-key"),
-            META_IG_USER_ID: text("1"),
-            META_PAGE_ID: text("2"),
             META_GRAPH_VERSION: text("v26.0"),
+            // Third-party keys are never read from the environment: they are set below, in Settings, for the owner.
+            META_ACCESS_TOKEN: text("ignored-env-token"),
             TIKTOK_CLIENT_KEY: text("test-tiktok-client"),
             TIKTOK_CLIENT_SECRET: text("test-tiktok-secret"),
-            TIKTOK_REFRESH_TOKEN: text("test-tiktok-refresh"),
+            TIKTOK_REDIRECT_URI: text("https://app.test/api/connections/tiktok/callback"),
             PUBLIC_BASE_URL: text("https://app.test"),
             FEATURE_WATERMARK_GENERAL_TAB: text("false"),
           },
@@ -142,48 +140,72 @@ beforeAll(async () => {
       .filter(Boolean))
       await db.prepare(stmt).run();
   // What "npm run account -- --local" does: the hash is made outside the Worker, with Cloudflare's rounds.
-  await new Auth(
-    new SettingsRepoImpl(new CloudflareD1Provider(db)),
-    SECRET,
-    Date.now,
-    PASSWORD_ROUNDS.cloudflare,
-  ).setAccount("owner@example.com", "correct horse");
+  await buildAccountsModule({
+    database: new CloudflareD1Provider(db),
+    clock: { now: () => Date.now() },
+    log: new AppLogger([]),
+    mailer: new LogMailer(new AppLogger([])),
+    appSecret: SECRET,
+    passwordRounds: PASSWORD_ROUNDS.cloudflare,
+    signupOpen: false,
+  }).accountService.setOwnerAccount("owner@example.com", "correct horse");
   const res: MiniflareResponse = await call("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }),
   });
   if (res.status !== 200) throw new Error(`login: ${res.status} ${await res.text()}`);
   cookie = res.headers.get("set-cookie")!.split(";")[0] ?? "";
+  // The owner's own keys, as entered in Settings → Connections (stored encrypted in D1).
+  const keys: Record<string, string> = {
+    META_ACCESS_TOKEN: "test-token",
+    META_IG_USER_ID: "1",
+    META_PAGE_ID: "2",
+    GEMINI_API_KEY: "test-key",
+  };
+  for (const [name, value] of Object.entries(keys)) {
+    const saved: MiniflareResponse = await call(`/api/keys/${name}`, {
+      method: "PUT",
+      body: JSON.stringify({ value }),
+    });
+    if (saved.status !== 200) throw new Error(`key ${name}: ${saved.status} ${await saved.text()}`);
+  }
 });
 
 afterAll(() => mf?.dispose());
 beforeEach(() => void (outbound.length = 0));
 
 describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
-  it("verifies a TikTok refresh token and saves the rotated grant in D1", async () => {
+  it("links TikTok through OAuth and saves the encrypted grant in D1", async () => {
     const headers: Record<string, string> = { origin: "https://app.test" };
-    const verified: MiniflareResponse = await call("/api/connections/tiktok/verify-token", {
-      method: "POST",
-      headers,
+    const started: MiniflareResponse = await call("/api/connections/tiktok/start", { method: "POST", headers });
+    expect(started.status).toBe(200);
+    const authorize: URL = new URL(((await started.json()) as { url: string }).url);
+    expect(authorize.hostname).toBe("www.tiktok.com");
+    const state: string = authorize.searchParams.get("state") ?? "";
+    const stateCookie: string = started.headers.get("set-cookie")?.split(";")[0] ?? "";
+    const linked: MiniflareResponse = await call(`/api/connections/tiktok/callback?code=test-code&state=${state}`, {
+      headers: { cookie: `${cookie}; ${stateCookie}` },
+      redirect: "manual",
     });
+    expect(linked.headers.get("location")).toBe("/?connection=linked#setup");
     expect(outbound).toEqual([
       "https://open.tiktokapis.com/v2/oauth/token/",
       "https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name",
     ]);
-    expect(await verified.json()).toEqual({ ok: true });
     expect(await (await call("/api/connections")).json()).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({
-          provider: "tiktok",
-          tokenConfigured: true,
-          account: { id: "profile-id", name: "Test Profile" },
-        }),
+        expect.objectContaining({ provider: "tiktok", account: { id: "profile-id", name: "Test Profile" } }),
       ]),
     );
+    const stored: { value: string } | null = await db
+      .prepare("SELECT value FROM settings WHERE tenant_id = 'owner' AND key = 'connection.tiktok'")
+      .first();
+    expect(stored?.value).toContain('"grant":"v2.');
+    expect(stored?.value).not.toContain("rotated");
   });
 
   it("claims a publication atomically in D1", async () => {
-    const publicationRepo: PublicationRepo = new PublicationRepoImpl(new CloudflareD1Provider(db));
+    const publicationRepo: PublicationRepo = new PublicationRepoImpl(new CloudflareD1Provider(db), "owner");
     const draft: Publication = {
       id: "d1-claim",
       resultIds: [],
@@ -410,7 +432,7 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
   });
 
   it("raw-byte upload goes to KV, is timed with its size, and Meta can download it", async () => {
-    await new CandidateRepoImpl(new CloudflareD1Provider(db)).save({
+    await new CandidateRepoImpl(new CloudflareD1Provider(db), "owner").save({
       id: "idea-w",
       postId: "p",
       mediaIndex: 0,

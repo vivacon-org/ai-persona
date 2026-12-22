@@ -14,42 +14,18 @@ export type WatermarkMediaInfo = {
   sourceUrl: string | null;
 };
 
-export type AntigravityAuthMode = "oauth" | "api-key";
-
-export type AntigravityModel = {
+/** A Gemini model that can run General watermark removal. */
+export type WatermarkModel = {
   id: string;
   name: string;
   default: boolean;
-  efforts: string[];
-  defaultEffort?: string | null;
 };
 
-export type AntigravityQuotaWindow = {
-  name: string;
-  remaining: number | null;
-  resetsAt: string | null;
-};
-
-export type AntigravityQuotaGroup = {
-  name: string;
-  description?: string | null;
-  windows: AntigravityQuotaWindow[];
-};
-
-export type AntigravityAccountStatus = {
-  supported: boolean;
-  authMode: AntigravityAuthMode;
-  apiKeySet: boolean;
-  authenticated: boolean | null;
+/** Whether General watermark removal can run (it needs the Gemini API key) and which models it offers. */
+export type WatermarkEngineStatus = {
   available: boolean;
-  models: AntigravityModel[];
+  models: WatermarkModel[];
   blocked?: string;
-  error?: string;
-  authPending?: "authenticate" | "sign-out";
-  authUrl?: string;
-  authNeedsCode?: boolean;
-  authError?: string;
-  quota?: { groups?: AntigravityQuotaGroup[]; error?: string; updatedAt?: number };
 };
 
 export enum WatermarkItemStatus {
@@ -84,7 +60,6 @@ export type WatermarkItemView = {
   model: string | null;
   scriptId?: string;
   scriptVersion?: number;
-  effort: string | null;
   started: number | null;
   finished: number | null;
   phase: string;

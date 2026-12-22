@@ -9,15 +9,18 @@ import { ConsoleSink } from "@/modules/shared/infra/logging/console-sink";
 import { FileSink } from "@/modules/shared/infra/logging/file-sink";
 import { openNodeSql } from "@/modules/shared/infra/persistence/sqlite-provider";
 import { PASSWORD_ROUNDS } from "@/modules/shared/infra/config/secrets";
-import { CloudflareImageGenerator } from "@/modules/persona";
-import { buildContainer, type Container } from "./build";
+import { LEGACY_TENANT_ID } from "@/modules/accounts";
+import type { Container } from "./build";
+import { buildPlatform, type Platform } from "./platform";
 import { LocalPersonaRefStore } from "./local-persona-ref-store";
 import type { Runtime, WatermarkFeature } from "./runtime";
 
-export type { Container };
+export type { Container, Platform };
 
 /** Loads the local watermark plugin (source module in dev, bundled watermark-local.js on Solare) without pulling it into the Worker. */
-async function loadLocalWatermark(config: Config): Promise<((log: Log) => WatermarkFeature) | null> {
+async function loadLocalWatermark(
+  config: Config,
+): Promise<((log: Log, geminiApiKey: string) => WatermarkFeature) | null> {
   try {
     const bundledPath: string = join(import.meta.dirname, "watermark-local.js");
     const moduleSpecifier: string = existsSync(bundledPath)
@@ -38,10 +41,10 @@ async function loadLocalWatermark(config: Config): Promise<((log: Log) => Waterm
         log: Log,
       ) => WatermarkFeature;
     };
-    return (log) =>
+    return (log, geminiApiKey) =>
       watermarkModule.createLocalWatermarkFeature(
         config.dataDir,
-        config.antigravity.apiKey || config.gemini.apiKey,
+        geminiApiKey,
         config.features.watermarkGeneralTab,
         log,
       );
@@ -53,7 +56,6 @@ async function loadLocalWatermark(config: Config): Promise<((log: Log) => Waterm
 /** The local runtime: SQLite file, media folder, logs to the console and ~/ai-persona/logs/app-<day>.log. */
 export async function localRuntime(config: Config, dbPath?: string): Promise<Runtime> {
   mkdirSync(config.dataDir, { recursive: true });
-  const imageGen: Config["imageGen"] = config.imageGen;
   return {
     name: "local",
     database: await openNodeSql(dbPath ?? join(config.dataDir, "app.sqlite")),
@@ -62,18 +64,22 @@ export async function localRuntime(config: Config, dbPath?: string): Promise<Run
     passwordRounds: PASSWORD_ROUNDS.local,
     mediaMaxAgeDays: null, // the disk is big: keep images
     watermark: await loadLocalWatermark(config),
-    // Cloudflare Workers AI over REST: CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN in .env.
-    imageGenerator:
-      imageGen?.accountId && imageGen.apiToken
-        ? new CloudflareImageGenerator({ rest: { accountId: imageGen.accountId, apiToken: imageGen.apiToken } })
-        : null,
-    personaRefStore: new LocalPersonaRefStore(imageGen?.refDir || "D:\\celine"),
+    // Each tenant uses its own Cloudflare keys (Settings → Connections).
+    imageGenerator: null,
+    personaRefStore: config.imageGen?.refDir ? new LocalPersonaRefStore(config.imageGen.refDir) : null,
   };
 }
 
-/** Local container. Secrets come from ~/ai-persona/.env; settings and persona are in the database. */
-export async function makeContainer(config: Config = loadConfig(), dbPath?: string): Promise<Container> {
-  const container = buildContainer(config, await localRuntime(config, dbPath));
-  await container.tuningService.load();
-  return container;
+/** The local platform (accounts and every tenant). Server secrets come from ~/ai-persona/.env; users' keys and the rest are in the database. */
+export async function makePlatform(config: Config = loadConfig(), dbPath?: string): Promise<Platform> {
+  return buildPlatform(config, await localRuntime(config, dbPath));
+}
+
+/** One tenant's container on the local platform (the owner by default), for command-line tools. */
+export async function makeContainer(
+  config: Config = loadConfig(),
+  dbPath?: string,
+  tenantId: string = LEGACY_TENANT_ID,
+): Promise<Container> {
+  return (await makePlatform(config, dbPath)).tenantContainer(tenantId);
 }

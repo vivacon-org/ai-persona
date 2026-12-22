@@ -88,9 +88,7 @@ export class MetaClientImpl implements MetaClient {
     token?: string,
   ): Promise<MetaPayload> {
     if (!this.configured)
-      throw new MetaError(
-        "META_ACCESS_TOKEN or META_IG_USER_ID is not set (Mac: ~/ai-persona/.env; Cloudflare: npm run cf:secrets and wrangler.jsonc)",
-      );
+      throw new MetaError("Meta access token or Instagram user ID is not set: add them in Settings → Connections");
     return this.request(method, path, params, this.access.get(token));
   }
 

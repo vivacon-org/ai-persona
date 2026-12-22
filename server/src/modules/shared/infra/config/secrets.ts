@@ -96,6 +96,11 @@ export class Signer {
   }
 }
 
+/** SHA-256 of a text, base64url: what is stored instead of a session or reset token. */
+export async function sha256(text: string): Promise<string> {
+  return b64u(new Uint8Array(await subtle().digest("SHA-256", enc.encode(text))));
+}
+
 /** Short fingerprint of the password hash: changing the password makes old login cookies invalid. */
 export async function fingerprint(text: string): Promise<string> {
   return b64u(new Uint8Array(await subtle().digest("SHA-256", enc.encode(text)))).slice(0, 12);

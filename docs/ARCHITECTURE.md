@@ -2,6 +2,18 @@
 
 The browser uses the standalone React client (`client/`) and Hono API (`server/`) locally (Node.js / Solare) and on Cloudflare Workers. Google Flow stays a manual step between prompt generation and media upload for now.
 
+## Accounts and tenants
+
+Anyone can sign up (turn it off with `ALLOW_SIGNUP=false`). Each account is a **tenant**: its own trends, ideas, media, posts, analytics, persona, settings, logs and third-party API keys, invisible to every other tenant.
+
+- **Isolation in the database:** every data table has `tenant_id` leading its key, every repository is built for one tenant (`new XRepoImpl(db, tenantId)`) and every query filters on it. `server/test/unit/tenant-sql.test.ts` fails on a query that touches a tenant table without `tenant_id`. The few platform queries that read all tenants (cron, housekeeping, `cf:migrate`) are marked `/* all tenants */`.
+- **Isolation in media:** `TenantMediaStore` maps another tenant's keys to `<folder>/<tenant id>/<rest>`; the owner keeps the old keys. Keys with `..`, `%`, backslashes or a tenant-id-looking second segment are refused.
+- **Per-tenant container:** `app/platform.ts` holds what is shared (accounts, sessions, the tenant list) and builds one `Container` per tenant (`buildContainer(config, runtime, tenant)`) from that tenant's own decrypted keys. Containers are cached per isolate (up to 32) and rebuilt when the tenant's `keys_version` changes.
+- **Requests:** `app/app.ts` serves `/api/auth/*` and `/api/health`; every other `/api/*` and `/media/*` request needs a session cookie (`aip_session`, 30 days, only its SHA-256 is stored) and is handed to that tenant's routes. `/pub/results/*` stays public so Meta can download media.
+- **Auth:** PBKDF2 passwords peppered with `APP_SECRET`, 5 failed logins lock the account for a minute, a password change or reset logs out every session of the user. Forgot password emails a one-time link valid for 30 minutes (Resend when `RESEND_API_KEY` is set, otherwise the link is written to the log).
+- **API keys:** each tenant enters its own Meta, YouTube, Gemini and Cloudflare keys in Settings → Connections; the server never reads third-party keys from `.env` or Worker secrets. They are stored in `tenant_keys`, encrypted with AES-256-GCM (key derived from `APP_SECRET`, bound to the tenant and key name) and only the last 4 characters are ever shown. TikTok, YouTube and Meta are linked per tenant with OAuth through the server's own TikTok app, Google OAuth client and Meta app (`/api/connections/{tiktok,youtube,meta}`); the grants are stored encrypted in the tenant's settings, and a linked Meta Page's token and IDs are saved as the tenant's Meta keys. A tenant's own pasted YouTube credentials take precedence over a linked channel. The reference-image folder, the watermark tool (which uses the owner's own Gemini key) and the Workers AI binding stay owner-only.
+- **Jobs:** the every-minute cron finds tenants with due posts in one index-only query and queues `{tenantId, publishId}`; the hourly cron queues one `{tenantId, hourly}` message per tenant (trend plan, insights, analytics, housekeeping). Locally, `node/local-job-schedule.ts` loops over the tenants.
+
 ## Cloudflare deployment
 
 ```mermaid
@@ -26,6 +38,7 @@ flowchart LR
 
   Browser --> Assets
   Browser --> Worker
+  Worker -->|"Password reset email"| Resend["Resend (optional)"]
   Browser -. "Use prompt and upload result" .-> Flow
   Worker --> D1
   Worker --> Media
@@ -49,7 +62,7 @@ flowchart LR
 | --- | --- |
 | Generate a prompt | `POST /api/candidates/:id/prompt` awaits Gemini and returns the prompt and draft in the same response. The Cloudflare deployment routes Gemini requests through AI Gateway. |
 | Define the persona | The Persona tab saves the profile and the short look (`settings`), a gallery of up to 24 images (`persona_media`, images only, files under `persona/` in the media store) and style presets (`style_presets`, seeded with starters). Up to 4 pinned gallery images are the identity references. |
-| Generate an image | `POST /api/candidates/:id/generate-image` (Studio step 2) and `POST /api/persona/render` (Persona tab, free idea) both go through `PersonaRenderService`: pinned references + look + style preset + scene, one Workers AI call per request. On Cloudflare it uses the `AI` binding; locally the REST API with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Studio saves the picture as a result to review; the Persona tab returns it without storing it. |
+| Generate an image | `POST /api/candidates/:id/generate-image` (Studio step 2) and `POST /api/persona/render` (Persona tab, free idea) both go through `PersonaRenderService`: pinned references + look + style preset + scene, one Workers AI call per request. It uses the tenant's own `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (REST API); only the owner tenant falls back to the Worker's `AI` binding. Studio saves the picture as a result to review; the Persona tab returns it without storing it. |
 | Refresh trends | The API or hourly cron enqueues one message per source. A consumer fetches one Meta page, reads existing IDs in one query, and writes posts and trimmed snapshots in one D1 batch. |
 | Watermark removal | Local Node.js / Solare only (`server/src/modules/watermark/`). Runs custom static scripts (FFmpeg/FFprobe) to clean generated images and videos before publishing. Hidden on Cloudflare (`CF_BUILD=1`). |
 | Publish | The API publishes a draft immediately. The every-minute cron queues due scheduled posts and the consumer publishes them. Both paths claim the post in D1 and save each platform result so retries skip completed platforms. Meta downloads finished media via `/pub/results/*` on both Cloudflare and Node.js. |
@@ -58,7 +71,7 @@ flowchart LR
 ## Node.js / Solare deployment
 
 - Local development and Solare Node 22 deployments run `server/src/node/node.ts`, serving the built `client/dist/` static assets, the Hono API, background jobs, and `/pub/results/*` (with HTTP `Range` support) for Meta auto-publishing.
-- `scripts/solare-build.mjs` produces the standalone `dist-solare/` bundle with the Watermark tab enabled.
+- `npm run node:build` (`scripts/node-build.mjs`) produces the standalone `dist-node/` bundle with the Watermark tab enabled, for Solare or any Node.js VM.
 
 ## Publishing formats
 
@@ -81,10 +94,10 @@ Old drafts infer the format from their media. Explicit Story selection is requir
   - `features/<name>/` never imports `app/` or another feature's internals (only `@/features/<other>` barrels).
   - `features/watermark/` is only loaded via `@watermark-tab` (`stub.tsx` when `CF_BUILD=1`).
 - **Server (`server/src/`):**
-  - `app/`: HTTP app (`app.ts`), DI composition root (`build.ts`), runtime contract (`runtime.ts`, `watermark-feature.ts`, `container.ts`)
+  - `app/`: HTTP app (`app.ts`), platform and tenant containers (`platform.ts`, `tenant-config.ts`), DI composition root (`build.ts`), runtime contract (`runtime.ts`, `watermark-feature.ts`, `container.ts`)
   - `cli/`: admin & ops CLIs (`init-master-account.ts`, `fetch.ts`, `cf-migrate.ts`, `cf-secrets.ts`, `wrangler.ts`)
   - `node/` & `worker/`: local Node/Solare and Cloudflare Worker entrypoints
-  - `modules/<name>/` (`trends`, `persona`, `studio`, `publishing`, `settings`, `shared`, `watermark`):
+  - `modules/<name>/` (`accounts`, `trends`, `persona`, `studio`, `publishing`, `settings`, `shared`, `watermark`):
     - `domain/` has no I/O, no `node:*` imports, and never imports `infra/`, `routes.ts`, or outer `server/src/`.
     - Cross-module imports go only through `server/src/modules/<other>/index.ts`, with an acyclic dependency graph.
     - Pure infra DTOs/models live in `infra/**/model/` subfolders; one class/interface/enum per file across all of `server/src/`.

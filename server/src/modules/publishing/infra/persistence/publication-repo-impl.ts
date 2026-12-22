@@ -20,8 +20,11 @@ type Guard = { sql: string; params: SqlValue[] };
 
 const ALWAYS: Guard = { sql: "1 = 1", params: [] };
 
-function versionGuard(id: string, version: number): Guard {
-  return { sql: "EXISTS (SELECT 1 FROM studio_publications WHERE id = ? AND version = ?)", params: [id, version] };
+function versionGuard(tenantId: string, id: string, version: number): Guard {
+  return {
+    sql: "EXISTS (SELECT 1 FROM studio_publications WHERE tenant_id = ? AND id = ? AND version = ?)",
+    params: [tenantId, id, version],
+  };
 }
 
 const PUBLICATION_JOIN_SELECT: string = `SELECT
@@ -47,29 +50,30 @@ const PUBLICATION_JOIN_SELECT: string = `SELECT
   t.permalink AS target_permalink,
   t.error AS target_error
 FROM studio_publications p
-LEFT JOIN studio_publication_assets a ON a.publication_id = p.id
-LEFT JOIN studio_publication_targets t ON t.publication_id = p.id`;
+LEFT JOIN studio_publication_assets a ON a.tenant_id = p.tenant_id AND a.publication_id = p.id
+LEFT JOIN studio_publication_targets t ON t.tenant_id = p.tenant_id AND t.publication_id = p.id`;
 
-/** Due scheduled posts (index studio_publications_status_scheduled). Parameters: status, now. */
-const DUE_WHERE: string = "status = ? AND scheduled_at <= ?";
-/** Stale "publishing" posts (index studio_publications_status_updated). Parameters: status, updatedBefore. */
-const STALE_WHERE: string = "status = ? AND updated_at < ?";
+/** Due scheduled posts of one tenant (index studio_publications_tenant_status_scheduled). Parameters: tenant, status, now. */
+const DUE_WHERE: string = "tenant_id = ? AND status = ? AND scheduled_at <= ?";
+/** Stale "publishing" posts of one tenant (index studio_publications_tenant_status_updated). Parameters: tenant, status, updatedBefore. */
+const STALE_WHERE: string = "tenant_id = ? AND status = ? AND updated_at < ?";
 
-function syncSocialPostsStmts(publication: Publication, guard: Guard): SqlStatement[] {
+function syncSocialPostsStmts(tenantId: string, publication: Publication, guard: Guard): SqlStatement[] {
   const seenAt: number = publication.publishedAt ?? publication.updatedAt ?? publication.createdAt;
   return (publication.results ?? [])
     .filter((result): result is PlatformResult & { id: string } => result.ok && Boolean(result.id))
     .map((result) => ({
       // INSERT ... SELECT needs a WHERE before ON CONFLICT (SQLite parsing rule); the guard provides it.
-      sql: `INSERT INTO social_posts (platform, post_id, publication_id, permalink, title, published_at, first_seen_at, last_seen_at)
-        SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${guard.sql}
-        ON CONFLICT (platform, post_id) DO UPDATE SET
+      sql: `INSERT INTO social_posts (tenant_id, platform, post_id, publication_id, permalink, title, published_at, first_seen_at, last_seen_at)
+        SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${guard.sql}
+        ON CONFLICT (tenant_id, platform, post_id) DO UPDATE SET
           publication_id = excluded.publication_id,
           permalink = COALESCE(excluded.permalink, social_posts.permalink),
           title = COALESCE(excluded.title, social_posts.title),
           published_at = COALESCE(excluded.published_at, social_posts.published_at),
           last_seen_at = MAX(social_posts.last_seen_at, excluded.last_seen_at)`,
       params: [
+        tenantId,
         result.platform,
         result.id,
         publication.id,
@@ -83,7 +87,7 @@ function syncSocialPostsStmts(publication: Publication, guard: Guard): SqlStatem
     }));
 }
 
-function childSyncStmts(publication: Publication, guard: Guard): SqlStatement[] {
+function childSyncStmts(tenantId: string, publication: Publication, guard: Guard): SqlStatement[] {
   const assetIds: string[] = publication.resultIds ?? [];
   const resultsByPlatform: Map<Platform, PlatformResult> = new Map(
     (publication.results ?? []).map((result) => [result.platform, result]),
@@ -91,24 +95,25 @@ function childSyncStmts(publication: Publication, guard: Guard): SqlStatement[] 
   const allPlatforms: Platform[] = [...new Set([...(publication.platforms ?? []), ...resultsByPlatform.keys()])];
   return [
     {
-      sql: `DELETE FROM studio_publication_assets WHERE publication_id = ? AND ${guard.sql}`,
-      params: [publication.id, ...guard.params],
+      sql: `DELETE FROM studio_publication_assets WHERE tenant_id = ? AND publication_id = ? AND ${guard.sql}`,
+      params: [tenantId, publication.id, ...guard.params],
     },
     ...assetIds.map((assetId, position) => ({
-      sql: `INSERT INTO studio_publication_assets (publication_id, position, asset_id) SELECT ?, ?, ? WHERE ${guard.sql}`,
-      params: [publication.id, position, assetId, ...guard.params],
+      sql: `INSERT INTO studio_publication_assets (tenant_id, publication_id, position, asset_id) SELECT ?, ?, ?, ? WHERE ${guard.sql}`,
+      params: [tenantId, publication.id, position, assetId, ...guard.params],
     })),
     {
-      sql: `DELETE FROM studio_publication_targets WHERE publication_id = ? AND ${guard.sql}`,
-      params: [publication.id, ...guard.params],
+      sql: `DELETE FROM studio_publication_targets WHERE tenant_id = ? AND publication_id = ? AND ${guard.sql}`,
+      params: [tenantId, publication.id, ...guard.params],
     },
     ...allPlatforms.map((platform) => {
       const result: PlatformResult | undefined = resultsByPlatform.get(platform);
       return {
         sql: `INSERT INTO studio_publication_targets (
-          publication_id, platform, ok, external_post_id, permalink, error, extra
-        ) SELECT ?, ?, ?, ?, ?, ?, NULL WHERE ${guard.sql}`,
+          tenant_id, publication_id, platform, ok, external_post_id, permalink, error, extra
+        ) SELECT ?, ?, ?, ?, ?, ?, ?, NULL WHERE ${guard.sql}`,
         params: [
+          tenantId,
           publication.id,
           platform,
           result ? (result.ok ? 1 : 0) : null,
@@ -119,7 +124,7 @@ function childSyncStmts(publication: Publication, guard: Guard): SqlStatement[] 
         ],
       };
     }),
-    ...syncSocialPostsStmts(publication, guard),
+    ...syncSocialPostsStmts(tenantId, publication, guard),
   ];
 }
 
@@ -208,23 +213,29 @@ function groupPublications(rows: SqlRow[]): Publication[] {
 }
 
 export class PublicationRepoImpl implements PublicationRepo {
-  constructor(private db: Database) {}
+  constructor(
+    private db: Database,
+    private tenantId: string,
+  ) {}
   async find(id: string): Promise<Publication | null> {
     const rows: SqlRow[] = await this.db.all(
-      `${PUBLICATION_JOIN_SELECT} WHERE p.id = ? ORDER BY a.position, t.platform`,
+      `${PUBLICATION_JOIN_SELECT} WHERE p.tenant_id = ? AND p.id = ? ORDER BY a.position, t.platform`,
+      this.tenantId,
       id,
     );
     return groupPublications(rows)[0] ?? null;
   }
   async list(): Promise<Publication[]> {
     const rows: SqlRow[] = await this.db.all(
-      `${PUBLICATION_JOIN_SELECT} ORDER BY p.created_at DESC, p.id, a.position, t.platform`,
+      `${PUBLICATION_JOIN_SELECT} WHERE p.tenant_id = ? ORDER BY p.created_at DESC, p.id, a.position, t.platform`,
+      this.tenantId,
     );
     return groupPublications(rows);
   }
   async dueScheduledIds(now: number): Promise<string[]> {
     const rows: SqlRow[] = await this.db.all(
       `SELECT id FROM studio_publications WHERE ${DUE_WHERE} ORDER BY scheduled_at, id`,
+      this.tenantId,
       PublicationStatus.SCHEDULED,
       now,
     );
@@ -233,8 +244,10 @@ export class PublicationRepoImpl implements PublicationRepo {
   async findStalePublishing(updatedBefore: number): Promise<Publication[]> {
     const rows: SqlRow[] = await this.db.all(
       `${PUBLICATION_JOIN_SELECT}
-      WHERE p.id IN (SELECT id FROM studio_publications WHERE ${STALE_WHERE})
+      WHERE p.tenant_id = ? AND p.id IN (SELECT id FROM studio_publications WHERE ${STALE_WHERE})
       ORDER BY p.updated_at, p.id, a.position, t.platform`,
+      this.tenantId,
+      this.tenantId,
       PublicationStatus.PUBLISHING,
       updatedBefore,
     );
@@ -246,16 +259,18 @@ export class PublicationRepoImpl implements PublicationRepo {
       `SELECT
         EXISTS (SELECT 1 FROM studio_publications WHERE ${DUE_WHERE})
         OR EXISTS (SELECT 1 FROM studio_publications WHERE ${STALE_WHERE}) AS found`,
+      this.tenantId,
       PublicationStatus.SCHEDULED,
       now,
+      this.tenantId,
       PublicationStatus.PUBLISHING,
       updatedBefore,
     );
     return Boolean(row?.found);
   }
   async assetIds(filter: PublicationAssetFilter = {}): Promise<Set<string>> {
-    const conditions: string[] = [];
-    const params: SqlValue[] = [];
+    const conditions: string[] = ["p.tenant_id = ?"];
+    const params: SqlValue[] = [this.tenantId];
     if (filter.status !== undefined) {
       conditions.push("p.status = ?");
       params.push(filter.status);
@@ -268,23 +283,21 @@ export class PublicationRepoImpl implements PublicationRepo {
       conditions.push("p.id <> ?");
       params.push(filter.exceptPublicationId);
     }
-    const rows: SqlRow[] = conditions.length
-      ? await this.db.all(
-          `SELECT DISTINCT a.asset_id FROM studio_publication_assets a
-          JOIN studio_publications p ON p.id = a.publication_id
-          WHERE ${conditions.join(" AND ")}`,
-          ...params,
-        )
-      : await this.db.all("SELECT DISTINCT asset_id FROM studio_publication_assets");
+    const rows: SqlRow[] = await this.db.all(
+      `SELECT DISTINCT a.asset_id FROM studio_publication_assets a
+      JOIN studio_publications p ON p.tenant_id = a.tenant_id AND p.id = a.publication_id
+      WHERE ${conditions.join(" AND ")}`,
+      ...params,
+    );
     return new Set(rows.map((row) => String(row.asset_id)));
   }
   async save(publication: Publication): Promise<void> {
     const saveStmt: SqlStatement = {
       sql: `INSERT INTO studio_publications (
         caption, hashtags, alt_text, location_id, collaborators,
-        mode, format, status, scheduled_at, published_at, updated_at, id, created_at, version, platform_extra
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)
-      ON CONFLICT (id) DO UPDATE SET
+        mode, format, status, scheduled_at, published_at, updated_at, tenant_id, id, created_at, version, platform_extra
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)
+      ON CONFLICT (tenant_id, id) DO UPDATE SET
         caption = excluded.caption,
         hashtags = excluded.hashtags,
         alt_text = excluded.alt_text,
@@ -299,9 +312,9 @@ export class PublicationRepoImpl implements PublicationRepo {
         created_at = excluded.created_at,
         platform_extra = NULL,
         version = studio_publications.version + 1`,
-      params: [...rowValues(publication), publication.id, publication.createdAt, publication.version],
+      params: [...rowValues(publication), this.tenantId, publication.id, publication.createdAt, publication.version],
     };
-    await this.db.batch([saveStmt, ...childSyncStmts(publication, ALWAYS)]);
+    await this.db.batch([saveStmt, ...childSyncStmts(this.tenantId, publication, ALWAYS)]);
   }
   /**
    * One batch (a transaction on SQLite and D1): every child write is guarded on the expected version, and the parent
@@ -312,7 +325,7 @@ export class PublicationRepoImpl implements PublicationRepo {
     const expected: number = previous.version;
     const target: Publication = { ...next, id: previous.id };
     const changes: number[] = await this.db.batch([
-      ...childSyncStmts(target, versionGuard(previous.id, expected)),
+      ...childSyncStmts(this.tenantId, target, versionGuard(this.tenantId, previous.id, expected)),
       {
         sql: `UPDATE studio_publications SET
           caption = ?,
@@ -327,8 +340,8 @@ export class PublicationRepoImpl implements PublicationRepo {
           published_at = ?,
           updated_at = ?,
           version = version + 1
-        WHERE id = ? AND version = ?`,
-        params: [...rowValues(target), previous.id, expected],
+        WHERE tenant_id = ? AND id = ? AND version = ?`,
+        params: [...rowValues(target), this.tenantId, previous.id, expected],
       },
     ]);
     if (changes[changes.length - 1] !== 1) return null;
@@ -336,9 +349,15 @@ export class PublicationRepoImpl implements PublicationRepo {
   }
   async remove(id: string): Promise<void> {
     await this.db.batch([
-      { sql: "DELETE FROM studio_publication_assets WHERE publication_id = ?", params: [id] },
-      { sql: "DELETE FROM studio_publication_targets WHERE publication_id = ?", params: [id] },
-      { sql: "DELETE FROM studio_publications WHERE id = ?", params: [id] },
+      {
+        sql: "DELETE FROM studio_publication_assets WHERE tenant_id = ? AND publication_id = ?",
+        params: [this.tenantId, id],
+      },
+      {
+        sql: "DELETE FROM studio_publication_targets WHERE tenant_id = ? AND publication_id = ?",
+        params: [this.tenantId, id],
+      },
+      { sql: "DELETE FROM studio_publications WHERE tenant_id = ? AND id = ?", params: [this.tenantId, id] },
     ]);
   }
 }

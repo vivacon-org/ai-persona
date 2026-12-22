@@ -2,21 +2,19 @@ import type { Clock } from "@/modules/shared/domain/port/clock";
 import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
-import type { AuthService } from "./domain/port/auth-service";
 import type { LogRepo } from "./domain/port/log-repo";
 import type { PersonaRepo } from "./domain/port/persona-repo";
+import type { TenantKeyWriter } from "./domain/port/tenant-key-writer";
 import { LogService } from "./domain/service/logs";
 import { TuningService } from "./domain/service/tuning";
 import { PersonaRepoImpl } from "./infra/persistence/persona-repo-impl";
 import { LogRepoImpl } from "./infra/persistence/log-repo-impl";
 import { SettingsRepoImpl } from "./infra/persistence/settings-repo-impl";
-import { Auth } from "./infra/security/auth";
 import { SocialOAuth } from "./infra/client/social-oauth";
 
 export type SettingsModule = {
   settingsRepo: SettingsRepo;
   personaRepo: PersonaRepo;
-  authService: AuthService;
   tuningService: TuningService;
   logService: LogService;
   socialOAuthService: SocialOAuth;
@@ -25,34 +23,36 @@ export type SettingsModule = {
 /** What the settings module needs from the rest of the app. */
 export type SettingsModuleDeps = {
   database: Database;
+  /** Every repository reads and writes this tenant's rows only. */
+  tenantId: string;
+  /** This tenant's config (its own API keys and settings). */
   config: Config;
   clock: Clock;
-  /** Password hashing cost for this runtime. */
-  passwordRounds: number;
   /** Called after the tuning settings are loaded or saved. */
   onTuningChange: () => void;
+  /** The tenant's encrypted API keys: a linked Meta Page is saved there. */
+  tenantKeys?: TenantKeyWriter;
 };
 
-/** Wires settings, persona, auth, tuning, and app logs. */
+/** Wires one tenant's settings, persona text, tuning, connections and app log. */
 export function buildSettingsModule({
   database,
+  tenantId,
   config,
   clock,
-  passwordRounds,
   onTuningChange,
+  tenantKeys,
 }: SettingsModuleDeps): SettingsModule {
-  const settingsRepo: SettingsRepoImpl = new SettingsRepoImpl(database);
-  const logRepo: LogRepo = new LogRepoImpl(database);
+  const settingsRepo: SettingsRepoImpl = new SettingsRepoImpl(database, tenantId);
+  const logRepo: LogRepo = new LogRepoImpl(database, tenantId);
   const logService: LogService = new LogService(logRepo);
   const personaRepo: PersonaRepo = new PersonaRepoImpl(settingsRepo);
-  const authService: AuthService = new Auth(settingsRepo, config.appSecret, clock.now, passwordRounds);
   const tuningService: TuningService = new TuningService(settingsRepo, config, onTuningChange, clock.now);
   return {
     settingsRepo,
     personaRepo,
-    authService,
     tuningService,
     logService,
-    socialOAuthService: new SocialOAuth(settingsRepo, config),
+    socialOAuthService: new SocialOAuth(settingsRepo, config, undefined, tenantKeys ?? null, tenantId),
   };
 }

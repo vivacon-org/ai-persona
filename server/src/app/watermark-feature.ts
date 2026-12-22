@@ -5,5 +5,4 @@ export interface WatermarkFeature {
   readonly generalAvailable: boolean;
   readonly customAvailable: boolean;
   mount(app: Hono): void;
-  check(): Promise<{ ok: boolean; message: string }>;
 }

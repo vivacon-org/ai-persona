@@ -2,19 +2,34 @@ import type { Database, SqlRow } from "@/modules/shared/infra/persistence/model/
 import type { StylePreset } from "@/modules/persona/domain/entity/style-preset";
 import type { StylePresetRepo } from "@/modules/persona/domain/port/style-preset-repo";
 
+const PRESET_COLUMNS: string = "id, name, emoji, mood, wardrobe, setting, camera, created_at";
+
 export class StylePresetRepoImpl implements StylePresetRepo {
-  constructor(private db: Database) {}
+  constructor(
+    private db: Database,
+    private tenantId: string,
+  ) {}
   async list(): Promise<StylePreset[]> {
-    return (await this.db.all("SELECT * FROM style_presets ORDER BY created_at, id")).map(toPreset);
+    return (
+      await this.db.all(
+        `SELECT ${PRESET_COLUMNS} FROM style_presets WHERE tenant_id = ? ORDER BY created_at, id`,
+        this.tenantId,
+      )
+    ).map(toPreset);
   }
   async find(id: string): Promise<StylePreset | null> {
-    const row: SqlRow | undefined = await this.db.get("SELECT * FROM style_presets WHERE id = ?", id);
+    const row: SqlRow | undefined = await this.db.get(
+      `SELECT ${PRESET_COLUMNS} FROM style_presets WHERE tenant_id = ? AND id = ?`,
+      this.tenantId,
+      id,
+    );
     return row ? toPreset(row) : null;
   }
   async save(preset: StylePreset): Promise<void> {
     await this.db.run(
-      `INSERT OR REPLACE INTO style_presets (id, name, emoji, mood, wardrobe, setting, camera, created_at)
-      VALUES (?,?,?,?,?,?,?,?)`,
+      `INSERT OR REPLACE INTO style_presets (tenant_id, id, name, emoji, mood, wardrobe, setting, camera, created_at)
+      VALUES (?,?,?,?,?,?,?,?,?)`,
+      this.tenantId,
       preset.id,
       preset.name,
       preset.emoji,
@@ -26,7 +41,7 @@ export class StylePresetRepoImpl implements StylePresetRepo {
     );
   }
   async remove(id: string): Promise<void> {
-    await this.db.run("DELETE FROM style_presets WHERE id = ?", id);
+    await this.db.run("DELETE FROM style_presets WHERE tenant_id = ? AND id = ?", this.tenantId, id);
   }
 }
 

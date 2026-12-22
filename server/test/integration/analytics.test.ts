@@ -1,11 +1,12 @@
 import { YoutubeClientImpl } from "../../src/modules/shared/infra/client/youtube-client-impl";
+import { testContainer, testPlatform } from "../support/test-platform";
 import { TiktokClientImpl } from "@/modules/shared/infra/client/tiktok-client-impl";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { makeApp } from "@/app/app";
-import { buildContainer, type Container } from "@/app/build";
+import { type Container } from "@/app/build";
 import { localRuntime } from "@/app/container";
 import type { Runtime } from "@/app/runtime";
 import { AnalyticsClient, AnalyticsService, AnalyticsRepo } from "@/modules/publishing";
@@ -17,7 +18,7 @@ import { FakeClock, HOUR, readJson, testConfig } from "../support/helpers";
 it("lists connected platform posts, preserves chart readings, and normalizes provider metrics", async () => {
   const config: Config = testConfig(mkdtempSync(join(tmpdir(), "aip-dashboard-")));
   const runtime: Runtime = await localRuntime(config, ":memory:");
-  const container: Container = buildContainer(config, runtime);
+  const container: Container = testContainer(config, runtime);
   const clock: FakeClock = new FakeClock();
   let emptyInstagram: boolean = false;
   let failYoutube: boolean = false;
@@ -126,14 +127,15 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
       });
     }),
   );
-  const repo: AnalyticsRepo = new AnalyticsRepo(runtime.database);
+  const repo: AnalyticsRepo = new AnalyticsRepo(runtime.database, "owner");
   container.analyticsService = new AnalyticsService(analyticsClient, repo, clock, 90);
-  await container.authService.setAccount("owner@example.com", "correct horse");
-  const app: ReturnType<typeof makeApp> = makeApp(container);
+  await testPlatform(container).accountService.setOwnerAccount("owner@example.com", "correct horse");
+  const app: ReturnType<typeof makeApp> = makeApp(testPlatform(container));
   const base: string = "/api/analytics";
   expect((await app.request(`${base}/instagram`)).status).toBe(401);
   const headers: Record<string, string> = {
-    cookie: "aip_session=" + (await container.authService.login("owner@example.com", "correct horse")),
+    cookie:
+      "aip_session=" + (await testPlatform(container).accountService.login("owner@example.com", "correct horse")).token,
   };
   const load: (path: string) => Promise<AnalyticsView> = async (path) =>
     readJson(await app.request(`${base}/${path}`, { headers }));
@@ -252,7 +254,7 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
   await refresh("instagram");
   expect((await load("instagram")).posts[0]?.history[0]?.counts.likes).toBe(4);
   await runtime.database.run(
-    "INSERT INTO social_posts (platform, post_id, publication_id, first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO social_posts (tenant_id, platform, post_id, publication_id, first_seen_at, last_seen_at) VALUES ('owner', ?, ?, ?, ?, ?)",
     "instagram",
     "studio-post",
     "publication",
@@ -268,7 +270,7 @@ it("lists connected platform posts, preserves chart readings, and normalizes pro
 
 it("handles missing and expired YouTube tokens without exposing provider responses", async () => {
   const missing: YoutubeClientImpl = new YoutubeClientImpl("");
-  await expect(missing.check()).rejects.toThrow("Set YOUTUBE_ACCESS_TOKEN");
+  await expect(missing.check()).rejects.toThrow("Set the YouTube access token");
   const expired: YoutubeClientImpl = new YoutubeClientImpl(
     "expired",
     async () => new Response("private body", { status: 401 }),
@@ -281,13 +283,13 @@ it("handles missing and expired YouTube tokens without exposing provider respons
 it("handles missing, expired, and unauthorized TikTok tokens without exposing provider responses", async () => {
   const missing: TiktokClientImpl = new TiktokClientImpl("");
   expect(await missing.configured()).toBe(false);
-  await expect(missing.check()).rejects.toThrow("Set TIKTOK_ACCESS_TOKEN");
+  await expect(missing.check()).rejects.toThrow("TikTok is not linked");
   const expired: TiktokClientImpl = new TiktokClientImpl(
     "expired",
     async () => new Response("private body", { status: 401 }),
   );
   await expect(expired.check()).rejects.toThrow(
-    /^TikTok access token is invalid or expired\. Replace TIKTOK_ACCESS_TOKEN\.$/,
+    /^TikTok access token is invalid or expired\. Reconnect TikTok or replace the token in Settings\.$/,
   );
   const forbidden: TiktokClientImpl = new TiktokClientImpl("token", async () =>
     Response.json({ error: { code: "scope_not_authorized", message: "private detail" } }),

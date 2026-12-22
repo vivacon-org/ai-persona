@@ -1,3 +1,4 @@
+import { asJsonObject } from "@/modules/shared/domain/util/json-object";
 import { completeCounts, type DailyActivity } from "@/modules/publishing/domain/valueobject/analytics-post";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import type { YoutubeClient } from "@/modules/shared/infra/client/model/youtube-client";
@@ -59,11 +60,12 @@ export class AnalyticsClient {
     for (const item of items(result.data)) {
       const id: string | null = string(item.id);
       if (!id) continue;
-      const summary: (key: string) => JsonValue | undefined = (key) => object(object(item[key]).summary).total_count;
-      const insights: JsonObject[] = items(object(item.insights).data);
+      const summary: (key: string) => JsonValue | undefined = (key) =>
+        asJsonObject(asJsonObject(item[key]).summary).total_count;
+      const insights: JsonObject[] = items(asJsonObject(item.insights).data);
       const insight: (name: string) => JsonValue | undefined = (name) => {
         const entry: JsonObject | undefined = insights.find((value) => value.name === name);
-        return items(entry?.values)[0]?.value ?? object(entry?.total_value).value;
+        return items(entry?.values)[0]?.value ?? asJsonObject(entry?.total_value).value;
       };
       posts.push({
         id,
@@ -87,12 +89,12 @@ export class AnalyticsClient {
               likes: summary(LIKE_REACTIONS),
               reactions: summary("reactions"),
               comments: summary("comments"),
-              shares: object(item.shares).count,
+              shares: asJsonObject(item.shares).count,
             }),
       });
     }
-    const paging: JsonObject = object(result.paging);
-    return { posts, next: paging.next ? string(object(paging.cursors).after) : null };
+    const paging: JsonObject = asJsonObject(result.paging);
+    return { posts, next: paging.next ? string(asJsonObject(paging.cursors).after) : null };
   }
 
   private async metaFeed(
@@ -173,7 +175,7 @@ export class AnalyticsClient {
     const fields: string =
       "id,title,video_description,create_time,share_url,cover_image_url,view_count,like_count,comment_count,share_count";
     const payload: TiktokPayload = await this.tiktokClient.listVideos(fields, Number(PAGE_SIZE), cursor);
-    const data: JsonObject = object(payload.data);
+    const data: JsonObject = asJsonObject(payload.data);
     if (!Array.isArray(data.videos))
       throw new TiktokError("Could not read TikTok videos. Check the video.list permission in Settings.");
     const posts: AnalyticsPost[] = [];
@@ -212,7 +214,7 @@ export class AnalyticsClient {
       ...(cursor ? { pageToken: cursor } : {}),
     });
     const ids: string[] = items(page.items)
-      .map((item) => string(object(item.contentDetails).videoId))
+      .map((item) => string(asJsonObject(item.contentDetails).videoId))
       .filter((id): id is string => id !== null);
     const next: string | null = string(page.nextPageToken);
     if (!ids.length) return { posts: [], next };
@@ -224,15 +226,15 @@ export class AnalyticsClient {
     for (const video of items(videos.items)) {
       const id: string | null = string(video.id);
       if (!id) continue;
-      const snippet: JsonObject = object(video.snippet);
-      const thumbnails: JsonObject = object(snippet.thumbnails);
-      const stats: JsonObject = object(video.statistics);
+      const snippet: JsonObject = asJsonObject(video.snippet);
+      const thumbnails: JsonObject = asJsonObject(snippet.thumbnails);
+      const stats: JsonObject = asJsonObject(video.statistics);
       posts.push({
         id,
         title: string(snippet.title) ?? "",
         publishedAt: timestamp(snippet.publishedAt),
         url: `${YOUTUBE_WATCH_URL}${encodeURIComponent(id)}`,
-        thumbnail: httpsUrl(object(thumbnails.medium ?? thumbnails.default).url),
+        thumbnail: httpsUrl(asJsonObject(thumbnails.medium ?? thumbnails.default).url),
         counts: counts({ views: stats.viewCount, likes: stats.likeCount, comments: stats.commentCount }),
       });
     }
@@ -240,12 +242,8 @@ export class AnalyticsClient {
   }
 }
 
-function object<Value>(value: Value): JsonObject {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as JsonObject) : {};
-}
-
 function items(value: JsonValue | undefined): JsonObject[] {
-  return Array.isArray(value) ? value.map(object) : [];
+  return Array.isArray(value) ? value.map(asJsonObject) : [];
 }
 
 function string(value: JsonValue | undefined): string | null {

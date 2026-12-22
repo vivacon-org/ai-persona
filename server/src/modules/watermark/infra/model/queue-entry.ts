@@ -19,7 +19,6 @@ export type QueueEntry = {
   model: string | null;
   scriptId: string | null;
   scriptVersion: number | null;
-  effort: string | null;
   started: number | null;
   finished: number | null;
   phase: string;

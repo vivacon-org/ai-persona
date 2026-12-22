@@ -13,7 +13,10 @@ export class TiktokAccess {
   async get(): Promise<string> {
     const token: string | null =
       typeof this.credentials === "string" ? this.credentials || null : await this.credentials.videoAccess();
-    if (!token) throw new TiktokError("Set TIKTOK_ACCESS_TOKEN or configure TikTok OAuth credentials.");
+    if (!token)
+      throw new TiktokError(
+        "TikTok is not linked: connect it, or add a TikTok access token, in Settings → Connections.",
+      );
     return token;
   }
 }

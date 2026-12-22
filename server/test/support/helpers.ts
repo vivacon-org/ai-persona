@@ -7,6 +7,8 @@ import type { Publisher, PublishRequest } from "@/modules/publishing";
 import type { Brief, PostDraft } from "@/modules/studio";
 import type { PlatformResult } from "@/modules/publishing";
 import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
+import type { TenantScope } from "@/app/build";
+import type { Mailer, MailMessage } from "@/modules/accounts";
 
 export const HOUR = 3_600_000;
 
@@ -141,14 +143,47 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   buildCommit: null,
   meta: { token: "", igUserId: "", pageId: "", version: "v26.0" },
   youtube: { token: "" },
+  tiktok: { token: "" },
   socialOAuth: {
-    tiktok: { accessToken: "", clientId: "", clientSecret: "", redirectUri: "", refreshToken: "" },
+    tiktok: { clientId: "", clientSecret: "", redirectUri: "" },
+    youtube: { clientId: "", clientSecret: "", redirectUri: "" },
+    meta: { clientId: "", clientSecret: "", redirectUri: "" },
   },
   gemini: { apiKey: "", textModels: ["m"], limits: {} },
-  antigravity: { apiKey: "" },
   imageGen: { accountId: "", apiToken: "", refDir: "" },
   features: { watermarkGeneralTab: process.env.FEATURE_WATERMARK_GENERAL_TAB !== "false" },
   trends: { accountPage: 25, hashtagPage: 10, accountEveryHours: 0, hashtagEveryHours: 0, accountPriority: 2 },
   publicMediaBaseUrl: null,
   appSecret: "test-secret",
+  appUrl: null,
+  mail: { resendApiKey: "", from: "" },
+  signupOpen: true,
 });
+
+/** The owner tenant's scope for buildContainer in tests (keys are kept in memory). */
+export function ownerScope(id: string = "owner", legacy: boolean = id === "owner"): TenantScope {
+  const keys: Map<string, string> = new Map();
+  return {
+    id,
+    legacy,
+    keys: {
+      list: async () => [],
+      set: async (name: string, value: string) => void keys.set(name, value),
+      remove: async (name: string) => void keys.delete(name),
+      update: async (values: Record<string, string | null>) => {
+        for (const [name, value] of Object.entries(values)) {
+          if (value === null) keys.delete(name);
+          else keys.set(name, value);
+        }
+      },
+    },
+  };
+}
+
+/** Collects the emails the app sends (password reset links). */
+export class MemoryMailer implements Mailer {
+  sent: MailMessage[] = [];
+  async send(message: MailMessage): Promise<void> {
+    this.sent.push(message);
+  }
+}

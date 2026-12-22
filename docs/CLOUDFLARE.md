@@ -1,43 +1,89 @@
-# Cloudflare & Solare deployment
+# Deployment: Cloudflare and Node.js hosts
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the component map and architecture rules. Run Cloudflare commands inside `server/` (and full pre-deploy checks from the repo root with `node scripts/cf-check.mjs`).
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the component map and architecture rules. Run `npm run check` from the repo root before deploying. `npm run cf:deploy` works from the repo root; the other Cloudflare commands below run inside `server/`.
 
 ## Cloudflare Workers
 
 1. Provision a D1 database, a KV namespace or R2 bucket, and the `ai-persona-fetch` queue matching `server/wrangler.jsonc`.
-2. Set `PUBLIC_BASE_URL` to the app's HTTPS origin and set the Meta account and Page IDs in `server/wrangler.jsonc`.
-3. Provide `APP_SECRET`, `META_ACCESS_TOKEN`, and `GEMINI_API_KEY` via `cd server && npm run cf:secrets`. Keep `APP_SECRET` consistent when moving an account.
-4. Run `cd server && npm run cf:deploy` to build `client/dist/`, apply `server/migrations/` to D1, and deploy the Worker.
-   - Run `npm run account -- --remote` for a new account, or `npm run cf:migrate -- --remote` to copy existing local data.
+2. Set `PUBLIC_BASE_URL` (and `APP_URL`, if the app is served on another origin) to the app's HTTPS origin in `server/wrangler.jsonc`. Without one of them, password reset is refused outside localhost and OAuth callbacks have no address.
+3. Provide the server's own secrets via `cd server && npm run cf:secrets` (`APP_SECRET`, and optionally `RESEND_API_KEY`, `CF_AIG_TOKEN`, `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET` / `TIKTOK_REDIRECT_URI`, `YOUTUBE_OAUTH_CLIENT_ID` / `YOUTUBE_OAUTH_CLIENT_SECRET` / `YOUTUBE_REDIRECT_URI`, `META_APP_ID` / `META_APP_SECRET` / `META_REDIRECT_URI` / `META_LOGIN_CONFIG_ID`). Third-party API keys are never set on the server: every user, the owner included, enters their own in Settings. Keep `APP_SECRET` the same forever: it encrypts every user's API keys and peppers every password, so changing it means everyone enters their keys again and resets their password.
+   - Accounts: set `APP_URL` (the origin used in password reset links; defaults to `PUBLIC_BASE_URL`), and for reset emails `RESEND_API_KEY` (secret) and `MAIL_FROM` (for example `AI Persona <no-reply@example.com>`). Without Resend the reset link is only written to the logs. Set `ALLOW_SIGNUP=false` to close sign-up.
+4. Run `npm run cf:deploy` to build `client/dist/`, apply `server/migrations/` to D1, and deploy the Worker.
+   - Run `npm run account -- --remote` to set the owner account (it owns the data from before multi-tenancy), or `npm run cf:migrate -- --remote` to copy existing local data. Other people create their own account on the login page.
 5. Check `/api/health` and `npm run cf:logs`. Set `LOCAL_JOBS=off` in your local `.env` when Cloudflare owns scheduled jobs.
+
+### Upgrading an existing single-user deployment to accounts (migration 0024)
+
+Migration 0024 is one-way: it rebuilds every table with `tenant_id`. `cf:deploy` applies it before the new Worker is live, and the old Worker cannot write to the new tables, so plan a short maintenance window:
+
+1. Back up D1: `npx wrangler d1 export ai-persona --remote --output backup-before-0024.sql` (D1 Time Travel can also restore to a point in time).
+2. Note the scheduled posts due in the next hour; they can fail until step 5 is done.
+3. Run `npm run cf:deploy`. If the deploy step fails after the migration, rerun it at once (the old Worker is broken on the new schema).
+4. Log in as the owner. The old single login becomes the owner account (its email; `owner@localhost` if it never had one: set a real one with `npm run account -- --remote`).
+5. Enter the owner's Meta, Gemini, YouTube and Cloudflare keys in **Settings → Connections** (or **Connect** them). Keys in `.env` / Worker secrets are no longer read, and old `META_*`, `GEMINI_API_KEY`, `YOUTUBE_*`, `CLOUDFLARE_API_TOKEN` secrets can be deleted with `npx wrangler secret delete <NAME>`.
 
 The configured KV media store accepts up to 25 MB per item and cleans up older eligible files. R2 is the alternate media store. Meta fetches published media from `/pub/results/`.
 
-For local verification, run `node scripts/cf-check.mjs` from the repo root or `cd server && npm run cf:dev`.
-Install the Git hook with `node scripts/install-git-hooks.mjs` to run the same CI checks before each commit with staged changes.
+For local verification, run `npm run check` or `npm run cf:dev` from the repo root.
+`npm run setup` installs the Git hook, which runs lint, format and type checks before each commit with staged changes.
 
 CI/CD runs automatically via `.github/workflows/ci-cd-cloudflare.yml`.
 
 ## Watermark tab on Cloudflare
 
-Cloudflare builds with `CF_BUILD=1` and hides the Watermark tab (`FEATURE_WATERMARK_GENERAL_TAB=false`) because the watermark scripts launch local FFmpeg/FFprobe. Running watermark removal in the cloud requires either a Node.js host (such as Solare below) or a separate compute backend such as Cloudflare Containers.
+Cloudflare builds with `CF_BUILD=1` and hides the Watermark tab (`FEATURE_WATERMARK_GENERAL_TAB=false`) because the watermark scripts launch local FFmpeg/FFprobe. Running watermark removal in the cloud requires either a Node.js host (Solare or a VM, below) or a separate compute backend such as Cloudflare Containers.
 
-## Solare (Node.js 22 with watermark)
+## Node.js hosts: Solare or a VM (with watermark)
 
-For deployments that need the Watermark tab and local FFmpeg/FFprobe:
+A Node.js host keeps the Watermark tab (it needs FFmpeg/FFprobe on the host). Every host runs the same bundle:
 
-1. Run `node scripts/solare-build.mjs` from the repo root to produce the standalone `dist-solare/` bundle (client + server with watermark enabled).
-2. Configure `.env` with `APP_SECRET`, `PUBLIC_BASE_URL` (HTTPS origin so Meta can reach `/pub/results/*`), and provider keys.
-3. CI/CD runs via `.github/workflows/ci-cd-solare.yml`.
+1. `npm run node:build` from the repo root writes `dist-node/`: the server (`index.js`, `watermark-local.js`), `client/dist`, `migrations/` and a `package.json` without dev dependencies.
+2. On the host, in the app folder: `npm ci --omit=dev`, then `node index.js` (Node.js 24). New migrations are applied to the SQLite database at start. Data stays next to it in `web-data/`, logs in `logs/`.
+3. Configuration: `APP_SECRET` (never change it), `PUBLIC_BASE_URL` (HTTPS origin, so Meta can fetch `/pub/results/*`) and the operator settings listed under Cloudflare above, either in a `.env` next to `index.js` or as environment variables. `WEB_HOST=0.0.0.0` listens on every interface; `WEB_PORT` sets the port. Users enter their API keys in Settings.
+
+**Solare:** `.github/workflows/ci-cd-solare.yml` builds the bundle, uploads it by SFTP and restarts the container when `DEPLOY_PROVIDER` is `solare` or `both`. Secrets are set in the Solare panel (Startup tab).
+
+**Oracle VM (or any Linux VM):** install Node.js 24 and FFmpeg, then copy the bundle over without touching the data:
+
+```sh
+npm run node:build
+rsync -a --delete --exclude .env --exclude web-data --exclude logs --exclude node_modules dist-node/ user@vm:/opt/ai-persona/
+ssh user@vm 'cd /opt/ai-persona && npm ci --omit=dev && sudo systemctl restart ai-persona'
+```
+
+A systemd unit keeps it running and restarts it after a crash or reboot (`/etc/systemd/system/ai-persona.service`, then `sudo systemctl enable --now ai-persona`):
+
+```ini
+[Unit]
+Description=AI Persona
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/ai-persona
+ExecStart=/usr/bin/node index.js
+Restart=always
+User=ai-persona
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Put HTTPS in front of it (Caddy or nginx), or set `TLS_CERT_PATH` and `TLS_KEY_PATH` in `.env`. Check `/api/health` after each deploy.
 
 ## Provider keys & limits
 
-API keys and rate limits for **Meta** and **Google Gemini** are configured directly in **Settings → Connections** (or via `.env` / Worker secrets).
+Each user enters their own **Meta**, **YouTube**, **Google Gemini** and **Cloudflare Workers AI** keys in **Settings → Connections**. They are stored encrypted in the database (`tenant_keys`) and only the last 4 characters are shown. The server never reads these keys from `.env` or Worker secrets.
 
-Optional TikTok account credentials are configured via environment variables or Worker secrets (see [`.env.example`](../.env.example)).
+**Meta** (Instagram + Facebook Page) can be linked with Facebook Login for Business: in the operator's Meta app (developers.facebook.com → My Apps), add the Facebook Login for Business product, add `…/api/connections/meta/callback` to the valid OAuth redirect URIs, and set `META_APP_ID` and `META_APP_SECRET` (App settings → Basic) and `META_REDIRECT_URI`. For a "Business" type app, also create a Login configuration with the permissions below and set `META_LOGIN_CONFIG_ID`. Each user clicks **Connect** under Meta in Settings and picks their Facebook Page; the Page token (it does not expire), Page ID and the linked Instagram business account ID are saved as that user's encrypted Meta keys, and a user who manages several Pages can switch between them. Permissions: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `read_insights`, `business_management`, `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights`. While the app is in development mode only people with a role on it (admin, developer, tester) can connect; anyone else needs App Review of each permission and Business Verification. Hashtag search for Trends also needs the Instagram Public Content Access feature. Users can still paste their own Meta token and IDs instead. Posts go to the Facebook Page: no Meta API publishes to a personal profile.
 
-- **TikTok:** Set `TIKTOK_ACCESS_TOKEN` (with `user.info.basic` and `video.list` scopes) for direct access, or set `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, and `TIKTOK_REFRESH_TOKEN` for automatic renewal. Use **Settings → Connections & Limits → TikTok → Test** to verify the account. Because TikTok user access tokens expire after 24 hours and refresh tokens rotate on use, AI Persona stores rotated refresh credentials encrypted in its database; use separate TikTok grants for local and Cloudflare databases.
+**TikTok** uses OAuth: the server holds the app's TikTok developer app (`TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REDIRECT_URI` ending in `/api/connections/tiktok/callback`, see [`.env.example`](../.env.example)), and each user links their own TikTok account with **Connect** in Settings (scopes `user.info.basic` and `video.list`). A user can instead paste their own TikTok access token under Settings → TikTok and check it with **Test**; it expires after 24 hours, so linking is preferred. For local testing, a loopback callback such as `http://localhost:8787/api/connections/tiktok/callback` works: TikTok treats it as a Desktop app and the server adds the PKCE challenge it requires.
 
-For YouTube analytics, enable YouTube Data API v3 and obtain a Google OAuth access token with the https://www.googleapis.com/auth/youtube.readonly scope for the intended channel. Set YOUTUBE_ACCESS_TOKEN in the root .env and restart Node, or run npx wrangler secret put YOUTUBE_ACCESS_TOKEN from server/ for Workers. Use Settings > Connections and limits > YouTube > Test to verify the channel, then refresh YouTube in Dashboard. Hourly sync reads the latest 20 uploads. For automatic renewal, set `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` and `YOUTUBE_REFRESH_TOKEN` from the same Google OAuth client and channel in the root `.env` or as Worker secrets. With all three set, the access token is optional. The server caches renewed access tokens in memory and retries an unauthorized request once. Restart Node after changing credentials. For daily activity in Details, also enable the YouTube Analytics API and grant `https://www.googleapis.com/auth/yt-analytics.readonly`.
+**OAuth callbacks and token renewal.** Each provider sends the user back to `APP_URL/api/connections/<tiktok|youtube|meta>/callback` (a `*_REDIRECT_URI` overrides one); Settings shows the URL to register while a provider is not set up. The callback checks a signed, 10-minute state cookie bound to the user's session, exchanges the code for tokens and stores them encrypted in that user's data. Every hour, per user, the server renews linked tokens before they expire: TikTok when its day-long access token has under 2 hours left (saving the rotated refresh token), Google once a day (Google drops refresh tokens unused for 6 months), and it checks the Meta Page token once a day. A grant the provider turns down is shown in Settings as "Reconnect"; network errors are retried the next hour. Google refresh tokens of an OAuth app still in "Testing" status expire after 7 days regardless, so publish the consent screen before real use.
 
-To remove a token-based credential, remove it from `.env` and restart the server, or delete the Worker secret with `wrangler secret delete NAME`.
+- **TikTok:** the app needs the `user.info.basic` and `video.list` scopes. The user's grant is stored encrypted in their own data, and the rotated refresh token is saved after every renewal.
+
+**YouTube** can be linked the same way: create one Google OAuth client (type "Web application") in a Google Cloud project with YouTube Data API v3 and YouTube Analytics API enabled, add the redirect URI `…/api/connections/youtube/callback`, and set `YOUTUBE_OAUTH_CLIENT_ID`, `YOUTUBE_OAUTH_CLIENT_SECRET` and `YOUTUBE_REDIRECT_URI` (HTTPS, or `http://localhost` for local use). Each user then clicks **Connect** under YouTube in Settings. The app asks only for the read-only `youtube.readonly` and `yt-analytics.readonly` scopes; Google treats them as sensitive, so until the OAuth consent screen is verified only listed test users (100 at most) can link, and they see an "unverified app" warning. The YouTube Data API quota (10,000 units a day by default) is shared by every user of the client. A user's own pasted YouTube credentials (access token, or client ID + secret + refresh token) take precedence over a linked channel. Use Settings → YouTube → Test to verify the channel, then refresh YouTube in Dashboard.
+
+Without a linked channel, a user can paste their own credentials instead: an access token with the `youtube.readonly` scope (and `yt-analytics.readonly` for daily activity in Details), or, for automatic renewal, `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` and `YOUTUBE_REFRESH_TOKEN` from their own Google OAuth client. Hourly sync reads the latest 20 uploads. The server caches access tokens in memory and retries an unauthorized request once.
+
+To remove a key, use Remove next to it in Settings.

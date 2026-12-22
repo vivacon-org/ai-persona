@@ -4,25 +4,13 @@ import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import { uploadOneFile } from "@/features/watermark/api/upload-file";
 import type { State, TabProps } from "@/shared/types";
 import { canStartWatermarkItem } from "@/features/watermark/types";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type JSX,
-  type RefObject,
-  type Dispatch,
-  type SetStateAction,
-} from "react";
+import { useCallback, useEffect, useRef, useState, type JSX, type RefObject } from "react";
 import { api } from "@/shared/api";
 import type {
   WatermarkItemView,
   WatermarkMode,
   WatermarkScriptDecision,
   WatermarkStatusView,
-  AntigravityAccountStatus,
-  AntigravityModel,
-  AntigravityAuthMode,
   WatermarkVersionUpdateInfo,
 } from "@/features/watermark/types";
 import {
@@ -31,14 +19,13 @@ import {
   watermarkScriptVersions,
   type CustomWatermarkScript,
 } from "@/features/watermark/utils/custom-scripts";
-import { AntigravityBar } from "./antigravity-bar";
-import { AntigravityFields } from "./antigravity-fields";
+import { WatermarkEngineBar } from "./watermark-engine-bar";
 import { WatermarkSetup } from "./watermark-setup";
 import { MediaQueue } from "./media-queue";
 import { ActivityPanel } from "./activity-panel";
 import { PreviewModal } from "./preview-modal";
 import { ManageScriptsModal } from "./manage-scripts-modal";
-import { useAntigravity } from "@/features/watermark/hooks/use-antigravity";
+import { useWatermarkEngine, type WatermarkEngineState } from "@/features/watermark/hooks/use-watermark-engine";
 import { errorMessage } from "@/shared/utils";
 
 export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mode: WatermarkMode }): JSX.Element {
@@ -160,37 +147,10 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
       ? findCustomWatermarkScript(activeItem.scriptId, scripts)
       : undefined;
   const running: boolean = starting || Boolean(status?.running);
-  const {
-    account,
-    models,
-    modelId,
-    setModelId,
-    effort,
-    setEffort,
-    efforts,
-    authBusy,
-    modeBusy,
-    loadAccount,
-    handleModeChange,
-    handleAuth,
-    handleSubmitCode,
-    handleCancelAuth,
-  }: {
-    account: AntigravityAccountStatus | null;
-    models: AntigravityModel[];
-    modelId: string;
-    setModelId: Dispatch<SetStateAction<string>>;
-    effort: string;
-    setEffort: Dispatch<SetStateAction<string>>;
-    efforts: string[];
-    authBusy: boolean;
-    modeBusy: boolean;
-    loadAccount: (refresh?: boolean) => Promise<void>;
-    handleModeChange: (mode: AntigravityAuthMode) => Promise<void>;
-    handleAuth: () => Promise<void>;
-    handleSubmitCode: (code: string) => Promise<void>;
-    handleCancelAuth: () => Promise<void>;
-  } = useAntigravity(active && !isCustom, running, notify);
+  const { engine, models, modelId, setModelId, loadEngine }: WatermarkEngineState = useWatermarkEngine(
+    active && !isCustom,
+    notify,
+  );
   const pendingItems: WatermarkItemView[] = items.filter((item) => canStartWatermarkItem(item.status));
   const pendingCount: number = pendingItems.length;
   const busyAdd: boolean = uploadPct !== null || Boolean(status?.uploading);
@@ -261,7 +221,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
       const path: string =
         itemId === undefined ? `${endpoint}/start` : `${endpoint}/items/${encodeURIComponent(itemId)}/retry`;
       await api(path, {
-        json: isCustom ? { scriptId: selectedScript?.id, scriptVersion } : { model: modelId, effort: effort || null },
+        json: isCustom ? { scriptId: selectedScript?.id, scriptVersion } : { model: modelId },
       });
       if (targetId) {
         selectItem(targetId);
@@ -338,9 +298,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
     status?.supported &&
     !starting &&
     !busyAdd &&
-    (isCustom
-      ? selectedScript && scriptVersion !== undefined
-      : account?.available && modelId && !authBusy && !modeBusy && !account.authPending),
+    (isCustom ? selectedScript && scriptVersion !== undefined : engine?.available && modelId),
   );
   const canStart: boolean = canRetry && pendingCount > 0 && !running;
 
@@ -359,18 +317,11 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
         </StatusMessage>
       )}
       {!isCustom && (
-        <AntigravityBar
-          account={account}
+        <WatermarkEngineBar
+          engine={engine}
           busy={running}
-          authBusy={authBusy}
-          modeBusy={modeBusy}
-          onModeChange={(nextMode) => void handleModeChange(nextMode)}
-          onAuth={() => void handleAuth()}
-          onSubmitCode={handleSubmitCode}
-          onCancelAuth={() => void handleCancelAuth()}
-          onRefresh={() => void loadAccount(true)}
+          onRefresh={() => void loadEngine(true)}
           onOpenSettings={() => go("setup")}
-          notify={notify}
         />
       )}
       {pausedOtherItem?.pendingScriptMatch && (
@@ -441,15 +392,16 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
                   </Button>
                 </div>
               ) : (
-                <AntigravityFields
-                  models={models}
-                  modelId={modelId}
-                  onModelChange={setModelId}
-                  efforts={efforts}
-                  effort={effort}
-                  onEffortChange={setEffort}
-                  running={running}
-                  loaded={Boolean(account)}
+                <SelectField
+                  label={tr(I18N_KEYS.GEMINI_MODEL)}
+                  value={modelId}
+                  disabled={running || !models.length}
+                  onChange={setModelId}
+                  options={
+                    models.length
+                      ? models.map((model) => ({ value: model.id, label: model.name }))
+                      : [{ value: "", label: tr(engine ? I18N_KEYS.API_KEY_REQUIRED : I18N_KEYS.CHECKING) }]
+                  }
                 />
               )
             }

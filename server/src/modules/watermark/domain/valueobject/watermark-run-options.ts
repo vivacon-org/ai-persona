@@ -1,2 +1,1 @@
-export type WatermarkRunOptions =
-  { model: string; effort?: string | null } | { scriptId: string; scriptVersion?: number };
+export type WatermarkRunOptions = { model: string } | { scriptId: string; scriptVersion?: number };

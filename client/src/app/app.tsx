@@ -7,7 +7,7 @@ import { AppNavigation, isNavigationTab } from "./app-navigation";
 import { MediaPopupProvider, Button, StatusMessage } from "@/shared/components";
 import { lazy, Suspense, useCallback, useEffect, useState, type JSX } from "react";
 import { api, queryClient } from "@/shared/api";
-import { Login } from "./login";
+import { Login, ResetPassword } from "./login";
 import { TodayTab } from "@/features/today";
 
 const TrendsTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
@@ -45,10 +45,17 @@ const tabFromHash: () => Tab = (): Tab => {
 
 const loadStatus: () => Promise<Status & { counts: Counts }> = () => api<Status & { counts: Counts }>("/api/status");
 
-/** Shows the login page until the server says we are logged in. */
+const RESET_PREFIX: string = "#reset-password/";
+
+/** The token of a password reset link (#reset-password/<token>), or null. */
+const resetTokenFromHash: () => string | null = (): string | null =>
+  location.hash.startsWith(RESET_PREFIX) ? decodeURIComponent(location.hash.slice(RESET_PREFIX.length)) : null;
+
+/** Shows the login page until the server says we are logged in (or the reset page of an emailed link). */
 export function App(): JSX.Element | null {
   useTranslation(undefined, { i18n });
   const [auth, setAuth]: State<AuthStatus | null> = useState<AuthStatus | null>(null);
+  const [resetToken, setResetToken]: State<string | null> = useState<string | null>(resetTokenFromHash);
   const check: () => void = useCallback(() => {
     api<AuthStatus>("/api/auth/status")
       .then(setAuth)
@@ -63,6 +70,17 @@ export function App(): JSX.Element | null {
     addEventListener("aip:logged-out", handleLoggedOut);
     return () => removeEventListener("aip:logged-out", handleLoggedOut);
   }, []);
+  if (resetToken)
+    return (
+      <ResetPassword
+        token={resetToken}
+        onDone={() => {
+          history.replaceState(null, "", location.pathname);
+          setResetToken(null);
+          check();
+        }}
+      />
+    );
   if (!auth) return null;
   if (!auth.loggedIn) return <Login auth={auth} onDone={check} />;
   return (

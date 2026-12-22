@@ -24,8 +24,6 @@ const names = {
   Reactions: "DASHBOARD_REACTIONS",
   Comments: "DASHBOARD_COMMENTS",
   Saves: "DASHBOARD_SAVES",
-  "Verify token": "SOCIAL_VERIFY_TOKEN",
-  "For token setup, configure the client credentials and this refresh token on the server.": "SOCIAL_CONFIGURE_TOKEN",
   "Social accounts": "SOCIAL_ACCOUNTS",
   Linked: "SOCIAL_LINKED",
   Unlinked: "SOCIAL_UNLINKED",

@@ -6,8 +6,7 @@ import {
   type CustomWatermarkScript,
 } from "./custom-scripts";
 import type {
-  AntigravityAccountStatus,
-  AntigravityAuthMode,
+  WatermarkEngineStatus,
   WatermarkItemView,
   WatermarkMediaKind,
   WatermarkMediaSlice,
@@ -15,7 +14,6 @@ import type {
   WatermarkRunner,
   WatermarkScriptDecision,
   WatermarkStatusView,
-  AntigravityModel,
 } from "./types";
 import type { StartWatermarkOptions } from "./valueobject/start-watermark-options";
 
@@ -118,27 +116,8 @@ export class WatermarkService {
     private mode: WatermarkMode = "general",
   ) {}
 
-  accountStatus(forceRefresh = false): Promise<AntigravityAccountStatus> {
-    return this.runner.accountStatus(forceRefresh);
-  }
-
-  async setAuthMode(mode: string): Promise<AntigravityAccountStatus> {
-    if (mode !== "oauth" && mode !== "api-key") {
-      throw new DomainError("Auth mode must be oauth or api-key.", "invalid");
-    }
-    return this.runner.setAuthMode(mode as AntigravityAuthMode);
-  }
-
-  async changeAuth(action: string, code?: string): Promise<AntigravityAccountStatus> {
-    if (action !== "authenticate" && action !== "sign-out" && action !== "cancel" && action !== "submit-code") {
-      throw new DomainError("Action must be authenticate, submit-code, cancel, or sign-out.", "invalid");
-    }
-    if (action === "submit-code") {
-      const trimmed: string = typeof code === "string" ? code.trim() : "";
-      if (!trimmed) throw new DomainError("Paste the authorization code or full callback URL from Google.", "invalid");
-      return this.runner.changeAuth("submit-code", trimmed);
-    }
-    return this.runner.changeAuth(action);
+  engineStatus(): Promise<WatermarkEngineStatus> {
+    return this.runner.engineStatus();
   }
 
   status(itemId?: string, logOffset = 0): Promise<WatermarkStatusView> {
@@ -225,28 +204,15 @@ export class WatermarkService {
       );
     }
     const model: string = typeof options.model === "string" ? options.model.trim() : "";
-    if (!model) throw new DomainError("Select an Antigravity model before starting.", "invalid");
-    const effort: string | null =
-      typeof options.effort === "string" && options.effort.trim() ? options.effort.trim() : null;
-
-    const account: AntigravityAccountStatus = await this.runner.accountStatus(false);
-    if (!account.supported) {
-      throw new DomainError(
-        account.blocked || account.error || "Watermark removal is unavailable on this runtime.",
-        "unavailable",
-      );
+    if (!model) throw new DomainError("Select a Gemini model before starting.", "invalid");
+    const engine: WatermarkEngineStatus = await this.runner.engineStatus();
+    if (!engine.available) {
+      throw new DomainError(engine.blocked || "Watermark removal is unavailable on this runtime.", "unavailable");
     }
-    if (!account.available) {
-      throw new DomainError(account.blocked || account.error || "Antigravity is not ready.", "invalid");
+    if (!engine.models.some((candidate) => candidate.id === model)) {
+      throw new DomainError("The selected Gemini model is not available.", "invalid");
     }
-    const chosen: AntigravityModel | undefined = account.models.find((candidateModel) => candidateModel.id === model);
-    if (!chosen) {
-      throw new DomainError("The selected Antigravity model is not available on this account.", "invalid");
-    }
-    if (effort && chosen.efforts.length && !chosen.efforts.includes(effort)) {
-      throw new DomainError("The selected effort level is not available for this model.", "invalid");
-    }
-    return this.runner.start({ model, effort }, itemId);
+    return this.runner.start({ model }, itemId);
   }
 
   stop(itemId?: string): Promise<{ stopping: boolean }> {

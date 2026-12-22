@@ -2,4 +2,6 @@ import type { GenerateImageInput, GeneratedImage } from "@/modules/persona/domai
 
 export interface ImageGenerator {
   generate(input: GenerateImageInput): Promise<GeneratedImage>;
+  /** A free call that shows whether the credentials work (Settings → Test). */
+  check?(): Promise<string>;
 }

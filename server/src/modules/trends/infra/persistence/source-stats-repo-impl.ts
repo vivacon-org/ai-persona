@@ -2,14 +2,24 @@ import type { Database, SqlRow } from "@/modules/shared/infra/persistence/model/
 import type { SourceStatsRepo } from "@/modules/trends/domain/port/source-stats-repo";
 
 export class SourceStatsRepoImpl implements SourceStatsRepo {
-  constructor(private db: Database) {}
+  constructor(
+    private db: Database,
+    private tenantId: string,
+  ) {}
   async add(sourceId: string, at: number, followers: number): Promise<void> {
-    await this.db.run("INSERT OR REPLACE INTO trend_source_stats VALUES (?,?,?)", sourceId, at, followers);
+    await this.db.run(
+      "INSERT OR REPLACE INTO trend_source_stats (tenant_id, source_id, at, followers) VALUES (?,?,?,?)",
+      this.tenantId,
+      sourceId,
+      at,
+      followers,
+    );
   }
   async prune(before: number): Promise<void> {
     await this.db.run(
-      `DELETE FROM trend_source_stats WHERE at < ? AND at < (SELECT MAX(s2.at) FROM trend_source_stats s2
-        WHERE s2.source_id = trend_source_stats.source_id AND s2.at < ?)`,
+      `DELETE FROM trend_source_stats WHERE tenant_id = ? AND at < ? AND at < (SELECT MAX(s2.at) FROM trend_source_stats s2
+        WHERE s2.tenant_id = trend_source_stats.tenant_id AND s2.source_id = trend_source_stats.source_id AND s2.at < ?)`,
+      this.tenantId,
       before,
       before,
     );
@@ -18,7 +28,8 @@ export class SourceStatsRepoImpl implements SourceStatsRepo {
     since: number,
   ): Promise<{ sourceId: string; followers: number; before: number | null; beforeAt: number | null }[]> {
     const rows: SqlRow[] = await this.db.all(
-      "SELECT source_id, at, followers FROM trend_source_stats ORDER BY source_id, at",
+      "SELECT source_id, at, followers FROM trend_source_stats WHERE tenant_id = ? ORDER BY source_id, at",
+      this.tenantId,
     );
     const bySource: Map<string, SqlRow[]> = new Map<string, SqlRow[]>();
     for (const row of rows) {

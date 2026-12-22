@@ -14,13 +14,26 @@ Built with a standalone React + Vite client (`client/`) and Hono API (`server/`)
 
 ## Quick start (Node.js 24+)
 
-Copy `.env.example` to `.env` at the project root, set `APP_SECRET`, and add credentials for the integrations you use.
+Run `npm run setup`, set `APP_SECRET` in the new `.env`, start the app, then log in and add the API keys for the integrations you use in Settings → Connections (they are stored encrypted per user, never in `.env`).
+
+Using the app (for customers): see [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
 
 ```sh
-cd scripts && .\install-server
+npm run setup
+npm run dev
 ```
 
-The app runs at `http://localhost:8787`.
+| Command (repo root) | What it does |
+| --- | --- |
+| `npm run setup` | Once after cloning: installs `client/` and `server/`, the pre-commit hook, and creates `.env` from `.env.example`. |
+| `npm run dev` | Local development. Open `http://localhost:5173`: the page updates as you edit client code (no F5) and the API on `:8787` restarts when server code changes. |
+| `npm start` | Production-like local run: builds the client and serves everything on `http://localhost:8787`. No auto reload. |
+| `npm run check` | Everything CI checks: lint, format, types and tests of both apps, plus the local Worker suite. |
+| `npm run cf:dev` | The Cloudflare build in the local simulator (local D1, port 8788). |
+| `npm run cf:deploy` | Builds, applies migrations to the remote D1 and deploys the Worker. |
+| `npm run node:build` | Bundles the app for a Node.js host (Solare or a VM) into `dist-node/`. |
+
+Migrations need no command: the Node server applies new files in `server/migrations/` to its SQLite database when it starts, and `cf:dev` / `cf:deploy` apply them to D1.
 
 PROD:
 - Cloudflare Worker: https://ai-persona.celinestudio.workers.dev
@@ -30,5 +43,5 @@ PROD:
 
 - [Architecture and rules](docs/ARCHITECTURE.md)
 - [Agent & contributor rules](AGENTS.md)
-- [Cloudflare deployment](docs/CLOUDFLARE.md)
+- [Deployment: Cloudflare and Node.js hosts](docs/CLOUDFLARE.md)
 - [Database ERD](docs/ERD.md)

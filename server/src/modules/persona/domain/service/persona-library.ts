@@ -9,6 +9,7 @@ import type { PersonaRefStore } from "@/modules/persona/domain/port/persona-ref-
 import type { StylePresetRepo } from "@/modules/persona/domain/port/style-preset-repo";
 import type { ReferenceImage } from "@/modules/persona/domain/valueobject/image-gen";
 import { PERSONA_LIMITS } from "@/modules/persona/domain/valueobject/persona-limits";
+import { STARTER_PRESETS } from "@/modules/persona/domain/valueobject/starter-presets";
 import type { StylePresetInput } from "@/modules/persona/domain/valueobject/style-preset-input";
 
 /** Images only: the gallery is what the image model sees of her, and a video cannot be a reference. */
@@ -121,6 +122,12 @@ export class PersonaLibraryService {
 
   listPresets(): Promise<StylePreset[]> {
     return this.stylePresetRepo.list();
+  }
+
+  /** A new tenant's starting presets (only when it has none). */
+  async seedStarterPresets(): Promise<void> {
+    if ((await this.stylePresetRepo.list()).length) return;
+    for (const preset of STARTER_PRESETS) await this.stylePresetRepo.save(preset);
   }
 
   findPreset(id: string): Promise<StylePreset | null> {

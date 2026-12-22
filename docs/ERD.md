@@ -1,12 +1,17 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0023_persona_library.sql`.
+> Last synced with migration: `0024_multi_tenant.sql`.
 
-Renders natively in VS Code / Antigravity Markdown Preview and GitHub via Mermaid `erDiagram`.
+Renders natively in the VS Code Markdown Preview and GitHub via Mermaid `erDiagram`.
 
 ```mermaid
 erDiagram
+    tenants ||--o{ users : "has (one owner per tenant today)"
+    users ||--o{ sessions : "logs in"
+    users ||--o{ password_resets : "asks to reset"
+    tenants ||--o{ tenant_keys : "owns API keys (encrypted)"
+    tenants ||--o{ trend_sources : "scopes every data table by tenant_id"
     trend_sources ||--o{ trend_source_stats : "tracks followers"
     trend_sources ||--o{ trend_posts : "fetches"
     trend_posts ||--o{ trend_post_snapshots : "tracks engagement"
@@ -20,7 +25,50 @@ erDiagram
     social_posts ||--o{ social_post_metrics : "records metrics"
     style_presets |o--o{ studio_idea_slides : "styles prompt"
 
+    tenants {
+        TEXT id PK "'owner' for the data that existed before 0024, else t_..."
+        TEXT name
+        INTEGER keys_version "bumped on every key change: rebuilds the tenant's container"
+        INTEGER created_at
+    }
+
+    users {
+        TEXT id PK
+        TEXT tenant_id "FK to tenants.id"
+        TEXT email UK "lower-cased"
+        TEXT password_hash "PBKDF2-SHA256"
+        INTEGER failed_logins
+        INTEGER locked_until
+        INTEGER created_at
+        INTEGER updated_at
+    }
+
+    sessions {
+        TEXT id PK "SHA-256 of the cookie token (the token itself is never stored)"
+        TEXT user_id "FK to users.id"
+        TEXT tenant_id "FK to tenants.id"
+        INTEGER created_at
+        INTEGER expires_at
+        TEXT user_agent
+    }
+
+    password_resets {
+        TEXT id PK "SHA-256 of the emailed token"
+        TEXT user_id "FK to users.id"
+        INTEGER created_at
+        INTEGER expires_at "30 min"
+        INTEGER used_at "set once: a link works one time"
+    }
+
+    tenant_keys {
+        TEXT tenant_id PK "FK to tenants.id"
+        TEXT name PK "META_ACCESS_TOKEN, GEMINI_API_KEY, ..."
+        TEXT value "AES-256-GCM v1.iv.ciphertext, bound to tenant and name"
+        INTEGER updated_at
+    }
+
     trend_sources {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT id PK
         TEXT kind
         TEXT name
@@ -32,12 +80,14 @@ erDiagram
     }
 
     trend_source_stats {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT source_id PK
         INTEGER at PK
         INTEGER followers
     }
 
     trend_posts {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT id PK
         TEXT source_id
         TEXT username
@@ -55,6 +105,7 @@ erDiagram
     }
 
     trend_post_snapshots {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT post_id PK
         INTEGER at PK
         INTEGER likes
@@ -62,6 +113,7 @@ erDiagram
     }
 
     hashtag_quota {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT platform PK
         TEXT name PK
         TEXT external_id
@@ -70,6 +122,7 @@ erDiagram
     }
 
     persona_media {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT id PK
         TEXT kind "image (uploads are images only)"
         TEXT file "media store key under persona/"
@@ -82,6 +135,7 @@ erDiagram
     }
 
     style_presets {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT id PK
         TEXT name
         TEXT emoji
@@ -93,6 +147,7 @@ erDiagram
     }
 
     studio_ideas {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT id PK
         TEXT post_id
         INTEGER media_index
@@ -102,6 +157,7 @@ erDiagram
     }
 
     studio_idea_slides {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT idea_id PK
         INTEGER media_index PK
         TEXT media_type
@@ -116,6 +172,7 @@ erDiagram
     }
 
     studio_idea_assets {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT id PK
         TEXT candidate_id "nullable FK to studio_ideas.id"
         TEXT file
@@ -129,6 +186,7 @@ erDiagram
     }
 
     studio_publications {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT id PK
         TEXT caption
         TEXT hashtags "JSON string[]"
@@ -147,12 +205,14 @@ erDiagram
     }
 
     studio_publication_assets {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT publication_id PK
         INTEGER position PK "0..N carousel order"
         TEXT asset_id "FK to studio_idea_assets.id"
     }
 
     studio_publication_targets {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT publication_id PK
         TEXT platform PK
         INTEGER ok "NULL pending | 1 ok | 0 failed"
@@ -163,6 +223,7 @@ erDiagram
     }
 
     social_posts {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT platform PK
         TEXT post_id PK
         TEXT publication_id "nullable FK to studio_publications.id"
@@ -175,6 +236,7 @@ erDiagram
     }
 
     social_post_metrics {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT platform PK
         TEXT post_id PK
         INTEGER bucket PK
@@ -193,17 +255,20 @@ erDiagram
     }
 
     api_calls {
+        TEXT tenant_id "FK to tenants.id"
         TEXT model
         INTEGER at
     }
 
     settings {
+        TEXT tenant_id PK "FK to tenants.id"
         TEXT key PK
         TEXT value
         INTEGER updated_at
     }
 
     logs {
+        TEXT tenant_id "nullable: NULL for platform lines (cron, sign-up, mail)"
         INTEGER at
         TEXT level
         TEXT msg
@@ -215,31 +280,46 @@ erDiagram
 
 | Table | Index | Columns / Filter | Purpose |
 | --- | --- | --- | --- |
-| `api_calls` | `api_calls_model_at` | `(model, at)` | Per-model rate-limit lookups (`count`, `oldestSince`) |
-| `api_calls` | `api_calls_at` | `(at)` | `countAll(since)` and `prune(before)` |
-| `trend_sources` | `trend_sources_kind_name` | `(kind, name)` | `SourceRepoImpl.list()` sort |
-| `trend_source_stats` | `trend_source_stats_at` | `(at)` | Follower history pruning |
-| `trend_posts` | `trend_posts_first_seen` | `(first_seen_at)` | `listSince` and `snapshotsSince` join |
-| `trend_posts` | `trend_posts_status_source` | `(status, source_id)` | Trend filtering & `clearNew` |
-| `trend_posts` | `trend_posts_posted_at` | `(posted_at)` | Pruning old trend posts |
-| `studio_ideas` | `studio_ideas_created_at` | `(created_at DESC, id)` | `CandidateRepoImpl.list()` join order |
-| `studio_idea_slides` | `studio_idea_slides_prompt_kind` | `(prompt_kind) WHERE prompt_kind IS NOT NULL` | Filter generated slides by image/video |
-| `studio_idea_assets` | `studio_idea_assets_created_at` | `(created_at DESC, id)` | `ResultRepoImpl.list()` sort |
-| `studio_idea_assets` | `studio_idea_assets_candidate` | `(candidate_id, created_at DESC, id)` | `ResultRepoImpl.listByCandidates()` (Studio ideas list, discard check) |
-| `studio_publications` | `studio_publications_created_at` | `(created_at DESC, id)` | `PublicationRepoImpl.list()` sort |
-| `studio_publications` | `studio_publications_status_scheduled` | `(status, scheduled_at)` | Every-minute cron due check (`dueScheduledIds`, `hasDueOrStale`) |
-| `studio_publications` | `studio_publications_status_updated` | `(status, updated_at)` | Every-minute cron stale-publishing check (`findStalePublishing`, `hasDueOrStale`) |
-| `studio_publication_assets` | `sqlite_autoindex_studio_publication_assets_1` | `(publication_id, position)` | `assetIds()` join from publication to its media |
-| `studio_publication_assets` | `studio_publication_assets_asset` | `(asset_id)` | Reverse lookup from asset/idea to publications |
-| `social_posts` | `social_posts_publication` | `(publication_id) WHERE publication_id IS NOT NULL` | Find social posts created by Studio |
-| `social_posts` | `social_posts_platform_published` | `(platform, published_at DESC, post_id)` | DB-only dashboard feed paging |
-| `social_post_metrics` | `social_post_metrics_publication` | `(publication_id, at) WHERE publication_id IS NOT NULL` | Per-publication metric history |
-| `social_post_metrics` | `social_post_metrics_insights` | `(publication_id, at, post_id) WHERE source = 'insights_job'` | `MetricsRepoImpl.list()` without sort |
-| `social_post_metrics` | `social_post_metrics_analytics_at` | `(at) WHERE source = 'analytics'` | `AnalyticsRepo.prune()` |
-| `logs` | `logs_at` | `(at)` | Log listing & pruning |
+| `api_calls` | `api_calls_model_at` | `(tenant_id, model, at)` | Per-model rate-limit lookups (`count`, `oldestSince`) |
+| `api_calls` | `api_calls_at` | `(tenant_id, at)` | `countAll(since)` and `prune(before)` |
+| `trend_sources` | `trend_sources_kind_name` | `(tenant_id, kind, name, id)` | `SourceRepoImpl.list()` sort |
+| `trend_source_stats` | `trend_source_stats_at` | `(tenant_id, at)` | Follower history pruning |
+| `trend_posts` | `trend_posts_first_seen` | `(tenant_id, first_seen_at)` | `listSince` and `snapshotsSince` join |
+| `trend_posts` | `trend_posts_status_source` | `(tenant_id, status, source_id)` | Trend filtering & `clearNew` |
+| `trend_posts` | `trend_posts_posted_at` | `(tenant_id, posted_at)` | Pruning old trend posts |
+| `studio_ideas` | `studio_ideas_created_at` | `(tenant_id, created_at DESC, id)` | `CandidateRepoImpl.list()` join order |
+| `studio_idea_slides` | `studio_idea_slides_prompt_kind` | `(tenant_id, prompt_kind) WHERE prompt_kind IS NOT NULL` | Filter generated slides by image/video |
+| `studio_idea_assets` | `studio_idea_assets_created_at` | `(tenant_id, created_at DESC, id)` | `ResultRepoImpl.list()` sort |
+| `studio_idea_assets` | `studio_idea_assets_candidate` | `(tenant_id, candidate_id, created_at DESC, id)` | `ResultRepoImpl.listByCandidates()` (Studio ideas list, discard check) |
+| `studio_publications` | `studio_publications_created_at` | `(tenant_id, created_at DESC, id)` | `PublicationRepoImpl.list()` sort |
+| `studio_publications` | `studio_publications_status_scheduled` | `(status, scheduled_at, tenant_id)` | Every-minute cron: which tenants have due posts (`tenantsWithDuePublications`, index only) |
+| `studio_publications` | `studio_publications_status_updated` | `(status, updated_at, tenant_id)` | Every-minute cron: which tenants have stale publishing (index only) |
+| `studio_publication_assets` | `sqlite_autoindex_studio_publication_assets_1` | `(tenant_id, publication_id, position)` | `assetIds()` join from publication to its media |
+| `studio_publication_assets` | `studio_publication_assets_asset` | `(tenant_id, asset_id)` | Reverse lookup from asset/idea to publications |
+| `social_posts` | `social_posts_publication` | `(tenant_id, publication_id) WHERE publication_id IS NOT NULL` | Find social posts created by Studio |
+| `social_posts` | `social_posts_platform_published` | `(tenant_id, platform, published_at DESC, post_id)` | DB-only dashboard feed paging |
+| `social_post_metrics` | `social_post_metrics_publication` | `(tenant_id, publication_id, at) WHERE publication_id IS NOT NULL` | Per-publication metric history |
+| `social_post_metrics` | `social_post_metrics_insights` | `(tenant_id, publication_id, at, post_id) WHERE source = 'insights_job'` | `MetricsRepoImpl.list()` without sort |
+| `social_post_metrics` | `social_post_metrics_analytics_at` | `(tenant_id, at) WHERE source = 'analytics'` | `AnalyticsRepo.prune()` |
+| `logs` | `logs_tenant_at` | `(tenant_id, at)` | A tenant's log listing |
+| `logs` | `logs_at` | `(at)` | Pruning all tenants' lines |
+| `users` | `users_email` | `(email)` UNIQUE | Log in, sign up, forgot password |
+| `users` | `users_tenant` | `(tenant_id, id)` | Owner email lookup |
+| `sessions` | `sessions_user` | `(user_id, id)` | Log out other devices after a password change |
+| `sessions` | `sessions_expires` | `(expires_at)` | Pruning expired sessions |
+| `password_resets` | `password_resets_user` | `(user_id, created_at DESC, id)` | One reset email per minute |
+| `password_resets` | `password_resets_expires` | `(expires_at)` | Pruning expired links |
+| `studio_publications` | `studio_publications_tenant_status_scheduled` | `(tenant_id, status, scheduled_at)` | One tenant's due check (`dueScheduledIds`) |
+| `studio_publications` | `studio_publications_tenant_status_updated` | `(tenant_id, status, updated_at)` | One tenant's stale-publishing check |
+
+## Tenancy
+
+- Every data table has `tenant_id` as the first column of its key, and every query filters on it (`server/test/unit/tenant-sql.test.ts` checks the SQL). The few queries that read all tenants (cron, housekeeping, `cf:migrate`) are marked `/* all tenants */`.
+- Data from before 0024 belongs to the tenant `owner`, whose user is the old single account.
+- Media keys: the owner's are unchanged; other tenants' are `<folder>/<tenant id>/<rest>` (`TenantMediaStore`).
 
 ## Retention & Query Rules
 
-- **Pruned hourly (`housekeeping` in `server/src/app/build.ts`):** `logs` (7 d), `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
-- **Kept indefinitely:** `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, and `persona_media` / `style_presets` (hand-made lists capped on write by `PERSONA_LIMITS`: 24 media, 30 presets).
+- **Pruned hourly:** platform housekeeping (`server/src/app/platform.ts`) prunes `logs` (7 d, all tenants), expired `sessions` and `password_resets`; each tenant's `housekeeping` (`server/src/app/build.ts`) prunes `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
+- **Kept indefinitely:** `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, `tenants`, `users`, `tenant_keys` (one row per key name), and `persona_media` / `style_presets` (hand-made lists capped on write by `PERSONA_LIMITS`: 24 media, 30 presets).
 - **Single-query joins & explicit columns:** prefer `JOIN` + explicit column lists over `SELECT *` or N+1 queries.

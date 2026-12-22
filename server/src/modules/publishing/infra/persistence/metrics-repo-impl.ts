@@ -3,27 +3,30 @@ import type { MetricsRepo } from "@/modules/publishing/domain/port/metrics-repo"
 import type { MetricsRow } from "@/modules/publishing/domain/valueobject/metrics-row";
 
 export class MetricsRepoImpl implements MetricsRepo {
-  constructor(private db: Database) {}
+  constructor(
+    private db: Database,
+    private tenantId: string,
+  ) {}
   async add(metrics: MetricsRow): Promise<void> {
     const postId: string = metrics.mediaId ?? `pub:${metrics.publicationId}`;
     const bucket: number = Math.floor(metrics.at / 3_600_000);
     const statements: { sql: string; params: SqlValue[] }[] = [];
     if (metrics.mediaId) {
       statements.push({
-        sql: `INSERT INTO social_posts (platform, post_id, publication_id, first_seen_at, last_seen_at)
-          VALUES ('instagram', ?, ?, ?, ?)
-          ON CONFLICT (platform, post_id) DO UPDATE SET
+        sql: `INSERT INTO social_posts (tenant_id, platform, post_id, publication_id, first_seen_at, last_seen_at)
+          VALUES (?, 'instagram', ?, ?, ?, ?)
+          ON CONFLICT (tenant_id, platform, post_id) DO UPDATE SET
             publication_id = COALESCE(social_posts.publication_id, excluded.publication_id),
             last_seen_at = MAX(social_posts.last_seen_at, excluded.last_seen_at)`,
-        params: [metrics.mediaId, metrics.publicationId, metrics.at, metrics.at],
+        params: [this.tenantId, metrics.mediaId, metrics.publicationId, metrics.at, metrics.at],
       });
     }
     statements.push({
       sql: `INSERT INTO social_post_metrics (
-        platform, post_id, bucket, source, at, publication_id,
+        tenant_id, platform, post_id, bucket, source, at, publication_id,
         reach, likes, comments, saved, shares, views, reactions, extra, error
-      ) VALUES ('instagram', ?, ?, 'insights_job', ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)
-      ON CONFLICT (platform, post_id, bucket, source) DO UPDATE SET
+      ) VALUES (?, 'instagram', ?, ?, 'insights_job', ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)
+      ON CONFLICT (tenant_id, platform, post_id, bucket, source) DO UPDATE SET
         at = excluded.at,
         publication_id = excluded.publication_id,
         reach = excluded.reach,
@@ -34,6 +37,7 @@ export class MetricsRepoImpl implements MetricsRepo {
         views = excluded.views,
         error = excluded.error`,
       params: [
+        this.tenantId,
         postId,
         bucket,
         metrics.at,
@@ -54,8 +58,9 @@ export class MetricsRepoImpl implements MetricsRepo {
       await this.db.all(
         `SELECT publication_id, at, post_id, reach, likes, comments, saved, shares, views, error
          FROM social_post_metrics
-         WHERE source = 'insights_job'
+         WHERE tenant_id = ? AND source = 'insights_job'
          ORDER BY publication_id, at, post_id`,
+        this.tenantId,
       )
     ).map((row) => {
       const postId: string = row.post_id as string;

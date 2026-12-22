@@ -1,9 +1,13 @@
 import type { Config } from "../../domain/valueobject/config";
 import type { JsonValue } from "../../domain/valueobject/json-value";
+import type { YoutubeLinkedAccess } from "./model/youtube-linked-access";
 import { YOUTUBE_TOKEN_URL } from "./social-urls";
 import { YoutubeError } from "./youtube-error";
 
-/** Each server or Worker instance shares one in-flight exchange and keeps access tokens in memory. */
+/**
+ * Each server or Worker instance shares one in-flight exchange and keeps access tokens in memory.
+ * The tenant's own credentials (access token, or client + refresh token) win; otherwise the linked channel is used.
+ */
 export class YoutubeAccess {
   private token: string;
   private renewAt: number = Infinity;
@@ -12,6 +16,7 @@ export class YoutubeAccess {
   constructor(
     private credentials: Config["youtube"],
     private http: typeof fetch,
+    private link: YoutubeLinkedAccess | null = null,
   ) {
     this.token = credentials.token;
   }
@@ -21,22 +26,44 @@ export class YoutubeAccess {
     return Boolean(clientId && clientSecret && refreshToken);
   }
 
+  /** The tenant's own credentials are set (a linked channel is checked by ready()). */
   get configured(): boolean {
-    return !!this.token || this.canRefresh;
+    return !!this.credentials.token || this.canRefresh;
+  }
+
+  async ready(): Promise<boolean> {
+    return this.configured || ((await this.link?.linked()) ?? false);
   }
 
   async get(rejected?: string): Promise<string> {
     if (this.pending) return this.pending;
     if (this.token && this.token !== rejected && Date.now() < this.renewAt) return this.token;
+    if (!this.canRefresh && !this.credentials.token && this.link) {
+      this.pending = this.fromLink(rejected).finally(() => {
+        this.pending = null;
+      });
+      return this.pending;
+    }
     if (!this.canRefresh) {
       if (this.credentials.refreshToken)
         throw new YoutubeError("Set YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET for the YouTube refresh token.");
-      throw new YoutubeError("Set YOUTUBE_ACCESS_TOKEN or configure YouTube refresh credentials.");
+      throw new YoutubeError("Set the YouTube access token or refresh credentials in Settings → Connections.");
     }
     this.pending = this.exchange().finally(() => {
       this.pending = null;
     });
     return this.pending;
+  }
+
+  private async fromLink(rejected?: string): Promise<string> {
+    const linked: { token: string; expiresAt: number | null } | null = (await this.link?.token(rejected)) ?? null;
+    if (!linked)
+      throw new YoutubeError(
+        "Connect YouTube or set the YouTube access token or refresh credentials in Settings → Connections.",
+      );
+    this.token = linked.token;
+    this.renewAt = linked.expiresAt ? linked.expiresAt - 60000 : Date.now() + 5 * 60000;
+    return this.token;
   }
 
   private async exchange(): Promise<string> {

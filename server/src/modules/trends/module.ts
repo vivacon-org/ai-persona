@@ -28,6 +28,8 @@ export type TrendsModule = {
 /** What the trends module needs from the rest of the app. */
 export type TrendsModuleDeps = {
   database: Database;
+  /** Every repository reads and writes this tenant's rows only. */
+  tenantId: string;
   metaClient: MetaClient;
   clock: Clock;
   /** Shared with the services and updated in place when a setting changes. */
@@ -35,11 +37,17 @@ export type TrendsModuleDeps = {
 };
 
 /** Wires watched sources, trend fetching, ranking, hashtag budget, and follower growth. */
-export function buildTrendsModule({ database, metaClient, clock, trendOptions }: TrendsModuleDeps): TrendsModule {
-  const sourceRepo: SourceRepo = new SourceRepoImpl(database);
-  const postRepo: PostRepo = new PostRepoImpl(database);
-  const hashtagCache: HashtagCache = new HashtagCacheImpl(database);
-  const sourceStatsRepo: SourceStatsRepo = new SourceStatsRepoImpl(database);
+export function buildTrendsModule({
+  database,
+  tenantId,
+  metaClient,
+  clock,
+  trendOptions,
+}: TrendsModuleDeps): TrendsModule {
+  const sourceRepo: SourceRepo = new SourceRepoImpl(database, tenantId);
+  const postRepo: PostRepo = new PostRepoImpl(database, tenantId);
+  const hashtagCache: HashtagCache = new HashtagCacheImpl(database, tenantId);
+  const sourceStatsRepo: SourceStatsRepo = new SourceStatsRepoImpl(database, tenantId);
   const trendFeed: TrendFeed = new MetaTrendFeed(metaClient, hashtagCache);
   const trendFetchService: TrendFetcher = new TrendFetcher({
     sourceRepo,

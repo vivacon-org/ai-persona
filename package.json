@@ -1,0 +1,15 @@
+{
+  "name": "ai-persona",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/dev.mjs",
+    "start": "node scripts/start.mjs",
+    "check": "node scripts/cf-check.mjs",
+    "cf:dev": "npm --prefix server run cf:dev",
+    "cf:deploy": "npm --prefix server run cf:deploy",
+    "node:build": "node scripts/node-build.mjs",
+    "hooks": "node scripts/install-git-hooks.mjs"
+  }
+}

@@ -7,6 +7,7 @@ import type { Config } from "./domain/valueobject/config";
 import { GeminiClientImpl } from "./infra/client/gemini-client-impl";
 import { YoutubeClientImpl } from "./infra/client/youtube-client-impl";
 import type { YoutubeClient } from "./infra/client/model/youtube-client";
+import type { YoutubeLinkedAccess } from "./infra/client/model/youtube-linked-access";
 import { TiktokClientImpl } from "./infra/client/tiktok-client-impl";
 import type { TiktokClient } from "./infra/client/model/tiktok-client";
 import type { TiktokTokenSource } from "./infra/client/model/tiktok-token-source";
@@ -41,11 +42,16 @@ export type SharedModule = {
 export type SharedModuleDeps = {
   config: Config;
   database: Database;
+  /** The tenant whose AI calls are counted (each tenant has its own Gemini key and quota). */
+  tenantId: string;
   mediaStore: MediaStore;
   /** Runtime log sinks (console, file); a database sink on `logSinkRepo` is added after them. */
   logSinks: LogSink[];
   settingsRepo: SettingsRepo;
   logSinkRepo: { add(entry: LogEntry): Promise<void> };
+  /** The tenant's YouTube channel linked through OAuth, used when it has no YouTube credentials of its own. */
+  youtubeLink?: YoutubeLinkedAccess;
+  /** The tenant's TikTok account linked through OAuth (falls back to its pasted access token). */
   tiktokTokenSource?: TiktokTokenSource;
 };
 
@@ -53,15 +59,17 @@ export type SharedModuleDeps = {
 export function buildSharedModule({
   config,
   database,
+  tenantId,
   mediaStore,
   logSinks,
   settingsRepo,
   logSinkRepo,
+  youtubeLink,
   tiktokTokenSource,
 }: SharedModuleDeps): SharedModule {
   const clock: Clock = { now: () => Date.now() };
   const log: Log = new AppLogger([...logSinks, new DbSink(logSinkRepo)], clock.now);
-  const callLogRepo: CallLogRepo = new CallLogRepoImpl(database);
+  const callLogRepo: CallLogRepo = new CallLogRepoImpl(database, tenantId);
   // The Meta usage reading is shared through the database, so every copy of the app pauses at 90%.
   const metaClient: MetaClient = new MetaClientImpl(
     config.meta.token,
@@ -88,8 +96,8 @@ export function buildSharedModule({
     mediaStore,
     clock,
     log,
-    youtubeClient: new YoutubeClientImpl(config.youtube),
-    tiktokClient: new TiktokClientImpl(tiktokTokenSource ?? config.socialOAuth.tiktok.accessToken),
+    youtubeClient: new YoutubeClientImpl(config.youtube, undefined, youtubeLink ?? null),
+    tiktokClient: new TiktokClientImpl(tiktokTokenSource ?? config.tiktok.token),
     metaClient,
     geminiClient,
     quotaLimiter,

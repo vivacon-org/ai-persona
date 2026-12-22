@@ -1,5 +1,5 @@
 import type { WatermarkMediaKind } from "@/modules/watermark/domain/types";
-import type { AntigravityRemovalResult } from "./antigravity-removal-result";
+import type { GeminiRemovalResult } from "./gemini-removal-result";
 import type {
   classifyWatermarkWithScripts,
   runCustomWatermarkScript,
@@ -16,12 +16,11 @@ export type LocalWatermarkRunnerOptions = {
     outputPath: string;
     workDir: string;
     model: string;
-    effort: string | null;
     signal: AbortSignal;
     onPhase: (phase: string) => void;
     onLog: (line: string) => void;
     onOutputReady: () => void;
-  }) => Promise<AntigravityRemovalResult | void>;
+  }) => Promise<GeminiRemovalResult | void>;
   exportScriptFn?: typeof autoExportWatermarkScript;
   prepareScriptFn?: typeof prepareWatermarkScript;
 };

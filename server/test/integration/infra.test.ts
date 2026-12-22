@@ -1,6 +1,7 @@
 import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/json-value";
 import { describe, expect, it, vi } from "vitest";
 import { configFrom, parseEnv } from "@/modules/shared/infra/config/config";
+import { tenantConfig } from "@/app/tenant-config";
 import { GeminiClientImpl } from "@/modules/shared/infra/client/gemini-client-impl";
 import type { GeminiClient } from "@/modules/shared/infra/client/model/gemini-client";
 import { pacificDayStart, RateLimiter } from "@/modules/shared/infra/client/rate-limiter";
@@ -199,7 +200,7 @@ describe("meta client", () => {
 
   it("caches hashtag ids and enforces 30 per week", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const cache: HashtagCache = new HashtagCacheImpl(db);
+    const cache: HashtagCache = new HashtagCacheImpl(db, "owner");
     const calls: string[] = [];
     const meta: MetaClientImpl = new MetaClientImpl(
       "t",
@@ -319,7 +320,7 @@ describe("meta client", () => {
 
   it("counts a hashtag as used when its posts are read, and tells when the slot frees up", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const cache: HashtagCache = new HashtagCacheImpl(db);
+    const cache: HashtagCache = new HashtagCacheImpl(db, "owner");
     const WEEK: number = 7 * 86_400_000;
     const t0: number = 10 * WEEK;
     await cache.save("old", "x", t0 - 8 * 86_400_000); // searched 8 days ago
@@ -372,7 +373,7 @@ describe("rate limiter", () => {
     let now: number = Date.UTC(2026, 11, 10, 12);
     const waits: number[] = [];
     const limiter: RateLimiter = new RateLimiter(
-      new CallLogRepoImpl(db),
+      new CallLogRepoImpl(db, "owner"),
       { m: { rpm: 2, rpd: 3 } },
       () => now,
       async (ms) => {
@@ -390,7 +391,7 @@ describe("rate limiter", () => {
 
   it("GeminiClient routes through custom AI Gateway baseUrl and sends cf-aig-authorization when set", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const lim: RateLimiter = new RateLimiter(new CallLogRepoImpl(db), {});
+    const lim: RateLimiter = new RateLimiter(new CallLogRepoImpl(db, "owner"), {});
     const seen: { url: string; headers: Record<string, string> }[] = [];
     const http: typeof fetch = (async (url: string, init?: RequestInit) => {
       seen.push({ url, headers: (init?.headers ?? {}) as Record<string, string> });
@@ -489,7 +490,7 @@ describe("snapshots: only what the ranking needs is kept", () => {
     ((await repo.snapshotsSince(-1)).get(id) ?? []).map((s) => s.at / MIN);
 
   it("keeps the last 30 minutes plus the newest older one", async () => {
-    const repo: PostRepo = new PostRepoImpl(await openNodeSql(":memory:"));
+    const repo: PostRepo = new PostRepoImpl(await openNodeSql(":memory:"), "owner");
     await repo.save(post("p"));
     for (const m of [0, 60, 120, 130, 140]) await repo.addSnapshot({ postId: "p", at: m * MIN, likes: m, comments: 0 });
     expect(await kept(repo, "p")).toEqual([60, 120, 130, 140]);
@@ -498,7 +499,7 @@ describe("snapshots: only what the ranking needs is kept", () => {
   });
 
   it("ranks exactly as with the full history (random fetch times)", async () => {
-    const repo: PostRepo = new PostRepoImpl(await openNodeSql(":memory:"));
+    const repo: PostRepo = new PostRepoImpl(await openNodeSql(":memory:"), "owner");
     let seed: number = 7;
     const rnd: () => number = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
     for (let k: number = 0; k < 30; k++) {
@@ -541,7 +542,7 @@ describe("housekeeping: tables that grow are pruned", () => {
   const DAY = 86_400_000;
   it("api_calls: rows older than the cut go, the limiter's window stays", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const calls: CallLogRepo = new CallLogRepoImpl(db);
+    const calls: CallLogRepo = new CallLogRepoImpl(db, "owner");
     for (const d of [5, 3, 1, 0]) await calls.add("m", 100 * DAY - d * DAY);
     await calls.prune(100 * DAY - 2 * DAY);
     expect(await calls.count("m", 0)).toBe(2);
@@ -549,7 +550,7 @@ describe("housekeeping: tables that grow are pruned", () => {
 
   it("source_stats: old readings go, the newest one before the cut stays as the 'before' value", async () => {
     const db: Database = await openNodeSql(":memory:");
-    const stats: SourceStatsRepo = new SourceStatsRepoImpl(db);
+    const stats: SourceStatsRepo = new SourceStatsRepoImpl(db, "owner");
     const now: number = 100 * DAY;
     for (const d of [30, 20, 10, 9, 2, 0]) await stats.add("account:a", now - d * DAY, 1000 - d);
     await stats.add("account:b", now - 40 * DAY, 50); // only old readings: the newest stays
@@ -669,9 +670,9 @@ describe("housekeeping: tables that grow are pruned", () => {
     await migrate(beforeCleanup, migrations);
 
     // Verify repos preserve publication_id, handle mediaId=null, merge history, and prune only dashboard rows
-    const pubRepo: PublicationRepoImpl = new PublicationRepoImpl(beforeCleanup);
-    const dashRepo: AnalyticsRepo = new AnalyticsRepo(beforeCleanup);
-    const metricsRepo: MetricsRepoImpl = new MetricsRepoImpl(beforeCleanup);
+    const pubRepo: PublicationRepoImpl = new PublicationRepoImpl(beforeCleanup, "owner");
+    const dashRepo: AnalyticsRepo = new AnalyticsRepo(beforeCleanup, "owner");
+    const metricsRepo: MetricsRepoImpl = new MetricsRepoImpl(beforeCleanup, "owner");
     const savedPub: Publication = {
       id: "pub-3",
       resultIds: ["r3"],
@@ -808,7 +809,7 @@ describe("housekeeping: tables that grow are pruned", () => {
 
     // The repo reads today's schema (0023 adds studio_idea_slides.preset_id), so bring the database up to date first.
     await migrate(db, migrations);
-    const repo: CandidateRepoImpl = new CandidateRepoImpl(db);
+    const repo: CandidateRepoImpl = new CandidateRepoImpl(db, "owner");
     expect(await repo.find("idea-1")).toEqual(legacyCandidate);
     expect(await repo.list()).toEqual([legacyCandidate]);
 
@@ -870,7 +871,7 @@ describe("housekeeping: tables that grow are pruned", () => {
     expect(cols.some((c) => c.name === "data")).toBe(false);
     expect(cols.some((c) => c.name === "platform_extra")).toBe(true);
 
-    const repo: PublicationRepoImpl = new PublicationRepoImpl(db);
+    const repo: PublicationRepoImpl = new PublicationRepoImpl(db, "owner");
     expect(await repo.find("pub-carousel")).toEqual(carousel);
     expect(await repo.list()).toEqual([carousel]);
 
@@ -905,7 +906,8 @@ describe("housekeeping: tables that grow are pruned", () => {
 
     // CandidateRepoImpl.find: PK lookup + slide PK prefix lookup (no full table scan)
     const findIdeaPlan: string = await planOf(
-      `SELECT i.id, s.media_index FROM studio_ideas i LEFT JOIN studio_idea_slides s ON s.idea_id = i.id WHERE i.id = ? ORDER BY s.media_index`,
+      `SELECT i.id, s.media_index FROM studio_ideas i LEFT JOIN studio_idea_slides s ON s.tenant_id = i.tenant_id AND s.idea_id = i.id WHERE i.tenant_id = ? AND i.id = ? ORDER BY s.media_index`,
+      "owner",
       "idea-1",
     );
     expect(findIdeaPlan).toContain("sqlite_autoindex_studio_ideas_1");
@@ -913,36 +915,43 @@ describe("housekeeping: tables that grow are pruned", () => {
 
     // CandidateRepoImpl.list: created_at index + slide PK prefix lookup
     const listIdeasPlan: string = await planOf(
-      `SELECT i.id, s.media_index FROM studio_ideas i LEFT JOIN studio_idea_slides s ON s.idea_id = i.id ORDER BY i.created_at DESC, i.id, s.media_index`,
+      `SELECT i.id, s.media_index FROM studio_ideas i LEFT JOIN studio_idea_slides s ON s.tenant_id = i.tenant_id AND s.idea_id = i.id WHERE i.tenant_id = ? ORDER BY i.created_at DESC, i.id, s.media_index`,
+      "owner",
     );
     expect(listIdeasPlan).toContain("studio_ideas_created_at");
     expect(listIdeasPlan).toContain("sqlite_autoindex_studio_idea_slides_1");
 
     // MetricsRepoImpl.list: partial index covers filter and sort order
     const metricsPlan: string = await planOf(
-      `SELECT publication_id, at, post_id FROM social_post_metrics WHERE source = 'insights_job' ORDER BY publication_id, at, post_id`,
+      `SELECT publication_id, at, post_id FROM social_post_metrics WHERE tenant_id = ? AND source = 'insights_job' ORDER BY publication_id, at, post_id`,
+      "owner",
     );
     expect(metricsPlan).toContain("social_post_metrics_insights");
     expect(metricsPlan).not.toContain("USE TEMP B-TREE FOR ORDER BY");
 
     // AnalyticsRepo.prune: partial social_feed index
     const prunePlan: string = await planOf(
-      `DELETE FROM social_post_metrics WHERE source = 'analytics' AND at < ?`,
+      `DELETE FROM social_post_metrics WHERE tenant_id = ? AND source = 'analytics' AND at < ?`,
+      "owner",
       1_700_000_000_000,
     );
     expect(prunePlan).toContain("social_post_metrics_analytics_at");
 
     // SourceRepoImpl.list: kind/name index covers ORDER BY
-    const sourcesPlan: string = await planOf(`SELECT id, kind, name FROM trend_sources ORDER BY kind, name`);
+    const sourcesPlan: string = await planOf(
+      `SELECT id, kind, name FROM trend_sources WHERE tenant_id = ? ORDER BY kind, name`,
+      "owner",
+    );
     expect(sourcesPlan).toContain("trend_sources_kind_name");
     expect(sourcesPlan).not.toContain("USE TEMP B-TREE FOR ORDER BY");
 
     // PublicationRepoImpl.find: PK lookup + asset/target PK prefix lookups
     const findPubPlan: string = await planOf(
       `SELECT p.id, a.asset_id, t.platform FROM studio_publications p
-       LEFT JOIN studio_publication_assets a ON a.publication_id = p.id
-       LEFT JOIN studio_publication_targets t ON t.publication_id = p.id
-       WHERE p.id = ? ORDER BY a.position, t.platform`,
+       LEFT JOIN studio_publication_assets a ON a.tenant_id = p.tenant_id AND a.publication_id = p.id
+       LEFT JOIN studio_publication_targets t ON t.tenant_id = p.tenant_id AND t.publication_id = p.id
+       WHERE p.tenant_id = ? AND p.id = ? ORDER BY a.position, t.platform`,
+      "owner",
       "pub-1",
     );
     expect(findPubPlan).toContain("sqlite_autoindex_studio_publications_1");
@@ -950,20 +959,52 @@ describe("housekeeping: tables that grow are pruned", () => {
     expect(findPubPlan).toContain("sqlite_autoindex_studio_publication_targets_1");
 
     // api_calls countAll(since) uses a covering index; prune(before) seeks via api_calls_at
-    const callsPlan: string = await planOf(`SELECT model, COUNT(*) FROM api_calls WHERE at >= ? GROUP BY model`, 0);
+    const callsPlan: string = await planOf(
+      `SELECT model, COUNT(*) FROM api_calls WHERE tenant_id = ? AND at >= ? GROUP BY model`,
+      "owner",
+      0,
+    );
     expect(callsPlan).toContain("COVERING INDEX");
-    const pruneCallsPlan: string = await planOf(`DELETE FROM api_calls WHERE at < ?`, 0);
+    const pruneCallsPlan: string = await planOf(`DELETE FROM api_calls WHERE tenant_id = ? AND at < ?`, "owner", 0);
     expect(pruneCallsPlan).toContain("api_calls_at");
+
+    // Every-minute cron: which tenants have a post due or stuck (index-only, across tenants)
+    const duePlan: string = await planOf(
+      `SELECT tenant_id FROM studio_publications /* all tenants */ WHERE status = 'scheduled' AND scheduled_at <= ?
+       UNION SELECT tenant_id FROM studio_publications /* all tenants */ WHERE status = 'publishing' AND updated_at < ?`,
+      0,
+      0,
+    );
+    expect(duePlan).not.toMatch(/SCAN studio_publications(?! USING COVERING)/);
   });
 });
 
 describe("YouTube Data API client", () => {
-  const credentials: ReturnType<typeof configFrom>["youtube"] = configFrom({
-    YOUTUBE_ACCESS_TOKEN: "expired",
-    YOUTUBE_CLIENT_ID: "example-id",
-    YOUTUBE_CLIENT_SECRET: "example-secret",
-    YOUTUBE_REFRESH_TOKEN: "example-refresh",
-  }).youtube;
+  const credentials: ReturnType<typeof configFrom>["youtube"] = tenantConfig(
+    configFrom({}),
+    {
+      YOUTUBE_ACCESS_TOKEN: "expired",
+      YOUTUBE_CLIENT_ID: "example-id",
+      YOUTUBE_CLIENT_SECRET: "example-secret",
+      YOUTUBE_REFRESH_TOKEN: "example-refresh",
+    },
+    false,
+  ).youtube;
+
+  it("never reads third-party keys from the environment", () => {
+    const config: ReturnType<typeof configFrom> = configFrom({
+      META_ACCESS_TOKEN: "env-meta",
+      GEMINI_API_KEY: "env-gemini",
+      YOUTUBE_ACCESS_TOKEN: "env-youtube",
+      CLOUDFLARE_API_TOKEN: "env-cloudflare",
+    });
+    expect([config.meta.token, config.gemini.apiKey, config.youtube.token, config.imageGen?.apiToken]).toEqual([
+      "",
+      "",
+      "",
+      "",
+    ]);
+  });
   const endpoint: string = "https://oauth2.googleapis.com/token";
 
   it("renews one expired token for parallel requests and reuses it across YouTube APIs", async () => {

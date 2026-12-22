@@ -1,4 +1,5 @@
 import { mkdtempSync } from "node:fs";
+import { testContainer, testPlatform } from "../support/test-platform";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -7,7 +8,7 @@ import type { Candidate, FlowResult } from "@/modules/studio";
 import { CandidateRepoImpl, CandidatesService, ResultRepoImpl } from "@/modules/studio";
 import { PostRepoImpl } from "@/modules/trends";
 import { makeApp } from "@/app/app";
-import { buildContainer, type Container } from "@/app/build";
+import { type Container } from "@/app/build";
 import { localRuntime } from "@/app/container";
 import type { Runtime } from "@/app/runtime";
 import { brief, FakeAi, MemoryStore, persona, testConfig } from "../support/helpers";
@@ -56,10 +57,10 @@ describe("persona library and image generation", () => {
   beforeAll(async () => {
     const config: ReturnType<typeof testConfig> = testConfig(mkdtempSync(join(tmpdir(), "aip-persona-")));
     rt = { ...(await localRuntime(config, ":memory:")), imageGenerator: generator, personaRefStore: null };
-    cont = buildContainer(config, rt);
+    cont = testContainer(config, rt);
     await cont.tuningService.load();
-    app = makeApp(cont);
-    await cont.authService.setAccount("owner@example.com", "correct horse");
+    app = makeApp(testPlatform(cont));
+    await testPlatform(cont).accountService.setOwnerAccount("owner@example.com", "correct horse");
     const res: Response = await app.request("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email: "owner@example.com", password: "correct horse" }),
@@ -154,7 +155,7 @@ describe("persona library and image generation", () => {
   });
 
   it("Studio: generates from the Step 1 prompt with the prompt's preset, and saves the picture for review", async () => {
-    await new CandidateRepoImpl(rt.database).save({
+    await new CandidateRepoImpl(rt.database, "owner").save({
       id: "idea",
       postId: "p",
       mediaIndex: 0,
@@ -183,9 +184,9 @@ describe("persona library and image generation", () => {
   it("Studio: a chosen preset reaches the AI that writes the brief and is remembered on the idea", async () => {
     const ai: FakeAi = new FakeAi();
     const service: CandidatesService = new CandidatesService({
-      candidateRepo: new CandidateRepoImpl(rt.database),
-      postRepo: new PostRepoImpl(rt.database),
-      resultRepo: new ResultRepoImpl(rt.database),
+      candidateRepo: new CandidateRepoImpl(rt.database, "owner"),
+      postRepo: new PostRepoImpl(rt.database, "owner"),
+      resultRepo: new ResultRepoImpl(rt.database, "owner"),
       mediaStore: new MemoryStore(),
       aiWriter: ai,
       personaProvider: persona,
@@ -206,8 +207,8 @@ describe("persona library and image generation", () => {
   it("says so when no image model is connected", async () => {
     const config: ReturnType<typeof testConfig> = testConfig(mkdtempSync(join(tmpdir(), "aip-persona-off-")));
     const off: Runtime = { ...(await localRuntime(config, ":memory:")), imageGenerator: null, personaRefStore: null };
-    const container: Container = buildContainer(config, off);
+    const container: Container = testContainer(config, off);
     expect(container.personaRenderService.enabled()).toBe(false);
-    await expect(container.personaRenderService.render({ scene: "x" })).rejects.toThrow(/not configured/);
+    await expect(container.personaRenderService.render({ scene: "x" })).rejects.toThrow(/not set up/);
   });
 });

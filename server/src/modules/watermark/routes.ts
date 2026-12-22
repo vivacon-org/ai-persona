@@ -6,25 +6,12 @@ import type { CustomWatermarkScript } from "./domain/custom-scripts";
 import type { FormDataEntryValue } from "undici-types";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
-/** Watermark removal routes: combined upload/URL queue, thumbnails, reorder/remove, Antigravity auth/models, and range-aware previews. */
+/** Watermark removal routes: combined upload/URL queue, thumbnails, reorder/remove, Gemini models, and range-aware previews. */
 export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, mode: WatermarkMode = "general"): void {
   const base: "/api/watermark/custom" | "/api/watermark" =
     mode === "custom" ? "/api/watermark/custom" : "/api/watermark";
   if (mode === "general") {
-    app.get("/api/watermark/account", async (ctx) => {
-      const refresh: boolean = ctx.req.query("refresh") === "1";
-      return ctx.json(await watermarkService.accountStatus(refresh));
-    });
-
-    app.post("/api/watermark/mode", async (ctx) => {
-      const payload: { mode?: string } = await body<{ mode?: string }>(ctx);
-      return ctx.json(await watermarkService.setAuthMode(String(payload.mode ?? "")));
-    });
-
-    app.post("/api/watermark/auth", async (ctx) => {
-      const payload: { action?: string; code?: string } = await body<{ action?: string; code?: string }>(ctx);
-      return ctx.json(await watermarkService.changeAuth(String(payload.action ?? ""), payload.code));
-    });
+    app.get("/api/watermark/engine", async (ctx) => ctx.json(await watermarkService.engineStatus()));
 
     app.post("/api/watermark/items/:itemId/script-decision", async (ctx) => {
       const b: { decision?: string } = await body<{ decision?: string }>(ctx);
@@ -110,11 +97,10 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
     ctx: Context,
     itemId?: string,
   ) => {
-    const payload: { model?: string; scriptId?: string; scriptVersion?: number; effort?: string | null } = await body<{
+    const payload: { model?: string; scriptId?: string; scriptVersion?: number } = await body<{
       model?: string;
       scriptId?: string;
       scriptVersion?: number;
-      effort?: string | null;
     }>(ctx);
     return ctx.json(
       await watermarkService.start(
@@ -122,7 +108,6 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
           ...(payload.model !== undefined ? { model: payload.model } : {}),
           ...(payload.scriptId !== undefined ? { scriptId: payload.scriptId } : {}),
           ...(payload.scriptVersion !== undefined ? { scriptVersion: payload.scriptVersion } : {}),
-          effort: payload.effort ?? null,
         },
         itemId,
       ),

@@ -9,7 +9,7 @@
 # Required repository secrets:
 #   - CLOUDFLARE_API_TOKEN  (Workers Scripts, D1, Workers KV, Queues: edit; Account: read)
 #   - CLOUDFLARE_ACCOUNT_ID
-# App secrets (APP_SECRET, GEMINI_API_KEY, META_ACCESS_TOKEN, etc.) stay inside Cloudflare.
+# App secrets (APP_SECRET, RESEND_API_KEY, ...) stay inside Cloudflare. Users' API keys live encrypted in D1.
 name: CI/CD - Cloudflare
 
 on:

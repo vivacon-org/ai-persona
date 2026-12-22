@@ -1,21 +1,31 @@
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import type { HashtagCache } from "@/modules/trends/domain/port/hashtag-cache";
 
-/** Instagram allows 30 different hashtags per 7 days; known ids are reused for free. */
+/** Instagram allows 30 different hashtags per 7 days per account (so per tenant); known ids are reused for free. */
 export class HashtagCacheImpl implements HashtagCache {
   static readonly weeklyLimit: 30 = 30;
-  constructor(private db: Database) {}
+  constructor(
+    private db: Database,
+    private tenantId: string,
+  ) {}
   async id(name: string): Promise<string | null> {
     return (
-      ((await this.db.get("SELECT external_id FROM hashtag_quota WHERE platform = 'instagram' AND name = ?", name))
-        ?.external_id as string | undefined) ?? null
+      ((
+        await this.db.get(
+          "SELECT external_id FROM hashtag_quota WHERE tenant_id = ? AND platform = 'instagram' AND name = ?",
+          this.tenantId,
+          name,
+        )
+      )?.external_id as string | undefined) ?? null
     );
   }
   async usedSince(since: number): Promise<number> {
     return Number(
       (
         await this.db.get(
-          "SELECT COUNT(*) AS n FROM hashtag_quota WHERE platform = 'instagram' AND MAX(created_at, COALESCE(used_at, 0)) >= ?",
+          `SELECT COUNT(*) AS n FROM hashtag_quota
+           WHERE tenant_id = ? AND platform = 'instagram' AND MAX(created_at, COALESCE(used_at, 0)) >= ?`,
+          this.tenantId,
           since,
         )
       )?.n ?? 0,
@@ -25,14 +35,17 @@ export class HashtagCacheImpl implements HashtagCache {
     return (
       await this.db.all(
         `SELECT name, MAX(created_at, COALESCE(used_at, 0)) AS last FROM hashtag_quota
-      WHERE platform = 'instagram' AND MAX(created_at, COALESCE(used_at, 0)) >= ? ORDER BY last, name`,
+      WHERE tenant_id = ? AND platform = 'instagram' AND MAX(created_at, COALESCE(used_at, 0)) >= ? ORDER BY last, name`,
+        this.tenantId,
         since,
       )
     ).map((row) => ({ name: row.name as string, lastUsedAt: row.last as number, freeAt: (row.last as number) + week }));
   }
   async save(name: string, externalId: string, at: number): Promise<void> {
     await this.db.run(
-      "INSERT OR REPLACE INTO hashtag_quota (platform, name, external_id, created_at, used_at) VALUES ('instagram',?,?,?,?)",
+      `INSERT OR REPLACE INTO hashtag_quota (tenant_id, platform, name, external_id, created_at, used_at)
+       VALUES (?,'instagram',?,?,?,?)`,
+      this.tenantId,
       name,
       externalId,
       at,
@@ -40,6 +53,11 @@ export class HashtagCacheImpl implements HashtagCache {
     );
   }
   async markUsed(name: string, at: number): Promise<void> {
-    await this.db.run("UPDATE hashtag_quota SET used_at = ? WHERE platform = 'instagram' AND name = ?", at, name);
+    await this.db.run(
+      "UPDATE hashtag_quota SET used_at = ? WHERE tenant_id = ? AND platform = 'instagram' AND name = ?",
+      at,
+      this.tenantId,
+      name,
+    );
   }
 }

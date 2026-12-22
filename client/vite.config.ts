@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
   const root: string = import.meta.dirname;
   const checkClasses: boolean = mode === "classes-check";
   const classesOnly: boolean = mode === "classes" || checkClasses;
+  const api: string = `http://127.0.0.1:${process.env.WEB_PORT ?? "8787"}`;
 
   return {
     root,
@@ -78,6 +79,6 @@ export default defineConfig(({ mode }) => {
             },
           },
         },
-    server: { port: 5173, proxy: { "/api": "http://127.0.0.1:8787", "/media": "http://127.0.0.1:8787" } },
+    server: { port: 5173, proxy: { "/api": api, "/media": api, "/pub": api } },
   };
 });

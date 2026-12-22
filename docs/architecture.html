@@ -74,7 +74,7 @@ flowchart LR
 ## Node.js / Solare deployment
 
 - Local development and Solare Node 22 deployments run `server/src/node/node.ts`, serving the built `client/dist/` static assets, the Hono API, background jobs, and `/pub/results/*` (with HTTP `Range` support) for Meta auto-publishing.
-- `scripts/solare-build.mjs` produces the standalone `dist-solare/` bundle with the Watermark tab enabled.
+- `npm run node:build` (`scripts/node-build.mjs`) produces the standalone `dist-node/` bundle with the Watermark tab enabled, for Solare or any Node.js VM.
 
 ## Publishing formats
 

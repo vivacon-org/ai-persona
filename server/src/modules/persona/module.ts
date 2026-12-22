@@ -17,6 +17,8 @@ export type PersonaModule = {
 /** What the Persona module needs from the rest of the app. */
 export type PersonaModuleDeps = {
   database: Database;
+  /** Every repository reads and writes this tenant's rows only. */
+  tenantId: string;
   mediaStore: MediaStore;
   personaProvider: PersonaProvider;
   clock: Clock;
@@ -29,8 +31,8 @@ export type PersonaModuleDeps = {
 /** Wires the Persona tab: gallery and reference images, style presets, and image generation of the character. */
 export function buildPersonaModule(deps: PersonaModuleDeps): PersonaModule {
   const personaLibraryService: PersonaLibraryService = new PersonaLibraryService(
-    new PersonaMediaRepoImpl(deps.database),
-    new StylePresetRepoImpl(deps.database),
+    new PersonaMediaRepoImpl(deps.database, deps.tenantId),
+    new StylePresetRepoImpl(deps.database, deps.tenantId),
     deps.mediaStore,
     deps.clock,
     deps.folderRefStore ?? null,

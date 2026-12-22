@@ -1,0 +1,79 @@
+# Getting started with AI Persona
+
+AI Persona helps you run an AI-generated Instagram and Facebook persona: it watches trends, writes ideas and captions,
+makes images of your persona, and publishes or schedules the posts.
+
+Your account is private: your persona, media, posts, analytics and keys are visible only to you. Third-party services
+(Gemini, Cloudflare, Meta, YouTube, TikTok) run on **your own accounts**, so their usage and limits are yours.
+
+## 1. What you need before you start
+
+| You need                                                                                 | Why                                                                             | Where to get it                                                                               |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| An **Instagram professional account** (Business or Creator)                              | Publishing, trends and insights                                                 | Instagram → Settings → Account type and tools → Switch to professional account                |
+| A **Facebook Page** linked to that Instagram account                                     | Meta only allows publishing through a Page (no API posts to a personal profile) | Facebook → Pages → Create; then Instagram → Settings → Accounts Center → link the Page        |
+| A **Google Gemini API key**                                                              | Writes ideas, prompts and captions                                              | [Google AI Studio](https://aistudio.google.com/apikey) → Create API key (free tier available) |
+| _Optional:_ a **Cloudflare account** (account ID + API token with Workers AI permission) | Generates images of your persona                                                | Cloudflare dashboard → Workers AI; My Profile → API Tokens                                    |
+| _Optional:_ a **YouTube channel** or **TikTok account**                                  | Analytics for those platforms                                                   | —                                                                                             |
+
+## 2. Create your account
+
+1. Open the app and choose **Create account**. Enter your email and a password (at least 8 characters).
+2. You are logged in. On shared computers, log out from **Settings → Account → Log out**; a session lasts 30 days.
+3. Forgot your password? Choose **Forgot password** on the login page and follow the emailed link (valid 30 minutes).
+   Changing or resetting your password logs you out everywhere.
+
+## 3. Connect your services (Settings → Connections)
+
+| Service                                | How to connect                                                                                                                          | Check it |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| **Meta** (Instagram + Facebook Page)   | Click **Connect**, log in with Facebook and share your Page and Instagram account. Manage several Pages? Pick one in **Facebook Page**. | **Test** |
+| **Google Gemini**                      | Paste your API key and click **Save**.                                                                                                  | **Test** |
+| **Cloudflare Workers AI** _(optional)_ | Paste your account ID and API token.                                                                                                    | **Test** |
+| **YouTube** _(optional)_               | Click **Connect** and choose your channel (read-only access).                                                                           | **Test** |
+| **TikTok** _(optional)_                | Click **Connect** and approve access (read-only).                                                                                       | —        |
+
+- Keys are stored encrypted; only their last 4 characters are ever shown. To replace one, paste a new value; to remove it,
+  click **Remove**.
+- If **Connect** is not offered for a service yet, you can paste your own keys instead (advanced users).
+- Connections renew themselves. If a service ever shows **Reconnect …** (for example after you changed your Facebook
+  password or removed the app), click **Connect** again.
+
+## 4. Define your persona (Persona tab)
+
+1. Write the **profile** (who she is, tone, interests) and a short **look** (appearance in a few lines). Every caption and
+   image uses them.
+2. Upload photos to the **gallery** and **pin up to 4** as identity references: image generation keeps the persona's face
+   consistent with them.
+3. Pick or edit **style presets** (mood, setting, lighting). A few starter presets are included.
+4. Try **Try a look** to generate a test picture; remove shots you don't like with ✕.
+
+## 5. Follow trends (Trends tab)
+
+- Add Instagram **accounts** and **hashtags** to watch. They are refreshed automatically every few hours.
+- Meta allows **30 different hashtags per 7 days** per Instagram account, so choose them carefully.
+
+## 6. Create posts (Studio tab)
+
+1. Pick a trending post as inspiration. Gemini writes an idea, an image prompt and a caption draft (it never copies the
+   face or identity of the person in the original post).
+2. Make the image: **generate** it with Cloudflare Workers AI, or create it in Google Flow from the prompt and **upload** it.
+3. Review the caption and hashtags.
+
+## 7. Publish (Posts tab)
+
+- **Post now** or **Schedule** a time. Photos, carousels, Reels and Stories are supported for Instagram and your
+  Facebook Page; the app checks each format's rules before posting.
+- If one platform fails, a retry only posts to the ones that did not succeed.
+
+## 8. Follow results (Today and Dashboard)
+
+- **Today** shows what is waiting at each step.
+- **Dashboard** shows reach and engagement for Instagram, Facebook, YouTube and TikTok. Post insights are collected
+  1 hour, 1 day, 3 days and 7 days after posting.
+
+## Good to know
+
+- **Costs:** Gemini, Cloudflare and Meta usage counts against your own accounts and their free tiers or bills.
+- **Language:** switch between English and Tiếng Việt in the navigation bar.
+- **Privacy:** see the Terms of Service and Privacy Policy linked on the login page.

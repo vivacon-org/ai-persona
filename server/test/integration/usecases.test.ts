@@ -31,18 +31,18 @@ async function setup(publicBase: string | null = null) {
     results: ResultRepo;
     pubs: PublicationRepo;
   } = {
-    sources: new SourceRepoImpl(db),
-    posts: new PostRepoImpl(db),
-    candidates: new CandidateRepoImpl(db),
-    results: new ResultRepoImpl(db),
-    pubs: new PublicationRepoImpl(db),
+    sources: new SourceRepoImpl(db, "owner"),
+    posts: new PostRepoImpl(db, "owner"),
+    candidates: new CandidateRepoImpl(db, "owner"),
+    results: new ResultRepoImpl(db, "owner"),
+    pubs: new PublicationRepoImpl(db, "owner"),
   };
   const feed: FakeFeed = new FakeFeed();
   const store: MemoryStore = new MemoryStore(publicBase);
   const ai: FakeAi = new FakeAi();
   const ig: FakePublisher = new FakePublisher("instagram");
   const fb: FakePublisher = new FakePublisher("facebook", { ok: false, error: "page token expired" });
-  const stats: SourceStatsRepo = new SourceStatsRepoImpl(db);
+  const stats: SourceStatsRepo = new SourceStatsRepoImpl(db, "owner");
   const trendFetch: TrendFetcher = new TrendFetcher({
     sourceRepo: repos.sources,
     postRepo: repos.posts,
@@ -104,7 +104,7 @@ async function setup(publicBase: string | null = null) {
       clock,
       postLookupService: lookup,
     }),
-    insights: new InsightsService(repos.pubs, insights, new MetricsRepoImpl(db), clock),
+    insights: new InsightsService(repos.pubs, insights, new MetricsRepoImpl(db, "owner"), clock),
   };
 }
 

@@ -1,3 +1,4 @@
+import { socialCallbackPath } from "@/modules/shared/infra/client/social-urls";
 export function parseEnv(text: string): Record<string, string> {
   const entries: Record<string, string> = {};
   for (const raw of text.split(/\r?\n/)) {
@@ -37,48 +38,53 @@ function parseBoolFlag(raw: string, fallback: boolean): boolean {
 
 /**
  * Config from the environment: .env on the Mac, Worker vars and secrets on Cloudflare.
- * Only secrets and deploy values come from there. Tuning (models, limits, fetch timing) lives in the database.
+ * Only the operator's secrets and deploy values come from there. Third-party keys (Meta, YouTube, Gemini, Cloudflare)
+ * are each tenant's own, saved encrypted in the database (Settings → Connections) and filled in by tenantConfig.
+ * Tuning (models, limits, fetch timing) lives in the database.
  */
 export function configFrom(values: Record<string, string | undefined>, root = ""): Config {
   const readValue: (key: string) => string = (key: string) => String(values[key] ?? "").trim();
+  const appUrl: string = (readValue("APP_URL") || readValue("PUBLIC_BASE_URL")).replace(/\/$/, "");
+  // OAuth callbacks default to APP_URL + /api/connections/<provider>/callback; a *_REDIRECT_URI overrides one.
+  const redirect: (key: string, provider: string) => string = (key, provider) =>
+    readValue(key) || (appUrl ? appUrl + socialCallbackPath(provider) : "");
   return {
     root,
     dataDir: root ? root + "/web-data" : "",
     port: readValue("WEB_PORT") ? Number(readValue("WEB_PORT")) : 8787,
     localJobs: readValue("LOCAL_JOBS").toLowerCase() !== "off",
-    meta: {
-      token: readValue("META_ACCESS_TOKEN"),
-      igUserId: readValue("META_IG_USER_ID"),
-      pageId: readValue("META_PAGE_ID"),
-      version: readValue("META_GRAPH_VERSION") || "v26.0",
-    },
-    youtube: {
-      token: readValue("YOUTUBE_ACCESS_TOKEN"),
-      clientId: readValue("YOUTUBE_CLIENT_ID"),
-      clientSecret: readValue("YOUTUBE_CLIENT_SECRET"),
-      refreshToken: readValue("YOUTUBE_REFRESH_TOKEN"),
-    },
+    meta: { token: "", igUserId: "", pageId: "", version: readValue("META_GRAPH_VERSION") || "v26.0" },
+    youtube: { token: "" },
+    tiktok: { token: "" },
     socialOAuth: {
       tiktok: {
-        accessToken: readValue("TIKTOK_ACCESS_TOKEN"),
         clientId: readValue("TIKTOK_CLIENT_KEY"),
         clientSecret: readValue("TIKTOK_CLIENT_SECRET"),
-        redirectUri: readValue("TIKTOK_REDIRECT_URI"),
-        refreshToken: readValue("TIKTOK_REFRESH_TOKEN"),
+        redirectUri: redirect("TIKTOK_REDIRECT_URI", "tiktok"),
+      },
+      youtube: {
+        clientId: readValue("YOUTUBE_OAUTH_CLIENT_ID"),
+        clientSecret: readValue("YOUTUBE_OAUTH_CLIENT_SECRET"),
+        redirectUri: redirect("YOUTUBE_REDIRECT_URI", "youtube"),
+      },
+      meta: {
+        clientId: readValue("META_APP_ID"),
+        clientSecret: readValue("META_APP_SECRET"),
+        redirectUri: redirect("META_REDIRECT_URI", "meta"),
+        ...(readValue("META_LOGIN_CONFIG_ID") ? { loginConfigId: readValue("META_LOGIN_CONFIG_ID") } : {}),
       },
     },
     // Order tried. flash-lite first: measured about 2 s per call, flash took 11-20 s on the free tier.
     gemini: {
-      apiKey: readValue("GEMINI_API_KEY"),
+      apiKey: "",
       ...(readValue("GEMINI_BASE_URL") ? { baseUrl: readValue("GEMINI_BASE_URL") } : {}),
       ...(readValue("CF_AIG_TOKEN") ? { gatewayToken: readValue("CF_AIG_TOKEN") } : {}),
       textModels: [...DEFAULT_MODELS],
       limits: structuredClone(DEFAULT_LIMITS),
     },
-    antigravity: { apiKey: readValue("ANTIGRAVITY_API_KEY") },
     imageGen: {
-      accountId: readValue("CLOUDFLARE_ACCOUNT_ID"),
-      apiToken: readValue("CLOUDFLARE_API_TOKEN"),
+      accountId: "",
+      apiToken: "",
       refDir: readValue("PERSONA_REF_DIR"),
     },
     features: { watermarkGeneralTab: parseBoolFlag(readValue("FEATURE_WATERMARK_GENERAL_TAB"), false) },
@@ -86,5 +92,8 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
     publicMediaBaseUrl: readValue("PUBLIC_MEDIA_BASE_URL") || null,
     buildCommit: readValue("BUILD_COMMIT") || null,
     appSecret: readValue("APP_SECRET"),
+    appUrl: appUrl || null,
+    mail: { resendApiKey: readValue("RESEND_API_KEY"), from: readValue("MAIL_FROM") },
+    signupOpen: parseBoolFlag(readValue("ALLOW_SIGNUP"), true),
   };
 }

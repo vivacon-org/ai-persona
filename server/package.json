@@ -19,7 +19,6 @@
     "cf:migrate": "tsx src/cli/cf-migrate.ts",
     "cf:types": "wrangler types --config wrangler.jsonc --include-runtime=false",
     "cf:logs": "wrangler tail --config wrangler.jsonc --format pretty",
-    "solare:build": "node ../scripts/solare-build.mjs",
     "watermark:check": "tsx src/modules/watermark/infra/setup.ts --check",
     "format": "prettier --write",
     "format:check": "prettier --check .",

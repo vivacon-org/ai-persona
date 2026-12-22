@@ -1,15 +1,17 @@
 import type { ExecutionContext } from "@cloudflare/workers-types";
 import { makeApp } from "@/app/app";
-import { buildContainer, type Container } from "@/app/build";
+import type { Container } from "@/app/build";
+import { buildPlatform, type Platform } from "@/app/platform";
+import { LEGACY_TENANT_ID } from "@/modules/accounts";
 import { configFrom } from "@/modules/shared/infra/config/config";
 import { CloudflareD1Provider } from "@/modules/shared/infra/persistence/cloudflare-d1-provider";
-import { PublicationRepoImpl, stalePublishingCutoff } from "@/modules/publishing";
+import { PublicationScheduleImpl, stalePublishingCutoff } from "@/modules/publishing";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import type { LogData } from "@/modules/shared/domain/valueobject/log-level";
 import { AppLogger } from "@/modules/shared/infra/logging/app-logger";
 import { ConsoleSink } from "@/modules/shared/infra/logging/console-sink";
 import { servePublicMedia } from "@/modules/shared/infra/http/public-media";
-import type { CloudflareEnv, QueueJob } from "./bindings/cloudflare-env";
+import type { CloudflareEnv, QueueJob, QueueWork } from "./bindings/cloudflare-env";
 import { cloudflareMedia, cloudflareRuntime } from "./runtime";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
@@ -18,8 +20,8 @@ import { errorMessage } from "@/modules/shared/domain/util/error-message";
 // Cloudflare Worker entry point: same API and web client as local; only the runtime (worker/runtime.ts) differs.
 // Cloudflare invokes the 3 handlers exported below:
 //   - fetch:     HTTP requests to /api/*, /media/*, /pub/* (static assets are served directly from env.ASSETS)
-//   - scheduled: Cron "0 * * * *" (queue due sources, insights, housekeeping) and "* * * * *" (publish scheduled posts)
-//   - queue:     One job per message (trend fetch, insight collection, or scheduled publish)
+//   - scheduled: Cron "0 * * * *" (one planning job per tenant, platform housekeeping) and "* * * * *" (publish scheduled posts)
+//   - queue:     One job per message, each for one tenant (trend fetch, insight collection, scheduled publish, hourly planning)
 // Target the Free plan budget (10 ms CPU / 50 subrequests per call): each source is its own queue message
 // so trend fetches never add up, and the every-minute cron fast-paths via a single D1 lookup before DI setup.
 
@@ -83,7 +85,7 @@ async function handleRequest(
     return servePublicMedia(request, url.pathname, publicMediaStore(env));
   }
   if (url.pathname.startsWith("/pub/")) return new Response("Not found", { status: 404 }); // nothing else is public
-  const { appContainer, app }: CachedApp = await honoApp(env, url.origin);
+  const { appPlatform, app }: CachedApp = await honoApp(env, url.origin);
   routeCallbacks.set(request, onRoute);
   let response: Response;
   try {
@@ -92,77 +94,127 @@ async function handleRequest(
     routeCallbacks.delete(request);
   }
   // Cloudflare built-in ExecutionContext.waitUntil: finish flushing D1 logs after returning the response
-  context.waitUntil(appContainer.log.flush?.() ?? Promise.resolve());
+  context.waitUntil(appPlatform.flush());
   return response;
 }
 
 async function handleCron(event: { cron: string }, env: CloudflareEnv): Promise<boolean> {
-  if (event.cron === "* * * * *" && !(await hasDueOrStalePublications(env))) {
-    return false;
-  }
-  const appContainer: Container = await container(env);
-  try {
-    if (event.cron === "* * * * *") {
-      const dueIds: string[] = await appContainer.publishingService.dueIds(appContainer.log);
-      await enqueueJobs(
-        env,
-        dueIds.map((id) => ({ publishId: id })),
-      );
-      return dueIds.length > 0;
+  if (event.cron === "* * * * *") {
+    // One index lookup before any setup: most minutes nothing is due.
+    const tenantIds: string[] = await tenantsWithDuePublications(env);
+    if (!tenantIds.length) return false;
+    const appPlatform: Platform = await platform(env);
+    let queued: number = 0;
+    try {
+      for (const tenantId of tenantIds) {
+        try {
+          const tenant: Container = await appPlatform.tenantContainer(tenantId);
+          const dueIds: string[] = await tenant.publishingService.dueIds(tenant.log);
+          await enqueueJobs(
+            env,
+            dueIds.map((id) => ({ tenantId, publishId: id })),
+          );
+          queued += dueIds.length;
+        } catch (error) {
+          appPlatform.log.error(`Cron ${event.cron}: ${errorMessage(error)}`, { tenant: tenantId });
+        }
+      }
+      return queued > 0;
+    } finally {
+      await appPlatform.flush();
     }
-    await Promise.all([appContainer.tuningService.refresh(), appContainer.metaClient.sync(true)]);
-    const [sourceIds, insightIds] = await Promise.all([
-      appContainer.trendFetchService.fetchPlan("due", appContainer.metaClient.usage >= 75),
-      appContainer.insightsService.dueIds(),
-    ]);
-    await enqueueJobs(env, [
-      ...sourceIds.map((id) => ({ sourceId: id })),
-      ...insightIds.map((id) => ({ insightPubId: id })),
-      ...(await appContainer.scheduledAnalytics()).map((analyticsPlatform) => ({ analyticsPlatform })),
-    ]);
-    await appContainer.housekeeping();
-    appContainer.log.info(
-      `Hourly: ${sourceIds.length} source(s) queued, ${insightIds.length} insight(s) queued, Meta usage ${appContainer.metaClient.usage}%`,
+  }
+  const appPlatform: Platform = await platform(env);
+  try {
+    const tenantIds: string[] = await appPlatform.tenantIds();
+    // Each tenant plans its own hour in its own queue message (its own CPU and subrequest budget).
+    await enqueueJobs(
+      env,
+      tenantIds.map((tenantId) => ({ tenantId, hourly: true })),
     );
+    await appPlatform.housekeeping();
+    appPlatform.log.info(`Hourly: ${tenantIds.length} tenant(s) queued for planning`);
     return true;
   } catch (error) {
-    appContainer.log.error(`Cron ${event.cron}: ${errorMessage(error)}`);
+    appPlatform.log.error(`Cron ${event.cron}: ${errorMessage(error)}`);
     return true;
   } finally {
-    await appContainer.log.flush?.();
+    await appPlatform.flush();
   }
 }
 
+/** One tenant's hourly work: queue its due sources, insights and analytics, then prune its old data. */
+async function planHour(tenant: Container, env: CloudflareEnv): Promise<void> {
+  await tenant.metaClient.sync(true);
+  const [sourceIds, insightIds] = await Promise.all([
+    tenant.metaClient.configured
+      ? tenant.trendFetchService.fetchPlan("due", tenant.metaClient.usage >= 75)
+      : Promise.resolve([]),
+    tenant.insightsService.dueIds(),
+  ]);
+  const work: QueueWork[] = [
+    ...sourceIds.map((id) => ({ sourceId: id })),
+    ...insightIds.map((id) => ({ insightPubId: id })),
+    ...(await tenant.scheduledAnalytics()).map((analyticsPlatform) => ({ analyticsPlatform })),
+  ];
+  await enqueueJobs(
+    env,
+    work.map((job) => ({ ...job, tenantId: tenant.tenantId })),
+  );
+  await tenant.refreshConnections().catch((error: Error) => tenant.log.warn(`Connections: ${error.message}`));
+  await tenant.housekeeping();
+  if (work.length)
+    tenant.log.info(
+      `Hourly: ${sourceIds.length} source(s) queued, ${insightIds.length} insight(s) queued, Meta usage ${tenant.metaClient.usage}%`,
+    );
+}
+
 async function handleQueue(batch: { messages: { body: QueueJob; ack(): void }[] }, env: CloudflareEnv) {
-  const appContainer: Container = await container(env);
-  await appContainer.tuningService.refresh();
+  const appPlatform: Platform = await platform(env);
+  const refreshed: Set<Container> = new Set();
   for (const message of batch.messages) {
     const job: QueueJob = message.body;
-    if ("sourceId" in job) {
-      const fetchResult: { posts: number; newPosts: number; error: string | null } =
-        await appContainer.trendFetchService.fetchSource(job.sourceId);
-      if (fetchResult.error) appContainer.log.warn(`${job.sourceId}: ${fetchResult.error}`, { source: job.sourceId });
-      else if (fetchResult.newPosts > 0)
-        appContainer.log.info(`${job.sourceId}: ${fetchResult.posts} posts, ${fetchResult.newPosts} new`, {
-          source: job.sourceId,
-        });
-    } else if ("insightPubId" in job) {
-      await appContainer.insightsService.collectOne(job.insightPubId, appContainer.log);
-    } else if ("publishId" in job) {
-      await appContainer.publishingService.publishOne(job.publishId, appContainer.log);
-    } else if (
-      "analyticsPlatform" in job &&
-      (job.analyticsPlatform === "instagram" ||
-        job.analyticsPlatform === "facebook" ||
-        (job.analyticsPlatform === "tiktok" && (await appContainer.tiktokClient.configured())) ||
-        (job.analyticsPlatform === "youtube" && appContainer.youtubeClient.configured))
-    ) {
-      await appContainer.analyticsService.sync(job.analyticsPlatform);
+    const tenantId: string = job.tenantId ?? LEGACY_TENANT_ID;
+    try {
+      const tenant: Container = await appPlatform.tenantContainer(tenantId);
+      if (!refreshed.has(tenant)) {
+        refreshed.add(tenant);
+        await tenant.tuningService.refresh();
+      }
+      await runJob(tenant, job, env);
+    } catch (error) {
+      appPlatform.log.error(`Queue job: ${errorMessage(error)}`, { tenant: tenantId });
     }
     // Cloudflare built-in Queue message.ack: marks this job done so Cloudflare won't retry it
     message.ack();
   }
-  await appContainer.log.flush?.();
+  await appPlatform.flush();
+}
+
+async function runJob(tenant: Container, job: QueueJob, env: CloudflareEnv): Promise<void> {
+  if ("sourceId" in job) {
+    const fetchResult: { posts: number; newPosts: number; error: string | null } =
+      await tenant.trendFetchService.fetchSource(job.sourceId);
+    if (fetchResult.error) tenant.log.warn(`${job.sourceId}: ${fetchResult.error}`, { source: job.sourceId });
+    else if (fetchResult.newPosts > 0)
+      tenant.log.info(`${job.sourceId}: ${fetchResult.posts} posts, ${fetchResult.newPosts} new`, {
+        source: job.sourceId,
+      });
+  } else if ("insightPubId" in job) {
+    await tenant.insightsService.collectOne(job.insightPubId, tenant.log);
+  } else if ("publishId" in job) {
+    await tenant.publishingService.publishOne(job.publishId, tenant.log);
+  } else if ("hourly" in job) {
+    await planHour(tenant, env);
+  } else if (
+    "analyticsPlatform" in job &&
+    (job.analyticsPlatform === "instagram" ||
+      job.analyticsPlatform === "facebook" ||
+      (job.analyticsPlatform === "tiktok" && (await tenant.tiktokClient.configured())) ||
+      (job.analyticsPlatform === "youtube" && (await tenant.youtubeClient.ready())))
+  ) {
+    await tenant.analyticsService.sync(job.analyticsPlatform);
+  }
 }
 
 // ============================================================================
@@ -170,9 +222,9 @@ async function handleQueue(batch: { messages: { body: QueueJob; ack(): void }[] 
 // ============================================================================
 
 type HonoApp = ReturnType<typeof makeApp>;
-type CachedApp = { appContainer: Container; app: HonoApp };
+type CachedApp = { appPlatform: Platform; app: HonoApp };
 
-let ready: Promise<Container> | null = null;
+let ready: Promise<Platform> | null = null;
 let cachedApp: Promise<CachedApp> | null = null;
 let cachedPublicMedia: MediaStore | null = null;
 const routeCallbacks: WeakMap<Request, (route: string) => void> = new WeakMap();
@@ -182,7 +234,7 @@ function publicMediaStore(env: CloudflareEnv): MediaStore {
   return cachedPublicMedia;
 }
 
-function container(env: CloudflareEnv, origin?: string): Promise<Container> {
+function platform(env: CloudflareEnv, origin?: string): Promise<Platform> {
   ready ??= (async () => {
     const vars: Record<string, string> = Object.fromEntries(
       Object.entries(env).filter(([, value]) => typeof value === "string"),
@@ -194,10 +246,10 @@ function container(env: CloudflareEnv, origin?: string): Promise<Container> {
       ...vars,
       PUBLIC_MEDIA_BASE_URL: base ? base.replace(/\/$/, "") + "/pub" : "",
     });
-    // Secrets are injected at runtime (npm run cf:secrets): APP_SECRET, META_ACCESS_TOKEN, GEMINI_API_KEY.
-    const appContainer: Container = buildContainer(config, cloudflareRuntime(env, config));
-    if (!base) appContainer.log.warn("PUBLIC_BASE_URL is not set: auto-publishing is off until a request arrives");
-    return appContainer;
+    // Secrets are injected at runtime (npm run cf:secrets): APP_SECRET, and the owner's first API keys.
+    const appPlatform: Platform = buildPlatform(config, cloudflareRuntime(env, config));
+    if (!base) appPlatform.log.warn("PUBLIC_BASE_URL is not set: auto-publishing is off until a request arrives");
+    return appPlatform;
   })().catch((error) => {
     ready = null;
     throw error;
@@ -206,11 +258,11 @@ function container(env: CloudflareEnv, origin?: string): Promise<Container> {
 }
 
 function honoApp(env: CloudflareEnv, origin: string): Promise<CachedApp> {
-  cachedApp ??= container(env, origin)
-    .then((appContainer) => ({
-      appContainer,
-      app: makeApp(appContainer, {
-        onFetch: (ids) => enqueueFetch(env, ids),
+  cachedApp ??= platform(env, origin)
+    .then((appPlatform) => ({
+      appPlatform,
+      app: makeApp(appPlatform, {
+        onFetch: (tenant, ids) => enqueueFetch(env, tenant.tenantId, ids),
         onRoute: (route, request) => {
           if (request) routeCallbacks.get(request)?.(route);
         },
@@ -231,22 +283,23 @@ async function enqueueJobs(env: CloudflareEnv, jobs: QueueJob[]) {
   return { queued: jobs.length };
 }
 
-async function enqueueFetch(env: CloudflareEnv, ids: string[]) {
+async function enqueueFetch(env: CloudflareEnv, tenantId: string, ids: string[]) {
   return enqueueJobs(
     env,
-    ids.map((id) => ({ sourceId: id })),
+    ids.map((id) => ({ tenantId, sourceId: id })),
   );
 }
 
 /**
- * Quickly check do we have the schedule to do publishing, if not avoid create DI container
- * (This use case is in scheduler)
- * @param env
+ * The tenants with a scheduled post due (or stuck), straight from D1 before any setup: the every-minute cron
+ * mostly finds none. Same query and stale cutoff as PublishingService.dueIds.
  */
-async function hasDueOrStalePublications(env: CloudflareEnv): Promise<boolean> {
+async function tenantsWithDuePublications(env: CloudflareEnv): Promise<string[]> {
   const now: number = Date.now();
-  // Same query and stale cutoff as PublishingService.dueIds, on the D1 binding (`d1_databases[].binding: "DB"`) only.
-  return new PublicationRepoImpl(new CloudflareD1Provider(env.DB)).hasDueOrStale(now, stalePublishingCutoff(now));
+  return new PublicationScheduleImpl(new CloudflareD1Provider(env.DB)).tenantsDueOrStale(
+    now,
+    stalePublishingCutoff(now),
+  );
 }
 
 // Timing: one JSON line per request, cron run and queue message, to Workers Logs only (console). Never to D1: that would be a

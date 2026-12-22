@@ -3,6 +3,7 @@ import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { LogSink } from "@/modules/shared/infra/logging/model/log-sink";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import type { ImageGenerator, PersonaRefStore } from "@/modules/persona";
+import type { Mailer } from "@/modules/accounts";
 import type { WatermarkFeature } from "./watermark-feature";
 
 export type { WatermarkFeature };
@@ -24,10 +25,12 @@ export type Runtime = {
   logSinks: LogSink[];
   /** PBKDF2 rounds for password hashes (lighter on Cloudflare's free plan: 10 ms CPU per request). */
   passwordRounds: number;
-  /** Optional watermark processing backend. */
-  watermark?: ((log: Log) => WatermarkFeature) | null;
-  /** Optional image model (Cloudflare Workers AI: REST locally, the AI binding on Cloudflare). */
+  /** Optional watermark processing backend (owner only); General removal uses the owner's own Gemini key. */
+  watermark?: ((log: Log, geminiApiKey: string) => WatermarkFeature) | null;
+  /** The server's own image model (the Workers AI binding on Cloudflare), for the owner tenant when it set no Cloudflare keys. */
   imageGenerator?: ImageGenerator | null;
-  /** Optional folder of reference images (local only), used while no image is pinned in the Persona tab. */
+  /** Optional folder of reference images (local only, owner tenant), used while no image is pinned in the Persona tab. */
   personaRefStore?: PersonaRefStore | null;
+  /** Replaces the mailer chosen from the config (tests). */
+  mailer?: Mailer | null;
 };

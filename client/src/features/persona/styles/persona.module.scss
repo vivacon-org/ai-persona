@@ -149,6 +149,67 @@
   width: 100%;
   resize: vertical;
 }
+/* Generated pictures: their own shape (never a fixed crop), at most this tall, in a wrapping row. A new picture
+   takes the place of the "generating" tile, so the panel does not jump while one is made. */
+.persona-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  align-items: start;
+  gap: 14px;
+  margin-top: 14px;
+}
+.persona-shot {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  figcaption {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+.persona-shot-frame,
+.persona-shot-pending {
+  position: relative;
+  width: 100%;
+  max-height: 420px;
+  border-radius: var(--r);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.persona-shot-frame {
+  a {
+    display: block;
+    height: 100%;
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+}
+.persona-shot-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  text-align: center;
+  border: 1px dashed var(--line-strong);
+}
+.persona-shot-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  button {
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+  }
+}
 
 @include viewport.mobile {
   .persona-preset-form {
