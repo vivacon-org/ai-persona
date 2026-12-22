@@ -98,6 +98,10 @@
     display: contents;
   }
 }
+.nav-persona {
+  --dropdown-inset: calc(100% + 6px) auto auto 0;
+  margin-bottom: 12px;
+}
 .nav-preferences {
   --dropdown-inset: auto auto calc(100% + 6px) 0;
   display: grid;
@@ -190,6 +194,10 @@
 
     .nav-preferences {
       --dropdown-inset: auto auto 0 calc(100% + 8px);
+    }
+
+    .nav-persona {
+      --dropdown-inset: 0 auto auto calc(100% + 8px);
     }
 
     .app-dropdown-trigger {
@@ -314,6 +322,24 @@
     button.nav-foot,
     .nav-spacer {
       display: none;
+    }
+
+    // The persona matters more than the app name when there is no room for both.
+    .brand:has(~ .nav-persona) > div {
+      display: none;
+    }
+
+    .nav-persona {
+      flex: 0 1 auto;
+      min-width: 0;
+      margin-bottom: 0;
+
+      .app-dropdown-compact {
+        max-width: 34vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
     }
 
     .nav-preferences {

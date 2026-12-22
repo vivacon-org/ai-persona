@@ -23,8 +23,10 @@ export class UserRepoImpl implements UserRepo {
         ...(tenant
           ? [
               {
-                sql: "INSERT OR IGNORE INTO tenants (id, name, keys_version, created_at) VALUES (?, ?, ?, ?)",
-                params: [tenant.id, tenant.name, tenant.keysVersion, tenant.createdAt],
+                // The owner tenant can exist before its account (migration 0024): it only gets its user here.
+                sql: `INSERT INTO tenants (id, user_id, name, keys_version, created_at) VALUES (?, ?, ?, ?, ?)
+                  ON CONFLICT (id) DO UPDATE SET user_id = excluded.user_id WHERE tenants.user_id IS NULL`,
+                params: [tenant.id, user.id, tenant.name, tenant.keysVersion, tenant.createdAt],
               },
             ]
           : []),
@@ -74,6 +76,9 @@ export class UserRepoImpl implements UserRepo {
       now,
       id,
     );
+  }
+  async setTenant(id: string, tenantId: string, now: number): Promise<void> {
+    await this.db.run("UPDATE users SET tenant_id = ?, updated_at = ? WHERE id = ?", tenantId, now, id);
   }
   async setEmail(id: string, email: string, now: number): Promise<boolean> {
     const other: User | null = await this.findByEmail(email);

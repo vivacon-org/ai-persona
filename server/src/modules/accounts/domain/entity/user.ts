@@ -1,6 +1,7 @@
-/** A person who logs in. Each user belongs to one tenant (the workspace that owns all the data). */
+/** A person who logs in. Owns one or more tenants (personas). */
 export type User = {
   id: string;
+  /** The persona that login opens: the last one used. */
   tenantId: string;
   /** Trimmed and lower-cased. Unique across the app. */
   email: string;

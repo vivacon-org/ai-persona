@@ -35,7 +35,7 @@ export type SharedModuleDeps = {
   textAi: Pick<TextAi, "listModels">;
 };
 
-/** One tenant's AI rate limiter: each tenant has its own key and quota, counted in its own call log. */
+/** One tenant's AI rate limiter: the quota belongs to the account's AI key, so calls of all its personas count. */
 export function tenantQuotaLimiter(database: Database, tenantId: string, config: Config): QuotaLimiter {
   const callLogRepo: CallLogRepo = new CallLogRepoImpl(database, tenantId);
   return new RateLimiter(callLogRepo, config.gemini.limits);

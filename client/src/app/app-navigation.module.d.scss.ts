@@ -20,10 +20,12 @@ declare const styles: {
   logo: string;
   "nav-foot": string;
   "nav-items": string;
+  "nav-persona": string;
   "nav-preferences": string;
   "nav-spacer": string;
   navFoot: string;
   navItems: string;
+  navPersona: string;
   navPreferences: string;
   navSpacer: string;
   "notification-badge": string;

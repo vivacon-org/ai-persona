@@ -77,6 +77,7 @@ describe("plugins", () => {
       label: "Gemini API key",
       secret: true,
       group: "gemini",
+      shared: true,
     });
   });
 

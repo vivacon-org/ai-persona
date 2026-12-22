@@ -24,8 +24,7 @@ export type SettingsRoutesDeps = {
   /** This tenant's own API keys (encrypted at rest; the browser only sees hints). */
   tenantKeys: {
     list(): Promise<TenantKeyInfo[]>;
-    set(name: string, value: string): Promise<void>;
-    remove(name: string): Promise<void>;
+    update(values: Record<string, string | null>): Promise<void>;
   };
   /** The Test button, the connected services and what each part of the app can use. */
   integrations: Pick<Integrations, "test" | "services" | "features">;
@@ -56,12 +55,12 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps): void {
     "/api/keys/:name",
     jsonBody((data) => ({ value: expectString(data, "value") })),
     async (ctx) => {
-      await container.tenantKeys.set(ctx.req.param("name"), ctx.req.valid("json").value);
+      await container.tenantKeys.update({ [ctx.req.param("name")]: ctx.req.valid("json").value });
       return ctx.json(await container.tenantKeys.list());
     },
   );
   app.delete("/api/keys/:name", async (ctx) => {
-    await container.tenantKeys.remove(ctx.req.param("name"));
+    await container.tenantKeys.update({ [ctx.req.param("name")]: null });
     return ctx.json(await container.tenantKeys.list());
   });
   // Kept for older clients: the Integrations page calls POST /api/integrations/:id/test.

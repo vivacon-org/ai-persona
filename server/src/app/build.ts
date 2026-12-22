@@ -63,12 +63,12 @@ export type TenantScope = {
   id: string;
   /** The owner tenant of the single-user app: may use the server's own local tools (see LEGACY_TENANT_ID). */
   legacy: boolean;
+  /** Any persona of the operator's own account: sees server setup details and may use the server's Workers AI. */
+  operator: boolean;
   /** The tenant's API keys, for Settings (saving one rebuilds the container). */
   keys: {
     list(): Promise<TenantKeyInfo[]>;
-    set(name: string, value: string): Promise<void>;
-    remove(name: string): Promise<void>;
-    /** Several keys in one transaction (null removes one). */
+    /** Saves or removes (null) keys in one transaction. */
     update(values: Record<string, string | null>): Promise<void>;
   };
   /** The provider accounts whose webhook events reach this tenant. */
@@ -146,7 +146,7 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
       quotaLimiter,
       hashtagCache,
       // The server's Workers AI binding is the operator's own: never offered to other tenants.
-      aiBinding: tenant.legacy ? (runtime.aiBinding ?? null) : null,
+      aiBinding: tenant.operator ? (runtime.aiBinding ?? null) : null,
       clock,
     },
   });
@@ -248,7 +248,7 @@ export function buildContainer(config: Config, runtime: Runtime, tenant: TenantS
   return {
     tenantId,
     /** The owner account runs the service: it alone sees server setup details and the local tools. */
-    operator: tenant.legacy,
+    operator: tenant.operator,
     runtime: runtime.name,
     config,
     log: shared.log,

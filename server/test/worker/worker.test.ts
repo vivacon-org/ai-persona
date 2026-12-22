@@ -348,6 +348,7 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
       "inbox_items_received",
       "inbox_items_reply",
       "webhook_accounts_account",
+      "tenants_user",
     ])
       expect(indexes).toContain(idx);
   });
@@ -366,6 +367,24 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
         (i) => i.key === "accountPage",
       )!.value,
     ).toBe("12");
+  });
+
+  it("a second persona on D1: its own data, the shared AI key, and back again", async () => {
+    const mine: string = cookie;
+    const made: MiniflareResponse = await call("/api/personas", {
+      method: "POST",
+      body: JSON.stringify({ name: "Second" }),
+    });
+    expect(made.status).toBe(200);
+    cookie = made.headers.get("set-cookie")!.split(";")[0] ?? "";
+    expect(await (await call("/api/sources")).json()).toEqual([]);
+    const keys = (await (await call("/api/keys")).json()) as { name: string; set: boolean }[];
+    expect(keys.filter((key) => key.set).map((key) => key.name)).toEqual(["GEMINI_API_KEY"]);
+    const back: MiniflareResponse = await call("/api/personas/owner/open", { method: "POST" });
+    expect(back.status).toBe(200);
+    cookie = back.headers.get("set-cookie")!.split(";")[0] ?? "";
+    expect(cookie).not.toBe(mine);
+    expect(await (await call("/api/sources")).json()).not.toEqual([]);
   });
 
   it("/pub/results serves Flow images from KV without login (for Meta), nothing else", async () => {

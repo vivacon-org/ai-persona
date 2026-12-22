@@ -5,6 +5,7 @@ import type { Mailer } from "./domain/port/mailer";
 import type { TenantIntegrationRepo } from "./domain/port/tenant-integration-repo";
 import type { TenantRepo } from "./domain/port/tenant-repo";
 import { AccountService } from "./domain/service/account-service";
+import { PersonasService } from "./domain/service/personas-service";
 import { TenantKeyService } from "./domain/service/tenant-key-service";
 import { PasswordResetRepoImpl } from "./infra/persistence/password-reset-repo-impl";
 import { SessionRepoImpl } from "./infra/persistence/session-repo-impl";
@@ -20,6 +21,7 @@ import { WebAuthCrypto } from "./infra/security/web-auth-crypto";
 
 export type AccountsModule = {
   accountService: AccountService;
+  personasService: PersonasService;
   tenantKeyService: TenantKeyService;
   tenantRepo: TenantRepo;
   tenantIntegrationRepo: TenantIntegrationRepo;
@@ -42,25 +44,30 @@ export type AccountsModuleDeps = {
 
 /** Wires accounts: tenants, users, sessions, password resets and each tenant's encrypted API keys. */
 export function buildAccountsModule(deps: AccountsModuleDeps): AccountsModule {
+  const authCrypto: WebAuthCrypto = new WebAuthCrypto(deps.appSecret, deps.passwordRounds);
+  const tenantRepo: TenantRepo = new TenantRepoImpl(deps.database);
+  const tenantKeyService: TenantKeyService = new TenantKeyService(
+    new TenantKeyRepoImpl(deps.database),
+    tenantRepo,
+    new AesSecretCipher(deps.appSecret),
+    deps.clock,
+    deps.log,
+    deps.keyDefs,
+  );
   return {
     accountService: new AccountService({
       userRepo: new UserRepoImpl(deps.database),
       sessionRepo: new SessionRepoImpl(deps.database),
       passwordResetRepo: new PasswordResetRepoImpl(deps.database),
-      authCrypto: new WebAuthCrypto(deps.appSecret, deps.passwordRounds),
+      authCrypto,
       mailer: deps.mailer,
       clock: deps.clock,
       log: deps.log,
       signupOpen: deps.signupOpen,
     }),
-    tenantKeyService: new TenantKeyService(
-      new TenantKeyRepoImpl(deps.database),
-      new AesSecretCipher(deps.appSecret),
-      deps.clock,
-      deps.log,
-      deps.keyDefs,
-    ),
-    tenantRepo: new TenantRepoImpl(deps.database),
+    personasService: new PersonasService(tenantRepo, tenantKeyService, authCrypto, deps.clock),
+    tenantKeyService,
+    tenantRepo,
     tenantIntegrationRepo: new TenantIntegrationRepoImpl(deps.database),
     webhookAccountRepo: new WebhookAccountRepoImpl(deps.database),
   };

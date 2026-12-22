@@ -30,6 +30,9 @@ import { personaRoutes } from "@/modules/persona/routes";
 import { studioRoutes } from "@/modules/studio/routes";
 import { trendRoutes } from "@/modules/trends/routes";
 
+/** The id of the persona the page shows (client: shared/api/open-persona.ts). */
+const PERSONA_HEADER = "x-persona";
+
 type FetchStarted = FetchSummary | { queued: number } | { started: boolean };
 
 /** One request id per request, shared by the outer app and the tenant app that answers it. */
@@ -136,8 +139,10 @@ export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
   });
   accountRoutes(app, {
     accountService: platform.accountService,
+    personasService: platform.personasService,
     appUrl: platform.config.appUrl,
     onSignup: (tenantId) => platform.onSignup(tenantId),
+    onNewPersona: (tenantId, fromTenantId) => platform.onNewPersona(tenantId, fromTenantId),
   });
 
   webhookRoutes(app, platform);
@@ -146,6 +151,11 @@ export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
   const toTenant: (context: Context) => Promise<Response> = async (context) => {
     const session: SessionInfo | null = await sessionOf(context, platform.accountService);
     if (!session) return context.json({ error: "Please log in" }, 401);
+    // The browser says which persona its page shows. Another tab may have opened a different one since: refuse, so a
+    // post or a reply never goes out from the wrong persona's accounts.
+    const shown: string | undefined = context.req.header(PERSONA_HEADER);
+    if (shown && shown !== session.tenantId)
+      return context.json({ error: "Another persona was opened in another tab.", code: "PERSONA_CHANGED" }, 409);
     const container: Container = await platform.tenantContainer(session.tenantId, session.keysVersion);
     let tenantApp: Hono | undefined = tenantApps.get(container);
     if (!tenantApp) {

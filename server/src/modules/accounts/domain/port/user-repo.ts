@@ -11,6 +11,8 @@ export interface UserRepo {
   clearFailures(id: string, now: number): Promise<void>;
   /** New password hash; also clears failed logins and the lock. */
   setPassword(id: string, passwordHash: string, now: number): Promise<void>;
+  /** The persona the next login opens. */
+  setTenant(id: string, tenantId: string, now: number): Promise<void>;
   /** False when another user already has this email. */
   setEmail(id: string, email: string, now: number): Promise<boolean>;
 }

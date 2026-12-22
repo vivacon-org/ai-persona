@@ -7,7 +7,7 @@ import { FeatureNotice, MediaThumbnail, Modal, ModalHeader, Working, Button, Nat
 import { featureOf, featureReady, isVideoFile, networkName, publicationPreviews } from "@/shared/utils";
 import { PublicationFormat, PublicationStatus } from "@/shared/enums";
 import { useEffect, useState, type JSX } from "react";
-import { api } from "@/shared/api";
+import { api, openPersona, personaToName } from "@/shared/api";
 import type { FlowResult } from "@/features/studio";
 import { fullCaption } from "@/features/publishing/utils/full-caption";
 import { type Check, type Publication, type PublishMode } from "@/features/publishing/types";
@@ -85,6 +85,8 @@ export function PostModal({
       .filter((id) => !offered.some((network) => network.id === id))
       .map((id) => ({ id, name: networkName(status, id), connected: false })),
   ];
+  /** Named on the button when there are several, so nobody posts as the wrong one. */
+  const persona: string | null = personaToName();
   const isLocked: boolean = !["draft", "failed"].includes(publication.status);
   const fileOf: (resultId: string) => string | undefined = (resultId: string) =>
     results.find((result) => result.id === resultId)?.file;
@@ -499,7 +501,7 @@ export function PostModal({
           <label>{tr(I18N_KEYS.PREVIEW)}</label>
           <div className={classes.phone}>
             <div className={classes.phoneHead}>
-              <span className={classes.avatar} /> <b>melitaceline.mt</b>
+              <span className={classes.avatar} /> <b>{openPersona()?.name}</b>
             </div>
             {media.length ? (
               <MediaThumbnail items={media} index={0} />
@@ -514,7 +516,7 @@ export function PostModal({
               </div>
             )}
             <p className={classes.phoneCaption}>
-              <b>melitaceline.mt</b>{" "}
+              <b>{openPersona()?.name}</b>{" "}
               {fullCaptionText ? (
                 fullCaptionText.length > 125 ? (
                   fullCaptionText.slice(0, 125) + tr(I18N_KEYS.MORE)
@@ -615,9 +617,11 @@ export function PostModal({
             >
               {busy === "submit"
                 ? tr(I18N_KEYS.WORKING)
-                : mode === "now"
-                  ? tr(I18N_KEYS.POST_NOW)
-                  : tr(I18N_KEYS.SCHEDULE)}
+                : persona
+                  ? tr(mode === "now" ? I18N_KEYS.POST_NOW_AS_VALUE1 : I18N_KEYS.SCHEDULE_AS_VALUE1, {
+                      value1: persona,
+                    })
+                  : tr(mode === "now" ? I18N_KEYS.POST_NOW : I18N_KEYS.SCHEDULE)}
             </Button>
           </>
         )}

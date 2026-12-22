@@ -5,16 +5,20 @@ import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { jsonBody } from "@/modules/shared/infra/http/request-body";
 import { expectOptionalString, expectString } from "@/modules/shared/infra/http/request-validators";
 import type { AccountService } from "./domain/service/account-service";
+import type { PersonasService } from "./domain/service/personas-service";
 import type { LoginResult } from "./domain/valueobject/login-result";
 import type { SessionInfo } from "./domain/valueobject/session-info";
 import { SESSION_COOKIE, SESSION_DAYS } from "./domain/valueobject/session-settings";
 
 export type AccountRoutesDeps = {
   accountService: AccountService;
+  personasService: PersonasService;
   /** Public address of the app for links in emails (APP_URL); the request's own origin when not set. */
   appUrl: string | null;
   /** Runs once for each new account (its tenant), e.g. to give it starter data. */
   onSignup?: (tenantId: string) => Promise<void>;
+  /** Runs once for each further persona, with the persona it was made from. */
+  onNewPersona?: (tenantId: string, fromTenantId: string) => Promise<void>;
 };
 
 /** The session of a request, or null. */
@@ -22,8 +26,11 @@ export function sessionOf(ctx: Context, accountService: AccountService): Promise
   return accountService.session(getCookie(ctx, SESSION_COOKIE));
 }
 
-/** Sign-up, login, logout and password reset: the only /api routes that work without a session. */
-export function accountRoutes(app: Hono, { accountService, appUrl, onSignup }: AccountRoutesDeps): void {
+/** Sign-up, login, logout and password reset (the only /api routes that work without a session), and the user's personas. */
+export function accountRoutes(
+  app: Hono,
+  { accountService, personasService, appUrl, onSignup, onNewPersona }: AccountRoutesDeps,
+): void {
   const startSession: (ctx: Context, result: LoginResult) => void = (ctx: Context, result: LoginResult) =>
     setCookie(ctx, SESSION_COOKIE, result.token, {
       httpOnly: true,
@@ -39,12 +46,20 @@ export function accountRoutes(app: Hono, { accountService, appUrl, onSignup }: A
     await next();
   });
 
+  const requireSession: (ctx: Context) => Promise<SessionInfo> = async (ctx: Context) => {
+    const session: SessionInfo | null = await sessionOf(ctx, accountService);
+    if (!session) throw new AuthError("Please log in", 401);
+    return session;
+  };
+
   app.get("/api/auth/status", async (ctx) => {
     const session: SessionInfo | null = await sessionOf(ctx, accountService);
     return ctx.json({
       loggedIn: Boolean(session),
       email: session?.email ?? null,
       signupOpen: accountService.signupOpen,
+      personaId: session?.tenantId ?? null,
+      personas: session ? await personasService.list(session.userId) : [],
     });
   });
   app.post(
@@ -111,11 +126,32 @@ export function accountRoutes(app: Hono, { accountService, appUrl, onSignup }: A
     "/api/auth/password",
     jsonBody((data) => ({ current: expectString(data, "current"), next: expectString(data, "next") })),
     async (ctx) => {
-      const session: SessionInfo | null = await sessionOf(ctx, accountService);
-      if (!session) throw new AuthError("Please log in", 401);
+      const session: SessionInfo = await requireSession(ctx);
       const payload: { current: string; next: string } = ctx.req.valid("json");
       await accountService.changePassword(session, payload.current, payload.next);
       return ctx.json({ ok: true });
     },
   );
+
+  const personaName = jsonBody((data) => ({ name: expectString(data, "name") }));
+  // Makes a persona and opens it.
+  app.post("/api/personas", personaName, async (ctx) => {
+    const session: SessionInfo = await requireSession(ctx);
+    const id: string = await personasService.create(session.userId, session.tenantId, ctx.req.valid("json").name);
+    await onNewPersona?.(id, session.tenantId);
+    startSession(ctx, await accountService.openPersona(session, id, userAgent(ctx)));
+    return ctx.json({ ok: true, personaId: id });
+  });
+  app.patch("/api/personas/:id", personaName, async (ctx) => {
+    const session: SessionInfo = await requireSession(ctx);
+    await personasService.rename(session.userId, ctx.req.param("id"), ctx.req.valid("json").name);
+    return ctx.json({ ok: true });
+  });
+  app.post("/api/personas/:id/open", async (ctx) => {
+    const session: SessionInfo = await requireSession(ctx);
+    const id: string = ctx.req.param("id");
+    await personasService.requireOwn(session.userId, id);
+    startSession(ctx, await accountService.openPersona(session, id, userAgent(ctx)));
+    return ctx.json({ ok: true, personaId: id });
+  });
 }

@@ -63,7 +63,8 @@ flowchart LR
 ```
 
 - **platform.ts** reads the tenant's decrypted keys (`tenant_keys`), switches (`tenant_integrations`) and provider choices; the key names a
-  tenant may store are every plugin's credential fields (`pluginKeyDefs()`).
+  tenant may store are every plugin's credential fields (`pluginKeyDefs()`). Fields of an `ai` plugin are shared by all
+  personas of the account; those of a `social` plugin belong to one persona.
 - **integrations.ts** calls every plugin's `create()` for the tenant. A plugin that is **on** gets its own credential
   fields only and, if it has OAuth, the tenant's linked account. A plugin that is **off** gets neither, so it is "not
   connected" and nothing uses it.
@@ -146,8 +147,8 @@ real app. Use it as a worked example.
 
 ## Not done yet
 
-- One account per provider per tenant: keys (`META_PAGE_ID`, …) and `connection.<provider>` are single values. Several
-  Pages or channels at once needs an account id on both, and on every place that uses a client.
+- One account per provider in a persona: keys (`META_PAGE_ID`, …) and `connection.<provider>` are single values. A user
+  with several accounts makes a persona for each ([ARCHITECTURE.md](ARCHITECTURE.md#accounts-and-tenants)).
 - The model and rate settings in Settings → App settings are Gemini's. A second text AI brings its own models, but has no
   settings screen for them yet.
 - The weekly budget of 30 hashtags is Instagram's rule, kept in the Trends module. A second trends plugin must also prefix

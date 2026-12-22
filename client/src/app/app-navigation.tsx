@@ -3,8 +3,9 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { useState, type JSX } from "react";
 import { Button, Icon, NotificationBadge } from "@/shared/components";
 import { I18N_KEYS, tr, type TranslationKey } from "@/shared/i18n";
-import type { Counts, State, Status, Tab } from "@/shared/types";
+import type { Counts, Notify, Persona, State, Status, Tab } from "@/shared/types";
 import { LanguageSelect } from "./language-select";
+import { PersonaSelect } from "./persona-select";
 import { ThemeSelect } from "./theme-select";
 
 const WORKFLOW_TABS: readonly (readonly [Tab, TranslationKey])[] = [
@@ -56,12 +57,16 @@ function NavigationItem({
 export function AppNavigation({
   activeTab,
   go,
+  personas,
+  notify,
   status,
   counts,
   watermarkAvailable,
 }: {
   activeTab: Tab;
   go: (tab: Tab) => void;
+  personas: Persona[];
+  notify: Notify;
   status: Status | null;
   counts: Counts | null;
   watermarkAvailable: boolean;
@@ -81,7 +86,7 @@ export function AppNavigation({
         <img className={classes.logo} src="/ai-persona-logo.png" alt="" />
         <div>
           <b>{tr(I18N_KEYS.AI_PERSONA)}</b>
-          <span>@melitaceline.mt</span>
+          {personas.length === 1 && <span>{personas[0]?.name}</span>}
         </div>
         <Button
           className={classes.sidebarToggle}
@@ -93,6 +98,7 @@ export function AppNavigation({
           <Icon name="sidebar-collapse" size={16} />
         </Button>
       </div>
+      <PersonaSelect personas={personas} notify={notify} go={go} />
       <div className={classes.navItems}>
         {visibleTabs.map(([id, label]) => (
           <NavigationItem
