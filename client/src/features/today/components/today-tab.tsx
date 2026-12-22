@@ -20,6 +20,7 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps): JSX.
   const todo: [number, string, Tab][] = counts
     ? [
         [counts.failed, tr(I18N_KEYS.POST_S_FAILED_CHECK), "publish"],
+        [counts.inbox, tr(I18N_KEYS.COMMENT_S_ANSWER), "inbox"],
         [counts.toReview, tr(I18N_KEYS.FLOW_IMAGE_S_REVIEW), "candidates"],
         [counts.ready, tr(I18N_KEYS.GOOD_IMAGE_S_NOT), "candidates"],
         [counts.drafts, tr(I18N_KEYS.DRAFT_POST_S_FINISH), "publish"],

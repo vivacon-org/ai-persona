@@ -3,6 +3,7 @@ import type { YoutubeClient } from "@/modules/shared/infra/client/model/youtube-
 import type { Plugin } from "@/plugins/plugin";
 import type { PluginContext } from "@/plugins/model/plugin-context";
 import type { PluginInstance } from "@/plugins/model/plugin-instance";
+import { YoutubeInboxChannel } from "./youtube-inbox-channel";
 
 /** A YouTube channel: videos and analytics (read-only when linked), uploads with the customer's own credentials. */
 export const youtubePlugin: Plugin = {
@@ -22,7 +23,7 @@ export const youtubePlugin: Plugin = {
       provider: "youtube",
       hint: "Or paste your own YouTube OAuth credentials below.",
     },
-    capabilities: ["analytics", "publish"],
+    capabilities: ["analytics", "publish", "inbox"],
   },
   create(context: PluginContext): PluginInstance {
     const { credentials, linkedAccounts } = context;
@@ -42,6 +43,9 @@ export const youtubePlugin: Plugin = {
           }
         : null,
     );
-    return { test: () => youtubeClient.check(), adapters: { youtubeData: youtubeClient } };
+    return {
+      test: () => youtubeClient.check(),
+      adapters: { youtubeData: youtubeClient, inbox: [new YoutubeInboxChannel(youtubeClient)] },
+    };
   },
 };

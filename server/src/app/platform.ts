@@ -19,6 +19,7 @@ import { DbSink } from "@/modules/shared/infra/logging/db-sink";
 import { buildContainer, RETENTION_DAYS, type Container } from "./build";
 import type { Runtime } from "./runtime";
 import { tenantConfig } from "./tenant-config";
+import type { WebhookDelivery } from "@/plugins/model/webhook-delivery";
 import { PLUGINS, pluginKeyDefs } from "@/plugins/registry";
 
 export type Platform = ReturnType<typeof buildPlatform>;
@@ -84,6 +85,11 @@ export function buildPlatform(config: Config, runtime: Runtime) {
         await accounts.tenantIntegrationRepo.setEnabled(tenantId, pluginId, enabled, clock.now());
         invalidate(tenantId);
       },
+      webhookAccounts: {
+        replace: (pluginId: string, accountIds: readonly string[], live: boolean): Promise<void> =>
+          accounts.webhookAccountRepo.replace(tenantId, pluginId, accountIds, live, clock.now()),
+        live: (): Promise<boolean> => accounts.webhookAccountRepo.live(tenantId),
+      },
       keys: {
         list: (): Promise<TenantKeyInfo[]> => accounts.tenantKeyService.list(tenantId),
         set: async (name: string, value: string): Promise<void> => {
@@ -146,6 +152,26 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     }
   }
 
+  /**
+   * Verified webhook events, to every tenant that linked the account and has the plugin on. One tenant failing does not
+   * stop the others; the error is thrown at the end, so the provider sends the events again.
+   */
+  async function receiveWebhook(pluginId: string, deliveries: readonly WebhookDelivery[]): Promise<void> {
+    let failure: Error | null = null;
+    for (const { accountId, events } of deliveries) {
+      for (const tenantId of await accounts.webhookAccountRepo.tenantsOf(pluginId, accountId)) {
+        try {
+          const container: Container = await tenantContainer(tenantId);
+          if (container.integrations.enabled(pluginId)) await container.inboxService.receive(accountId, events);
+        } catch (error) {
+          failure = new Error(errorMessage(error));
+          log.error(`Webhook ${pluginId}: ${failure.message}`, { tenant: tenantId });
+        }
+      }
+    }
+    if (failure) throw failure;
+  }
+
   /** Tenants with a scheduled post due, or a post stuck in "publishing" (one index-only query). */
   function tenantsWithDuePublications(now: number = clock.now()): Promise<string[]> {
     return new PublicationScheduleImpl(runtime.database).tenantsDueOrStale(now, stalePublishingCutoff(now));
@@ -182,6 +208,7 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     tenantContainer,
     invalidate,
     onSignup,
+    receiveWebhook,
     tenantsWithDuePublications,
     housekeeping,
     healthCheck,

@@ -6,7 +6,7 @@ import type { TenantFetchRunners } from "./tenant-fetch-runners";
 const META_BUSY_PERCENT: number = 75;
 
 /**
- * The local background jobs, for every tenant in turn: fetch due sources every 10 minutes, insights + analytics +
+ * The local background jobs, for every tenant in turn: fetch due sources every 10 minutes, insights + analytics + inbox +
  * housekeeping hourly, publish scheduled posts every minute (only tenants with a post due).
  */
 export function scheduleLocalJobs(platform: Platform, jobs: BackgroundJobs, runners: TenantFetchRunners): void {
@@ -49,6 +49,7 @@ export function scheduleLocalJobs(platform: Platform, jobs: BackgroundJobs, runn
           .sync(platformName)
           .catch((error: Error) => tenantLog.warn(`Analytics ${platformName}: ${error.message}`));
       }
+      await container.inboxService.sync(tenantLog).catch((error: Error) => tenantLog.warn(`Inbox: ${error.message}`));
       await container.refreshConnections().catch((error: Error) => tenantLog.warn(`Connections: ${error.message}`));
       await container.housekeeping().catch((error: Error) => tenantLog.error(`Housekeeping: ${error.message}`));
     });

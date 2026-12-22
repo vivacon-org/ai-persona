@@ -2,21 +2,18 @@ import { expect } from "vitest";
 import type { PluginContext } from "@/plugins/model/plugin-context";
 import type { PluginInstance } from "@/plugins/model/plugin-instance";
 import type { Plugin } from "@/plugins/plugin";
-import { testConfig } from "./helpers";
 
 /** A plugin context with no credentials and in-memory settings (no network, no database). */
 export function emptyPluginContext(credentials: Record<string, string> = {}): PluginContext {
   const settings: Map<string, string> = new Map();
   return {
     tenantId: "contract",
-    config: testConfig("/tmp/aip-plugin-contract"),
+    config: { metaGraphVersion: "v26.0", gemini: {} },
     credentials,
     linkedAccounts: null,
-    settingsRepo: {
-      get: async (key: string) => settings.get(key) ?? null,
-      set: async (key: string, value: string) => void settings.set(key, value),
-      delete: async (key: string) => void settings.delete(key),
-      list: async (prefix: string) => Object.fromEntries([...settings].filter(([key]) => key.startsWith(prefix))),
+    state: {
+      get: async (name: string) => settings.get(name) ?? null,
+      set: async (name: string, value: string) => void settings.set(name, value),
     },
     quotaLimiter: {
       acquire: async () => undefined,

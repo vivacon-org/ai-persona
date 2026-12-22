@@ -37,6 +37,7 @@ export function platformAround(
     tenantContainer: async () => container,
     invalidate: () => undefined,
     onSignup: async () => undefined,
+    receiveWebhook: async () => undefined,
     tenantsWithDuePublications: async () => [],
     housekeeping: async () => undefined,
     healthCheck: async () => {

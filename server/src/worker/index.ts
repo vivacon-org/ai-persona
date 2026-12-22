@@ -156,6 +156,7 @@ async function planHour(tenant: Container, env: CloudflareEnv): Promise<void> {
     ...sourceIds.map((id) => ({ sourceId: id })),
     ...insightIds.map((id) => ({ insightPubId: id })),
     ...(await tenant.scheduledAnalytics()).map((analyticsPlatform) => ({ analyticsPlatform })),
+    { inboxSync: true },
   ];
   await enqueueJobs(
     env,
@@ -204,6 +205,8 @@ async function runJob(tenant: Container, job: QueueJob, env: CloudflareEnv): Pro
     await tenant.insightsService.collectOne(job.insightPubId, tenant.log);
   } else if ("publishId" in job) {
     await tenant.publishingService.publishOne(job.publishId, tenant.log);
+  } else if ("inboxSync" in job) {
+    await tenant.inboxService.sync(tenant.log);
   } else if ("hourly" in job) {
     await planHour(tenant, env);
   } else if (

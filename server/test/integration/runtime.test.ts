@@ -72,7 +72,10 @@ describe("runtime: several copies of the app (Cloudflare)", () => {
 
   it("share the Meta pause at 90%", async () => {
     const { database, b }: { database: Database; a: Container; b: Container } = await twoCopies();
-    await new SettingsRepoImpl(database, "owner").set("state.metaUsage", JSON.stringify({ usage: 95, at: Date.now() }));
+    await new SettingsRepoImpl(database, "owner").set(
+      "state.plugin.meta.usage",
+      JSON.stringify({ usage: 95, at: Date.now() }),
+    );
     expect(b.metaClient.pausedUntil).toBeNull();
     await b.metaClient.sync(true);
     expect(b.metaClient.pausedUntil).toBeGreaterThan(Date.now());

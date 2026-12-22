@@ -1,7 +1,8 @@
 import type { TranslationKey } from "@/shared/i18n";
 import type { Status } from "./status";
 
-export type Tab = "today" | "dashboard" | "trends" | "persona" | "candidates" | "watermark" | "publish" | "setup";
+export type Tab =
+  "today" | "dashboard" | "trends" | "persona" | "candidates" | "watermark" | "publish" | "inbox" | "setup";
 
 export type ToastAction = {
   label: TranslationKey;
@@ -19,6 +20,8 @@ export type Counts = {
   drafts: number;
   failed: number;
   scheduled: number;
+  /** Comments waiting for an answer. */
+  inbox: number;
 };
 
 export type TabProps = {

@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import type { TenantKeyInfo } from "@/modules/accounts";
 import type { WatermarkFeature } from "@/app/watermark-feature";
+import type { InboxService } from "@/modules/inbox";
 import type { PostsService } from "@/modules/publishing";
 import { DAY } from "@/modules/shared/domain/port/clock";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
@@ -34,6 +35,7 @@ export type SettingsRoutesDeps = {
   sourcesService: SourcesService;
   candidatesService: CandidatesService;
   postsService: PostsService;
+  inboxService: InboxService;
   logService: LogService;
   trendStatsService: TrendStatsService;
 };

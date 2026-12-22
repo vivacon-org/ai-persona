@@ -1,0 +1,11 @@
+export type { InboxItem } from "./domain/entity/inbox-item";
+export type { InboxChannel } from "./domain/port/inbox-channel";
+export type { InboxEvent } from "./domain/valueobject/inbox-event";
+export type { InboxFetch } from "./domain/valueobject/inbox-fetch";
+export type { InboxMessage } from "./domain/valueobject/inbox-message";
+export type { InboxPlatform } from "./domain/valueobject/inbox-platform";
+export { INBOX_LIMITS } from "./domain/valueobject/inbox-limits";
+export { InboxService } from "./domain/service/inbox-service";
+export { triage } from "./domain/service/triage";
+export { buildInboxModule, type InboxModule, type InboxModuleDeps } from "./module";
+export { inboxRoutes, type InboxRoutesDeps } from "./routes";

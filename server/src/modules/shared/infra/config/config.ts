@@ -73,6 +73,7 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
         ...(readValue("META_LOGIN_CONFIG_ID") ? { loginConfigId: readValue("META_LOGIN_CONFIG_ID") } : {}),
       },
     },
+    webhooks: { meta: { verifyToken: readValue("META_WEBHOOK_VERIFY_TOKEN") } },
     // Order tried. flash-lite first: measured about 2 s per call, flash took 11-20 s on the free tier.
     gemini: {
       apiKey: "",

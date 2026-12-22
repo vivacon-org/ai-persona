@@ -288,6 +288,14 @@ export function IntegrationsPanel({
                           )}
                         </>
                       )}
+                      {integration.webhook && (
+                        <span className={joinClasses(classes.small, classes.muted)}>
+                          {tr(
+                            integration.webhook.ready ? I18N_KEYS.INSTANT_COMMENTS_ON : I18N_KEYS.INSTANT_COMMENTS_OFF,
+                          )}{" "}
+                          <code>{integration.webhook.callbackUrl}</code>
+                        </span>
+                      )}
                       {integration.keys.map((keyInfo) => (
                         <KeyRow
                           key={keyInfo.name}

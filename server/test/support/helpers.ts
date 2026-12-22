@@ -148,6 +148,7 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
     youtube: { clientId: "", clientSecret: "", redirectUri: "" },
     meta: { clientId: "", clientSecret: "", redirectUri: "" },
   },
+  webhooks: { meta: { verifyToken: "" } },
   gemini: { apiKey: "", textModels: ["m"], limits: {} },
   imageGen: { accountId: "", apiToken: "", refDir: "" },
   features: { watermarkGeneralTab: process.env.FEATURE_WATERMARK_GENERAL_TAB !== "false" },
@@ -189,6 +190,7 @@ export function ownerScope(
     legacy,
     keyValues,
     disabledPlugins,
+    webhookAccounts: { replace: async () => undefined, live: async () => false },
     setPluginEnabled: async (pluginId: string, enabled: boolean) => {
       if (enabled) disabledPlugins.delete(pluginId);
       else disabledPlugins.add(pluginId);

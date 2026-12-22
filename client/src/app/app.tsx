@@ -22,6 +22,9 @@ const CandidatesTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.El
 const PublishTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
   import("@/features/publishing").then((m) => ({ default: m.PublishTab })),
 );
+const InboxTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
+  import("@/features/inbox").then((m) => ({ default: m.InboxTab })),
+);
 const WatermarkTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
   import("@watermark-tab").then((m) => ({ default: m.WatermarkTab })),
 );
@@ -198,6 +201,13 @@ function Shell() {
           <div hidden={activeTab !== "publish"}>
             <Suspense fallback={<StatusMessage tone="loading" />}>
               <PublishTab {...props("publish")} />
+            </Suspense>
+          </div>
+        )}
+        {visited.has("inbox") && (
+          <div hidden={activeTab !== "inbox"}>
+            <Suspense fallback={<StatusMessage tone="loading" />}>
+              <InboxTab {...props("inbox")} />
             </Suspense>
           </div>
         )}

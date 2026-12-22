@@ -1,5 +1,7 @@
 import type { TenantKeys } from "@/modules/accounts";
+import type { InboxChannel } from "@/modules/inbox";
 import type { ImageGenerator } from "@/modules/persona";
+import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
 import { errorMessage } from "@/modules/shared/domain/util/error-message";
 import type { GeminiClient } from "@/modules/shared/infra/client/model/gemini-client";
 import type { MetaClient } from "@/modules/shared/infra/client/model/meta-client";
@@ -8,6 +10,7 @@ import type { YoutubeClient } from "@/modules/shared/infra/client/model/youtube-
 import type { LinkedAccounts } from "@/plugins/model/linked-accounts";
 import type { PluginAdapters } from "@/plugins/model/plugin-adapters";
 import type { PluginContext } from "@/plugins/model/plugin-context";
+import type { PluginState } from "@/plugins/model/plugin-state";
 import type { PluginInstance } from "@/plugins/model/plugin-instance";
 import type { Plugin } from "@/plugins/plugin";
 import { PLUGINS } from "@/plugins/registry";
@@ -20,6 +23,8 @@ export type IntegrationClients = {
   geminiClient: GeminiClient;
   /** Null when no enabled plugin can make images (Studio then says so). */
   imageGenerator: ImageGenerator | null;
+  /** Every enabled plugin's networks, not only the first one's. */
+  inboxChannels: readonly InboxChannel[];
 };
 
 /** One tenant's plugins: what they provide, which are on, and their Test button. */
@@ -37,11 +42,22 @@ export type IntegrationsInput = {
   disabled: ReadonlySet<string>;
   linkedAccounts: LinkedAccounts;
   serverImageGenerator: ImageGenerator | null;
-  context: Omit<PluginContext, "credentials" | "linkedAccounts" | "serverImageGenerator">;
+  /** Where plugins keep their state, each under its own prefix. */
+  settingsRepo: SettingsRepo;
+  context: Omit<PluginContext, "credentials" | "linkedAccounts" | "serverImageGenerator" | "state">;
   plugins?: readonly Plugin[];
 };
 
 type Entry = { plugin: Plugin; enabled: boolean; instance: PluginInstance };
+
+/** A plugin's own corner of the tenant's settings: it cannot read linked accounts or another plugin's values. */
+function pluginState(settingsRepo: SettingsRepo, pluginId: string): PluginState {
+  const key = (name: string): string => `state.plugin.${pluginId}.${name}`;
+  return {
+    get: (name) => settingsRepo.get(key(name)),
+    set: (name, value) => settingsRepo.set(key(name), value),
+  };
+}
 
 /** Builds every plugin for one tenant (no I/O) and picks, for each adapter, the first enabled plugin providing it. */
 export function buildIntegrations(input: IntegrationsInput): Integrations {
@@ -55,6 +71,7 @@ export function buildIntegrations(input: IntegrationsInput): Integrations {
       }
     const instance: PluginInstance = plugin.create({
       ...input.context,
+      state: pluginState(input.settingsRepo, plugin.manifest.id),
       credentials,
       linkedAccounts: enabled && plugin.manifest.oauth ? input.linkedAccounts : null,
       serverImageGenerator: enabled ? input.serverImageGenerator : null,
@@ -79,6 +96,7 @@ export function buildIntegrations(input: IntegrationsInput): Integrations {
       geminiClient: adapter("textAi"),
       imageGenerator:
         entries.find((entry) => entry.enabled && entry.instance.adapters.imageAi)?.instance.adapters.imageAi ?? null,
+      inboxChannels: entries.flatMap((entry) => (entry.enabled ? (entry.instance.adapters.inbox ?? []) : [])),
     },
     enabled: (pluginId: string): boolean =>
       entries.some((entry) => entry.plugin.manifest.id === pluginId && entry.enabled),
