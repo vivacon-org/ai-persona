@@ -1,4 +1,5 @@
 import { TIKTOK_AUTHORIZE_URL, TIKTOK_PROFILE_URL, TIKTOK_TOKEN_URL } from "@/modules/shared/infra/client/social-urls";
+import type { TiktokTokenSource } from "@/modules/shared/infra/client/model/tiktok-token-source";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/json-value";
@@ -37,7 +38,11 @@ export function socialCallbackPath(provider: SocialProvider): string {
   return `/api/connections/${provider}/callback`;
 }
 
-export class SocialOAuth {
+function isLoopback(url: URL): boolean {
+  return url.hostname === "localhost" || url.hostname === "127.0.0.1";
+}
+
+export class SocialOAuth implements TiktokTokenSource {
   private signer: Signer;
 
   constructor(
@@ -52,6 +57,7 @@ export class SocialOAuth {
     const url: URL | null = URL.parse(this.config.socialOAuth[provider].redirectUri);
     if (!url || url.pathname !== socialCallbackPath(provider) || url.search || url.hash || url.username || url.password)
       return null;
+    if (isLoopback(url)) return url.port && (url.protocol === "http:" || url.protocol === "https:") ? url : null;
     return url.protocol === "https:" ? url : null;
   }
 
@@ -77,7 +83,7 @@ export class SocialOAuth {
     return [
       {
         provider,
-        callbackUrl: callbackUrl.startsWith("https:") ? callbackUrl : null,
+        callbackUrl: configuredCallback || callbackUrl.startsWith("https:") ? callbackUrl : null,
         configured: this.configured(provider) && configuredCallback?.origin === origin,
         tokenConfigured: tokenSource !== undefined,
         canRemove: record !== null && tokenSource === undefined,
@@ -90,7 +96,14 @@ export class SocialOAuth {
     ];
   }
 
-  authorize(provider: SocialProvider, state: string): string {
+  private async desktopVerifier(provider: SocialProvider, state: string): Promise<string | null> {
+    const callback: URL | null = this.callback(provider);
+    if (!callback || !isLoopback(callback)) return null;
+    // Derive a per-login verifier from the session-bound random state, without exposing it in the browser.
+    return this.signer.sign(`desktop-pkce:${provider}:${callback.href}:${state}`);
+  }
+
+  async authorize(provider: SocialProvider, state: string): Promise<string> {
     const { authorize, scope, clientParam }: (typeof providers)[SocialProvider] = providers[provider];
     const url: URL = new URL(authorize);
     const config: Config["socialOAuth"][SocialProvider] = this.config.socialOAuth[provider];
@@ -102,16 +115,28 @@ export class SocialOAuth {
       state,
       disable_auto_auth: "1",
     }).toString();
+    const verifier: string | null = await this.desktopVerifier(provider, state);
+    if (verifier) {
+      // TikTok Desktop requires the S256 challenge in lowercase hexadecimal.
+      const digest: ArrayBuffer = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+      const challenge: string = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(
+        "",
+      );
+      url.searchParams.set("code_challenge", challenge);
+      url.searchParams.set("code_challenge_method", "S256");
+    }
     return url.href;
   }
 
-  async connect(provider: SocialProvider, code: string): Promise<void> {
+  async connect(provider: SocialProvider, code: string, state: string): Promise<void> {
     return this.withConnection(provider, async () => {
       const config: Config["socialOAuth"][SocialProvider] = this.config.socialOAuth[provider];
+      const verifier: string | null = await this.desktopVerifier(provider, state);
       const grant: Grant = await this.exchange(provider, {
         redirect_uri: config.redirectUri,
         grant_type: "authorization_code",
         code,
+        ...(verifier ? { code_verifier: verifier } : {}),
       });
       const account: Account = await this.account(grant.accessToken);
       await this.save(provider, { account, clientId: config.clientId, grant: await this.encrypt(provider, grant) });
@@ -126,16 +151,21 @@ export class SocialOAuth {
 
   async canReadVideos(): Promise<boolean> {
     const current: StoredConnection | null = await this.currentConnection("tiktok");
-    if (!current) return false;
-    const grant: Grant = await this.decryptGrant("tiktok", current.grant);
-    return hasVideoScope(grant);
+    if (current) {
+      const grant: Grant = await this.decryptGrant("tiktok", current.grant);
+      return hasVideoScope(grant);
+    }
+    return Boolean(this.config.socialOAuth.tiktok.accessToken);
   }
 
   async videoAccess(): Promise<string | null> {
     const grant: Grant | null = await this.access("tiktok", false);
-    if (grant && !hasVideoScope(grant))
-      throw new DomainError("Reconnect TikTok with the video.list permission.", "unavailable");
-    return grant?.accessToken ?? null;
+    if (grant) {
+      if (!hasVideoScope(grant))
+        throw new DomainError("Reconnect TikTok with the video.list permission.", "unavailable");
+      return grant.accessToken;
+    }
+    return this.config.socialOAuth.tiktok.accessToken || null;
   }
 
   private async currentConnection(provider: SocialProvider): Promise<StoredConnection | null> {

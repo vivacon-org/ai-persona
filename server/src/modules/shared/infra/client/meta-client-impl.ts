@@ -1,4 +1,5 @@
 import { META_GRAPH_URL, META_UPLOAD_URL } from "./social-urls";
+import { MetaAccess } from "./meta-access";
 import { MetaError } from "./meta-error";
 import type { MetaClient } from "./model/meta-client";
 import type { MetaPayload } from "./model/meta-payload";
@@ -13,19 +14,22 @@ type Fetch = typeof fetch;
  */
 export class MetaClientImpl implements MetaClient {
   usage: number = 0;
+  private access: MetaAccess;
   private usageAt: number = 0;
   private savedAt: number = 0;
   private savedUsage: number = -1;
   private loaded: boolean = false;
 
   constructor(
-    private token: string,
+    token: string,
     readonly igUserId: string,
     private version: string = "v26.0",
     private http: Fetch = ((input, init) => fetch(input, init)) as Fetch, // wrapped: Workers reject a detached fetch
     private now: () => number = Date.now,
     private shared?: UsageStore,
-  ) {}
+  ) {
+    this.access = new MetaAccess(token, igUserId);
+  }
 
   async sync(force = false): Promise<void> {
     if ((this.loaded && !force) || !this.shared) return;
@@ -44,14 +48,24 @@ export class MetaClientImpl implements MetaClient {
   }
 
   get configured(): boolean {
-    return !!this.token && !!this.igUserId;
+    return this.access.configured;
   }
 
-  async get<T = MetaPayload>(path: string, query: Record<string, string> = {}, token = this.token): Promise<T> {
+  async check(): Promise<string> {
+    const token: string = this.access.get();
+    if (this.igUserId) {
+      const me: MetaPayload = await this.get(this.igUserId, { fields: "username" });
+      return `Token works: Instagram @${me.username}`;
+    }
+    const me: MetaPayload = await this.request("GET", "me", { fields: "name" }, token);
+    return `Token works (${me.name}), but the Instagram user ID is empty`;
+  }
+
+  async get<T = MetaPayload>(path: string, query: Record<string, string> = {}, token?: string): Promise<T> {
     return this.call("GET", path, query, token) as Promise<T>;
   }
 
-  async post<T = MetaPayload>(path: string, body: Record<string, string>, token = this.token): Promise<T> {
+  async post<T = MetaPayload>(path: string, body: Record<string, string>, token?: string): Promise<T> {
     return this.call("POST", path, body, token) as Promise<T>;
   }
 
@@ -71,12 +85,21 @@ export class MetaClientImpl implements MetaClient {
     method: string,
     path: string,
     params: Record<string, string>,
-    token: string,
+    token?: string,
   ): Promise<MetaPayload> {
     if (!this.configured)
       throw new MetaError(
         "META_ACCESS_TOKEN or META_IG_USER_ID is not set (Mac: ~/ai-persona/.env; Cloudflare: npm run cf:secrets and wrangler.jsonc)",
       );
+    return this.request(method, path, params, this.access.get(token));
+  }
+
+  private async request(
+    method: string,
+    path: string,
+    params: Record<string, string>,
+    token: string,
+  ): Promise<MetaPayload> {
     await this.sync();
     const paused: number | null = this.pausedUntil;
     if (paused)

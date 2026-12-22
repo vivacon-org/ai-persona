@@ -7,6 +7,9 @@ import type { Config } from "./domain/valueobject/config";
 import { GeminiClientImpl } from "./infra/client/gemini-client-impl";
 import { YoutubeClientImpl } from "./infra/client/youtube-client-impl";
 import type { YoutubeClient } from "./infra/client/model/youtube-client";
+import { TiktokClientImpl } from "./infra/client/tiktok-client-impl";
+import type { TiktokClient } from "./infra/client/model/tiktok-client";
+import type { TiktokTokenSource } from "./infra/client/model/tiktok-token-source";
 import { MetaClientImpl } from "./infra/client/meta-client-impl";
 import { ModelCatalog } from "./infra/client/model-catalog";
 import type { GeminiClient } from "./infra/client/model/gemini-client";
@@ -27,6 +30,7 @@ export type SharedModule = {
   clock: Clock;
   log: Log;
   youtubeClient: YoutubeClient;
+  tiktokClient: TiktokClient;
   metaClient: MetaClient;
   geminiClient: GeminiClient;
   quotaLimiter: QuotaLimiter;
@@ -42,6 +46,7 @@ export type SharedModuleDeps = {
   logSinks: LogSink[];
   settingsRepo: SettingsRepo;
   logSinkRepo: { add(entry: LogEntry): Promise<void> };
+  tiktokTokenSource?: TiktokTokenSource;
 };
 
 /** Wires shared infrastructure (logging, HTTP clients, rate limiter, model catalog). */
@@ -52,6 +57,7 @@ export function buildSharedModule({
   logSinks,
   settingsRepo,
   logSinkRepo,
+  tiktokTokenSource,
 }: SharedModuleDeps): SharedModule {
   const clock: Clock = { now: () => Date.now() };
   const log: Log = new AppLogger([...logSinks, new DbSink(logSinkRepo)], clock.now);
@@ -83,6 +89,7 @@ export function buildSharedModule({
     clock,
     log,
     youtubeClient: new YoutubeClientImpl(config.youtube),
+    tiktokClient: new TiktokClientImpl(tiktokTokenSource ?? config.socialOAuth.tiktok.accessToken),
     metaClient,
     geminiClient,
     quotaLimiter,

@@ -9,6 +9,7 @@ import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { MAX_UPLOAD_BYTES } from "@/modules/shared/domain/valueobject/media-item";
 import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
 import { YoutubeError } from "@/modules/shared/infra/client/youtube-error";
+import { TiktokError } from "@/modules/shared/infra/client/tiktok-error";
 import { MetaError } from "@/modules/shared/infra/client/meta-error";
 import { parseBody } from "@/modules/shared/infra/http/request-body";
 import { expectOptionalNonNegInt } from "@/modules/shared/infra/http/request-validators";
@@ -70,6 +71,7 @@ export function makeApp(container: Container, options: AppOptions = {}): Hono {
     }
     if (error instanceof QuotaExhausted) return context.json({ error: `AI quota used up: ${error.message}` }, 429);
     if (error instanceof YoutubeError) return context.json({ error: error.message }, 502);
+    if (error instanceof TiktokError) return context.json({ error: error.message }, 502);
     if (error instanceof MetaError) return context.json({ error: `Meta: ${error.message}` }, 502);
     if (error instanceof AuthError) return context.json({ error: error.message }, error.status);
     const reqId: string | undefined = context.res.headers.get("x-request-id") ?? undefined;

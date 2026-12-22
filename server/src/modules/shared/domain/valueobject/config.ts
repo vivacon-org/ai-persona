@@ -7,7 +7,7 @@ export type Config = {
   meta: { token: string; igUserId: string; pageId: string; version: string };
   youtube: { token: string; clientId?: string; clientSecret?: string; refreshToken?: string };
   socialOAuth: {
-    tiktok: { clientId: string; clientSecret: string; redirectUri: string; refreshToken: string };
+    tiktok: { accessToken: string; clientId: string; clientSecret: string; redirectUri: string; refreshToken: string };
   };
   gemini: {
     apiKey: string;

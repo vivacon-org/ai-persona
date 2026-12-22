@@ -36,7 +36,9 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps): void {
   app.post("/api/keys/test/:group", async (ctx) => {
     const rawGroup: string = ctx.req.param("group");
     const group: KeyGroup =
-      rawGroup === "gemini" || rawGroup === "youtube" || rawGroup === "antigravity" ? rawGroup : "meta";
+      rawGroup === "gemini" || rawGroup === "youtube" || rawGroup === "tiktok" || rawGroup === "antigravity"
+        ? rawGroup
+        : "meta";
     return ctx.json(await container.systemStatusService.testKeys(group, container.watermark));
   });
 

@@ -10,6 +10,10 @@ export function keyList(config: Config): KeyInfo[] {
     YOUTUBE_CLIENT_ID: config.youtube.clientId ?? "",
     YOUTUBE_CLIENT_SECRET: config.youtube.clientSecret ?? "",
     YOUTUBE_REFRESH_TOKEN: config.youtube.refreshToken ?? "",
+    TIKTOK_ACCESS_TOKEN: config.socialOAuth.tiktok.accessToken,
+    TIKTOK_CLIENT_KEY: config.socialOAuth.tiktok.clientId,
+    TIKTOK_CLIENT_SECRET: config.socialOAuth.tiktok.clientSecret,
+    TIKTOK_REFRESH_TOKEN: config.socialOAuth.tiktok.refreshToken,
     META_ACCESS_TOKEN: config.meta.token,
     META_IG_USER_ID: config.meta.igUserId,
     META_PAGE_ID: config.meta.pageId,
@@ -32,22 +36,12 @@ export function keyList(config: Config): KeyInfo[] {
 /** A free call that shows whether a key works. Never throws: the message is shown in Settings. */
 export async function testKeys(deps: KeyTestDeps, group: KeyGroup): Promise<{ ok: boolean; message: string }> {
   try {
+    if (group === "meta") return { ok: true, message: await deps.metaClient.check() };
     if (group === "youtube") return { ok: true, message: await deps.youtubeClient.check() };
+    if (group === "tiktok") return { ok: true, message: await deps.tiktokClient.check() };
     if (group === "gemini") return { ok: true, message: await deps.geminiClient.check() };
-    if (group === "antigravity") {
-      if (!deps.watermark?.generalAvailable) return { ok: false, message: "General watermark removal is disabled." };
-      return await deps.watermark.check();
-    }
-    const metaConfig: { token: string; igUserId: string; pageId: string; version: string } = deps.config.meta;
-    if (!metaConfig.token) return { ok: false, message: "No token set" };
-    if (metaConfig.igUserId) {
-      const me: { username?: string; name?: string } = await deps.metaClient.get(metaConfig.igUserId, {
-        fields: "username",
-      });
-      return { ok: true, message: `Token works: Instagram @${me.username}` };
-    }
-    const me: { username?: string; name?: string } = await deps.metaClient.get("me", { fields: "name" });
-    return { ok: true, message: `Token works (${me.name}), but the Instagram user ID is empty` };
+    if (!deps.watermark?.generalAvailable) return { ok: false, message: "General watermark removal is disabled." };
+    return await deps.watermark.check();
   } catch (err) {
     return { ok: false, message: errorMessage(err) };
   }

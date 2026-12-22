@@ -154,7 +154,7 @@ async function handleQueue(batch: { messages: { body: QueueJob; ack(): void }[] 
       "analyticsPlatform" in job &&
       (job.analyticsPlatform === "instagram" ||
         job.analyticsPlatform === "facebook" ||
-        job.analyticsPlatform === "tiktok" ||
+        (job.analyticsPlatform === "tiktok" && (await appContainer.tiktokClient.configured())) ||
         (job.analyticsPlatform === "youtube" && appContainer.youtubeClient.configured))
     ) {
       await appContainer.analyticsService.sync(job.analyticsPlatform);

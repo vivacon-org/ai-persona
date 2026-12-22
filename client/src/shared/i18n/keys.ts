@@ -857,6 +857,10 @@ export const THE_CAPTION_IS_EMPTY: TranslationKey = "The caption is empty.";
 export const THE_IMAGE: TranslationKey = "The image";
 export const TIENG_VIET: TranslationKey = "Tiếng Việt";
 export const TIKTOK: TranslationKey = "TikTok";
+export const TIKTOK_ACCESS_TOKEN: TranslationKey = "TikTok access token";
+export const TIKTOK_CLIENT_KEY: TranslationKey = "TikTok client key";
+export const TIKTOK_CLIENT_SECRET: TranslationKey = "TikTok client secret";
+export const TIKTOK_REFRESH_TOKEN: TranslationKey = "TikTok refresh token";
 export const TIMED_OUT_WAITING: TranslationKey = "Timed out waiting for {{value1}}";
 export const TIP_WRITE_PROMPT_FIRST: TranslationKey =
   "Tip: write the prompt first (step 1). You can still drop or paste images.";

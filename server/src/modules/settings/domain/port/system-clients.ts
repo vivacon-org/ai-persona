@@ -1,5 +1,6 @@
 export type SystemClients = {
   youtubeClient: { check(): Promise<string> };
+  tiktokClient: { check(): Promise<string> };
   geminiClient: { readonly configured: boolean; check(): Promise<string> };
   quotaLimiter: {
     usedToday(model: string): Promise<number>;
@@ -10,6 +11,6 @@ export type SystemClients = {
     readonly configured: boolean;
     readonly usage: number;
     readonly pausedUntil: number | null;
-    get(path: string, params: Record<string, string>): Promise<{ username?: string; name?: string }>;
+    check(): Promise<string>;
   };
 };

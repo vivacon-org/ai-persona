@@ -126,12 +126,23 @@ describe("api", () => {
       ["YOUTUBE_CLIENT_ID", false],
       ["YOUTUBE_CLIENT_SECRET", false],
       ["YOUTUBE_REFRESH_TOKEN", false],
+      ["TIKTOK_ACCESS_TOKEN", false],
+      ["TIKTOK_CLIENT_KEY", false],
+      ["TIKTOK_CLIENT_SECRET", false],
+      ["TIKTOK_REFRESH_TOKEN", false],
       ["GEMINI_API_KEY", false],
       ...(cont.config.features.watermarkGeneralTab ? [["ANTIGRAVITY_API_KEY", false]] : []),
     ];
     expect(list.map((k: { name: string; set: boolean }) => [k.name, k.set])).toEqual(expected);
+    const metaCheck: Response = await app.request("/api/keys/test/meta", { method: "POST" });
+    expect(await metaCheck.json()).toMatchObject({ ok: false, message: "No token set" });
     const check: Response = await app.request("/api/keys/test/youtube", { method: "POST" });
     expect(await check.json()).toMatchObject({ ok: false, message: expect.stringContaining("YOUTUBE_ACCESS_TOKEN") });
+    const tiktokCheck: Response = await app.request("/api/keys/test/tiktok", { method: "POST" });
+    expect(await tiktokCheck.json()).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("TIKTOK_ACCESS_TOKEN"),
+    });
     expect(
       (
         await app.request("/api/keys/GEMINI_API_KEY", {

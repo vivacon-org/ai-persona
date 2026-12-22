@@ -61,7 +61,9 @@ export function KeysPanel({
         .then(setKeys)
         .catch((error) => notify(error.message, "error"));
   }, [active]);
-  const test: (group: "meta" | "youtube" | "gemini") => Promise<void> = (group: "meta" | "youtube" | "gemini") =>
+  const test: (group: "meta" | "youtube" | "tiktok" | "gemini") => Promise<void> = (
+    group: "meta" | "youtube" | "tiktok" | "gemini",
+  ) =>
     run(
       "t" + group,
       async () => {
@@ -74,9 +76,10 @@ export function KeysPanel({
       },
       (message) => notify(message, "error"),
     );
-  const groups: ["meta" | "youtube" | "gemini", string][] = [
+  const groups: ["meta" | "youtube" | "tiktok" | "gemini", string][] = [
     ["meta", tr(I18N_KEYS.META_INSTAGRAM_FACEBOOK)],
     ["youtube", tr(I18N_KEYS.YOUTUBE)],
+    ["tiktok", tr(I18N_KEYS.TIKTOK)],
     ["gemini", tr(I18N_KEYS.GOOGLE_GEMINI)],
   ];
   return (
@@ -95,11 +98,25 @@ export function KeysPanel({
                 <div className={classes.row}>
                   <h3 style={{ margin: 0 }}>{title}</h3>
                   <span className={classes.grow} />
+                  {group === "tiktok" && tiktok?.account?.name && (
+                    <span className={joinClasses(classes.small, classes.muted)}>{tiktok.account.name}</span>
+                  )}
                   {testResult && (
                     <span className={joinClasses(classes.small, testResult.ok ? classes.okText : classes.errorText)}>
                       {testResult.ok ? "✓ " : "✕ "}
                       {testResult.message}
                     </span>
+                  )}
+                  {group === "tiktok" && tiktok && (tiktok.tokenConfigured || tiktok.configured) && (
+                    <Button disabled={!!busy} onClick={connectTikTok}>
+                      {tr(
+                        tiktok.tokenConfigured
+                          ? I18N_KEYS.SOCIAL_VERIFY_TOKEN
+                          : tiktok.account
+                            ? I18N_KEYS.SOCIAL_RECONNECT
+                            : I18N_KEYS.SOCIAL_CONNECT,
+                      )}
+                    </Button>
                   )}
                   <Button disabled={!!busy} onClick={() => test(group)}>
                     {busy === "t" + group ? "Testing…" : tr(I18N_KEYS.TEST)}
@@ -134,28 +151,6 @@ export function KeysPanel({
             </Surface>
           );
         })}
-        {tiktok && (
-          <Surface style={{ padding: 16 }}>
-            <div className={classes.row}>
-              <h3 style={{ margin: 0 }}>{tr(I18N_KEYS.TIKTOK)}</h3>
-              <span className={classes.grow} />
-              {tiktok.account?.name}
-              {tiktok.tokenConfigured || tiktok.configured ? (
-                <Button disabled={!!busy} onClick={connectTikTok}>
-                  {tr(
-                    tiktok.tokenConfigured
-                      ? I18N_KEYS.SOCIAL_VERIFY_TOKEN
-                      : tiktok.account
-                        ? I18N_KEYS.SOCIAL_RECONNECT
-                        : I18N_KEYS.SOCIAL_CONNECT,
-                  )}
-                </Button>
-              ) : (
-                <code className={classes.small}>TIKTOK_CLIENT_KEY · TIKTOK_CLIENT_SECRET · TIKTOK_REFRESH_TOKEN</code>
-              )}
-            </div>
-          </Surface>
-        )}
       </div>
     </Panel>
   );
