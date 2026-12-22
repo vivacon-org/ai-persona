@@ -16,7 +16,7 @@ const MELITA: Persona = { id: "p1", name: "Melita" };
 const ANNA: Persona = { id: "p2", name: "Anna" };
 
 /** A small server: which persona the session has open, and whether anyone is logged in. */
-let server: { loggedIn: boolean; personaId: string; personas: Persona[]; sent: string[] };
+let server: { loggedIn: boolean; personaId: string; personas: Persona[]; sent: string[]; refusal?: string };
 
 function authStatus(): AuthStatus {
   const { loggedIn, personaId, personas } = server;
@@ -33,6 +33,11 @@ beforeEach(() => {
     if (path === "/api/auth/status") return Response.json(authStatus());
     const opened: string | undefined = /^\/api\/personas\/(.+)\/open$/.exec(path)?.[1];
     if (opened) server.personaId = opened;
+    if (path.endsWith("/deletion"))
+      return server.refusal
+        ? Response.json({ error: server.refusal }, { status: 409 })
+        : Response.json({ scheduledPosts: 2 });
+    if (init?.method === "DELETE") server.personas = server.personas.filter(({ id }) => !path.endsWith(`/${id}`));
     if (path.startsWith("/api/personas")) return Response.json({ ok: true });
     if (!server.loggedIn) return Response.json({ error: "Please log in" }, { status: 401 });
     if (shown && shown !== server.personaId)
@@ -103,11 +108,52 @@ it("renames a persona in Settings", async () => {
   showPersona(authStatus());
   render(createElement(PersonasPanel, { notify: vi.fn(), active: true }));
   expect(screen.queryByRole("textbox", { name: "Name of the persona" })).toBeNull();
-  await userEvent.click(await screen.findByRole("button", { name: "Rename: Melita" }));
+  await userEvent.click(await screen.findByRole("button", { name: "More for Melita" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
   await userEvent.type(screen.getByRole("textbox", { name: "Name of the persona" }), " Celine");
   await userEvent.click(screen.getByRole("button", { name: "Save name" }));
   await waitFor(() => expect(server.sent).toEqual(['PATCH /api/personas/p1 {"name":"Melita Celine"}']));
   expect(screen.getByRole("button", { name: "Open Anna" })).toBeTruthy();
+});
+
+it("deletes another persona only after its name is typed", async () => {
+  showPersona(authStatus());
+  const notify = vi.fn();
+  render(createElement(PersonasPanel, { notify, active: true }));
+  await userEvent.click(await screen.findByRole("button", { name: "More for Anna" }));
+  await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+  const dialog: HTMLElement = await screen.findByRole("dialog", { name: "Delete Anna?" });
+  await waitFor(() => expect(dialog.textContent).toContain("Scheduled posts that will never go out: 2"));
+  const button = screen.getByRole<HTMLButtonElement>("button", { name: "Delete for good" });
+  const name: HTMLElement = screen.getByRole("textbox", { name: "Type Anna to confirm" });
+  expect(document.activeElement).toBe(name);
+  await userEvent.type(name, "Melita{Enter}");
+  expect(button.disabled).toBe(true);
+  expect(server.sent).toEqual([]);
+  await userEvent.clear(name);
+  await userEvent.type(name, "anna ");
+  await userEvent.click(button);
+  await waitFor(() => expect(notify).toHaveBeenCalledWith("Anna was deleted."));
+  expect(server.sent).toEqual(["DELETE /api/personas/p2 "]);
+  await waitFor(() => expect(screen.queryByText("Anna")).toBeNull());
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("cannot delete the open persona, and says why the server refuses one", async () => {
+  server.refusal = "A post of this persona is going out right now. Try again in a few minutes.";
+  showPersona(authStatus());
+  render(createElement(PersonasPanel, { notify: vi.fn(), active: true }));
+  await userEvent.click(await screen.findByRole("button", { name: "More for Melita" }));
+  expect(screen.getByRole<HTMLButtonElement>("menuitem", { name: "Delete" }).disabled).toBe(true);
+  expect(screen.getByText("Open another persona first, then delete this one.")).toBeTruthy();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("menu")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "More for Anna" }));
+  await userEvent.keyboard("{ArrowDown}{Enter}");
+  expect((await screen.findByRole("alert")).textContent).toContain("going out right now");
+  expect(screen.queryByRole("button", { name: "Delete for good" })).toBeNull();
+  await userEvent.click(screen.getAllByRole("button", { name: "Close" }).at(-1)!);
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("names the persona on the post button when there are several", async () => {

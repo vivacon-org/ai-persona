@@ -28,6 +28,22 @@ const names = {
   "{{value1}} is not connected yet.": "NETWORK_NOT_CONNECTED",
   "{{value1}} is not connected. Connect it in Settings → Integrations, or take it off this post.":
     "NETWORK_NOT_CONNECTED_POST",
+  "Delete {{value1}}?": "DELETE_PERSONA_TITLE",
+  "Everything of this persona in this app is deleted for good: posts, drafts, pictures, trends, comments, numbers and connected accounts. This cannot be undone.":
+    "DELETE_PERSONA_LOSES",
+  "Posts that are already published stay online, and your AI keys keep working for your other personas.":
+    "DELETE_PERSONA_KEEPS",
+  "Scheduled posts that will never go out: {{value1}}": "SCHEDULED_POSTS_LOST",
+  "Type {{value1}} to confirm": "TYPE_VALUE1_TO_CONFIRM",
+  "Delete for good": "DELETE_FOR_GOOD",
+  "Deleting…": "DELETING",
+  "More for {{value1}}": "MORE_FOR_VALUE1",
+  "Open another persona first, then delete this one.": "OPEN_ANOTHER_PERSONA_FIRST",
+  "{{value1}} was deleted.": "PERSONA_WAS_DELETED",
+  "This persona is open. Open another one first, then delete it.": "SERVER_PERSONA_IS_OPEN",
+  "This is the server's first persona. The watermark tool and the server's own files belong to it, so it cannot be deleted.":
+    "SERVER_FIRST_PERSONA",
+  "A post of this persona is going out right now. Try again in a few minutes.": "SERVER_POST_GOING_OUT",
   "Post pages": "DASHBOARD_PAGINATION",
   "Previous page": "DASHBOARD_PREVIOUS_PAGE",
   "Next page": "DASHBOARD_NEXT_PAGE",

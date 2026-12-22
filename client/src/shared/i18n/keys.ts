@@ -210,7 +210,14 @@ export const DAY_S: TranslationKey = "{{value1}} → {{value2}} in {{value3}} da
 export const DEFAULT: TranslationKey = "· default";
 export const DELETE: TranslationKey = "Delete";
 export const DELETE_FILE_PERMANENTLY: TranslationKey = "Delete file permanently";
+export const DELETE_FOR_GOOD: TranslationKey = "Delete for good";
 export const DELETE_INTEGRATION_S_KEYS: TranslationKey = "Delete this integration's keys and linked account?";
+export const DELETE_PERSONA_KEEPS: TranslationKey =
+  "Posts that are already published stay online, and your AI keys keep working for your other personas.";
+export const DELETE_PERSONA_LOSES: TranslationKey =
+  "Everything of this persona in this app is deleted for good: posts, drafts, pictures, trends, comments, numbers and connected accounts. This cannot be undone.";
+export const DELETE_PERSONA_TITLE: TranslationKey = "Delete {{value1}}?";
+export const DELETING: TranslationKey = "Deleting…";
 export const DESCRIBE_ANY_SCENE_PICK: TranslationKey =
   "Describe any scene, pick a preset and see her in it. Nothing is posted or kept: add a good picture to the gallery to use it as a reference.";
 export const DETAILS: TranslationKey = "Details →";
@@ -502,6 +509,7 @@ export const MODEL_VALUE1: TranslationKey = "· Model: {{value1}}";
 export const MODEL_VALUE1_VALUE2: TranslationKey = "Model: {{value1}}{{value2}}";
 export const MOOD: TranslationKey = "Mood";
 export const MORE: TranslationKey = "… more";
+export const MORE_FOR_VALUE1: TranslationKey = "More for {{value1}}";
 export const MOVED_TO_STUDIO: TranslationKey = "Moved to Studio";
 export const MUTE_SOUND: TranslationKey = "Mute sound";
 export const NAME: TranslationKey = "Name";
@@ -628,6 +636,7 @@ export const OPENED_ANOTHER_TAB_TAB: TranslationKey =
 export const OPENED_GOOGLE_FLOW_COPY: TranslationKey = "Opened Google Flow — copy the prompt manually if needed";
 export const OPENING: TranslationKey = "Opening…";
 export const OPEN_AGAIN: TranslationKey = "Open again";
+export const OPEN_ANOTHER_PERSONA_FIRST: TranslationKey = "Open another persona first, then delete this one.";
 export const OPEN_GOOGLE_FLOW: TranslationKey = "Open Google Flow";
 export const OPEN_GOOGLE_FLOW_EXTERNAL: TranslationKey = "Open Google Flow ↗";
 export const OPEN_NOW: TranslationKey = "Open now";
@@ -669,6 +678,7 @@ export const PERSONAS_ACCOUNT: TranslationKey = "Personas & account";
 export const PERSONA_SAVED_TIP_ADD: TranslationKey =
   'Persona saved. Tip: add a line "Name: …" so prompts use her name.';
 export const PERSONA_SAVED_VALUE1: TranslationKey = "Persona saved ({{value1}})";
+export const PERSONA_WAS_DELETED: TranslationKey = "{{value1}} was deleted.";
 export const PHOTO: TranslationKey = "Photo";
 export const PHOTO_POST_NEEDS_ONE: TranslationKey = "A photo post needs one image.";
 export const PICK: TranslationKey = "Pick";
@@ -818,6 +828,7 @@ export const SCHEDULE: TranslationKey = "Schedule";
 export const SCHEDULED: TranslationKey = "Scheduled";
 export const SCHEDULED_LOWERCASE: TranslationKey = "scheduled";
 export const SCHEDULED_POST: TranslationKey = "Scheduled post";
+export const SCHEDULED_POSTS_LOST: TranslationKey = "Scheduled posts that will never go out: {{value1}}";
 export const SCHEDULED_POSTS_SENT_APP: TranslationKey = "Scheduled posts are sent by the app.";
 export const SCHEDULED_UPPERCASE: TranslationKey = "SCHEDULED";
 export const SCHEDULE_AS_VALUE1: TranslationKey = "Schedule as {{value1}}";
@@ -833,6 +844,11 @@ export const SELECT_SUPPORTED_WATERMARK_TYPE: TranslationKey = "Select a support
 export const SENDING: TranslationKey = "Sending…";
 export const SEND_REPLY: TranslationKey = "Send reply";
 export const SEND_RESET_LINK: TranslationKey = "Send reset link";
+export const SERVER_FIRST_PERSONA: TranslationKey =
+  "This is the server's first persona. The watermark tool and the server's own files belong to it, so it cannot be deleted.";
+export const SERVER_PERSONA_IS_OPEN: TranslationKey = "This persona is open. Open another one first, then delete it.";
+export const SERVER_POST_GOING_OUT: TranslationKey =
+  "A post of this persona is going out right now. Try again in a few minutes.";
 export const SERVICES_CONNECTED: TranslationKey = "{{value1}} of {{value2}} services connected";
 export const SET: TranslationKey = "set";
 export const SETTING: TranslationKey = "Setting";
@@ -927,6 +943,7 @@ export const TRY_A_LOOK: TranslationKey = "Try a look";
 export const TURN_SERVICES_USE_SERVICE: TranslationKey =
   "Turn on the services you use. A service that is off is not used, and its keys are kept.";
 export const TWO_PASSWORDS_NOT_SAME: TranslationKey = "The two passwords are not the same.";
+export const TYPE_VALUE1_TO_CONFIRM: TranslationKey = "Type {{value1}} to confirm";
 export const UNDO: TranslationKey = "Undo";
 export const UNDO_CHANGES: TranslationKey = "Undo changes";
 export const UNKNOWN_INTEGRATION: TranslationKey = "Unknown integration";

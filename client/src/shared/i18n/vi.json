@@ -957,5 +957,18 @@
   "Changes are saved and used at once.": "Thay đổi được lưu và áp dụng ngay.",
   "Set up": "Thiết lập",
   "not connected": "chưa kết nối",
-  "At least one service must stay on.": "Phải giữ lại ít nhất một dịch vụ."
+  "At least one service must stay on.": "Phải giữ lại ít nhất một dịch vụ.",
+  "Delete {{value1}}?": "Xóa {{value1}}?",
+  "Everything of this persona in this app is deleted for good: posts, drafts, pictures, trends, comments, numbers and connected accounts. This cannot be undone.": "Mọi thứ của nhân vật này trong ứng dụng sẽ bị xóa vĩnh viễn: bài đăng, bản nháp, ảnh, xu hướng, bình luận, số liệu và các tài khoản đã kết nối. Không thể hoàn tác.",
+  "Posts that are already published stay online, and your AI keys keep working for your other personas.": "Các bài đã đăng vẫn còn trên mạng, và khóa AI của bạn vẫn dùng được cho các nhân vật khác.",
+  "Scheduled posts that will never go out: {{value1}}": "Số bài đã lên lịch sẽ không được đăng: {{value1}}",
+  "Type {{value1}} to confirm": "Nhập {{value1}} để xác nhận",
+  "Delete for good": "Xóa vĩnh viễn",
+  "Deleting…": "Đang xóa…",
+  "More for {{value1}}": "Thao tác khác cho {{value1}}",
+  "Open another persona first, then delete this one.": "Hãy mở nhân vật khác trước, rồi xóa nhân vật này.",
+  "{{value1}} was deleted.": "Đã xóa {{value1}}.",
+  "This persona is open. Open another one first, then delete it.": "Nhân vật này đang mở. Hãy mở nhân vật khác trước, rồi xóa.",
+  "This is the server's first persona. The watermark tool and the server's own files belong to it, so it cannot be deleted.": "Đây là nhân vật đầu tiên của máy chủ. Công cụ watermark và các tệp riêng của máy chủ thuộc về nhân vật này nên không thể xóa.",
+  "A post of this persona is going out right now. Try again in a few minutes.": "Một bài của nhân vật này đang được đăng. Hãy thử lại sau vài phút."
 }

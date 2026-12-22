@@ -22,6 +22,7 @@ import { DbSink } from "@/modules/shared/infra/logging/db-sink";
 import { buildContainer, RETENTION_DAYS, type Container } from "./build";
 import type { Runtime } from "./runtime";
 import { tenantConfig } from "./tenant-config";
+import { TenantEraser } from "./tenant-eraser";
 import type { WebhookDelivery } from "@/plugins/model/webhook-delivery";
 import type { Plugin } from "@/plugins/plugin";
 import { PLUGINS, pluginKeyDefs } from "@/plugins/registry";
@@ -36,6 +37,9 @@ export type Platform = ReturnType<typeof buildPlatform>;
  * raise it when more tenants than that are active at once and the server has memory to spare.
  */
 const MAX_CACHED_TENANTS = 32;
+
+/** How long the hourly job keeps deleting what a deleted persona's last running work may still write. */
+const DELETED_TENANT_WATCH_MS: number = DAY;
 
 type CachedTenant = { keysVersion: number; container: Promise<Container> };
 
@@ -68,6 +72,7 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     signupOpen: config.signupOpen,
     keyDefs: pluginKeyDefs(plugins),
   });
+  const eraser: TenantEraser = new TenantEraser(runtime.database, runtime.media);
   const cache: Map<string, CachedTenant> = new Map();
   /** Log lines of containers that left the cache, until written. */
   const leaving: Set<Promise<void>> = new Set();
@@ -192,6 +197,36 @@ export function buildPlatform(config: Config, runtime: Runtime) {
   }
 
   /**
+   * The persona is already gone for its user, so a failure here is not theirs to solve: housekeeping deletes the rest
+   * within the hour.
+   */
+  async function onPersonaDeleted(tenantId: string): Promise<void> {
+    invalidate(tenantId);
+    try {
+      await eraser.erase(tenantId);
+      log.info("Persona deleted", { tenant: tenantId });
+    } catch (error) {
+      log.error(`Data of a deleted persona (tried again hourly): ${errorMessage(error)}`, { tenant: tenantId });
+    }
+  }
+
+  /** Deletes again what was written for a deleted persona after it was gone, and what could not be deleted then. */
+  async function eraseDeletedTenants(): Promise<void> {
+    for (const { id, deletedAt } of await accounts.tenantRepo.listDeleted()) {
+      try {
+        await eraser.erase(id);
+        if (clock.now() - deletedAt > DELETED_TENANT_WATCH_MS) await accounts.tenantRepo.forgetDeleted(id);
+      } catch (error) {
+        log.error(`Data of a deleted persona (tried again hourly): ${errorMessage(error)}`, { tenant: id });
+      }
+    }
+  }
+
+  function pendingPosts(tenantId: string): Promise<{ scheduled: number; publishing: number }> {
+    return new PublicationScheduleImpl(runtime.database).pendingOf(tenantId);
+  }
+
+  /**
    * Verified webhook events, to every tenant that linked the account and has the plugin on. One tenant failing does not
    * stop the others; the error is thrown at the end, so the provider sends the events again.
    */
@@ -216,10 +251,11 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     return new PublicationScheduleImpl(runtime.database).tenantsDueOrStale(now, stalePublishingCutoff(now));
   }
 
-  /** Hourly, once for all tenants: the app log, expired sessions and reset links. Tenants prune their own data. */
+  /** Hourly, once for all tenants: the app log, expired sessions and reset links, deleted personas. Tenants prune their own data. */
   async function housekeeping(): Promise<void> {
     await platformLogRepo.prune(clock.now() - RETENTION_DAYS.logs * DAY);
     await accounts.accountService.prune();
+    await eraseDeletedTenants();
   }
 
   async function healthCheck(): Promise<void> {
@@ -251,6 +287,8 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     invalidate,
     onSignup,
     onNewPersona,
+    onPersonaDeleted,
+    pendingPosts,
     receiveWebhook,
     tenantsWithDuePublications,
     housekeeping,

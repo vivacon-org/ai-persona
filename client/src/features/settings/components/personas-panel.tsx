@@ -2,10 +2,11 @@ import classes from "@/features/settings/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { useEffect, useState, type JSX } from "react";
 import { api, createPersona, openPersona, PERSONAS_EVENT, switchPersona } from "@/shared/api";
-import { Badge, Button, Panel } from "@/shared/components";
+import { ActionMenu, Badge, Button, Panel } from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { AuthStatus, Persona, State, TabProps } from "@/shared/types";
+import { DeletePersona } from "./delete-persona";
 
 const NAME_MAX: number = 80;
 
@@ -14,11 +15,13 @@ function PersonaRow({
   busy,
   onRename,
   onOpen,
+  onDelete,
 }: {
   persona: Persona;
   busy: boolean;
   onRename: (name: string) => void;
   onOpen: () => void;
+  onDelete: () => void;
 }) {
   const [draft, setDraft]: State<string | null> = useState<string | null>(null);
   const isOpen: boolean = persona.id === openPersona()?.id;
@@ -59,27 +62,33 @@ function PersonaRow({
         </Badge>
       )}
       <span className={classes.grow} />
-      <Button
-        variant="quiet"
-        disabled={busy}
-        aria-label={`${tr(I18N_KEYS.RENAME)}: ${persona.name}`}
-        onClick={() => setDraft(persona.name)}
-      >
-        {tr(I18N_KEYS.RENAME)}
-      </Button>
       {!isOpen && (
         <Button disabled={busy} aria-label={tr(I18N_KEYS.OPEN_VALUE1, { value1: persona.name })} onClick={onOpen}>
           {tr(I18N_KEYS.OPEN)}
         </Button>
       )}
+      <ActionMenu
+        label={tr(I18N_KEYS.MORE_FOR_VALUE1, { value1: persona.name })}
+        disabled={busy}
+        actions={[
+          { label: tr(I18N_KEYS.RENAME), onSelect: () => setDraft(persona.name) },
+          {
+            label: tr(I18N_KEYS.DELETE),
+            onSelect: onDelete,
+            danger: true,
+            unavailable: isOpen ? tr(I18N_KEYS.OPEN_ANOTHER_PERSONA_FIRST) : null,
+          },
+        ]}
+      />
     </li>
   );
 }
 
-/** The account's personas: rename, open, and make a new one. */
+/** The account's personas: open, rename, delete, and make a new one. */
 export function PersonasPanel({ notify, active }: Pick<TabProps, "notify" | "active">): JSX.Element {
   const [personas, setPersonas]: State<Persona[]> = useState<Persona[]>([]);
   const [newName, setNewName]: State<string> = useState("");
+  const [deleting, setDeleting]: State<Persona | null> = useState<Persona | null>(null);
   const [busy, run]: ReturnType<typeof useBusy> = useBusy();
   const onError: (message: string) => void = (message) => notify(message, "error");
   const load: () => Promise<void> = async () => setPersonas((await api<AuthStatus>("/api/auth/status")).personas);
@@ -96,6 +105,7 @@ export function PersonasPanel({ notify, active }: Pick<TabProps, "notify" | "act
               key={persona.id + persona.name}
               persona={persona}
               busy={!!busy}
+              onDelete={() => setDeleting(persona)}
               onOpen={() => run(persona.id, () => switchPersona(persona.id), onError)}
               onRename={(name) =>
                 run(
@@ -131,6 +141,18 @@ export function PersonasPanel({ notify, active }: Pick<TabProps, "notify" | "act
           </Button>
         </form>
       </div>
+      {deleting && (
+        <DeletePersona
+          persona={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={async () => {
+            setDeleting(null);
+            notify(tr(I18N_KEYS.PERSONA_WAS_DELETED, { value1: deleting.name }));
+            await load();
+            dispatchEvent(new Event(PERSONAS_EVENT));
+          }}
+        />
+      )}
     </Panel>
   );
 }

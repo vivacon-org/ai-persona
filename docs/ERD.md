@@ -1,7 +1,7 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0028_personas.sql`.
+> Last synced with migration: `0029_deleted_personas.sql`.
 
 Renders natively in the VS Code Markdown Preview and GitHub via Mermaid `erDiagram`.
 
@@ -36,6 +36,11 @@ erDiagram
         TEXT name "the persona's name"
         INTEGER keys_version "bumped on every key change: rebuilds the tenant's container"
         INTEGER created_at
+    }
+
+    deleted_tenants {
+        TEXT tenant_id PK "a deleted persona: its data is deleted again hourly for a day"
+        INTEGER deleted_at
     }
 
     users {

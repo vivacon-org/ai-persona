@@ -957,5 +957,18 @@
   "Changes are saved and used at once.": "Changes are saved and used at once.",
   "Set up": "Set up",
   "not connected": "not connected",
-  "At least one service must stay on.": "At least one service must stay on."
+  "At least one service must stay on.": "At least one service must stay on.",
+  "Delete {{value1}}?": "Delete {{value1}}?",
+  "Everything of this persona in this app is deleted for good: posts, drafts, pictures, trends, comments, numbers and connected accounts. This cannot be undone.": "Everything of this persona in this app is deleted for good: posts, drafts, pictures, trends, comments, numbers and connected accounts. This cannot be undone.",
+  "Posts that are already published stay online, and your AI keys keep working for your other personas.": "Posts that are already published stay online, and your AI keys keep working for your other personas.",
+  "Scheduled posts that will never go out: {{value1}}": "Scheduled posts that will never go out: {{value1}}",
+  "Type {{value1}} to confirm": "Type {{value1}} to confirm",
+  "Delete for good": "Delete for good",
+  "Deleting…": "Deleting…",
+  "More for {{value1}}": "More for {{value1}}",
+  "Open another persona first, then delete this one.": "Open another persona first, then delete this one.",
+  "{{value1}} was deleted.": "{{value1}} was deleted.",
+  "This persona is open. Open another one first, then delete it.": "This persona is open. Open another one first, then delete it.",
+  "This is the server's first persona. The watermark tool and the server's own files belong to it, so it cannot be deleted.": "This is the server's first persona. The watermark tool and the server's own files belong to it, so it cannot be deleted.",
+  "A post of this persona is going out right now. Try again in a few minutes.": "A post of this persona is going out right now. Try again in a few minutes."
 }

@@ -1,5 +1,5 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import type { MediaFolderStore } from "@/modules/shared/domain/port/media-folder-store";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import { CloudflareD1Provider } from "@/modules/shared/infra/persistence/cloudflare-d1-provider.ts";
 import { KV_MAX_AGE_DAYS, KvMediaStore } from "@/modules/shared/infra/storage/kv-media-store";
@@ -14,7 +14,7 @@ import type { MediaBindings } from "./bindings/cloudflare-env";
 export function cloudflareMedia(
   env: MediaBindings,
   publicBase: string | null,
-): { media: MediaStore; maxAgeDays: number | null } {
+): { media: MediaFolderStore; maxAgeDays: number | null } {
   if (env.MEDIA) return { media: new R2MediaStore(env.MEDIA, publicBase), maxAgeDays: null };
   if (env.MEDIA_KV) return { media: new KvMediaStore(env.MEDIA_KV, publicBase), maxAgeDays: KV_MAX_AGE_DAYS };
   throw new Error("No image store: add an R2 bucket (MEDIA) or a KV namespace (MEDIA_KV) to wrangler.jsonc");
@@ -29,7 +29,7 @@ export function cloudflareRuntime(
   env: { DB: D1Database; AI?: CloudflareAiBinding } & MediaBindings,
   config: Config,
 ): Runtime {
-  const { media, maxAgeDays }: { media: MediaStore; maxAgeDays: number | null } = cloudflareMedia(
+  const { media, maxAgeDays }: { media: MediaFolderStore; maxAgeDays: number | null } = cloudflareMedia(
     env,
     config.publicMediaBaseUrl,
   );

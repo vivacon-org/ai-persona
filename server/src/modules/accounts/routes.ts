@@ -19,6 +19,10 @@ export type AccountRoutesDeps = {
   onSignup?: (tenantId: string) => Promise<void>;
   /** Runs once for each further persona, with the persona it was made from. */
   onNewPersona?: (tenantId: string, fromTenantId: string) => Promise<void>;
+  /** Posts of a persona that are waiting to go out, and that are going out right now. */
+  pendingPosts: (tenantId: string) => Promise<{ scheduled: number; publishing: number }>;
+  /** Runs once a persona is deleted: deletes its data and files. */
+  onPersonaDeleted: (tenantId: string) => Promise<void>;
 };
 
 /** The session of a request, or null. */
@@ -29,7 +33,15 @@ export function sessionOf(ctx: Context, accountService: AccountService): Promise
 /** Sign-up, login, logout and password reset (the only /api routes that work without a session), and the user's personas. */
 export function accountRoutes(
   app: Hono,
-  { accountService, personasService, appUrl, onSignup, onNewPersona }: AccountRoutesDeps,
+  {
+    accountService,
+    personasService,
+    appUrl,
+    onSignup,
+    onNewPersona,
+    pendingPosts,
+    onPersonaDeleted,
+  }: AccountRoutesDeps,
 ): void {
   const startSession: (ctx: Context, result: LoginResult) => void = (ctx: Context, result: LoginResult) =>
     setCookie(ctx, SESSION_COOKIE, result.token, {
@@ -145,6 +157,25 @@ export function accountRoutes(
   app.patch("/api/personas/:id", personaName, async (ctx) => {
     const session: SessionInfo = await requireSession(ctx);
     await personasService.rename(session.userId, ctx.req.param("id"), ctx.req.valid("json").name);
+    return ctx.json({ ok: true });
+  });
+  /** Whether the persona can be deleted now (throws why not), and how many scheduled posts would never go out. */
+  const checkDeletion = async (session: SessionInfo, id: string): Promise<{ scheduledPosts: number }> => {
+    await personasService.requireDeletable(session.userId, session.tenantId, id);
+    const { scheduled, publishing }: { scheduled: number; publishing: number } = await pendingPosts(id);
+    if (publishing)
+      throw new AuthError("A post of this persona is going out right now. Try again in a few minutes.", 409);
+    return { scheduledPosts: scheduled };
+  };
+  app.get("/api/personas/:id/deletion", async (ctx) =>
+    ctx.json(await checkDeletion(await requireSession(ctx), ctx.req.param("id"))),
+  );
+  app.delete("/api/personas/:id", async (ctx) => {
+    const session: SessionInfo = await requireSession(ctx);
+    const id: string = ctx.req.param("id");
+    await checkDeletion(session, id);
+    await personasService.remove(session.userId, session.tenantId, id);
+    await onPersonaDeleted(id);
     return ctx.json({ ok: true });
   });
   app.post("/api/personas/:id/open", async (ctx) => {

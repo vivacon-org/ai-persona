@@ -39,8 +39,15 @@ if (!schemaReady(target, loadMigrations().length)) {
 }
 
 const db: DatabaseSync = new DatabaseSync(join(config.dataDir, "app.sqlite"), { readOnly: true });
-// Sessions and reset links stay on this computer (everyone logs in again on Cloudflare).
-const SKIP: Set<string> = new Set(["schema_version", "d1_migrations", "logs", "sessions", "password_resets"]);
+// Sessions and reset links stay on this computer (everyone logs in again on Cloudflare), and so do its deletions.
+const SKIP: Set<string> = new Set([
+  "schema_version",
+  "d1_migrations",
+  "logs",
+  "sessions",
+  "password_resets",
+  "deleted_tenants",
+]);
 const WHERE: Record<string, string> = { settings: " WHERE key NOT LIKE 'state.%'" };
 const ACCOUNT_TABLES: Set<string> = new Set(["users", "tenants"]);
 const tables: string[] = (

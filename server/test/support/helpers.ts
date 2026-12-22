@@ -1,7 +1,7 @@
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import type { AccountProfile, FeedPage, FetchedPost, TrendFeed } from "@/modules/trends";
 import type { AiWriter } from "@/modules/studio";
-import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import type { MediaFolderStore } from "@/modules/shared/domain/port/media-folder-store";
 import type { PersonaProvider } from "@/modules/shared/domain/port/persona-provider";
 import type { Publisher, PublishRequest } from "@/modules/publishing";
 import type { Brief, PostDraft } from "@/modules/studio";
@@ -67,7 +67,7 @@ export class FakeFeed implements TrendFeed {
   }
 }
 
-export class MemoryStore implements MediaStore {
+export class MemoryStore implements MediaFolderStore {
   files: Map<string, Uint8Array<ArrayBufferLike>> = new Map<string, Uint8Array>();
   constructor(
     public base: string | null = null,
@@ -91,6 +91,9 @@ export class MemoryStore implements MediaStore {
   }
   async remove(key: string): Promise<void> {
     this.files.delete(key);
+  }
+  async removeFolder(folder: string): Promise<void> {
+    for (const key of [...this.files.keys()]) if (key.startsWith(folder + "/")) this.files.delete(key);
   }
 }
 

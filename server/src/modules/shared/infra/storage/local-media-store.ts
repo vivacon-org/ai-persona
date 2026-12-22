@@ -1,9 +1,9 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, normalize, relative } from "node:path";
-import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import type { MediaFolderStore } from "@/modules/shared/domain/port/media-folder-store";
 
 /** Files under ~/ai-persona/web-data/media. Not public, so auto-publishing is off until R2. */
-export class LocalMediaStore implements MediaStore {
+export class LocalMediaStore implements MediaFolderStore {
   constructor(
     private dir: string,
     private publicBase: string | null = null,
@@ -41,5 +41,9 @@ export class LocalMediaStore implements MediaStore {
 
   async remove(key: string): Promise<void> {
     await rm(this.path(key), { force: true });
+  }
+
+  async removeFolder(folder: string): Promise<void> {
+    await rm(this.path(folder), { recursive: true, force: true });
   }
 }
