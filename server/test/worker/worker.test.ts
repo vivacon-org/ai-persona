@@ -88,6 +88,8 @@ beforeAll(async () => {
             MEDIA_KV: { type: "kv", id: "test-media" }, // as deployed (wrangler.jsonc); R2 (MEDIA) works the same way
             FETCH_QUEUE: { type: "queue", name: "ai-persona-fetch" }, // no consumer: the test hands messages to the queue handler itself
             ASSETS: { type: "assets" },
+            REQUEST_LIMITER: { type: "rate-limit", namespace: "1001", simple: { limit: 600, period: 60 } }, // as deployed
+            USER_REQUEST_LIMITER: { type: "rate-limit", namespace: "1002", simple: { limit: 50, period: 60 } },
             APP_SECRET: text(SECRET),
             META_GRAPH_VERSION: text("v26.0"),
             // Third-party keys are never read from the environment: they are set below, in Settings, for the owner.
@@ -219,6 +221,21 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     expect(stored?.value).toContain('"grant":"v2.');
     expect(stored?.value).not.toContain("rotated");
   });
+
+  it("refuses a flood from one network, also on public files, and no other network", async () => {
+    const status = async (ip: string, path: string): Promise<number> => {
+      const response: MiniflareResponse = await call(path, { headers: { "cf-connecting-ip": ip } });
+      await response.arrayBuffer();
+      return response.status;
+    };
+    // Counted in fixed minutes: more than two limits' worth, so a new minute in between cannot hide it.
+    let refused: number = 0;
+    for (let i: number = 0; i < 1300 && !refused; i++)
+      if ((await status("203.0.113.9", "/pub/results/none.jpg")) === 429) refused = i;
+    expect(refused).toBeGreaterThanOrEqual(600);
+    expect(await status("203.0.113.9", "/api/health")).toBe(429);
+    expect(await status("203.0.113.10", "/api/health")).toBe(200);
+  }, 60_000);
 
   it("counts wrong logins in D1, and asks for a two-factor code or a recovery code", async () => {
     const send = (path: string, body: unknown, session: string = cookie): Promise<MiniflareResponse> =>

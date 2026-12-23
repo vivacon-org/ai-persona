@@ -7,25 +7,35 @@ import { request } from "@/shared/api";
 import { Badge, Button } from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
 import { I18N_KEYS, tr } from "@/shared/i18n";
+import type { TranslationKey } from "@/shared/i18n/keys";
 import type { JsonValue, State, TabProps } from "@/shared/types";
 import { copy, errorMessage } from "@/shared/utils";
+import { AccountDialog } from "./account-dialog";
+import { AccountRow } from "./account-row";
 
 const PATH = "/api/auth/two-factor";
 
 type Step =
-  | { name: "overview" }
   | { name: "password" }
   | { name: "scan"; setup: TwoFactorSetup }
   | { name: "codes"; codes: string[] }
   | { name: "disable" }
   | { name: "renew" };
 
-const OVERVIEW: Step = { name: "overview" };
+const TITLES: Readonly<Record<Step["name"], TranslationKey>> = {
+  password: I18N_KEYS.TURN_ON_TWO_FACTOR,
+  scan: I18N_KEYS.TURN_ON_TWO_FACTOR,
+  codes: I18N_KEYS.NEW_RECOVERY_CODES,
+  disable: I18N_KEYS.TURN_OFF_TWO_FACTOR,
+  renew: I18N_KEYS.NEW_RECOVERY_CODES,
+};
 
-/** Turns two-factor login on (password, QR code, first code, recovery codes) and off. */
+/** The two-factor row, and its dialog: on (password, QR code, first code, recovery codes), new codes, and off. */
 export function TwoFactorSettings({ notify, active }: Pick<TabProps, "notify" | "active">): JSX.Element | null {
   const [status, setStatus]: State<TwoFactorStatus | null> = useState<TwoFactorStatus | null>(null);
-  const [step, setStep]: State<Step> = useState<Step>(OVERVIEW);
+  /** What the dialog asks or shows; null while it is closed. */
+  const [step, setStep]: State<Step | null> = useState<Step | null>(null);
+  const [error, setError]: State<string | null> = useState<string | null>(null);
   const [password, setPassword]: State<string> = useState("");
   const [code, setCode]: State<string> = useState("");
   const [busy, run]: ReturnType<typeof useBusy> = useBusy();
@@ -36,12 +46,14 @@ export function TwoFactorSettings({ notify, active }: Pick<TabProps, "notify" | 
     if (active) load().catch((caught: unknown) => notify(errorMessage(caught), "error"));
   }, [active]);
 
-  const show = (next: Step): void => {
+  const show = (next: Step | null): void => {
+    setError(null);
     setPassword("");
     setCode("");
     setStep(next);
   };
-  const send = <T,>(path: string, json: JsonValue, then: (answer: T) => void): void =>
+  const send = <T,>(path: string, json: JsonValue, then: (answer: T) => void): void => {
+    setError(null);
     void run(
       "two-factor",
       async () => {
@@ -50,18 +62,18 @@ export function TwoFactorSettings({ notify, active }: Pick<TabProps, "notify" | 
       },
       (message) => {
         setCode("");
-        notify(message, "error");
+        setError(message);
       },
     );
-  const submit = (event: React.FormEvent): void => {
-    event.preventDefault();
-    if (step.name === "password")
+  };
+  const submit = (): void => {
+    if (step?.name === "password")
       send<TwoFactorSetup>("/setup", { password }, (setup) => show({ name: "scan", setup }));
-    if (step.name === "scan") send("/enable", { code }, showCodes);
-    if (step.name === "renew") send("/recovery-codes", { password, code }, showCodes);
-    if (step.name === "disable")
+    if (step?.name === "scan") send("/enable", { code }, showCodes);
+    if (step?.name === "renew") send("/recovery-codes", { password, code }, showCodes);
+    if (step?.name === "disable")
       send("/disable", { password, code }, () => {
-        show(OVERVIEW);
+        show(null);
         notify(tr(I18N_KEYS.TWO_FACTOR_NOW_OFF));
       });
   };
@@ -69,104 +81,120 @@ export function TwoFactorSettings({ notify, active }: Pick<TabProps, "notify" | 
     show({ name: "codes", codes: recoveryCodes });
 
   if (!status) return null;
-  const asksPassword: boolean = step.name === "password" || step.name === "disable" || step.name === "renew";
-  const asksCode: boolean = step.name === "scan" || step.name === "disable" || step.name === "renew";
+  const asksPassword: boolean = step?.name === "password" || step?.name === "disable" || step?.name === "renew";
+  const asksCode: boolean = step?.name === "scan" || step?.name === "disable" || step?.name === "renew";
   return (
-    <form className={classes.accountForm} onSubmit={submit}>
-      <div className={classes.row}>
-        <h3 style={{ margin: 0 }}>{tr(I18N_KEYS.TWO_FACTOR_LOGIN)}</h3>
-        <Badge tone={status.enabled ? "published" : "neutral"}>
-          {tr(status.enabled ? I18N_KEYS.INTEGRATION_ON : I18N_KEYS.TWO_FACTOR_IS_OFF)}
-        </Badge>
-      </div>
-      {step.name === "overview" && (
-        <>
-          <span className={joinClasses(classes.small, classes.muted)}>
-            {status.enabled
-              ? tr(I18N_KEYS.RECOVERY_CODES_LEFT, { value1: status.recoveryCodesLeft })
-              : tr(I18N_KEYS.TWO_FACTOR_EXPLAINED)}
-          </span>
-          <div className={classes.row}>
-            {status.enabled ? (
+    <>
+      <AccountRow
+        icon="shield"
+        title={tr(I18N_KEYS.TWO_FACTOR_LOGIN)}
+        badge={
+          <Badge tone={status.enabled ? "published" : "neutral"}>
+            {tr(status.enabled ? I18N_KEYS.INTEGRATION_ON : I18N_KEYS.TWO_FACTOR_IS_OFF)}
+          </Badge>
+        }
+        hint={
+          status.enabled
+            ? tr(I18N_KEYS.RECOVERY_CODES_LEFT, { value1: status.recoveryCodesLeft })
+            : tr(I18N_KEYS.TWO_FACTOR_EXPLAINED)
+        }
+      >
+        {status.enabled ? (
+          <>
+            <Button onClick={() => show({ name: "renew" })}>{tr(I18N_KEYS.NEW_RECOVERY_CODES)}</Button>
+            <Button variant="danger" onClick={() => show({ name: "disable" })}>
+              {tr(I18N_KEYS.TURN_OFF_TWO_FACTOR)}
+            </Button>
+          </>
+        ) : (
+          <Button onClick={() => show({ name: "password" })}>{tr(I18N_KEYS.TURN_ON_TWO_FACTOR)}</Button>
+        )}
+      </AccountRow>
+      {step && (
+        <AccountDialog
+          icon="shield"
+          title={tr(TITLES[step.name])}
+          error={error}
+          // Recovery codes are shown once: only "I saved them" closes them.
+          locked={Boolean(busy) || step.name === "codes"}
+          onClose={() => show(null)}
+          onSubmit={submit}
+          actions={
+            step.name === "codes" ? (
               <>
-                <Button onClick={() => show({ name: "renew" })}>{tr(I18N_KEYS.NEW_RECOVERY_CODES)}</Button>
-                <Button variant="danger" onClick={() => show({ name: "disable" })}>
-                  {tr(I18N_KEYS.TURN_OFF_TWO_FACTOR)}
+                <Button
+                  autoFocus
+                  onClick={() =>
+                    copy(step.codes.join("\n")).then(
+                      () => notify(tr(I18N_KEYS.COPIED)),
+                      (caught: unknown) => setError(errorMessage(caught)),
+                    )
+                  }
+                >
+                  {tr(I18N_KEYS.COPY)}
+                </Button>
+                <Button variant="primary" onClick={() => show(null)}>
+                  {tr(I18N_KEYS.SAVED_MY_CODES)}
                 </Button>
               </>
             ) : (
-              <Button onClick={() => show({ name: "password" })}>{tr(I18N_KEYS.TURN_ON_TWO_FACTOR)}</Button>
-            )}
-          </div>
-        </>
+              <>
+                <Button disabled={Boolean(busy)} onClick={() => show(null)}>
+                  {tr(I18N_KEYS.CANCEL)}
+                </Button>
+                <Button
+                  type="submit"
+                  variant={step.name === "disable" ? "danger" : "primary"}
+                  disabled={Boolean(busy) || (asksPassword && !password) || (asksCode && !code.trim())}
+                >
+                  {tr(step.name === "disable" ? I18N_KEYS.TURN_OFF_TWO_FACTOR : I18N_KEYS.CONTINUE)}
+                </Button>
+              </>
+            )
+          }
+        >
+          {step.name === "scan" && (
+            <>
+              <p>{tr(I18N_KEYS.SCAN_WITH_AUTHENTICATOR)}</p>
+              <div className={classes.qrCode}>
+                <QRCodeSVG value={step.setup.uri} size={184} marginSize={3} title={tr(I18N_KEYS.TWO_FACTOR_QR_CODE)} />
+              </div>
+              <span className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.TYPE_KEY_INSTEAD)}</span>
+              <code className={classes.secretText}>{step.setup.secret.match(/.{1,4}/g)?.join(" ")}</code>
+            </>
+          )}
+          {asksPassword && (
+            <label>
+              {tr(I18N_KEYS.CURRENT_PASSWORD)}
+              <input
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </label>
+          )}
+          {asksCode && (
+            <label>
+              {tr(step.name === "scan" ? I18N_KEYS.CODE_FROM_APP : I18N_KEYS.CODE_OR_RECOVERY_CODE)}
+              <input
+                autoFocus={step.name === "scan"}
+                autoComplete="one-time-code"
+                inputMode={step.name === "scan" ? "numeric" : "text"}
+                maxLength={40}
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+              />
+            </label>
+          )}
+          {step.name === "codes" && (
+            <>
+              <p>{tr(I18N_KEYS.SAVE_RECOVERY_CODES)}</p>
+              <code className={classes.secretText}>{step.codes.join("\n")}</code>
+            </>
+          )}
+        </AccountDialog>
       )}
-      {step.name === "scan" && (
-        <>
-          <span className={classes.small}>{tr(I18N_KEYS.SCAN_WITH_AUTHENTICATOR)}</span>
-          <QRCodeSVG value={step.setup.uri} size={184} marginSize={3} title={tr(I18N_KEYS.TWO_FACTOR_QR_CODE)} />
-          <span className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.TYPE_KEY_INSTEAD)}</span>
-          <code className={classes.secretText}>{step.setup.secret.match(/.{1,4}/g)?.join(" ")}</code>
-        </>
-      )}
-      {asksPassword && (
-        <label>
-          {tr(I18N_KEYS.CURRENT_PASSWORD)}
-          <input
-            type="password"
-            autoFocus
-            autoComplete="current-password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
-      )}
-      {asksCode && (
-        <label>
-          {tr(step.name === "scan" ? I18N_KEYS.CODE_FROM_APP : I18N_KEYS.CODE_OR_RECOVERY_CODE)}
-          <input
-            autoComplete="one-time-code"
-            inputMode={step.name === "scan" ? "numeric" : "text"}
-            maxLength={40}
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-          />
-        </label>
-      )}
-      {step.name === "codes" && (
-        <>
-          <span className={classes.small}>{tr(I18N_KEYS.SAVE_RECOVERY_CODES)}</span>
-          <code className={classes.secretText}>{step.codes.join("\n")}</code>
-          <div className={classes.row}>
-            <Button
-              onClick={() =>
-                copy(step.codes.join("\n")).then(
-                  () => notify(tr(I18N_KEYS.COPIED)),
-                  (caught: unknown) => notify(errorMessage(caught), "error"),
-                )
-              }
-            >
-              {tr(I18N_KEYS.COPY)}
-            </Button>
-            <Button variant="primary" onClick={() => show(OVERVIEW)}>
-              {tr(I18N_KEYS.SAVED_MY_CODES)}
-            </Button>
-          </div>
-        </>
-      )}
-      {(asksPassword || asksCode) && (
-        <div className={classes.row}>
-          <Button
-            type="submit"
-            variant={step.name === "disable" ? "danger" : "primary"}
-            disabled={Boolean(busy) || (asksPassword && !password) || (asksCode && !code.trim())}
-          >
-            {tr(step.name === "disable" ? I18N_KEYS.TURN_OFF_TWO_FACTOR : I18N_KEYS.CONTINUE)}
-          </Button>
-          <Button disabled={Boolean(busy)} onClick={() => show(OVERVIEW)}>
-            {tr(I18N_KEYS.CANCEL)}
-          </Button>
-        </div>
-      )}
-    </form>
+    </>
   );
 }

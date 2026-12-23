@@ -24,7 +24,8 @@ export class PersonaRepoImpl implements PersonaRepo {
   async create(persona: Persona & { userId: string }, max: number): Promise<boolean> {
     const row: SqlRow | undefined = await this.db.get(
       `INSERT INTO personas (id, user_id, name, keys_version, created_at)
-       SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM personas WHERE user_id = ?) < ? RETURNING id`,
+       SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM personas WHERE user_id = ?) < ?
+         AND EXISTS (SELECT 1 FROM users WHERE id = ?) RETURNING id`,
       persona.id,
       persona.userId,
       persona.name,
@@ -32,6 +33,7 @@ export class PersonaRepoImpl implements PersonaRepo {
       persona.createdAt,
       persona.userId,
       max,
+      persona.userId,
     );
     return Boolean(row);
   }

@@ -1,9 +1,10 @@
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { getCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
 import { matchedRoutes, routePath } from "hono/route";
-import { accountRoutes, sessionOf, type SessionInfo } from "@/modules/accounts";
+import { accountRoutes, SESSION_COOKIE, sessionOf, type SessionInfo } from "@/modules/accounts";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import { AuthError } from "@/modules/shared/domain/valueobject/auth-error";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
@@ -16,6 +17,7 @@ import type { FetchProgress, FetchSummary } from "@/modules/trends";
 import type { Container } from "./build";
 import { csrfProtection } from "./csrf-protection";
 import type { Platform } from "./platform";
+import { refuseBusyUser, refuseFlood } from "./request-limit";
 import { securityHeaders } from "./security-headers";
 import { webhookRoutes } from "./webhook-routes";
 import { computeCounts } from "./pipeline-counts";
@@ -27,6 +29,7 @@ import { featureRoutes } from "./feature-routes";
 import { integrationRoutes } from "./integration-routes";
 import { inboxRoutes } from "@/modules/inbox";
 import { characterRoutes } from "@/modules/character/routes";
+import { storageRoutes } from "@/modules/storage";
 import { studioRoutes } from "@/modules/studio/routes";
 import { trendRoutes } from "@/modules/trends/routes";
 
@@ -113,6 +116,15 @@ function routeNotifier(onRoute: (route: string, request?: Request) => void): Mid
 export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
   const app: Hono = new Hono();
   app.use("*", securityHeaders());
+  app.use("*", async (context, next) => {
+    const ip: string | null = platform.clientIp(context);
+    const { path, method } = context.req;
+    const refused: Response | null =
+      (await refuseFlood(platform.requestLimiter, ip, path)) ??
+      (await refuseBusyUser(platform.userRequestLimiter, getCookie(context, SESSION_COOKIE), ip, method, path));
+    if (!refused) await next();
+    return refused ?? undefined;
+  });
   app.use("/api/*", csrfProtection(platform.config.appUrl));
   app.use(
     "/api/*",
@@ -186,6 +198,7 @@ export function makePersonaApp(container: Container, options: AppOptions = {}): 
   settingsRoutes(app, container);
   characterRoutes(app, container);
   inboxRoutes(app, container);
+  storageRoutes(app, container);
   const { onFetch, fetchProgress } = options;
   trendRoutes(app, container, {
     ...(onFetch ? { onFetch: (ids: string[]): Promise<FetchStarted> => onFetch(container, ids) } : {}),

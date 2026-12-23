@@ -2,7 +2,7 @@ import classes from "@/features/inbox/styles/classes";
 import { useInbox } from "@/features/inbox/api/use-inbox";
 import type { InboxIntent, InboxItem, InboxPlatform, InboxView } from "@/features/inbox/types";
 import { api } from "@/shared/api";
-import { Button, FeatureNotice, FilterGroup, PageHeader, StatusMessage } from "@/shared/components";
+import { FeatureNotice, FilterGroup, PageHeader, RefreshBar, RefreshButton, StatusMessage } from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { joinClasses } from "@/shared/styles/join-classes";
@@ -35,7 +35,8 @@ export function InboxTab({ notify, active, status, refresh, go }: TabProps): JSX
         });
         const [first] = failed;
         if (first) notify(`${nameOf(first.platform)}: ${first.message}`, "error");
-        changed();
+        refresh();
+        await refetch();
       },
       (message) => notify(message, "error"),
     );
@@ -48,10 +49,9 @@ export function InboxTab({ notify, active, status, refresh, go }: TabProps): JSX
   return (
     <section>
       <PageHeader title={tr(I18N_KEYS.INBOX)} description={tr(I18N_KEYS.COMMENTS_MENTIONS_ALL_ACCOUNTS)}>
-        <Button disabled={!!busy || !data?.channels.length} onClick={sync}>
-          {busy ? tr(I18N_KEYS.REFRESHING) : tr(I18N_KEYS.REFRESH)}
-        </Button>
+        <RefreshButton refreshing={Boolean(busy)} disabled={!data?.channels.length} onClick={sync} />
       </PageHeader>
+      <RefreshBar refreshing={Boolean(busy)} />
       {!data ? (
         <StatusMessage tone="loading" />
       ) : (

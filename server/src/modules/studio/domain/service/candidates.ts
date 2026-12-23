@@ -389,6 +389,7 @@ export class CandidatesService {
     const idea: Idea | null | undefined = candidate.ideas[candidate.mediaIndex];
     const scene: string = (opts.prompt ?? idea?.prompt ?? "").trim();
     if (!scene) throw new DomainError("Write the prompt in Step 1 first");
+    await this.mediaStore.requireRoom?.();
     const generated: GeneratedImage = await this.characterRenderService.render({
       scene,
       // Not chosen here: the preset the prompt was written with.

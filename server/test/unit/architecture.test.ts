@@ -43,7 +43,7 @@ function importsIn(filePath: string, opts: { includeTypeOnly?: boolean } = {}): 
     });
 }
 
-const DEPLOYED_MODULES: readonly ["accounts", "trends", "character", "studio", "publishing", "inbox", "settings"] = [
+const DEPLOYED_MODULES: readonly [
   "accounts",
   "trends",
   "character",
@@ -51,7 +51,8 @@ const DEPLOYED_MODULES: readonly ["accounts", "trends", "character", "studio", "
   "publishing",
   "inbox",
   "settings",
-] as const;
+  "storage",
+] = ["accounts", "trends", "character", "studio", "publishing", "inbox", "settings", "storage"] as const;
 const ALL_DOMAIN_MODULES: readonly [
   "accounts",
   "trends",
@@ -60,6 +61,7 @@ const ALL_DOMAIN_MODULES: readonly [
   "publishing",
   "inbox",
   "settings",
+  "storage",
   "watermark",
 ] = [...DEPLOYED_MODULES, "watermark"] as const;
 

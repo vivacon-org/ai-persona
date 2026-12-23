@@ -7,4 +7,6 @@ export interface MediaStore {
   publicUrl(key: string): string | null;
   /** Deletes a stored file. No error when it is already gone. */
   remove(key: string): Promise<void>;
+  /** Throws when the account's storage is already full, before work whose result could not be saved. Not every store has a limit. */
+  requireRoom?(): Promise<void>;
 }

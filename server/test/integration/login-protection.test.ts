@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeApp } from "@/app/app";
 import { localRuntime } from "@/app/container";
 import { buildPlatform, type Platform } from "@/app/platform";
+import { REQUEST_LIMIT, USER_REQUEST_LIMIT } from "@/app/request-limit";
 import type { Runtime } from "@/app/runtime";
 import { MemoryMailer, MemoryStore, readJson, testConfig } from "../support/helpers";
 
@@ -249,7 +250,21 @@ describe("login protection", () => {
       expect((await alice.send("POST", "/api/auth/two-factor/setup", { password: PASSWORD })).status).toBe(409);
       expect((await send("disable", PASSWORD, renewed.recoveryCodes[0]!)).status).toBe(200);
       expect((await readJson(await phone.login())).ok).toBe(true);
-      expect(mailer.sent.map(({ subject }) => subject)).toEqual(["Two-factor login is on", "Two-factor login is off"]);
+      expect(mailer.sent.map(({ subject }) => subject).filter((subject) => !subject.startsWith("New login"))).toEqual([
+        "Two-factor login is on",
+        "Two-factor login is off",
+      ]);
+    });
+
+    it("deletes the account only with password and code", async () => {
+      const remove = (body: object): Promise<Response> => alice.send("POST", "/api/auth/account/delete", body);
+      expect(await readJson(await alice.send("GET", "/api/auth/account/deletion"))).toMatchObject({ asksCode: true });
+      expect((await remove({ password: PASSWORD })).status).toBe(400);
+      expect((await remove({ password: PASSWORD, code: "000000" })).status).toBe(400);
+      expect(await alice.loggedIn()).toBe(true);
+      expect((await remove({ password: PASSWORD, code: recoveryCodes[0] })).status).toBe(200);
+      expect(await alice.loggedIn()).toBe(false);
+      expect(await runtime.database.all("SELECT user_id FROM user_recovery_codes")).toEqual([]);
     });
 
     it("still asks for the code after a password reset", async () => {
@@ -266,6 +281,53 @@ describe("login protection", () => {
       expect((await readJson(await owner.login("owner password", "owner@example.com"))).ok).toBe(false);
       await platform.accountService.setOwnerAccount("owner@example.com", "another password");
       expect((await readJson(await owner.login("another password", "owner@example.com"))).ok).toBe(true);
+    });
+  });
+
+  it("refuses a flood from one network before anything else runs, and no other network", async () => {
+    const flooder: Browser = new Browser(app, "203.0.113.9");
+    for (let i: number = 0; i < REQUEST_LIMIT.requests; i++) await flooder.send("GET", "/media/results/a.jpg");
+    const refused: Response = await flooder.send("GET", "/api/health");
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("content-security-policy")).toContain("default-src 'none'");
+    expect((await new Browser(app, "203.0.113.10").send("GET", "/api/health")).status).toBe(200);
+    wait(MINUTE);
+    expect((await flooder.send("GET", "/api/health")).status).toBe(200);
+  });
+
+  it("lets one login send 50 API requests a minute, and leaves the user's other devices alone", async () => {
+    const laptop: Browser = new Browser(app, "203.0.113.9");
+    await laptop.login();
+    for (let i: number = 0; i < USER_REQUEST_LIMIT.requests; i++) expect(await laptop.loggedIn()).toBe(true);
+    const refused: Response = await laptop.send("GET", "/api/sources");
+    expect([refused.status, refused.headers.get("retry-after")]).toEqual([429, "60"]);
+    expect(await alice.loggedIn()).toBe(true);
+    wait(MINUTE);
+    expect(await laptop.loggedIn()).toBe(true);
+  });
+
+  describe("emails about new devices", () => {
+    const subjects = (): string[] => mailer.sent.map(({ subject }) => subject);
+
+    it("tells the user about a login from an unknown browser, once per browser", async () => {
+      await alice.send("POST", "/api/auth/logout");
+      await alice.login();
+      expect(subjects()).toEqual([]);
+      const laptop: Browser = new Browser(app, "203.0.113.9");
+      await laptop.login("wrong");
+      expect(subjects()).toEqual([]);
+      await laptop.login();
+      expect(mailer.sent).toHaveLength(1);
+      expect(mailer.sent[0]).toMatchObject({ to: EMAIL, subject: "New login to your AI Persona account" });
+      expect(mailer.sent[0]?.text).toContain("Time: 2026-12-24 12:00 UTC");
+      expect(mailer.sent[0]?.text).toContain("IP address: 203.0.113.9");
+      await laptop.login();
+      expect(mailer.sent).toHaveLength(1);
+    });
+
+    it("does not fill the mailbox", async () => {
+      for (let i: number = 0; i < 15; i++) expect((await new Browser(app, `203.0.113.${i}`).login()).status).toBe(200);
+      expect(mailer.sent).toHaveLength(10);
     });
   });
 

@@ -9,6 +9,7 @@ export type { WatermarkJobResult } from "./valueobject/watermark-job-result";
 export type { WatermarkItemView } from "./valueobject/watermark-item-view";
 export type { WatermarkStatusView } from "./valueobject/watermark-status-view";
 export type { WatermarkMediaSlice } from "./valueobject/watermark-media-slice";
+export type { WatermarkHistoryPage } from "./valueobject/watermark-history-page";
 export type { WatermarkRunner } from "./port/watermark-runner";
 export type { WatermarkScriptMatch } from "./valueobject/watermark-script-match";
 export type { WatermarkScriptDecision } from "./valueobject/watermark-script-decision";

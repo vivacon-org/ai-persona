@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   openSync,
+  readdirSync,
   closeSync,
   readFileSync,
   readSync,
@@ -18,6 +19,7 @@ import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { quietLog, type Log } from "@/modules/shared/domain/port/logger";
 import type {
   WatermarkEngineStatus,
+  WatermarkHistoryPage,
   WatermarkItemView,
   WatermarkMediaInfo,
   WatermarkMediaKind,
@@ -38,18 +40,20 @@ import {
 } from "./custom-scripts-node";
 import * as customRunner from "./custom-runner-node";
 import * as exportScript from "./export-script-node";
+import type { WatermarkAttempt } from "@/modules/watermark/domain/valueobject/watermark-attempt";
+import type { WatermarkStoredItem } from "@/modules/watermark/domain/valueobject/watermark-stored-item";
 import { classifyWatermarkMedia, WATERMARK_MIME } from "@/modules/watermark/domain/service";
 import { randomId, safeRm, sanitizeLogLine, whichBin } from "./bin";
 import { runGeminiApiRemoval } from "./gemini-removal";
 import type { GeminiRemovalResult } from "./model/gemini-removal-result";
 import type { ProbeMeta } from "./model/probe-meta";
 import type { QueueEntry } from "./model/queue-entry";
+import type { WatermarkHistoryRepo } from "@/modules/watermark/domain/port/watermark-history-repo";
 import type { WatermarkClassificationMatch } from "./model/watermark-classification-match";
 import type { AutoExportScriptResult } from "./model/auto-export-script-result";
 import type { PreparedWatermarkScript } from "./model/prepared-watermark-script";
 import { errorMessage } from "@/modules/shared/domain/util/error-message";
 
-const MAX_URL_BYTES: number = 500 * 1024 * 1024;
 /** Gemini models offered for General watermark removal (the first is the default). */
 const GEMINI_MODELS: WatermarkEngineStatus["models"] = [
   { id: "gemini-3.5-flash", name: "Gemini 3.5 Flash", default: true },
@@ -57,6 +61,13 @@ const GEMINI_MODELS: WatermarkEngineStatus["models"] = [
   { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", default: false },
 ];
 const LOG_PAGE_SIZE = 1000;
+const HISTORY_PAGE_SIZE = 30;
+const INTERRUPTED = "The server stopped during this attempt.";
+/** How often a running attempt is saved, so a crash loses only the last lines of its log. */
+const SAVE_EVERY_MS = 5_000;
+/** Files of items that are on no list (from before the list was saved, or after a crash) are deleted once this old. */
+const ORPHAN_MAX_AGE_MS: number = 7 * 86_400_000;
+const ITEM_FOLDER: RegExp = /^[0-9a-f]{10}$/;
 
 function probeMedia(filePath: string): ProbeMeta {
   const ffprobe: string | null = whichBin("ffprobe");
@@ -170,60 +181,38 @@ function buildThumbnail(
   return sourcePath;
 }
 
-function extFromContentType(contentType: string): string | null {
-  const base: string = (contentType.split(";")[0] ?? "").trim().toLowerCase();
-  const map: Record<string, string> = {
-    "video/mp4": ".mp4",
-    "video/quicktime": ".mov",
-    "video/x-matroska": ".mkv",
-    "video/x-msvideo": ".avi",
-    "video/x-m4v": ".m4v",
-    "video/webm": ".webm",
-    "image/jpeg": ".jpg",
-    "image/jpg": ".jpg",
-    "image/png": ".png",
-    "image/webp": ".webp",
+/** An item that was never started. */
+function newEntry(id: string, folder: string, sourcePath: string, media: WatermarkMediaInfo): QueueEntry {
+  return {
+    id,
+    attemptId: null,
+    folder,
+    sourcePath,
+    thumbPath: null,
+    outputPath: null,
+    media,
+    status: WatermarkItemStatus.READY,
+    model: null,
+    scriptId: null,
+    scriptVersion: null,
+    started: null,
+    finished: null,
+    phase: "Ready",
+    progress: null,
+    cancel: false,
+    error: null,
+    logs: [],
+    result: null,
+    abort: null,
+    pendingScriptMatch: null,
+    pendingDecisionResolver: null,
+    exportedScript: null,
+    versionUpdate: null,
+    versionCandidate: null,
   };
-  return map[base] ?? null;
 }
 
-function filenameFromUrl(url: string, fallbackExt: string): string {
-  try {
-    const parsedUrl: URL = new URL(url);
-    const segment: string = decodeURIComponent(parsedUrl.pathname.split("/").pop() ?? "")
-      .replace(/[<>:"|?*\x00-\x1f]/g, "_")
-      .trim();
-    if (segment && classifyWatermarkMedia(segment)) return segment.slice(0, 120);
-    const stem: string = (
-      segment.replace(/\.[^.]+$/, "") ||
-      parsedUrl.hostname.replace(/[^a-z0-9.-]/gi, "_") ||
-      "media"
-    ).slice(0, 80);
-    return stem + fallbackExt;
-  } catch {
-    return "media" + fallbackExt;
-  }
-}
-
-function extractOgMediaUrl(html: string, baseUrl: string): string | null {
-  const patterns: RegExp[] = [
-    /<meta[^>]+property=["']og:video(?::secure_url|:url)?["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:video(?::secure_url|:url)?["']/i,
-    /<meta[^>]+property=["']og:image(?::secure_url|:url)?["'][^>]+content=["']([^"']+)["']/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image(?::secure_url|:url)?["']/i,
-  ];
-  for (const pattern of patterns) {
-    const match: RegExpExecArray | null = pattern.exec(html);
-    if (!match?.[1]) continue;
-    try {
-      const resolved: URL = new URL(match[1].replace(/&amp;/g, "&"), baseUrl);
-      if (resolved.protocol === "http:" || resolved.protocol === "https:") return resolved.toString();
-    } catch {}
-  }
-  return null;
-}
-
-/** Local Node runner: manages a combined multi-file upload/URL queue, thumbnails, Gemini removal, and per-item previews. */
+/** Local Node runner: manages a combined multi-file upload queue, thumbnails, Gemini removal, and per-item previews. */
 export class LocalWatermarkRunner implements WatermarkRunner {
   private readonly rootDir: string;
   private readonly uploadsDir: string;
@@ -235,12 +224,11 @@ export class LocalWatermarkRunner implements WatermarkRunner {
   private batchCancel: boolean = false;
   private activeItemId: string | null = null;
   private uploadingCount: number = 0;
-  private fetchingUrl: boolean = false;
+  private restored: Promise<void> | null = null;
 
   constructor(
     dataDir: string,
     private apiKey: string,
-    private http: typeof fetch = ((input, init) => fetch(input, init)) as typeof fetch,
     private mode: WatermarkMode = "general",
     private log: Log = quietLog,
     private options: LocalWatermarkRunnerOptions = {},
@@ -252,6 +240,110 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     mkdirSync(this.uploadsDir, { recursive: true });
     mkdirSync(this.outputsDir, { recursive: true });
     mkdirSync(this.workDir, { recursive: true });
+  }
+
+  /** A key or log changed: the list and a running batch go on. */
+  connect(apiKey: string, log: Log): void {
+    this.apiKey = apiKey;
+    this.log = log;
+  }
+
+  /** Loads the saved list once, before the first use. Tried again next time when the database failed. */
+  private async ready(): Promise<void> {
+    if (!this.options.historyRepo) return;
+    this.restored ??= this.restore(this.options.historyRepo).catch((error: unknown) => {
+      this.restored = null;
+      throw error;
+    });
+    await this.restored;
+  }
+
+  private async restore(historyRepo: WatermarkHistoryRepo): Promise<void> {
+    await historyRepo.endInterrupted(this.mode, INTERRUPTED);
+    this.items = (await historyRepo.list(this.mode)).map((stored) => this.restoredEntry(stored));
+    this.deleteOrphans();
+  }
+
+  private restoredEntry({ id, media, attempt }: WatermarkStoredItem): QueueEntry {
+    const folder: string = join(this.uploadsDir, id);
+    const sourcePath: string = join(folder, media.name);
+    const thumbPath: string = join(folder, "thumb.jpg");
+    const outputPath: string | null = attempt?.result ? join(this.outputsDir, id, attempt.result.name) : null;
+    return {
+      ...newEntry(id, folder, sourcePath, media),
+      thumbPath: existsSync(thumbPath) ? thumbPath : media.kind === "image" ? sourcePath : null,
+      ...(attempt && {
+        attemptId: attempt.id,
+        status: attempt.status as WatermarkItemStatus,
+        model: attempt.model,
+        scriptId: attempt.scriptId,
+        scriptVersion: attempt.scriptVersion,
+        started: attempt.started,
+        finished: attempt.finished,
+        phase: attempt.phase,
+        progress: attempt.result ? 100 : null,
+        error: attempt.error,
+        logs: attempt.logs,
+        result: outputPath && existsSync(outputPath) ? attempt.result : null,
+        outputPath,
+        exportedScript: attempt.exportedScript,
+        versionUpdate: attempt.versionUpdate,
+        versionCandidate: attempt.versionCandidate,
+      }),
+    };
+  }
+
+  private deleteOrphans(): void {
+    const listed: Set<string> = new Set(this.items.map(({ id }) => id));
+    for (const dir of [this.uploadsDir, this.outputsDir, this.workDir])
+      for (const name of readdirSync(dir)) {
+        const path: string = join(dir, name);
+        if (!ITEM_FOLDER.test(name) || listed.has(name)) continue;
+        if (Date.now() - statSync(path).mtimeMs > ORPHAN_MAX_AGE_MS) safeRm(path);
+      }
+  }
+
+  /** Saves the entry's attempt. A database error is logged, never a reason to lose the job itself. */
+  private async saveAttempt(entry: QueueEntry): Promise<void> {
+    if (!this.options.historyRepo || !entry.attemptId || entry.started === null) return;
+    const attempt: WatermarkAttempt = {
+      id: entry.attemptId,
+      itemId: entry.id,
+      status: entry.status,
+      model: entry.model,
+      scriptId: entry.scriptId,
+      scriptVersion: entry.scriptVersion,
+      started: entry.started,
+      finished: entry.finished,
+      phase: entry.phase,
+      error: entry.error,
+      result: entry.result,
+      exportedScript: entry.exportedScript,
+      versionUpdate: entry.versionUpdate,
+      versionCandidate: entry.versionCandidate,
+      logs: entry.logs,
+    };
+    try {
+      await this.options.historyRepo.saveAttempt(this.mode, attempt, Date.now());
+    } catch (error) {
+      this.log.error(`Watermark attempt not saved: ${errorMessage(error)}`, { itemId: entry.id });
+    }
+  }
+
+  async history(afterId: string | null): Promise<WatermarkHistoryPage> {
+    await this.ready();
+    return (
+      (await this.options.historyRepo?.history(this.mode, afterId, HISTORY_PAGE_SIZE)) ?? { attempts: [], next: null }
+    );
+  }
+
+  async attemptLogs(attemptId: string): Promise<string[] | null> {
+    const running: QueueEntry | undefined = this.items.find((item) => item.attemptId === attemptId);
+    return running ? running.logs : ((await this.options.historyRepo?.logs(this.mode, attemptId)) ?? null);
+  }
+
+  async prune(before: number): Promise<void> {
+    await this.options.historyRepo?.prune(this.mode, before);
   }
 
   private get repoRoot(): string {
@@ -274,6 +366,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
   }
 
   async resolveScriptDecision(itemId: string, decision: WatermarkScriptDecision): Promise<WatermarkItemView> {
+    await this.ready();
     const entry: QueueEntry | undefined = this.items.find((x) => x.id === itemId);
     if (!entry) throw new DomainError("Media item not found.", "not_found");
     if (!entry.pendingScriptMatch || !entry.pendingDecisionResolver) {
@@ -287,6 +380,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
   }
 
   async updateWatermarkScriptVersion(itemId: string): Promise<WatermarkItemView> {
+    await this.ready();
     const entry: QueueEntry | undefined = this.items.find((x) => x.id === itemId);
     if (!entry) throw new DomainError("Media item not found.", "not_found");
     if (!entry.versionUpdate) {
@@ -322,6 +416,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     entry.logs.push(
       `Saved static script version ${updated.id} (${updated.name}) → ${updated.scriptFile} (v${updated.version})`,
     );
+    await this.saveAttempt(entry);
     return this.toView(entry);
   }
 
@@ -356,6 +451,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
   }
 
   async status(itemId?: string, logOffset = 0): Promise<WatermarkStatusView> {
+    await this.ready();
     const target: QueueEntry | null =
       (itemId ? this.items.find((item) => item.id === itemId) : null) ??
       (this.activeItemId ? this.items.find((item) => item.id === this.activeItemId) : null) ??
@@ -378,7 +474,6 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       running: this.batchRunning,
       activeItemId: this.activeItemId,
       uploading: this.uploadingCount > 0,
-      fetchingUrl: this.fetchingUrl,
       items: this.items.map((entry) => this.toView(entry)),
       scripts: listCustomWatermarkScripts(this.repoRoot),
       logsItemId: target?.id ?? null,
@@ -415,34 +510,16 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     this.logPhase(entry);
   }
 
-  private createEntry(id: string, folder: string, filePath: string, media: WatermarkMediaInfo): QueueEntry {
+  private async createEntry(
+    id: string,
+    folder: string,
+    filePath: string,
+    media: WatermarkMediaInfo,
+  ): Promise<QueueEntry> {
+    await this.ready();
     const thumbPath: string | null = buildThumbnail(filePath, media.kind, join(folder, "thumb.jpg"), media.durationSec);
-    const entry: QueueEntry = {
-      id,
-      folder,
-      sourcePath: filePath,
-      thumbPath,
-      outputPath: null,
-      media,
-      status: WatermarkItemStatus.READY,
-      model: null,
-      scriptId: null,
-      scriptVersion: null,
-      started: null,
-      finished: null,
-      phase: "Ready",
-      progress: null,
-      cancel: false,
-      error: null,
-      logs: [],
-      result: null,
-      abort: null,
-      pendingScriptMatch: null,
-      pendingDecisionResolver: null,
-      exportedScript: null,
-      versionUpdate: null,
-      versionCandidate: null,
-    };
+    const entry: QueueEntry = { ...newEntry(id, folder, filePath, media), thumbPath };
+    await this.options.historyRepo?.addItem(this.mode, id, media, Date.now());
     this.items.push(entry);
     this.logPhase(entry);
     return entry;
@@ -459,7 +536,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       const target: string = join(folder, filename);
       writeFileSync(target, bytes);
       const meta: ProbeMeta = probeMedia(target);
-      const entry: QueueEntry = this.createEntry(id, folder, target, {
+      const entry: QueueEntry = await this.createEntry(id, folder, target, {
         name: filename,
         kind: info.kind,
         mime: info.mime,
@@ -467,7 +544,6 @@ export class LocalWatermarkRunner implements WatermarkRunner {
         width: meta.width,
         height: meta.height,
         durationSec: meta.durationSec,
-        sourceUrl: null,
       });
       return this.toView(entry);
     } catch (err) {
@@ -478,88 +554,8 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     }
   }
 
-  async fetchFromUrl(url: string): Promise<WatermarkItemView> {
-    if (this.fetchingUrl) {
-      throw new DomainError("Another URL download is already in progress.", "conflict");
-    }
-    this.fetchingUrl = true;
-    const id: string = randomId(10);
-    const folder: string = join(this.uploadsDir, id);
-    mkdirSync(folder, { recursive: true });
-    try {
-      const response: Response = await this.http(url, { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0" } });
-      if (!response.ok) throw new DomainError(`Could not fetch URL (HTTP ${response.status}).`, "invalid");
-      const contentType: string = response.headers.get("content-type") ?? "";
-      const directExt: string | null = extFromContentType(contentType);
-      if (directExt) {
-        const contentLength: number = Number(response.headers.get("content-length") ?? "0");
-        if (contentLength > MAX_URL_BYTES) throw new DomainError("Remote file exceeds the 500 MB limit.", "invalid");
-        const buffer: Uint8Array<ArrayBuffer> = new Uint8Array(await response.arrayBuffer());
-        if (!buffer.byteLength) throw new DomainError("Remote URL returned an empty file.", "invalid");
-        if (buffer.byteLength > MAX_URL_BYTES)
-          throw new DomainError("Remote file exceeds the 500 MB limit.", "invalid");
-        const name: string = filenameFromUrl(response.url || url, directExt);
-        return this.stageDownloaded(id, folder, name, buffer, url);
-      }
-
-      if (contentType.toLowerCase().includes("text/html")) {
-        const html: string = (await response.text()).slice(0, 250_000);
-        const mediaUrl: string | null = extractOgMediaUrl(html, response.url || url);
-        if (mediaUrl) {
-          const mediaResponse: Response = await this.http(mediaUrl, {
-            redirect: "follow",
-            headers: { "User-Agent": "Mozilla/5.0" },
-          });
-          const mediaExt: string | null = mediaResponse.ok
-            ? extFromContentType(mediaResponse.headers.get("content-type") ?? "")
-            : null;
-          if (mediaResponse.ok && mediaExt) {
-            const buffer: Uint8Array<ArrayBuffer> = new Uint8Array(await mediaResponse.arrayBuffer());
-            if (buffer.byteLength > 0 && buffer.byteLength <= MAX_URL_BYTES) {
-              const name: string = filenameFromUrl(mediaResponse.url || mediaUrl, mediaExt);
-              return this.stageDownloaded(id, folder, name, buffer, url);
-            }
-          }
-        }
-      }
-      throw new DomainError(
-        "This URL is a web page without a direct media link. Please upload the video or image file directly.",
-        "invalid",
-      );
-    } catch (err) {
-      safeRm(folder);
-      throw err;
-    } finally {
-      this.fetchingUrl = false;
-    }
-  }
-
-  private stageDownloaded(
-    id: string,
-    folder: string,
-    name: string,
-    buffer: Uint8Array,
-    sourceUrl: string,
-  ): WatermarkItemView {
-    const info: { kind: WatermarkMediaKind; ext: string; mime: string } | null = classifyWatermarkMedia(name);
-    if (!info) throw new DomainError("Remote file is not a supported video or image.", "invalid");
-    const target: string = join(folder, name);
-    writeFileSync(target, buffer);
-    const meta: ProbeMeta = probeMedia(target);
-    const entry: QueueEntry = this.createEntry(id, folder, target, {
-      name,
-      kind: info.kind,
-      mime: info.mime,
-      bytes: buffer.byteLength,
-      width: meta.width,
-      height: meta.height,
-      durationSec: meta.durationSec,
-      sourceUrl,
-    });
-    return this.toView(entry);
-  }
-
   async removeItem(itemId: string): Promise<void> {
+    await this.ready();
     const index: number = this.items.findIndex((item) => item.id === itemId);
     if (index < 0) throw new DomainError("Media item not found.", "not_found");
     const entry: QueueEntry = this.items[index]!;
@@ -567,12 +563,19 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       throw new DomainError("Stop processing before removing the currently running item.", "conflict");
     }
     this.items.splice(index, 1);
+    try {
+      await this.options.historyRepo?.removeItem(itemId, Date.now());
+    } catch (error) {
+      this.items.splice(index, 0, entry);
+      throw error;
+    }
     safeRm(entry.folder);
     safeRm(join(this.outputsDir, entry.id));
     safeRm(join(this.workDir, entry.id));
   }
 
   async reorderItems(ids: string[]): Promise<WatermarkItemView[]> {
+    await this.ready();
     const map: Map<string, QueueEntry> = new Map(this.items.map((item) => [item.id, item]));
     const next: QueueEntry[] = [];
     const seen: Set<string> = new Set<string>();
@@ -587,10 +590,12 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       if (!seen.has(item.id)) next.push(item);
     }
     this.items = next;
+    await this.options.historyRepo?.reorder(next.map(({ id }) => id));
     return this.items.map((entry) => this.toView(entry));
   }
 
   async start(options: WatermarkRunOptions, itemId?: string): Promise<{ started: true; count: number }> {
+    await this.ready();
     const scriptId: string | null = "scriptId" in options ? options.scriptId : null;
     const requestedVersion: number | undefined = "scriptVersion" in options ? options.scriptVersion : undefined;
     const selectedScript: CustomWatermarkScript | undefined = scriptId
@@ -614,7 +619,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       targets = [entry];
     } else {
       if (!this.items.length) {
-        throw new DomainError("Upload a video/image or fetch a URL first.", "invalid");
+        throw new DomainError("Upload a video or image first.", "invalid");
       }
       targets = this.items.filter((entry) => canStartWatermarkItem(entry.status) && existsSync(entry.sourcePath));
       if (!targets.length) {
@@ -624,6 +629,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
 
     for (const entry of targets) {
       entry.status = WatermarkItemStatus.QUEUED;
+      entry.attemptId = null;
       entry.model = "model" in options ? options.model : null;
       entry.scriptId = scriptId;
       entry.scriptVersion = selectedScript?.version ?? null;
@@ -702,6 +708,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     const outName: string = `${stem}_clean${outExt}`;
     const outPath: string = join(this.outputsDir, entry.id, outName);
 
+    entry.attemptId = randomId(12);
     entry.started = Date.now();
     entry.finished = null;
     this.setPhase(
@@ -720,6 +727,8 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     const controller: AbortController = new AbortController();
     entry.abort = controller;
     entry.logs = [initialScript ? entry.phase : `Starting watermark removal with Gemini (${model})…`];
+    await this.saveAttempt(entry);
+    const saving: NodeJS.Timeout = setInterval(() => void this.saveAttempt(entry), SAVE_EVERY_MS);
 
     const classifyFn: typeof customRunner.classifyWatermarkWithScripts =
       this.options.classifyFn ?? customRunner.classifyWatermarkWithScripts;
@@ -953,6 +962,8 @@ export class LocalWatermarkRunner implements WatermarkRunner {
       entry.finished = Date.now();
       entry.abort = null;
       safeRm(runFolder);
+      clearInterval(saving);
+      await this.saveAttempt(entry);
     }
   }
 
@@ -1010,6 +1021,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
   }
 
   async stop(itemId?: string): Promise<{ stopping: boolean }> {
+    await this.ready();
     if (itemId !== undefined) {
       const entry: QueueEntry | undefined = this.items.find((item) => item.id === itemId);
       if (!entry) throw new DomainError("Media item not found.", "not_found");
@@ -1034,6 +1046,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
   }
 
   async readThumb(itemId: string): Promise<{ bytes: Uint8Array; mime: string } | null> {
+    await this.ready();
     const entry: QueueEntry | undefined = this.items.find((item) => item.id === itemId);
     if (!entry?.thumbPath || !existsSync(entry.thumbPath)) return null;
     const ext: string = extname(entry.thumbPath).toLowerCase();
@@ -1048,6 +1061,7 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     which: "before" | "after",
     rangeHeader?: string | null,
   ): Promise<WatermarkMediaSlice | null> {
+    await this.ready();
     const entry: QueueEntry | undefined = this.items.find((item) => item.id === itemId);
     if (!entry) return null;
     const filePath: string | null = which === "before" ? entry.sourcePath : entry.outputPath;

@@ -2,7 +2,9 @@ import classes from "@/features/settings/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";
-import { Badge, Panel, StatusMessage, TableScroll, Button } from "@/shared/components";
+import { Badge, Panel, RefreshBar, RefreshButton, StatusMessage, TableScroll, Button } from "@/shared/components";
+import { useBusy } from "@/shared/hooks";
+import { visibly } from "@/shared/utils";
 import { useEffect, useState, type JSX } from "react";
 import { api } from "@/shared/api";
 
@@ -28,6 +30,13 @@ export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active"
     api<LogRow[]>("/api/logs" + (everything ? "?level=all" : ""))
       .then(setRows)
       .catch((error) => notify(error.message, "error"));
+  const [busy, run]: ReturnType<typeof useBusy> = useBusy();
+  const reload: () => void = () =>
+    void run(
+      "refresh",
+      () => visibly(() => load()),
+      (message) => notify(message, "error"),
+    );
   useEffect(() => {
     if (active) load();
   }, [active, all]);
@@ -42,10 +51,11 @@ export function LogsPanel({ notify, active }: Pick<TabProps, "notify" | "active"
           <Button className={all ? classes.primary : ""} onClick={() => setAll(true)}>
             {tr(I18N_KEYS.EVERYTHING)}
           </Button>
-          <Button onClick={() => load()}>{tr(I18N_KEYS.REFRESH)}</Button>
+          <RefreshButton refreshing={Boolean(busy)} onClick={reload} />
         </>
       }
     >
+      <RefreshBar refreshing={Boolean(busy)} />
       <p className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.LAST_7_DAYS_MAC)}</p>
       {rows === null ? (
         <StatusMessage tone="loading" />

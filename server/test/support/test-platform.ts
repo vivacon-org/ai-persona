@@ -30,6 +30,8 @@ export function platformAround(
   const platform: Platform = {
     runtime: runtime.name,
     clientIp: runtime.clientIp ?? (() => null),
+    requestLimiter: runtime.requestLimiter ?? null,
+    userRequestLimiter: runtime.userRequestLimiter ?? null,
     config: container.config,
     plugins: container.integrations.plugins,
     log: container.log,

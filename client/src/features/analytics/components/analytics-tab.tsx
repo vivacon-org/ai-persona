@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type JSX } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api";
-import { Button, FeatureNotice, LinkButton, PageHeader, ProgressBar, StatusMessage } from "@/shared/components";
+import {
+  Button,
+  FeatureNotice,
+  LinkButton,
+  PageHeader,
+  RefreshBar,
+  RefreshButton,
+  StatusMessage,
+} from "@/shared/components";
 import { useApiView } from "@/shared/hooks";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import type { Feature, Network, State, TabProps } from "@/shared/types";
-import sharedClasses from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { AnalyticsPost } from "./analytics-post";
 import styles from "@/features/analytics/styles/analytics.module.scss";
@@ -113,9 +120,12 @@ export function AnalyticsTab({
   );
   const isRefreshing: boolean = refreshingAll || Object.values(busy).some(Boolean);
   const refreshButton: React.JSX.Element = (
-    <Button disabled={isRefreshing || feature?.state !== "ready"} onClick={() => void refreshAll()}>
-      {tr(isRefreshing ? I18N_KEYS.REFRESHING : I18N_KEYS.REFRESH_ALL)}
-    </Button>
+    <RefreshButton
+      refreshing={isRefreshing}
+      disabled={feature?.state !== "ready"}
+      title={tr(I18N_KEYS.REFRESH_ALL)}
+      onClick={() => void refreshAll()}
+    />
   );
 
   function moveTab(event: KeyboardEvent<HTMLButtonElement>, index: number): void {
@@ -192,16 +202,7 @@ export function AnalyticsTab({
       )}
       {!status && <StatusMessage tone="loading" />}
       <FeatureNotice status={status} feature="analytics" go={go} />
-      {isRefreshing && (
-        <div className={sharedClasses.progress}>
-          <ProgressBar
-            label={tr(I18N_KEYS.REFRESHING)}
-            value={null}
-            indeterminatePercent={35}
-            fillClassName={styles.refreshFill}
-          />
-        </div>
-      )}
+      <RefreshBar refreshing={isRefreshing} />
       {networks.map(({ id: platform, name, connected }) => (
         <div
           key={platform}

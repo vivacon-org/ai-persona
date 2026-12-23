@@ -7,6 +7,7 @@ import type { CharacterRefStore } from "@/modules/character";
 import type { CloudflareAiBinding } from "@/modules/shared/infra/client/model/cloudflare-ai-binding";
 import type { Plugin } from "@/plugins/plugin";
 import type { Mailer } from "@/modules/accounts";
+import type { RequestLimiter } from "@/modules/shared/domain/port/request-limiter";
 import type { WatermarkFeature } from "./watermark-feature";
 
 export type { WatermarkFeature };
@@ -30,6 +31,10 @@ export type Runtime = {
   passwordRounds: number;
   /** The address a request came from, for counting login attempts. Left out or null: not known, so not counted. */
   clientIp?: (ctx: Context) => string | null;
+  /** Refuses floods from one network (request-limit.ts). Left out: no limit. */
+  requestLimiter?: RequestLimiter | null;
+  /** Limits one user on one device (request-limit.ts). Left out: no limit. */
+  userRequestLimiter?: RequestLimiter | null;
   /** Optional watermark processing backend (owner only); General removal uses the owner's own Gemini key. */
   watermark?: ((log: Log, geminiApiKey: string) => WatermarkFeature) | null;
   /** The server's own Workers AI (only on Cloudflare), for the owner persona when it set no Cloudflare keys. */

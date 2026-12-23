@@ -9,15 +9,17 @@ import { FeaturesPanel } from "./features-panel";
 import { IntegrationsPanel } from "./integrations-panel";
 import { LogsPanel } from "./logs-panel";
 import { PersonasPanel } from "./personas-panel";
+import { StoragePanel } from "./storage-panel";
 import { TrendSettings } from "./trend-settings";
 import { TuningPanel } from "./tuning-panel";
 
-type Section = "connections" | "trends" | "app" | "account";
+type Section = "connections" | "trends" | "app" | "storage" | "account";
 
 const SECTIONS: readonly { id: Section; label: TranslationKey }[] = [
   { id: "connections", label: I18N_KEYS.CONNECTIONS },
   { id: "trends", label: I18N_KEYS.TRENDS },
   { id: "app", label: I18N_KEYS.APP_SETTINGS },
+  { id: "storage", label: I18N_KEYS.STORAGE },
   { id: "account", label: I18N_KEYS.PERSONAS_ACCOUNT },
 ];
 
@@ -66,6 +68,7 @@ export function SetupTab(props: TabProps): JSX.Element {
         <LogsPanel {...props} active={shown} />
       </>
     ),
+    storage: (shown) => <StoragePanel {...props} active={shown} />,
     account: (shown) => (
       <>
         <PersonasPanel {...props} active={shown} />

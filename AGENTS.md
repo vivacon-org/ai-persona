@@ -11,7 +11,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
   - `cli/`: admin & ops CLIs (`init-master-account.ts`, `fetch.ts`, `cf-migrate.ts`, `cf-secrets.ts`, `wrangler.ts`)
   - `node/`: local Node.js entrypoint (`node.ts`)
   - `worker/`: Cloudflare Worker entrypoint (`index.ts`, `runtime.ts`)
-  - `modules/<name>/`: Clean Architecture modules (`accounts`, `trends`, `character`, `studio`, `publishing`, `inbox`, `settings`, `shared`, `watermark`)
+  - `modules/<name>/`: Clean Architecture modules (`accounts`, `trends`, `character`, `studio`, `publishing`, `inbox`, `settings`, `storage`, `shared`, `watermark`)
   - `plugins/<id>/`: one folder per third-party service (`docs/PLUGINS.md`)
 
 ## Architecture & Code Rules
@@ -37,6 +37,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - **Instagram content:** store links only, never image files of other people's posts. Prompts never describe the face or identity of the person in a reference post.
 - **Isolation:** every data table has `persona_id` leading its key; repositories take `(db, personaId)` and every query filters on it (`server/test/unit/persona-sql.test.ts`). Mark the rare platform-wide query `/* all personas */`. Third-party keys are per persona (`persona_keys`, encrypted), not read from config in modules.
 - **Personas:** a persona is an isolated workspace: its own data, files, keys and social accounts (`personas.user_id` is its account). `modules/character` is only its look and gallery. Three stored names from before stay as they are, because saved data depends on them: the texts `tenant-key:` and `tenant-keys/v1` in key encryption, the `persona/` media folder and the `persona.*` settings keys. Users with several social accounts make several personas, never several accounts per network in one. Client requests go through `shared/api` (it sends `X-Persona`, so a stale tab cannot act as the wrong persona). Only keys of `ai` plugins are shared between an account's personas.
+- **Files:** store media only through the persona's `MediaStore` (`MeteredMediaStore`): it counts every file for the account's storage limit (`STORAGE_LIMIT_MB`). A new table that names a stored file belongs in `StoredFileRepoImpl`, so Settings → Storage can delete it.
 - **Database:** tables change only through a new file in `server/migrations/` (`npx wrangler d1 migrations create ai-persona <name>`); never edit an applied one. SQL must work on both SQLite and D1. Whenever a migration changes tables, columns, relationships, or indexes, update `docs/ERD.md` (and update its "Last synced with migration" line) in the same change.
 - **Queries & Indexes:** prefer single-query `JOIN`s over separate/N+1 queries, select explicit columns (avoid `SELECT *`), and add/adjust indexes to match hot filters, joins, and sort orders (verify with `EXPLAIN QUERY PLAN` when changing queries).
 - **Sorting & Retention:** every sort has a final tie-breaker (`id`). Any new table that grows over time needs a prune in `housekeeping` (`RETENTION_DAYS` in `server/src/app/build.ts`) or a trim on write.

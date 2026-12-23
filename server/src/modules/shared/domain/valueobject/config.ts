@@ -43,4 +43,6 @@ export type Config = {
   mail: { resendApiKey: string; from: string };
   /** ALLOW_SIGNUP (default on): anyone can create an account (a new persona). Off: existing accounts only. */
   signupOpen: boolean;
+  /** STORAGE_LIMIT_MB (default 250): the most pictures and videos one account may store, over all its personas. */
+  storageLimitBytes: number;
 };

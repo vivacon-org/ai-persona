@@ -14,7 +14,7 @@
     </header>
     <main>
       <h1>Privacy Policy</h1>
-      <p>Last updated <time datetime="2026-12-20">December 20, 2026</time></p>
+      <p>Last updated <time datetime="2026-12-23">December 23, 2026</time></p>
       <p>
         This policy describes how the AI Persona instance you use handles personal information. The instance operator is
         the person or organization that runs the service and provides your access.
@@ -22,7 +22,14 @@
 
       <h2>Information AI Persona handles</h2>
       <ul>
-        <li>Account email and sign-in information to authenticate you and protect the workspace.</li>
+        <li>
+          Your account email, your password (stored only as a hash), and, if you turn on two-factor login, its encrypted
+          secret and hashed recovery codes, to sign you in.
+        </li>
+        <li>
+          The network (IP) address, browser type, and time of sign-ins and requests, to limit password guessing and
+          floods of requests and to email you when a browser we do not know signs in to your account.
+        </li>
         <li>
           Prompts, drafts, uploaded media, captions, settings, and publishing history to create, save, and publish
           content you choose.
@@ -34,8 +41,9 @@
         <li>Operational logs and errors to diagnose issues and maintain the service.</li>
       </ul>
       <p>
-        AI Persona uses a session cookie to keep you signed in and temporary cookies during social account
-        authorization. The workspace may use browser storage for preferences.
+        AI Persona uses a session cookie to keep you signed in for up to 30 days, a cookie that recognizes a browser you
+        signed in with before for up to 180 days, and temporary cookies during social account authorization. The
+        workspace may use browser storage for preferences. There are no advertising or tracking cookies.
       </p>
 
       <h2>TikTok authorization</h2>
@@ -55,19 +63,43 @@
         features, AI Persona sends the information needed for those actions to the relevant provider. For example,
         Google Gemini receives prompt inputs when you request generation, Meta receives the media and publishing details
         for posts you publish to Instagram or Facebook, and TikTok receives authorization or API requests for its
-        connection. Those providers apply their own privacy policies.
+        connection. If the operator set up an email service, it delivers password reset links and security messages to
+        your account email. Those providers apply their own privacy policies.
       </p>
 
       <h2>Retention, disconnection, and deletion</h2>
       <p>
-        AI Persona keeps workspace records to provide the service and periodically removes eligible operational and
-        analytics records. TikTok account details and encrypted grants can remain in the workspace database until the
-        connection is removed. You can revoke AI Persona’s access from your TikTok account settings. To remove the local
-        connection record and any server-configured TikTok credential, ask the instance administrator to disconnect it.
+        AI Persona keeps your content for as long as you keep it in the workspace. Some records are removed on their
+        own: operational logs after 7 days, comments and mentions from other people after 90 days.
+      </p>
+      <ul>
+        <li>
+          <strong>Files:</strong> Settings → Storage lists the pictures and videos your workspace stores. You can delete
+          them there at any time, except those that an unpublished post still needs.
+        </li>
+        <li>
+          <strong>Connections:</strong> Settings → Connections disconnects a social account and deletes its saved access
+          from AI Persona. You can also revoke AI Persona’s access in the settings of TikTok or the other network.
+        </li>
+        <li>
+          <strong>A persona:</strong> Settings → Personas &amp; account deletes a persona with its posts, drafts, media,
+          connections, and numbers.
+        </li>
+        <li>
+          <strong>Your account:</strong> Settings → Personas &amp; account → Delete account deletes your sign-in
+          information and all your personas with everything stored in them. The account that runs the server is the
+          exception: its operator removes it on the server.
+        </li>
+      </ul>
+      <p>
+        Deletion starts right away and cannot be undone. For one more day, AI Persona looks for anything that was still
+        being written and deletes it too. Log lines disappear within 7 days, and backups the operator makes may keep
+        copies until they are replaced. Posts that are already published stay on the social networks, and access you
+        gave there stays listed until you remove it in their settings.
       </p>
       <p>
-        Contact the administrator who provided access to your AI Persona instance to ask about your information or
-        request access, correction, or deletion. The administrator may need to verify that you control the affected
+        If you cannot sign in, or want to ask about, access, or correct your information, contact the administrator who
+        provided access to your AI Persona instance. The administrator may need to verify that you control the affected
         account before acting on a request.
       </p>
 

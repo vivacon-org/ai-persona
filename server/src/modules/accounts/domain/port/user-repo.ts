@@ -11,4 +11,9 @@ export interface UserRepo {
   setPersona(id: string, personaId: string, now: number): Promise<void>;
   /** False when another user already has this email. */
   setEmail(id: string, email: string, now: number): Promise<boolean>;
+  /**
+   * Deletes the user with every login, code and persona, in one transaction. The personas are remembered as deleted, so
+   * their data is deleted too (PersonaRepo.listDeleted).
+   */
+  remove(id: string, now: number): Promise<void>;
 }

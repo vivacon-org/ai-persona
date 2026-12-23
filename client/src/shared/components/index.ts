@@ -23,6 +23,8 @@ export { NotificationBadge } from "./notification-badge";
 export { Panel } from "./panel";
 export { PageHeader } from "./page-header";
 export { ProgressBar } from "./progress-bar";
+export { RefreshBar } from "./refresh-bar";
+export { RefreshButton } from "./refresh-button";
 export { ResultMedia } from "./result-media";
 export { SelectField } from "./select-field";
 export { Spinner } from "./spinner";

@@ -82,12 +82,12 @@ it("shows one group of settings at a time, each with its own address", async () 
   const user: ReturnType<typeof userEvent.setup> = userEvent.setup();
   openSettings("#setup/account");
   expect(screen.getByRole("tab", { name: "Personas & account", selected: true })).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Change password" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Change password" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Integrations" })).toBeNull();
   await user.click(screen.getByRole("tab", { name: "Trends" }));
   expect(location.hash).toBe("#setup/trends");
   expect(screen.getByRole("heading", { name: "Hashtag budget" })).toBeTruthy();
-  expect(screen.queryByRole("heading", { name: "Change password" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Change password" })).toBeNull();
 });
 
 it("keeps a working service closed until asked, and opens one that needs attention", async () => {

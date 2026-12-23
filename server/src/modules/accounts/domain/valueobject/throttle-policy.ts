@@ -11,7 +11,8 @@ export type ThrottlePolicy = {
 const MINUTE = 60_000;
 const HOUR: number = 60 * MINUTE;
 
-export type ThrottleKind = "login" | "login-network" | "two-factor" | "password" | "register" | "forgot";
+export type ThrottleKind =
+  "login" | "login-network" | "two-factor" | "password" | "register" | "forgot" | "device-email";
 
 export const THROTTLE_POLICIES: Readonly<Record<ThrottleKind, ThrottlePolicy>> = {
   /** Wrong passwords of one account. */
@@ -23,6 +24,8 @@ export const THROTTLE_POLICIES: Readonly<Record<ThrottleKind, ThrottlePolicy>> =
   password: { maxAttempts: 5, lockMs: MINUTE, maxLockMs: HOUR, forgetMs: 24 * HOUR },
   /** New accounts from one network. */
   register: { maxAttempts: 10, lockMs: 10 * MINUTE, maxLockMs: HOUR, forgetMs: HOUR },
+  /** Emails about logins from new devices, to one account: enough to notice, too few to fill a mailbox. */
+  "device-email": { maxAttempts: 10, lockMs: HOUR, maxLockMs: HOUR, forgetMs: HOUR },
   /** Reset emails asked for from one network. */
   forgot: { maxAttempts: 10, lockMs: 10 * MINUTE, maxLockMs: HOUR, forgetMs: HOUR },
 };

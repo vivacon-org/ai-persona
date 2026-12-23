@@ -11,7 +11,6 @@ export type WatermarkMediaInfo = {
   width: number | null;
   height: number | null;
   durationSec: number | null;
-  sourceUrl: string | null;
 };
 
 /** A Gemini model that can run General watermark removal. */
@@ -79,7 +78,6 @@ export type WatermarkStatusView = {
   running: boolean;
   activeItemId: string | null;
   uploading: boolean;
-  fetchingUrl: boolean;
   items: WatermarkItemView[];
   scripts?: CustomWatermarkScript[];
   logsItemId: string | null;
@@ -113,4 +111,27 @@ export type WatermarkVersionUpdateInfo = {
   saved: boolean;
   version?: number;
   reason?: string;
+};
+
+/** One run of the removal, from the history. */
+export type WatermarkHistoryEntry = {
+  id: string;
+  itemId: string;
+  name: string;
+  kind: WatermarkMediaKind;
+  status: WatermarkItemView["status"];
+  model: string | null;
+  scriptId: string | null;
+  scriptVersion: number | null;
+  started: number;
+  finished: number | null;
+  error: string | null;
+  resultName: string | null;
+  removed: boolean;
+};
+
+export type WatermarkHistoryPage = {
+  attempts: WatermarkHistoryEntry[];
+  /** Asks for the following page; null on the last one. */
+  next: string | null;
 };

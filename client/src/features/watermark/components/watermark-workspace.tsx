@@ -28,6 +28,10 @@ import { ManageScriptsModal } from "./manage-scripts-modal";
 import { useWatermarkEngine, type WatermarkEngineState } from "@/features/watermark/hooks/use-watermark-engine";
 import { errorMessage } from "@/shared/utils";
 
+/** Slow enough for the server's limit of requests per user (request-limit.ts), with room for the rest of the app. */
+const RUNNING_POLL_MS = 3_000;
+const IDLE_POLL_MS = 10_000;
+
 export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mode: WatermarkMode }): JSX.Element {
   const isCustom: boolean = mode === "custom";
   const endpoint: "/api/watermark/custom" | "/api/watermark" = isCustom ? "/api/watermark/custom" : "/api/watermark";
@@ -117,12 +121,13 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
     [endpoint],
   );
 
+  const running: boolean = starting || Boolean(status?.running);
   useEffect(() => {
     if (!active) return;
     void loadStatus();
-    const timer: number = window.setInterval(() => void loadStatus(), 1200);
+    const timer: number = window.setInterval(() => void loadStatus(), running ? RUNNING_POLL_MS : IDLE_POLL_MS);
     return () => clearInterval(timer);
-  }, [active, loadStatus]);
+  }, [active, running, loadStatus]);
 
   const handleSelectItem: (id: string) => void = (id: string) => {
     selectItem(id);
@@ -146,7 +151,6 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
     : activeItem?.scriptId
       ? findCustomWatermarkScript(activeItem.scriptId, scripts)
       : undefined;
-  const running: boolean = starting || Boolean(status?.running);
   const { engine, models, modelId, setModelId, loadEngine }: WatermarkEngineState = useWatermarkEngine(
     active && !isCustom,
     notify,
@@ -320,7 +324,8 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
         <WatermarkEngineBar
           engine={engine}
           busy={running}
-          onRefresh={() => void loadEngine(true)}
+          onRefresh={() => loadEngine(true)}
+          onError={(message) => notify(message, "error")}
           onOpenSettings={() => go("setup")}
         />
       )}
@@ -414,6 +419,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
 
           <MediaQueue
             endpoint={endpoint}
+            scripts={scripts}
             items={items}
             selectedId={activeItem?.id ?? null}
             onSelect={handleSelectItem}

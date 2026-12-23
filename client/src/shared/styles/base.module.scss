@@ -1077,6 +1077,33 @@ tr.off {
   flex-direction: column;
   gap: 6px;
   margin: 0 0 16px;
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+.bar-sliding {
+  animation: bar-slide 1.2s ease-in-out infinite alternate;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    margin-inline: auto;
+  }
+}
+@keyframes bar-slide {
+  to {
+    transform: translateX(185%);
+  }
+}
+.refresh-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  // The same width with either label, so nothing beside it moves.
+  min-width: 146px;
+  white-space: nowrap;
+}
+.refreshing > svg {
+  animation: spin 0.8s linear infinite;
 }
 .bar-track {
   height: 6px;

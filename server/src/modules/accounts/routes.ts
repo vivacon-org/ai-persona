@@ -12,6 +12,7 @@ import type { LoginOutcome } from "./domain/valueobject/login-outcome";
 import type { LoginResult } from "./domain/valueobject/login-result";
 import type { SessionInfo } from "./domain/valueobject/session-info";
 import { DEVICE_COOKIE, DEVICE_DAYS, SESSION_COOKIE, SESSION_DAYS } from "./domain/valueobject/session-settings";
+import { accountDeletionRoutes } from "./account-deletion-routes";
 import { twoFactorRoutes } from "./two-factor-routes";
 
 /** Logins and sign-ups are a few short texts: far below an upload. */
@@ -200,6 +201,8 @@ export function accountRoutes(
   );
 
   twoFactorRoutes(app, accountService, requireSession);
+
+  accountDeletionRoutes(app, { accountService, personasService, pendingPosts, onPersonaDeleted }, requireSession);
 
   const personaName = jsonBody((data) => ({ name: expectString(data, "name") }));
   // Makes a persona and opens it.

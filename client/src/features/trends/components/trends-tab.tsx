@@ -15,11 +15,15 @@ import {
   Badge,
   Button,
   NativeSelect,
-  ProgressBar,
+  RefreshBar,
+  RefreshButton,
   Spinner,
   StatusMessage,
 } from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
+
+/** Slow enough for the server's limit of requests per user: each look may also load the posts again. */
+const POLL_MS = 5_000;
 
 type FetchProgress = {
   running: boolean;
@@ -141,8 +145,8 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
         let seen: number = 0;
         setProgress({ running: true, done: 0, total: pending.length, startedAt, queued: true, summary: null });
         try {
-          for (let attempt: number = 0; attempt < 12 && !cancelled; attempt++) {
-            await new Promise((resolve) => setTimeout(resolve, 2500));
+          for (let attempt: number = 0; attempt < 6 && !cancelled; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, POLL_MS));
             if (cancelled) break;
             const fresh: Source[] = await api<Source[]>("/api/sources");
             if (cancelled) break;
@@ -171,6 +175,7 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
 
   const lastFetch: number = Math.max(0, ...sources.map((source) => source.lastFetchedAt ?? 0));
   const [progress, setProgress]: State<FetchProgress | null> = useState<FetchProgress | null>(null);
+  const refreshing: boolean = busy === "fetch" || progress !== null;
   const [tick, setTick]: State<number> = useState(0);
   useEffect(() => {
     if (!progress?.running) return;
@@ -181,7 +186,7 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
   // Follows a running fetch on Node (started here, by the timer, or in another tab).
   const follow: () => Promise<void> = async () => {
     let seen: number = -1;
-    for (let attempt: number = 0; attempt < 120; attempt++) {
+    for (let attempt: number = 0; attempt < 36; attempt++) {
       const currentProgress: FetchProgress = await api<FetchProgress>("/api/trends/progress");
       setProgress(currentProgress.running ? currentProgress : null);
       if (currentProgress.done !== seen) {
@@ -206,7 +211,7 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
         setSources(await api<Source[]>("/api/sources"));
         return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     }
     setProgress(null);
     notify(tr(I18N_KEYS.FETCH_TAKING_LONGER_THAN));
@@ -222,7 +227,7 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
     let seen: number = 0;
     setProgress({ running: true, done: 0, total, startedAt, queued: true, summary: null });
     for (let attempt: number = 0; attempt < 12; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 5000));
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS));
       const latestSources: Source[] = await api<Source[]>("/api/sources");
       setSources(latestSources);
       const updated: Source[] = latestSources.filter(
@@ -379,7 +384,13 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
       <PageHeader
         title={tr(I18N_KEYS.TRENDS)}
         description={tr(I18N_KEYS.RANKED_GROWTH_PER_HOUR) + " " + (lastFetch ? ago(lastFetch) : tr(I18N_KEYS.NEVER))}
-      />
+      >
+        <RefreshButton
+          refreshing={refreshing}
+          disabled={!!busy || !featureReady(status, "trends")}
+          onClick={() => void fetchNow()}
+        />
+      </PageHeader>
       <div className={joinClasses(classes.bar, classes.filters)}>
         <NativeSelect
           aria-label={tr(I18N_KEYS.SOURCE)}
@@ -417,30 +428,21 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
             { value: "30", label: tr(I18N_KEYS.LAST_30_DAYS) },
           ]}
         />
-        <Button variant="primary" disabled={!!busy || !featureReady(status, "trends")} onClick={fetchNow}>
-          {busy === "fetch" ? tr(I18N_KEYS.FETCHING) : tr(I18N_KEYS.REFRESH)}
-        </Button>
         <span className={joinClasses(classes.small, classes.muted, classes.keys)} title={tr(I18N_KEYS.KEYBOARD)}>
           {tr(I18N_KEYS.KEYS_J_K_MOVE)}
         </span>
       </div>
       <FeatureNotice status={status} feature="trends" go={go} />
-      {progress && (
-        <div className={classes.progress}>
-          <ProgressBar
-            label={tr(I18N_KEYS.FETCHING)}
-            value={progress.total ? progress.done : null}
-            max={progress.total}
-            indeterminatePercent={3}
-          />
+      <RefreshBar refreshing={refreshing} done={progress?.done ?? 0} total={progress?.total ?? 0}>
+        {progress && (
           <span className={joinClasses(classes.small, classes.muted)} data-tick={tick}>
             {progress.queued ? tr(I18N_KEYS.UPDATING_VIA_CLOUDFLARE_QUEUE) + " " : tr(I18N_KEYS.READING_SOURCES) + " "}
             {progress.done}/{progress.total || "?"} {tr(I18N_KEYS.SOURCES)}{" "}
             {Math.max(0, Math.round((Date.now() - progress.startedAt) / 1000))} {tr(I18N_KEYS.S)}
             {progress.queued ? " " + tr(I18N_KEYS.CHECKING_EVERY_5_S) : " " + tr(I18N_KEYS.NUMBER_4_SOURCES_TIME)}
           </span>
-        </div>
-      )}
+        )}
+      </RefreshBar>
       {!posts ? (
         <StatusMessage tone="loading" />
       ) : posts.length === 0 ? (

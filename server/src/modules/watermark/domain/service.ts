@@ -7,6 +7,7 @@ import {
 } from "./custom-scripts";
 import type {
   WatermarkEngineStatus,
+  WatermarkHistoryPage,
   WatermarkItemView,
   WatermarkMediaKind,
   WatermarkMediaSlice,
@@ -63,52 +64,6 @@ export function cleanUploadFilename(raw: string): string {
   return name;
 }
 
-function isBlockedHost(hostname: string): boolean {
-  const normalizedHost: string = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (
-    !normalizedHost ||
-    normalizedHost === "localhost" ||
-    normalizedHost.endsWith(".localhost") ||
-    normalizedHost.endsWith(".local")
-  )
-    return true;
-  if (
-    normalizedHost === "::1" ||
-    normalizedHost === "0:0:0:0:0:0:0:1" ||
-    normalizedHost.startsWith("fe80:") ||
-    normalizedHost.startsWith("fc") ||
-    normalizedHost.startsWith("fd")
-  )
-    return true;
-  const ipv4: RegExpExecArray | null = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(normalizedHost);
-  if (ipv4) {
-    const [firstOctet, secondOctet]: [number, number] = [Number(ipv4[1]), Number(ipv4[2])];
-    if (firstOctet === 0 || firstOctet === 10 || firstOctet === 127) return true;
-    if (firstOctet === 169 && secondOctet === 254) return true;
-    if (firstOctet === 172 && secondOctet >= 16 && secondOctet <= 31) return true;
-    if (firstOctet === 192 && secondOctet === 168) return true;
-  }
-  return false;
-}
-
-export function validateMediaUrl(raw: string): string {
-  const trimmed: string = raw.trim();
-  if (!trimmed) throw new DomainError("Enter a video or image URL.", "invalid");
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    throw new DomainError("Enter a valid http:// or https:// URL.", "invalid");
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new DomainError("Only http:// and https:// URLs are supported.", "invalid");
-  }
-  if (isBlockedHost(parsed.hostname)) {
-    throw new DomainError("Local and private network URLs are not allowed.", "invalid");
-  }
-  return parsed.toString();
-}
-
 /** Coordinates watermark removal requests and validates inputs before invoking the runtime runner. */
 export class WatermarkService {
   constructor(
@@ -132,11 +87,6 @@ export class WatermarkService {
     return this.runner.uploadFile(safeName, bytes);
   }
 
-  async fetchFromUrl(url: string): Promise<WatermarkItemView> {
-    const clean: string = validateMediaUrl(url);
-    return this.runner.fetchFromUrl(clean);
-  }
-
   async removeItem(itemId: string): Promise<void> {
     const id: string = itemId.trim();
     if (!id) throw new DomainError("Item id is required.", "invalid");
@@ -148,6 +98,20 @@ export class WatermarkService {
       throw new DomainError("Provide an ordered list of item ids.", "invalid");
     }
     return this.runner.reorderItems(ids);
+  }
+
+  async history(afterId: string | null): Promise<WatermarkHistoryPage> {
+    return (await this.runner.history?.(afterId)) ?? { attempts: [], next: null };
+  }
+
+  async attemptLogs(attemptId: string): Promise<string[]> {
+    const logs: string[] | null = (await this.runner.attemptLogs?.(attemptId)) ?? null;
+    if (!logs) throw new DomainError("This attempt is not in the history.", "not_found");
+    return logs;
+  }
+
+  async prune(before: number): Promise<void> {
+    await this.runner.prune?.(before);
   }
 
   async listScripts(): Promise<CustomWatermarkScript[]> {

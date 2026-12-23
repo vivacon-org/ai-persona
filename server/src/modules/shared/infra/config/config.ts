@@ -36,6 +36,14 @@ function parseBoolFlag(raw: string, fallback: boolean): boolean {
   return fallback;
 }
 
+const DEFAULT_STORAGE_LIMIT_MB = 250;
+
+/** Anything but a positive number means the default: a typing mistake must not turn the limit off. */
+function storageLimitMb(raw: string): number {
+  const megabytes: number = Number(raw);
+  return Number.isFinite(megabytes) && megabytes > 0 ? megabytes : DEFAULT_STORAGE_LIMIT_MB;
+}
+
 /**
  * Config from the environment: .env on the Mac, Worker vars and secrets on Cloudflare.
  * Only the operator's secrets and deploy values come from there. Third-party keys (Meta, YouTube, Gemini, Cloudflare)
@@ -74,5 +82,6 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
     clientIpHeader: readValue("CLIENT_IP_HEADER").toLowerCase() || null,
     mail: { resendApiKey: readValue("RESEND_API_KEY"), from: readValue("MAIL_FROM") },
     signupOpen: parseBoolFlag(readValue("ALLOW_SIGNUP"), true),
+    storageLimitBytes: storageLimitMb(readValue("STORAGE_LIMIT_MB")) * 1024 * 1024,
   };
 }
