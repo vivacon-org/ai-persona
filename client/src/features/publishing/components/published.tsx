@@ -2,13 +2,14 @@ import type { ReactNode, JSX } from "react";
 import classes from "@/features/publishing/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, locale, tr } from "@/shared/i18n";
-import { Badge, Card, MediaPoster, MediaThumbnail, Surface, Button } from "@/shared/components";
+import { InfiniteList, Badge, Card, MediaPoster, MediaThumbnail, Surface, Button } from "@/shared/components";
 import { publicationPreviews, compact } from "@/shared/utils";
 import { fullCaption } from "@/features/publishing/utils/full-caption";
 import { type MetricsRow, type Publication } from "@/features/publishing/types";
 
 /** Published posts with their latest insights, plus the best ones. */
 export function Published({
+  active,
   list,
   fileOf,
   latest,
@@ -19,6 +20,7 @@ export function Published({
   onDiscard,
   socialAccounts,
 }: {
+  active: boolean;
   list: Publication[];
   fileOf: (id: string) => string | undefined;
   latest: (id: string) => MetricsRow | undefined;
@@ -83,8 +85,9 @@ export function Published({
       {list.length === 0 ? (
         !socialAccounts && <p className={classes.muted}>{tr(I18N_KEYS.NOTHING_POSTED_YET)}</p>
       ) : (
-        <div className={classes.grid}>
-          {list.map((publication) => {
+        <InfiniteList items={list} active={active}>
+          {(publication) => {
+            const caption: string = fullCaption(publication);
             const metric: MetricsRow | undefined = latest(publication.id);
             // Without the id or link of the post on the network, its numbers cannot be read.
             const unlinked: boolean = !publication.results.some((result) => result.id || result.permalink);
@@ -93,8 +96,8 @@ export function Published({
               fileOf,
             )[0];
             return (
-              <Card key={publication.id}>
-                <div className={classes.cardPoster} aria-hidden="true">
+              <Card key={publication.id} className={classes.tallCard}>
+                <div className={classes.media} aria-hidden="true">
                   {preview ? (
                     <MediaPoster item={preview} />
                   ) : (
@@ -102,42 +105,48 @@ export function Published({
                   )}
                 </div>
                 <div className={classes.cardBody}>
-                  <div className={classes.row}>
-                    {publication.results.map((result) => (
-                      <Badge key={result.platform} tone={result.ok ? "published" : "failed"} status>
-                        {result.permalink ? (
-                          <a href={result.permalink} target="_blank" rel="noreferrer">
-                            {nameOf(result.platform)} ↗
-                          </a>
-                        ) : (
-                          nameOf(result.platform)
+                  <div className={classes.cardInfo}>
+                    <div className={classes.row}>
+                      {publication.results.map((result) => (
+                        <Badge key={result.platform} tone={result.ok ? "published" : "failed"} status>
+                          {result.permalink ? (
+                            <a href={result.permalink} target="_blank" rel="noreferrer">
+                              {nameOf(result.platform)} ↗
+                            </a>
+                          ) : (
+                            nameOf(result.platform)
+                          )}
+                        </Badge>
+                      ))}
+                    </div>
+                    <div className={joinClasses(classes.small, classes.muted)}>
+                      {publication.publishedAt && new Date(publication.publishedAt).toLocaleString(locale())} ·{" "}
+                      {publication.mode === "manual" ? tr(I18N_KEYS.POSTED_BY_HAND) : tr(I18N_KEYS.AUTO)}
+                    </div>
+                    <div className={classes.caption} title={caption}>
+                      {caption}
+                    </div>
+                    {metric && !metric.error ? (
+                      <div className={joinClasses(classes.row, classes.small, classes.stats)}>
+                        {NUMS.map(
+                          ([metricKey, label]) =>
+                            metric[metricKey] !== null && (
+                              <span key={metricKey}>
+                                <b>{compact(metric[metricKey]!)}</b> {tr(label)}
+                              </span>
+                            ),
                         )}
-                      </Badge>
-                    ))}
+                      </div>
+                    ) : metric?.error ? (
+                      <div className={joinClasses(classes.small, classes.errorText)}>
+                        {tr(I18N_KEYS.INSIGHTS)} {metric.error}
+                      </div>
+                    ) : unlinked ? (
+                      <div className={joinClasses(classes.small, classes.muted)}>
+                        {tr(I18N_KEYS.NO_INSIGHTS_POST_S)}
+                      </div>
+                    ) : null}
                   </div>
-                  <div className={joinClasses(classes.small, classes.muted)}>
-                    {publication.publishedAt && new Date(publication.publishedAt).toLocaleString(locale())} ·{" "}
-                    {publication.mode === "manual" ? tr(I18N_KEYS.POSTED_BY_HAND) : tr(I18N_KEYS.AUTO)}
-                  </div>
-                  <div className={classes.small}>{fullCaption(publication).slice(0, 120)}</div>
-                  {metric && !metric.error ? (
-                    <div className={joinClasses(classes.row, classes.small, classes.stats)}>
-                      {NUMS.map(
-                        ([metricKey, label]) =>
-                          metric[metricKey] !== null && (
-                            <span key={metricKey}>
-                              <b>{compact(metric[metricKey]!)}</b> {tr(label)}
-                            </span>
-                          ),
-                      )}
-                    </div>
-                  ) : metric?.error ? (
-                    <div className={joinClasses(classes.small, classes.errorText)}>
-                      {tr(I18N_KEYS.INSIGHTS)} {metric.error}
-                    </div>
-                  ) : unlinked ? (
-                    <div className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.NO_INSIGHTS_POST_S)}</div>
-                  ) : null}
                   <div className={classes.row}>
                     <div className={classes.grow} />
                     <Button
@@ -153,8 +162,8 @@ export function Published({
                 </div>
               </Card>
             );
-          })}
-        </div>
+          }}
+        </InfiniteList>
       )}
       {socialAccounts}
     </>

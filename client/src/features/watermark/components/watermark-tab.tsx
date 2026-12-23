@@ -1,3 +1,4 @@
+export { StudioWatermark } from "./studio-watermark";
 import { PageHeader, Surface, TabList } from "@/shared/components";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, TabProps } from "@/shared/types";

@@ -27,6 +27,7 @@ import { PreviewModal } from "./preview-modal";
 import { ManageScriptsModal } from "./manage-scripts-modal";
 import { useWatermarkEngine, type WatermarkEngineState } from "@/features/watermark/hooks/use-watermark-engine";
 import { errorMessage } from "@/shared/utils";
+import { WATERMARK_ENDPOINTS, readActivity, decideScript } from "@/features/watermark/api/watermark-activity";
 
 /** Slow enough for the server's limit of requests per user (request-limit.ts), with room for the rest of the app. */
 const RUNNING_POLL_MS = 3_000;
@@ -34,7 +35,7 @@ const IDLE_POLL_MS = 10_000;
 
 export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mode: WatermarkMode }): JSX.Element {
   const isCustom: boolean = mode === "custom";
-  const endpoint: "/api/watermark/custom" | "/api/watermark" = isCustom ? "/api/watermark/custom" : "/api/watermark";
+  const endpoint: string = WATERMARK_ENDPOINTS[mode];
   const [scriptId, setScriptId]: State<string> = useState<string>(CUSTOM_WATERMARK_SCRIPTS[0]?.id ?? "");
   const [selectedVersion, setSelectedVersion]: State<number | null> = useState<number | null>(null);
   const [status, setStatus]: State<WatermarkStatusView | null> = useState<WatermarkStatusView | null>(null);
@@ -72,11 +73,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
       try {
         const wantedId: string | null = forcedItemId !== undefined ? forcedItemId : selection;
         const offset: number = wantedId && wantedId === cursor.itemId ? cursor.offset : 0;
-        const query: URLSearchParams = new URLSearchParams({
-          ...(wantedId ? { item: wantedId } : {}),
-          logOffset: String(offset),
-        });
-        const nextStatus: WatermarkStatusView = await api<WatermarkStatusView>(`${endpoint}/status?${query}`);
+        const nextStatus: WatermarkStatusView = await readActivity(endpoint, wantedId, offset);
         if (isStale()) return;
         appliedStatus.current = request;
         if (typeof nextStatus?.supported !== "boolean") {
@@ -258,9 +255,7 @@ export function WatermarkWorkspace({ notify, go, active, mode }: TabProps & { mo
     if (decidingItemId) return;
     setDecidingItemId(itemId);
     try {
-      await api(`${endpoint}/items/${encodeURIComponent(itemId)}/script-decision`, {
-        json: { decision },
-      });
+      await decideScript(endpoint, itemId, decision);
       notify(
         decision === "use-script"
           ? tr(I18N_KEYS.USING_STATIC_WATERMARK_SCRIPT)

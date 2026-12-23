@@ -72,8 +72,7 @@
   flex: none;
 }
 
-.toolbar,
-.pagination {
+.toolbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -86,22 +85,6 @@
   color: var(--muted);
 }
 
-.posts {
-  --analytics-card-width: 220px;
-
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--analytics-card-width)), 1fr));
-  gap: 14px;
-
-  @media (max-width: 600px) {
-    --analytics-card-width: 150px;
-  }
-}
-
-.detailsGrid {
-  --analytics-card-width: 400px;
-}
-
 .overviewPost {
   position: relative;
   min-width: 0;
@@ -110,10 +93,8 @@
 }
 
 .cover {
-  position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 4 / 5;
   padding: 12px;
   background: var(--surface);
 
@@ -192,7 +173,9 @@
 
 .post {
   min-width: 0;
-  padding: clamp(12px, 2vw, 18px);
+  padding: 12px;
+  overflow: auto;
+  scrollbar-width: thin;
 }
 
 .postHeading {
@@ -245,10 +228,11 @@
 
 .chartHeading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 16px;
+  margin-top: 8px;
 
   strong {
     font-size: clamp(1.3rem, 3vw, 1.8rem);
@@ -259,6 +243,9 @@
 .chart {
   min-width: 0;
   margin: 8px 0 0;
+  svg {
+    height: auto;
+  }
 }
 
 .timelineCaption {

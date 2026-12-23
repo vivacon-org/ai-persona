@@ -3,6 +3,7 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { type TranslationKey, I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, PreviewMedia } from "@/shared/types";
 import {
+  InfiniteList,
   Badge,
   Button,
   MediaThumbnail,
@@ -123,8 +124,15 @@ export function MediaQueue({
           {tr(I18N_KEYS.YET_UPLOAD_FILES_ABOVE)}
         </p>
       ) : (
-        <div className={classes.wmQueue} role="list">
-          {items.map((item, idx) => {
+        <InfiniteList
+          items={items}
+          container={(rows) => (
+            <div className={classes.wmQueue} role="list">
+              {rows}
+            </div>
+          )}
+        >
+          {(item, idx) => {
             const badge: { label: TranslationKey; cls: BadgeTone } =
               ITEM_BADGE[item.status] ?? ITEM_BADGE[WatermarkItemStatus.READY];
             const isSelected: boolean = item.id === selectedId;
@@ -261,8 +269,8 @@ export function MediaQueue({
                 </Button>
               </div>
             );
-          })}
-        </div>
+          }}
+        </InfiniteList>
       )}
 
       {showHistory && <HistoryModal endpoint={endpoint} scripts={scripts} onClose={() => setShowHistory(false)} />}

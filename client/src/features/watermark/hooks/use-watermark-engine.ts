@@ -4,7 +4,7 @@ import type { TabProps } from "@/shared/types";
 import type { WatermarkEngineStatus, WatermarkModel } from "@/features/watermark/types";
 import { errorMessage } from "@/shared/utils";
 
-function defaultModel(models: WatermarkModel[]): WatermarkModel | undefined {
+export function defaultWatermarkModel(models: WatermarkModel[]): WatermarkModel | undefined {
   return models.find((model) => model.default) ?? models[0];
 }
 
@@ -40,7 +40,7 @@ export function useWatermarkEngine(active: boolean, notify: TabProps["notify"]):
   useEffect(() => {
     if (!models.length) return;
     setModelId((current) =>
-      models.some((model) => model.id === current) ? current : (defaultModel(models)?.id ?? ""),
+      models.some((model) => model.id === current) ? current : (defaultWatermarkModel(models)?.id ?? ""),
     );
   }, [models]);
 

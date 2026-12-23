@@ -89,9 +89,7 @@ it("starts in overview, shows the metric line in Details, and switches to the em
     String(path).endsWith("/refresh") ? Response.json({ synced: 0 }) : Response.json({ posts: [], next: null }),
   );
   await user.click(screen.getByRole("tab", { name: "TikTok" }));
-  expect(
-    await within(screen.getByRole("tabpanel", { name: "TikTok" })).findByText("No posts on this page."),
-  ).toBeTruthy();
+  expect(await within(screen.getByRole("tabpanel", { name: "TikTok" })).findByText("No posts yet.")).toBeTruthy();
   expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
     "/api/analytics/instagram",
     "/api/analytics/instagram?daily=1",
@@ -194,7 +192,7 @@ it.each([true, false])(
     const notify: Notify = vi.fn();
     const failedPage: string[] = ["api", "/api/analytics/youtube?daily=1"];
     client.setQueryData(oldPage, { posts: [{ id: "old" }] });
-    client.setQueryData(failedPage, { posts: [{ id: "saved" }] });
+    client.setQueryData(failedPage, { pages: [{ posts: [{ id: "saved" }], next: null }], pageParams: [undefined] });
     const posts: string[] = [];
     const reads: string[] = [];
     let finish: () => void = () => {};
@@ -232,12 +230,37 @@ it.each([true, false])(
         });
       }
       reads.push(path);
-      const saved: object = { id: "saved", title: "Saved", url: null, thumbnail: null, publishedAt: null, counts: {} };
+      const first: boolean = path.endsWith("instagram");
+      const post: object = {
+        id: "first",
+        title: "First post",
+        url: null,
+        thumbnail: null,
+        publishedAt: null,
+        counts: {},
+        history: [],
+        daily: [],
+      };
       return Response.json({
-        posts: path.includes("instagram") ? [{ ...saved, history: [], daily: [] }] : [],
-        next: path.endsWith("instagram") ? "12" : null,
+        posts: path.includes("instagram")
+          ? first
+            ? [post]
+            : [post, { ...post, id: "second", title: "Second post" }]
+          : [],
+        next: path.includes("instagram") ? "12" : null,
       });
     });
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private callback: (entries: { isIntersecting: boolean }[]) => void) {}
+        observe(): void {
+          this.callback([{ isIntersecting: true }]);
+          this.callback([{ isIntersecting: true }]);
+        }
+        disconnect(): void {}
+      },
+    );
     render(
       createElement(
         QueryClientProvider,
@@ -246,7 +269,9 @@ it.each([true, false])(
       ),
     );
     const button: HTMLButtonElement = await screen.findByRole("button", { name: "Refresh" });
-    await user.click(screen.getByRole("button", { name: "Next page" }));
+    await screen.findByRole("article", { name: "Second post" });
+    expect(screen.getAllByRole("article", { name: "First post" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
     await waitFor(() => expect(button.disabled).toBe(false));
     expect(reads).toEqual(["/api/analytics/instagram", "/api/analytics/instagram?cursor=12"]);
     reads.length = 0;
@@ -264,7 +289,11 @@ it.each([true, false])(
     expect(client.getQueryData(oldPage)).toBeUndefined();
     expect(client.getQueryData(["api", "/api/analytics/instagram?cursor=12"])).toBeUndefined();
     expect(client.getQueryData(failedPage)).toBeTruthy();
-    expect(client.getQueryData(["api", "/api/analytics/facebook"])).toEqual({ posts: [], next: null });
+    expect(screen.queryByRole("article", { name: "Second post" })).toBeNull();
+    expect(client.getQueryData(["api", "/api/analytics/facebook"])).toEqual({
+      pages: [{ posts: [], next: null }],
+      pageParams: [undefined],
+    });
     expect(notify).toHaveBeenCalledWith("YouTube: quota exceeded\nTikTok: Permission denied", "error");
     await user.click(screen.getByRole("tab", { name: "YouTube" }));
     expect(await screen.findByText("YouTube: quota exceeded")).toBeTruthy();

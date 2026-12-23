@@ -282,6 +282,43 @@ describe("load more", () => {
 });
 
 describe("candidates and results", () => {
+  it("replaces only the selected Studio file, preserving review and rejecting stale output", async () => {
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
+    await t.sources.add("account", "tina");
+    t.feed.accounts.set("tina", [fetched("c")]);
+    await t.trendFetch.fetchAll();
+    const c: Candidate = await t.candidates.pickFromPost("c", 0);
+    const result: FlowResult = await t.candidates.addResult(c.id, new Uint8Array([1]), "jpg");
+    const other: FlowResult = await t.candidates.addResult(c.id, new Uint8Array([2]), "jpg");
+    await t.candidates.setResult(result.id, "good");
+    const clean: Uint8Array = new Uint8Array([3, 4]);
+    await expect(t.candidates.replaceResultMedia(result.id, result.file, clean, "video/mp4")).rejects.toThrow(
+      /matching/,
+    );
+    await t.candidates.replaceResultMedia(result.id, result.file, clean, "image/png");
+    const results = (await t.candidates.list())[0]!.results;
+    const replaced = results.find((entry) => entry.id === result.id)!;
+    expect(replaced).toMatchObject({ bytes: 2, status: "good", file: expect.stringMatching(/\.png$/) });
+    expect(await t.candidates.readMedia(replaced.file)).toEqual(clean);
+    expect(results.find((entry) => entry.id === other.id)?.file).toBe(other.file);
+    await expect(t.candidates.replaceResultMedia(result.id, result.file, clean, "image/png")).rejects.toThrow(
+      /changed/,
+    );
+  });
+
+  it("preserves review progress without returning discarded results", async () => {
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
+    await t.sources.add("account", "tina");
+    t.feed.accounts.set("tina", [fetched("c")]);
+    await t.trendFetch.fetchAll();
+    const c: Candidate = await t.candidates.pickFromPost("c", 0);
+    await t.candidates.writePrompt(c.id);
+    expect((await t.candidates.list())[0]?.hasDiscardedResults).toBe(false);
+    const result: FlowResult = await t.candidates.addResult(c.id, new Uint8Array([1]), "jpg");
+    await t.candidates.setResult(result.id, "discarded");
+    expect((await t.candidates.list())[0]).toMatchObject({ results: [], hasDiscardedResults: true });
+  });
+
   it("keeps one prompt per image; switching images switches the prompt", async () => {
     const t: Awaited<ReturnType<typeof setup>> = await setup();
     await t.sources.add("account", "tina");

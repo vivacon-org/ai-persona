@@ -20,7 +20,9 @@ declare const styles: {
   caption: string;
   card: string;
   "card-body": string;
+  "card-info": string;
   cardBody: string;
+  cardInfo: string;
   check: string;
   chip: string;
   "chip-x": string;
@@ -104,8 +106,6 @@ declare const styles: {
   mediaPopupStage: string;
   mediaPoster: string;
   mediaThumbnail: string;
-  "meta-line": string;
-  metaLine: string;
   meter: string;
   mini: string;
   modal: string;
@@ -155,8 +155,6 @@ declare const styles: {
   right: string;
   row: string;
   scheduled: string;
-  shimmer: string;
-  skeleton: string;
   small: string;
   spin: string;
   spinner: string;
@@ -167,6 +165,8 @@ declare const styles: {
   switch: string;
   "table-scroll": string;
   tableScroll: string;
+  "tall-card": string;
+  tallCard: string;
   toast: string;
   "toast-action": string;
   "toast-in": string;

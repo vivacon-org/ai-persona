@@ -5,7 +5,7 @@ import type { Notify, State } from "@/shared/types";
 import { useState, type JSX } from "react";
 import { api } from "@/shared/api";
 import { useBusy } from "@/shared/hooks";
-import { Button, Panel } from "@/shared/components";
+import { InfiniteList, Button, Card, Panel } from "@/shared/components";
 import type { PersonaLibrary, PresetDraft, StylePreset } from "../types";
 
 const EMPTY: PresetDraft = { name: "", emoji: "", mood: "", wardrobe: "", setting: "", camera: "" };
@@ -131,13 +131,13 @@ export function PresetsPanel({
           </div>
         </form>
       )}
-      <div className={classes.personaPresetGrid}>
-        {presets.map((preset) => (
-          <article
+      <InfiniteList items={presets} className={joinClasses(classes.grid, classes.personaPresetGrid)}>
+        {(preset) => (
+          <Card
             key={preset.id}
             className={joinClasses(classes.personaPresetCard, editing?.id === preset.id ? classes.personaEditing : "")}
           >
-            <h3>
+            <h3 title={preset.name}>
               {preset.emoji ? preset.emoji + " " : ""}
               {preset.name}
             </h3>
@@ -175,9 +175,9 @@ export function PresetsPanel({
                 {tr(I18N_KEYS.REMOVE)}
               </Button>
             </div>
-          </article>
-        ))}
-      </div>
+          </Card>
+        )}
+      </InfiniteList>
     </Panel>
   );
 }

@@ -1,22 +1,22 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type JSX } from "react";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { api } from "@/shared/api";
+import { useInfiniteQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
+import { api, request } from "@/shared/api";
 import {
   Button,
   FeatureNotice,
+  InfiniteList,
   LinkButton,
   PageHeader,
   RefreshBar,
   RefreshButton,
   StatusMessage,
 } from "@/shared/components";
-import { useApiView } from "@/shared/hooks";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import type { Feature, Network, State, TabProps } from "@/shared/types";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { AnalyticsPost } from "./analytics-post";
 import styles from "@/features/analytics/styles/analytics.module.scss";
-import type { AnalyticsPage } from "@/features/analytics/types";
+import type { AnalyticsPage, Post } from "@/features/analytics/types";
 import { errorMessage, featureOf, networkName } from "@/shared/utils";
 
 const ANALYTICS_URL: string = "/api/analytics/";
@@ -31,7 +31,6 @@ function platformError(id: string, name: string, message: string): string {
 }
 
 type RefreshResult = { platform: string } & ({ page: AnalyticsPage } | { error: string });
-type PageStacks = Partial<Record<string, string[]>>;
 type RefreshErrors = Partial<Record<string, string>>;
 
 function pageUrl(platform: string, cursor: string | undefined, details: boolean): string {
@@ -74,7 +73,6 @@ export function AnalyticsTab({
   )?.id;
   const [details, setDetails]: State<boolean> = useState(false);
   const client: QueryClient = useQueryClient();
-  const [pages, setPages]: State<PageStacks> = useState({});
   const [refreshingAll, setRefreshingAll]: State<boolean> = useState(false);
   const [refreshErrors, setRefreshErrors]: State<RefreshErrors | null> = useState<RefreshErrors | null>(null);
 
@@ -89,7 +87,6 @@ export function AnalyticsTab({
       );
       const errors: RefreshErrors = {};
       const messages: string[] = [];
-      const remainingPages: PageStacks = { ...pages };
       for (const result of results) {
         const { platform }: RefreshResult = result;
         if ("error" in result) {
@@ -98,11 +95,12 @@ export function AnalyticsTab({
         } else {
           const url: string = pageUrl(platform, undefined, details);
           clearOtherPages(client, platform, url);
-          client.setQueryData(["api", url], result.page);
-          delete remainingPages[platform];
+          client.setQueryData<InfiniteData<AnalyticsPage>>(["api", url], {
+            pages: [result.page],
+            pageParams: [undefined],
+          });
         }
       }
-      setPages(remainingPages);
       setRefreshErrors(errors);
       if (messages.length) notify(messages.join("\n"), "error");
     } catch (error) {
@@ -221,8 +219,6 @@ export function AnalyticsTab({
             notify={notify}
             go={go}
             details={details}
-            pages={pages[platform] ?? []}
-            setPages={(next) => setPages((current) => ({ ...current, [platform]: next }))}
             refreshingAll={refreshingAll}
             refreshError={refreshErrors === null ? undefined : (refreshErrors[platform] ?? "")}
             onFetchingChange={onFetchingChange}
@@ -242,8 +238,6 @@ function PlatformPosts({
   notify,
   go,
   details,
-  pages,
-  setPages,
   refreshingAll,
   refreshError,
   onFetchingChange,
@@ -255,22 +249,45 @@ function PlatformPosts({
   quiet: boolean;
   go?: TabProps["go"] | undefined;
   details: boolean;
-  pages: string[];
-  setPages: (pages: string[]) => void;
   refreshingAll: boolean;
   refreshError: string | undefined;
   onFetchingChange: (platform: string, fetching: boolean) => void;
 }) {
   const client: QueryClient = useQueryClient();
-  const cursor: string | undefined = pages.at(-1);
   const refreshUrl: string = ANALYTICS_URL + platform + "/refresh";
-  const url: string = pageUrl(platform, cursor, details);
+  const url: string = pageUrl(platform, undefined, details);
   const notifyError: TabProps["notify"] = useCallback(
     (message: string) => notify(platformError(platform, name, message), "error"),
     [platform, name, notify],
   );
-  const { data, error, isPending, isFetching, refetch }: ReturnType<typeof useApiView<AnalyticsPage>> =
-    useApiView<AnalyticsPage>(url, active, notifyError, refreshError === "" ? REFRESH_FRESH_MS : 0);
+  const {
+    data,
+    error,
+    isPending,
+    isFetching,
+    refetch,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+  } = useInfiniteQuery({
+    queryKey: ["api", url],
+    enabled: active,
+    staleTime: refreshError === "" ? REFRESH_FRESH_MS : 0,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam, signal }) => request<AnalyticsPage>(pageUrl(platform, pageParam, details), { signal }),
+    getNextPageParam: (last, _pages, _cursor, cursors) =>
+      last.next && !cursors.includes(last.next) ? last.next : undefined,
+  });
+  const byId: Map<string, Post> = new Map();
+  for (const page of data?.pages ?? []) {
+    for (const post of page.posts) byId.set(post.id, post);
+  }
+  const posts: Post[] = [...byId.values()];
+  const historyError: string | undefined = data?.pages.find((page) => page.historyError)?.historyError;
+  useEffect(() => {
+    if (active && error) notifyError(error.message);
+  }, [active, error, notifyError]);
 
   const [syncing, setSyncing]: State<boolean> = useState(false);
   const [initialError, setSyncError]: State<string> = useState("");
@@ -315,52 +332,44 @@ function PlatformPosts({
       refreshingAll ||
       refreshError !== undefined ||
       !connected ||
-      cursor ||
+      hasNextPage ||
       isFetching ||
       error ||
-      data?.posts.length !== 0
+      !data ||
+      posts.length !== 0
     )
       return;
     if (!initialSyncRequested.current) void triggerRefresh();
-  }, [platform, active, cursor, isFetching, error, data, connected, refreshingAll, refreshError]);
+  }, [platform, active, hasNextPage, isFetching, error, data, posts.length, connected, refreshingAll, refreshError]);
 
   return (
     <>
       {isPending && !error && <StatusMessage tone="loading" />}
       {error && <StatusMessage tone="error">{platformError(platform, name, error.message)}</StatusMessage>}
-      {data?.historyError && (
-        <StatusMessage tone="error">{platformError(platform, name, data.historyError)}</StatusMessage>
-      )}
+      {historyError && <StatusMessage tone="error">{platformError(platform, name, historyError)}</StatusMessage>}
       {syncError && !error && (
         <StatusMessage tone="error">
           {platformError(platform, name, syncError)}{" "}
           {go && <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>}
         </StatusMessage>
       )}
-      {!quiet && data && !data.posts.length && !syncing && !syncError && !error && (
+      {!quiet && data && !posts.length && !hasNextPage && !syncing && !syncError && !error && (
         <StatusMessage>
           {connected ? tr(I18N_KEYS.DASHBOARD_EMPTY) : tr(I18N_KEYS.NETWORK_NOT_CONNECTED, { value1: name })}{" "}
           {go && <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>}
         </StatusMessage>
       )}
-      <div className={joinClasses(styles.posts, details && styles.detailsGrid)}>
-        {data?.posts.map((post) => (
-          <AnalyticsPost key={post.id} post={post} details={details} />
-        ))}
-      </div>
-      {(pages.length > 0 || !!data?.next) && (
-        <div className={styles.pagination} aria-label={tr(I18N_KEYS.DASHBOARD_PAGINATION)} role="group">
-          <Button disabled={!pages.length || isFetching || refreshingAll} onClick={() => setPages(pages.slice(0, -1))}>
-            {tr(I18N_KEYS.DASHBOARD_PREVIOUS_PAGE)}
-          </Button>
-          <Button
-            disabled={!data?.next || isFetching || refreshingAll}
-            onClick={() => data?.next && setPages([...pages, data.next])}
-          >
-            {tr(I18N_KEYS.DASHBOARD_NEXT_PAGE)}
-          </Button>
-        </div>
-      )}
+      <InfiniteList
+        key={url}
+        active={active && !refreshingAll && !syncing && !isFetching}
+        items={posts}
+        page={data?.pages.length ?? 0}
+        loadNext={hasNextPage ? () => void fetchNextPage({ cancelRefetch: false }) : undefined}
+        loading={isFetchingNextPage}
+        failed={isFetchNextPageError}
+      >
+        {(post) => <AnalyticsPost key={post.id} post={post} details={details} />}
+      </InfiniteList>
     </>
   );
 }

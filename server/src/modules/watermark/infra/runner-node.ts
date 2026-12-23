@@ -594,7 +594,11 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     return this.items.map((entry) => this.toView(entry));
   }
 
-  async start(options: WatermarkRunOptions, itemId?: string): Promise<{ started: true; count: number }> {
+  async start(
+    options: WatermarkRunOptions,
+    itemId?: string,
+    readyOnly: boolean = false,
+  ): Promise<{ started: true; count: number }> {
     await this.ready();
     const scriptId: string | null = "scriptId" in options ? options.scriptId : null;
     const requestedVersion: number | undefined = "scriptVersion" in options ? options.scriptVersion : undefined;
@@ -614,7 +618,9 @@ export class LocalWatermarkRunner implements WatermarkRunner {
     if (itemId !== undefined) {
       const entry: QueueEntry | undefined = this.items.find((item) => item.id === itemId);
       if (!entry || !existsSync(entry.sourcePath)) throw new DomainError("Media item not found.", "not_found");
-      if (entry.status !== WatermarkItemStatus.CANCELLED)
+      if (readyOnly && entry.status !== WatermarkItemStatus.READY)
+        throw new DomainError("This item is no longer ready.", "conflict");
+      if (!readyOnly && entry.status !== WatermarkItemStatus.CANCELLED)
         throw new DomainError("Only stopped items can be retried.", "conflict");
       targets = [entry];
     } else {

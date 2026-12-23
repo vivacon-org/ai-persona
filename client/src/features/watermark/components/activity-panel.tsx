@@ -53,13 +53,14 @@ const logClasses: Record<"error" | "impl" | "normal", string> = {
 };
 
 type Props = {
+  display?: "inline" | "log" | "workspace";
   endpoint: string;
   customScript?: CustomWatermarkScript;
   items: WatermarkItemView[];
   activeItem: WatermarkItemView | null;
   allLogs: string[];
-  onSelectItem: (id: string) => void;
-  onPreview: (item: WatermarkItemView) => void;
+  onSelectItem?: (id: string) => void;
+  onPreview?: (item: WatermarkItemView) => void;
   onScriptDecision?: (itemId: string, decision: WatermarkScriptDecision) => Promise<void>;
   decidingItemId?: string | null;
   onUpdateVersion?: (itemId: string) => Promise<void>;
@@ -69,6 +70,7 @@ type Props = {
 
 /** Right column: per-item tabs, step-by-step collapsible Live activity log, and Clean output card for the selected item. */
 export function ActivityPanel({
+  display = "workspace",
   endpoint,
   customScript,
   items,
@@ -136,6 +138,102 @@ export function ActivityPanel({
     }
   };
 
+  const prompt: JSX.Element = (
+    <>
+      {" "}
+      {activeItem?.pendingScriptMatch && onScriptDecision && (
+        <div className={classes.wmScriptPrompt} role="status" aria-live="polite">
+          <div className={classes.row} style={{ gap: 8 }}>
+            <b className={classes.okText}>
+              {tr(I18N_KEYS.STATIC_SCRIPT_AVAILABLE)} {activeItem.pendingScriptMatch.scriptName} v
+              {activeItem.pendingScriptMatch.version}
+            </b>
+            <Badge tone="published" status>
+              {tr(I18N_KEYS.PAUSED)}
+            </Badge>
+          </div>
+          <p className={classes.small} style={{ margin: "6px 0 8px" }}>
+            {tr(I18N_KEYS.WE_ALREADY_HAVE_THE)} <b>{activeItem.pendingScriptMatch.scriptName}</b>{" "}
+            {tr(I18N_KEYS.WATERMARK_TYPE_STATIC_SCRIPTS)} (<code>{activeItem.pendingScriptMatch.scriptFile}</code>
+            {tr(I18N_KEYS.DO_ACCEPT_REMOVE_WATERMARK)}
+          </p>
+          {activeItem.pendingScriptMatch.message && (
+            <p className={joinClasses(classes.small, classes.muted)} style={{ margin: "0 0 10px" }}>
+              {activeItem.pendingScriptMatch.message}
+            </p>
+          )}
+          <div className={classes.row} style={{ gap: 8 }}>
+            <Button
+              type="button"
+              className={classes.wmBtnOk}
+              disabled={decidingItemId === activeItem.id}
+              onClick={() => void onScriptDecision(activeItem.id, "use-script")}
+            >
+              {decidingItemId === activeItem.id
+                ? tr(I18N_KEYS.APPLYING)
+                : tr(I18N_KEYS.YES_USE_VALUE1_SCRIPT, { value1: activeItem.pendingScriptMatch.scriptName })}
+            </Button>
+            <Button
+              type="button"
+              disabled={decidingItemId === activeItem.id}
+              onClick={() => void onScriptDecision(activeItem.id, "continue-ai")}
+            >
+              {tr(I18N_KEYS.NO_CONTINUE_AI_SESSION)}
+            </Button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+  const progress: JSX.Element = (
+    <>
+      {" "}
+      {activeItem?.error && activeItem.status === WatermarkItemStatus.FAILED && (
+        <StatusMessage tone="error" style={{ margin: "12px 0 0" }}>
+          {activeItem.error}
+        </StatusMessage>
+      )}
+      <div className={classes.progress} style={{ margin: "14px 0 0" }}>
+        <div className={joinClasses(classes.row, classes.small)}>
+          <span className={joinClasses(classes.grow, classes.statusLabel)}>
+            {activeItem
+              ? isRunning
+                ? isPausedForScript
+                  ? badge.label
+                  : translatePhase(activeItem.phase)
+                : badge.label
+              : tr(I18N_KEYS.WAITING_FOR_MEDIA)}
+          </span>
+          <span className={joinClasses(classes.muted, classes.nowrap)}>
+            {doneCount}/{steps.length} {tr(I18N_KEYS.STEPS)}
+            {skippedCount ? " " + tr(I18N_KEYS.VALUE1_SKIPPED, { value1: skippedCount }) : ""} · {elapsedStr}
+          </span>
+        </div>
+        <ProgressBar
+          label={tr(I18N_KEYS.WATERMARK_REMOVAL)}
+          value={indeterminate ? null : progressPct}
+          indeterminatePercent={progressPct}
+          {...(indeterminate ? { fillClassName: classes.wmIndeterminate } : {})}
+        />
+        {display !== "inline" && (
+          <span className={joinClasses(classes.small, classes.muted)}>
+            {activeItem && isRunning
+              ? customScript
+                ? tr(I18N_KEYS.WATERMARK_TYPE_VALUE1, { value1: customScript.name })
+                : tr(I18N_KEYS.MODEL_VALUE1_VALUE2, { value1: activeItem.model, value2: "" })
+              : tr(I18N_KEYS.OPEN_STEP_SEE_ACTIVITY)}
+          </span>
+        )}
+      </div>
+    </>
+  );
+  if (display === "inline")
+    return (
+      <>
+        {prompt}
+        {progress}
+      </>
+    );
   return (
     <div className={classes.wmRightCol}>
       {items.length > 0 && (
@@ -150,7 +248,7 @@ export function ActivityPanel({
                 aria-selected={on}
                 className={joinClasses(classes.wmItemTab, on ? classes.on : "")}
                 title={`${idx + 1}. ${item.media.name} (${tr(ITEM_STATUS_BADGE[item.status].label).toLocaleUpperCase(locale())})`}
-                onClick={() => onSelectItem(item.id)}
+                onClick={() => onSelectItem?.(item.id)}
               >
                 {item.status === WatermarkItemStatus.RUNNING ? (
                   <Spinner />
@@ -188,49 +286,7 @@ export function ActivityPanel({
           </Button>
         </div>
 
-        {activeItem?.pendingScriptMatch && onScriptDecision && (
-          <div className={classes.wmScriptPrompt} role="status" aria-live="polite">
-            <div className={classes.row} style={{ gap: 8 }}>
-              <b className={classes.okText}>
-                {tr(I18N_KEYS.STATIC_SCRIPT_AVAILABLE)} {activeItem.pendingScriptMatch.scriptName} v
-                {activeItem.pendingScriptMatch.version}
-              </b>
-              <Badge tone="published" status>
-                {tr(I18N_KEYS.PAUSED)}
-              </Badge>
-            </div>
-            <p className={classes.small} style={{ margin: "6px 0 8px" }}>
-              {tr(I18N_KEYS.WE_ALREADY_HAVE_THE)} <b>{activeItem.pendingScriptMatch.scriptName}</b>{" "}
-              {tr(I18N_KEYS.WATERMARK_TYPE_STATIC_SCRIPTS)} (<code>{activeItem.pendingScriptMatch.scriptFile}</code>
-              {tr(I18N_KEYS.DO_ACCEPT_REMOVE_WATERMARK)}
-            </p>
-            {activeItem.pendingScriptMatch.message && (
-              <p className={joinClasses(classes.small, classes.muted)} style={{ margin: "0 0 10px" }}>
-                {activeItem.pendingScriptMatch.message}
-              </p>
-            )}
-            <div className={classes.row} style={{ gap: 8 }}>
-              <Button
-                type="button"
-                className={classes.wmBtnOk}
-                disabled={decidingItemId === activeItem.id}
-                onClick={() => void onScriptDecision(activeItem.id, "use-script")}
-              >
-                {decidingItemId === activeItem.id
-                  ? tr(I18N_KEYS.APPLYING)
-                  : tr(I18N_KEYS.YES_USE_VALUE1_SCRIPT, { value1: activeItem.pendingScriptMatch.scriptName })}
-              </Button>
-              <Button
-                type="button"
-                disabled={decidingItemId === activeItem.id}
-                onClick={() => void onScriptDecision(activeItem.id, "continue-ai")}
-              >
-                {tr(I18N_KEYS.NO_CONTINUE_AI_SESSION)}
-              </Button>
-            </div>
-          </div>
-        )}
-
+        {display === "workspace" && prompt}
         <div className={classes.wmSteps} aria-label={tr(I18N_KEYS.WATERMARK_REMOVAL_STEPS)}>
           {steps.map((step) => {
             const stepBadge: { label: I18N_KEYS.TranslationKey; cls: BadgeTone } = STEP_BADGE[step.state];
@@ -287,43 +343,10 @@ export function ActivityPanel({
           })}
         </div>
 
-        {activeItem?.error && activeItem.status === WatermarkItemStatus.FAILED && (
-          <StatusMessage tone="error" style={{ margin: "12px 0 0" }}>
-            {activeItem.error}
-          </StatusMessage>
-        )}
-
-        <div className={classes.progress} style={{ margin: "14px 0 0" }}>
-          <div className={joinClasses(classes.row, classes.small)}>
-            <span className={joinClasses(classes.grow, classes.statusLabel)}>
-              {activeItem
-                ? isRunning
-                  ? translatePhase(activeItem.phase)
-                  : badge.label
-                : tr(I18N_KEYS.WAITING_FOR_MEDIA)}
-            </span>
-            <span className={joinClasses(classes.muted, classes.nowrap)}>
-              {doneCount}/{steps.length} {tr(I18N_KEYS.STEPS)}
-              {skippedCount ? " " + tr(I18N_KEYS.VALUE1_SKIPPED, { value1: skippedCount }) : ""} · {elapsedStr}
-            </span>
-          </div>
-          <ProgressBar
-            label={tr(I18N_KEYS.WATERMARK_REMOVAL)}
-            value={indeterminate ? null : progressPct}
-            indeterminatePercent={progressPct}
-            {...(indeterminate ? { fillClassName: classes.wmIndeterminate } : {})}
-          />
-          <span className={joinClasses(classes.small, classes.muted)}>
-            {activeItem && isRunning
-              ? customScript
-                ? tr(I18N_KEYS.WATERMARK_TYPE_VALUE1, { value1: customScript.name })
-                : tr(I18N_KEYS.MODEL_VALUE1_VALUE2, { value1: activeItem.model, value2: "" })
-              : tr(I18N_KEYS.OPEN_STEP_SEE_ACTIVITY)}
-          </span>
-        </div>
+        {progress}
       </Surface>
 
-      {activeItem?.result && (
+      {display === "workspace" && activeItem?.result && (
         <Surface as="section" className={classes.wmResult} aria-label={tr(I18N_KEYS.WATERMARK_REMOVAL_RESULT)}>
           <div className={classes.row}>
             <div className={classes.col} style={{ gap: 2, minWidth: 0 }}>
@@ -377,7 +400,7 @@ export function ActivityPanel({
                 {updatingVersionItemId === activeItem.id ? "Overriding…" : tr(I18N_KEYS.UPDATE_VERSION)}
               </Button>
             )}
-            <Button type="button" onClick={() => onPreview(activeItem)} disabled={isRunning}>
+            <Button type="button" onClick={() => onPreview?.(activeItem)} disabled={isRunning}>
               {tr(I18N_KEYS.PREVIEW_BEFORE_AFTER)}
             </Button>
             <ButtonLink

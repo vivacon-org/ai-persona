@@ -11,10 +11,10 @@ export enum Stage {
 }
 
 export function stageOf(candidate: CandidateView, inPost: Set<string>): Stage {
-  if (!candidate.ideas.some(Boolean)) return Stage.PROMPT;
   if (candidate.results.some((result) => result.status === ResultStatus.PENDING)) return Stage.REVIEW;
   const approvedResults: FlowResult[] = candidate.results.filter((result) => result.status === ResultStatus.GOOD);
   if (approvedResults.length && approvedResults.every((result) => inPost.has(result.id))) return Stage.POSTED;
   if (approvedResults.length) return Stage.READY;
-  return Stage.IMAGES;
+  if (candidate.hasDiscardedResults) return Stage.REVIEW;
+  return candidate.ideas.some(Boolean) ? Stage.IMAGES : Stage.PROMPT;
 }

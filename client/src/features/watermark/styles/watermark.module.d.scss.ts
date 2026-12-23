@@ -18,6 +18,8 @@ declare const styles: {
   not_started: string;
   on: string;
   panel: string;
+  progress: string;
+  row: string;
   run: string;
   skipped: string;
   stopped: string;
@@ -27,6 +29,7 @@ declare const styles: {
   "wm-auth-box": string;
   "wm-auth-methods": string;
   "wm-btn-ok": string;
+  "wm-choices": string;
   "wm-exported-note": string;
   "wm-fields": string;
   "wm-history-error": string;
@@ -44,6 +47,7 @@ declare const styles: {
   "wm-log-impl": string;
   "wm-log-normal": string;
   "wm-media-tabs": string;
+  "wm-methods": string;
   "wm-pulse": string;
   "wm-q-action": string;
   "wm-q-handle": string;
@@ -73,6 +77,7 @@ declare const styles: {
   "wm-step-text": string;
   "wm-step-title": string;
   "wm-steps": string;
+  "wm-studio": string;
   "wm-video-compare": string;
   "wm-video-controls": string;
   "wm-workspace": string;
@@ -82,6 +87,7 @@ declare const styles: {
   wmAuthBox: string;
   wmAuthMethods: string;
   wmBtnOk: string;
+  wmChoices: string;
   wmExportedNote: string;
   wmFields: string;
   wmHistoryError: string;
@@ -99,6 +105,7 @@ declare const styles: {
   wmLogImpl: string;
   wmLogNormal: string;
   wmMediaTabs: string;
+  wmMethods: string;
   wmPulse: string;
   wmQAction: string;
   wmQHandle: string;
@@ -130,6 +137,7 @@ declare const styles: {
   wmStepText: string;
   wmStepTitle: string;
   wmSteps: string;
+  wmStudio: string;
   wmVideoCompare: string;
   wmVideoControls: string;
   wmWorkspace: string;

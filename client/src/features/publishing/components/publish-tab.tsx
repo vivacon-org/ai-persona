@@ -10,6 +10,7 @@ import type { FlowResult } from "@/features/studio";
 import type { MetricsRow, Publication } from "@/features/publishing/types";
 import { networkName, publicationPreviews } from "@/shared/utils";
 import {
+  InfiniteList,
   LinkButton,
   PageHeader,
   Button,
@@ -126,6 +127,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps): J
         <StatusMessage tone="loading" />
       ) : view === PublicationStatus.PUBLISHED ? (
         <Published
+          active={active}
           list={filteredPublications}
           fileOf={fileOf}
           latest={latest}
@@ -186,15 +188,15 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps): J
           )}
         </StatusMessage>
       ) : (
-        <div className={classes.grid}>
-          {filteredPublications.map((publication) => {
+        <InfiniteList items={filteredPublications} active={active} key={view}>
+          {(publication) => {
             const preview: ReturnType<typeof publicationPreviews>[number] | undefined = publicationPreviews(
               publication.resultIds,
               fileOf,
             )[0];
             return (
-              <Card key={publication.id} onClick={() => setEditing(publication)}>
-                <div className={classes.cardPoster} aria-hidden="true">
+              <Card key={publication.id} className={classes.tallCard} onClick={() => setEditing(publication)}>
+                <div className={classes.media} aria-hidden="true">
                   {preview ? (
                     <MediaPoster item={preview} />
                   ) : (
@@ -202,31 +204,31 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps): J
                   )}
                 </div>
                 <div className={classes.cardBody}>
-                  <div className={classes.row}>
-                    <Badge tone={publication.status}>
-                      <span className={classes.statusLabel}>{translateExternalText(publication.status)}</span>
-                      {publication.status === PublicationStatus.SCHEDULED && publication.scheduledAt
-                        ? ` · ${new Date(publication.scheduledAt).toLocaleString(locale())}`
-                        : null}
-                    </Badge>
-                  </div>
-                  <div>
-                    {publication.caption.slice(0, 90) || (
-                      <span className={classes.muted}>{tr(I18N_KEYS.NO_CAPTION_YET)}</span>
+                  <div className={classes.cardInfo}>
+                    <div className={classes.row}>
+                      <Badge tone={publication.status}>
+                        <span className={classes.statusLabel}>{translateExternalText(publication.status)}</span>
+                        {publication.status === PublicationStatus.SCHEDULED && publication.scheduledAt
+                          ? ` · ${new Date(publication.scheduledAt).toLocaleString(locale())}`
+                          : null}
+                      </Badge>
+                    </div>
+                    <div className={classes.caption} title={publication.caption}>
+                      {publication.caption || <span className={classes.muted}>{tr(I18N_KEYS.NO_CAPTION_YET)}</span>}
+                    </div>
+                    <div className={joinClasses(classes.small, classes.muted)}>
+                      {publication.platforms.map((id) => networkName(status, id)).join(" + ")} ·{" "}
+                      {publication.resultIds.length} {tr(I18N_KEYS.IMAGE_S)}
+                    </div>
+                    {publication.status === PublicationStatus.FAILED && (
+                      <div className={joinClasses(classes.small, classes.errorText)}>
+                        {publication.results
+                          .filter((result) => !result.ok)
+                          .map((result) => `${networkName(status, result.platform)}: ${result.error}`)
+                          .join("; ")}
+                      </div>
                     )}
                   </div>
-                  <div className={joinClasses(classes.small, classes.muted)}>
-                    {publication.platforms.map((id) => networkName(status, id)).join(" + ")} ·{" "}
-                    {publication.resultIds.length} {tr(I18N_KEYS.IMAGE_S)}
-                  </div>
-                  {publication.status === PublicationStatus.FAILED && (
-                    <div className={joinClasses(classes.small, classes.errorText)}>
-                      {publication.results
-                        .filter((result) => !result.ok)
-                        .map((result) => `${networkName(status, result.platform)}: ${result.error}`)
-                        .join("; ")}
-                    </div>
-                  )}
                   <div className={classes.row}>
                     <Button
                       type="button"
@@ -268,8 +270,8 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps): J
                 </div>
               </Card>
             );
-          })}
-        </div>
+          }}
+        </InfiniteList>
       )}
       {picking && (
         <NewPostPicker

@@ -1,6 +1,15 @@
+import type { StudioWatermarkSlot } from "@/shared/types/studio-watermark";
 import classes from "@/features/studio/styles/classes";
 import { type TranslationKey, I18N_KEYS, tr } from "@/shared/i18n";
-import { PageHeader, ButtonLink, FilterGroup, type FilterOption, Button, StatusMessage } from "@/shared/components";
+import {
+  InfiniteList,
+  PageHeader,
+  ButtonLink,
+  FilterGroup,
+  type FilterOption,
+  Button,
+  StatusMessage,
+} from "@/shared/components";
 import { FLOW_URL } from "@/features/studio/utils/flow-url";
 import { useStudio } from "@/features/studio/api/use-studio";
 import type { State, TabProps } from "@/shared/types";
@@ -25,7 +34,14 @@ const STAGES: [Stage | "all", TranslationKey][] = [
 const idFromHash: () => string | null = () => location.hash.slice(1).split("/")[1] ?? null;
 
 /** Studio: a grid of post ideas; a click opens one in a large window with its three steps. */
-export function CandidatesTab({ notify, go, active, refresh, status }: TabProps): JSX.Element {
+export function CandidatesTab({
+  notify,
+  go,
+  active,
+  refresh,
+  status,
+  renderWatermark,
+}: TabProps & StudioWatermarkSlot): JSX.Element {
   const { data, refetch }: ReturnType<typeof useStudio> = useStudio(active, notify);
   const items: CandidateView[] | null = data?.candidates ?? null;
   const publications: Publication[] = data?.publications ?? [];
@@ -118,8 +134,8 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
           )}
         </p>
       ) : (
-        <div className={classes.grid}>
-          {visibleCandidates.map(({ candidate, stage }) => (
+        <InfiniteList items={visibleCandidates} active={active} key={filter}>
+          {({ candidate, stage }) => (
             <StudioTile
               key={candidate.id}
               c={candidate}
@@ -135,8 +151,8 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
                   .catch((error) => notify(error.message, "error"));
               }}
             />
-          ))}
-        </div>
+          )}
+        </InfiniteList>
       )}
       {currentEntry && (
         <StudioWindow
@@ -147,7 +163,7 @@ export function CandidatesTab({ notify, go, active, refresh, status }: TabProps)
           notify={notify}
           go={go}
           status={status}
-          watermarkEnabled={status?.features?.watermarkGeneralTab === true}
+          renderWatermark={renderWatermark}
           position={`${currentIndex + 1}/${navigationList.length}`}
           onPrev={neighborId(-1) ? () => switchPost(neighborId(-1)!) : null}
           onNext={neighborId(1) ? () => switchPost(neighborId(1)!) : null}

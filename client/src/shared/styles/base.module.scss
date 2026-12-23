@@ -451,6 +451,11 @@ main {
   box-shadow: var(--shadow-sm);
 }
 .card {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  min-width: 0;
+  min-height: 0;
+  align-self: start;
   background: var(--surface);
   border: 1px solid var(--surface-border);
   border-radius: var(--r-lg);
@@ -472,12 +477,59 @@ main {
     border-color: var(--accent);
   }
 }
+.card.tall-card {
+  aspect-ratio: 2 / 3;
+
+  .media-poster {
+    background: var(--surface-2);
+    img,
+    video {
+      object-fit: contain;
+      object-position: center top;
+    }
+  }
+}
 .card-body {
-  padding: 12px 14px 14px;
+  flex: 0 0 148px;
+  min-height: 0;
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+
+  > .row:last-child {
+    flex-wrap: nowrap;
+    gap: 5px;
+    > button {
+      padding: 5px 8px;
+      font-size: 12.5px;
+      line-height: 1.25;
+      white-space: normal;
+    }
+  }
+}
+.card-info {
   flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1.3;
+  > * {
+    flex: none;
+  }
+  > .row {
+    gap: 4px;
+  }
+  .badge {
+    max-width: 100%;
+    padding: 2px 6px;
+    font-size: 11px;
+    white-space: normal;
+  }
 }
 .grid {
   display: grid;
@@ -485,16 +537,18 @@ main {
   gap: 18px;
   .card {
     content-visibility: auto;
-    contain-intrinsic-size: 300px 560px;
   }
 }
 .caption {
   margin: 0;
   font-size: 12.5px;
   color: var(--muted);
-  flex: 1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   word-break: break-word;
-  line-height: 1.45;
+  line-height: 1.35;
 }
 
 /* ---------- Badges, chips, segmented filters ---------- */
@@ -679,26 +733,27 @@ main {
   color: var(--faint);
 }
 
-.card-body {
-  > .row:last-child {
-    flex-wrap: nowrap;
-    margin-top: auto;
-  }
-}
 .button.icon {
   width: 36px;
   padding: 0;
   font-size: 16px;
 }
-.meta-line {
-  line-height: 1.5;
-}
 
 /* ---------- Media (Instagram images) ---------- */
 .media {
   position: relative;
-  aspect-ratio: 4 / 5;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
   background: var(--media-stage);
+  > .media-poster,
+  > .media-thumbnail,
+  .expired {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+  }
   img,
   video {
     width: 100%;
@@ -1116,17 +1171,6 @@ tr.off {
   background: var(--accent);
   border-radius: 999px;
   transition: width 0.4s var(--ease);
-}
-.card.skeleton {
-  min-height: 520px;
-  background: linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 50%, var(--surface) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.2s infinite;
-}
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
 }
 .more-row {
   display: flex;

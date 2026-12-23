@@ -3,6 +3,8 @@ import { Card, Icon, NativeSelect, StatusMessage } from "@/shared/components";
 import { I18N_KEYS, locale, tr, type TranslationKey } from "@/shared/i18n";
 import type { State } from "@/shared/types";
 import styles from "@/features/analytics/styles/analytics.module.scss";
+import sharedClasses from "@/shared/styles/classes";
+import { joinClasses } from "@/shared/styles/join-classes";
 import type { Metric, MetricReading, Post } from "@/features/analytics/types";
 import { dailyPoints, type DayPoint } from "./daily-points";
 import type PostChartView from "./post-chart";
@@ -28,7 +30,7 @@ export function AnalyticsPost({ post, details }: { post: Post; details: boolean 
     return (
       <Card className={styles.overviewPost} aria-label={title}>
         <Cover
-          className={styles.cover}
+          className={joinClasses(sharedClasses.media, styles.cover)}
           {...(post.url ? { href: post.url, target: "_blank", rel: "noreferrer", "aria-label": title } : {})}
         >
           <span className={styles.coverFallback} aria-hidden="true">

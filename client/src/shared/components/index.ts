@@ -33,3 +33,4 @@ export { Card, ListRow, Surface } from "./surface";
 export { TabList } from "./tab-list";
 export { TableScroll } from "./table-scroll";
 export { Working } from "./working";
+export { InfiniteList } from "./infinite-list";

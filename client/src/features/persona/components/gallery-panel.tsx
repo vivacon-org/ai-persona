@@ -6,7 +6,7 @@ import type { Notify, PreviewMedia } from "@/shared/types";
 import { api } from "@/shared/api";
 import { useBusy } from "@/shared/hooks";
 import { prepareUpload, resultPreview } from "@/shared/utils";
-import { Badge, Button, FileDropZone, MediaThumbnail, Panel, StatusMessage } from "@/shared/components";
+import { InfiniteList, Badge, Button, FileDropZone, MediaThumbnail, Panel, StatusMessage } from "@/shared/components";
 import type { PersonaLibrary, PersonaMedia } from "../types";
 
 /**
@@ -116,8 +116,8 @@ export function GalleryPanel({
         <StatusMessage tone="loading" />
       ) : (
         media.length > 0 && (
-          <div className={classes.personaGallery}>
-            {media.map((item, index) => (
+          <InfiniteList items={media} className={classes.personaGallery}>
+            {(item, index) => (
               <figure
                 key={item.id}
                 className={joinClasses(classes.personaGalleryItem, item.reference ? classes.personaPinned : "")}
@@ -158,8 +158,8 @@ export function GalleryPanel({
                   </div>
                 </figcaption>
               </figure>
-            ))}
-          </div>
+            )}
+          </InfiniteList>
         )
       )}
     </Panel>
