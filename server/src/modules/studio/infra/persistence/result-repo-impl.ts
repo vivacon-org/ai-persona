@@ -60,6 +60,15 @@ export class ResultRepoImpl implements ResultRepo {
       ? out.sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
       : out;
   }
+  async replaceFile(id: string, expectedFile: string, file: string, bytes: number): Promise<boolean> {
+    const [changed] = await this.db.batch([
+      {
+        sql: "UPDATE studio_idea_assets SET file = ?, bytes = ? WHERE persona_id = ? AND id = ? AND file = ? AND status <> 'discarded'",
+        params: [file, bytes, this.personaId, id, expectedFile],
+      },
+    ]);
+    return changed === 1;
+  }
   async save(result: FlowResult): Promise<void> {
     await this.db.run(
       `INSERT OR REPLACE INTO studio_idea_assets (persona_id, id, candidate_id, file, status, created_at, media_index, width, height, bytes, status_at)

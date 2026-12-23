@@ -1,10 +1,13 @@
+import type { StudioWatermarkSlot } from "@/shared/types/studio-watermark";
 import classes from "@/features/studio/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, Notify, Status, Tab, PreviewMedia, MediaItem } from "@/shared/types";
 import {
+  InfiniteList,
   CloseButton,
   FeatureNotice,
+  MediaPoster,
   MediaThumbnail,
   Modal,
   Working,
@@ -17,7 +20,6 @@ import {
   featureReady,
   postPreviews,
   resultPreview,
-  mediaUrl,
   prepareUpload,
   typing as isTyping,
   extractVideoFrames,
@@ -55,27 +57,34 @@ export function StudioWindow({
   notify,
   go,
   status,
-  watermarkEnabled,
+  renderWatermark,
   position,
   onPrev,
   onNext,
   onClose,
   onChanged,
-}: {
+}: StudioWatermarkSlot & {
   c: CandidateView;
   stage: Stage;
   inPost: Set<string>;
   notify: Notify;
   go: (tab: Tab) => void;
   status: Status | null;
-  watermarkEnabled: boolean;
   position: string;
   onPrev: (() => void) | null;
   onNext: (() => void) | null;
   onClose: () => void;
   onChanged: () => Promise<void>;
 }): JSX.Element {
-  const [step, setStep]: State<Step> = useState<Step>(stepOf(stage));
+  const stageStep: Step = stepOf(stage);
+  const [step, setStep]: State<Step> = useState<Step>(stageStep);
+  // Next and Open Flow can advance the workflow before a result has been saved.
+  const [reached, setReached]: State<Step> = useState<Step>(stageStep);
+  const latest: Step = reached > stageStep ? reached : stageStep;
+  const advance: (target: Step) => void = (target) => {
+    setReached((previous) => (target > previous ? target : previous));
+    setStep(target);
+  };
   const [busy, run]: readonly [
     string | null,
     (key: string, action: () => Promise<void>, onError: (message: string) => void) => Promise<void>,
@@ -128,14 +137,16 @@ export function StudioWindow({
       const pressedKey: string = event.key.toLowerCase();
       if (pressedKey === "j" && onNext) onNext();
       else if (pressedKey === "k" && onPrev) onPrev();
-      else if (pressedKey === "1" || pressedKey === "2" || pressedKey === "3" || pressedKey === "4")
-        setStep(Number(pressedKey) as Step);
-      else return;
+      else if (/^[1-4]$/.test(pressedKey)) {
+        const target: Step = Number(pressedKey) as Step;
+        if (target > latest) return;
+        setStep(target);
+      } else return;
       event.preventDefault();
     };
     addEventListener("keydown", handleKeyDown);
     return () => removeEventListener("keydown", handleKeyDown);
-  }, [onNext, onPrev]);
+  }, [onNext, onPrev, latest]);
 
   const patchCandidate: (body: { mediaIndex?: number; prompt?: string }) => Promise<void> = (body: {
     mediaIndex?: number;
@@ -276,7 +287,7 @@ export function StudioWindow({
       notify(tr(I18N_KEYS.OPENED_GOOGLE_FLOW_COPY));
     }
     window.open(FLOW_URL, "_blank", "noopener,noreferrer");
-    setStep(3);
+    advance(3);
   };
 
   const generateImages: () => Promise<void> = () =>
@@ -301,29 +312,6 @@ export function StudioWindow({
       notifyError,
     );
 
-  const sendToWatermark: (result: FlowResult) => Promise<void> = (result: FlowResult) =>
-    run(
-      "wm:" + result.id,
-      async () => {
-        const mediaResponse: Response = await fetch(mediaUrl(result.file));
-        if (!mediaResponse.ok) throw new Error(tr(I18N_KEYS.COULD_NOT_READ_FLOW));
-        const bytes: ArrayBuffer = await mediaResponse.arrayBuffer();
-        const fileName: string = result.file.split("/").pop() || "flow-result.jpg";
-        const uploadResponse: Response = await fetch("/api/watermark/upload", {
-          method: "POST",
-          headers: { "X-File-Name": encodeURIComponent(fileName), "Content-Type": "application/octet-stream" },
-          body: bytes,
-        });
-        if (!uploadResponse.ok) {
-          const body: { error?: string } = (await uploadResponse.json().catch(() => ({}))) as { error?: string };
-          throw new Error(body.error ?? tr(I18N_KEYS.COULD_NOT_SEND_IMAGE));
-        }
-        onClose();
-        go("watermark");
-        notify(tr(I18N_KEYS.LOADED_WATERMARK_CHOOSE_MODEL));
-      },
-      notifyError,
-    );
   const setStatus: (resultId: string, status: string) => Promise<void> = (resultId: string, status: string) =>
     run(
       resultId,
@@ -390,7 +378,7 @@ export function StudioWindow({
         >
           ›
         </Button>
-        <Steps stage={stage} current={step} onStep={setStep} />
+        <Steps stage={stage} current={step} latest={latest} onStep={setStep} />
         <div className={classes.grow} />
         <span className={joinClasses(classes.small, classes.muted, classes.keys)}>
           {tr(I18N_KEYS.SHORTCUTS_1_4_STEPS)}
@@ -416,20 +404,22 @@ export function StudioWindow({
           {mediaCount > 1 && (
             <>
               <div className={classes.strip}>
-                {references.map((_, index) => (
-                  <div className={classes.referenceThumb} key={index}>
-                    <MediaThumbnail
-                      className={joinClasses(classes.thumb, index === candidate.mediaIndex ? classes.selected : "")}
-                      items={references}
-                      index={index}
-                      {...(chooseReference ? { action: chooseReference } : {})}
-                    />
+                {references.map((item, index) => (
+                  <Button
+                    key={index}
+                    className={classes.referenceThumb}
+                    aria-label={item.label}
+                    aria-pressed={index === candidate.mediaIndex}
+                    disabled={!chooseReference}
+                    onClick={() => chooseReference?.onChoose(index)}
+                  >
+                    <MediaPoster key={item.url ?? item.thumbnailUrl} item={item} />
                     {candidate.ideas[index] && (
                       <span className={classes.tick} title={tr(I18N_KEYS.HAS_A_PROMPT)}>
                         ✓
                       </span>
                     )}
-                  </div>
+                  </Button>
                 ))}
               </div>
               <div className={joinClasses(classes.small, classes.muted)}>
@@ -495,7 +485,7 @@ export function StudioWindow({
                       {tr(I18N_KEYS.COPY_PROMPT)}
                     </Button>
                     <div className={classes.grow} />
-                    <Button onClick={() => setStep(2)}>{tr(I18N_KEYS.NEXT_GENERATE)}</Button>
+                    <Button onClick={() => advance(2)}>{tr(I18N_KEYS.NEXT_GENERATE)}</Button>
                   </div>
                   {idea.draft && (
                     <details>
@@ -604,36 +594,38 @@ export function StudioWindow({
                     placeholder={tr(I18N_KEYS.EXTRA_DIRECTION_PICTURE_OPTIONAL)}
                     onChange={(event) => setDirection(event.target.value)}
                   />
-                  {busy === "generate" ? (
-                    <Working hint={tr(I18N_KEYS.USUALLY_2_10_S)} steps={[[tr(I18N_KEYS.GENERATE_IMAGE), 30]]} />
-                  ) : (
-                    <div className={classes.row}>
-                      <Button
-                        variant="primary"
-                        disabled={!!busy || !featureReady(status, "image-ai")}
-                        onClick={() => void generateImages()}
-                      >
-                        {tr(I18N_KEYS.GENERATE_IMAGE)}
-                      </Button>
-                      <div className={classes.grow} />
-                      <Button onClick={() => setStep(3)}>{tr(I18N_KEYS.NEXT_FLOW_IMAGES)}</Button>
-                    </div>
-                  )}
                 </>
               )}
+              {busy === "generate" ? (
+                <Working hint={tr(I18N_KEYS.USUALLY_2_10_S)} steps={[[tr(I18N_KEYS.GENERATE_IMAGE), 30]]} />
+              ) : (
+                <div className={classes.row}>
+                  {idea && (
+                    <Button
+                      variant="primary"
+                      disabled={!!busy || !featureReady(status, "image-ai")}
+                      onClick={() => void generateImages()}
+                    >
+                      {tr(I18N_KEYS.GENERATE_IMAGE)}
+                    </Button>
+                  )}
+                  <div className={classes.grow} />
+                  <Button onClick={() => advance(3)}>{tr(I18N_KEYS.NEXT_FLOW_IMAGES)}</Button>
+                </div>
+              )}
               {candidate.results.length > 0 && (
-                <div className={classes.results}>
-                  {candidate.results.map((result, index) => (
+                <InfiniteList items={candidate.results} className={classes.results}>
+                  {(result, index) => (
                     <figure key={result.id} className={joinClasses(classes.result, classes[result.status])}>
                       <MediaThumbnail items={results} index={index} />
-                      <figcaption className={classes.col} style={{ gap: 6 }}>
+                      <figcaption>
                         <Button type="button" onClick={() => setReview(result.id)}>
                           {tr(I18N_KEYS.COMPARE_WITH_REFERENCE)}
                         </Button>
                       </figcaption>
                     </figure>
-                  ))}
-                </div>
+                  )}
+                </InfiniteList>
               )}
             </>
           )}
@@ -656,58 +648,65 @@ export function StudioWindow({
                 <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.TIP_WRITE_PROMPT_FIRST)}</p>
               )}
               <DropZone busy={busy === "upload"} onFiles={upload} />
-              {candidate.results.length > 0 ? (
-                <>
-                  <p className={joinClasses(classes.small, classes.muted)}>
-                    {tr(I18N_KEYS.CHOOSE_COMPARE_REVIEW_RESULT)}
-                  </p>
-                  <div className={classes.results}>
-                    {candidate.results.map((result, index) => (
-                      <figure key={result.id} className={joinClasses(classes.result, classes[result.status])}>
-                        <MediaThumbnail items={results} index={index} />
-                        {result.mediaIndex !== null && mediaCount > 1 && (
-                          <span className={classes.from}>
-                            {tr(I18N_KEYS.FROM_IMAGE)} {result.mediaIndex + 1}
+              {candidate.results.length > 0 && (
+                <InfiniteList items={candidate.results} className={classes.results}>
+                  {(result, index) => (
+                    <figure key={result.id} className={joinClasses(classes.result, classes[result.status])}>
+                      <MediaThumbnail items={results} index={index} />
+                      {inPost.has(result.id) && (
+                        <span className={joinClasses(classes.inPost, classes.statusLabel)}>
+                          {tr(I18N_KEYS.IN_A_POST_LOWERCASE)}
+                        </span>
+                      )}
+                      <figcaption>
+                        <div className={classes.resultMeta}>
+                          <span>
+                            {result.mediaIndex !== null && mediaCount > 1
+                              ? tr(I18N_KEYS.FROM_IMAGE) + " " + (result.mediaIndex + 1)
+                              : tr(I18N_KEYS.FLOW_RESULT_VALUE1, { value1: index + 1 })}
                           </span>
-                        )}
+                          {result.width && result.height ? (
+                            <span>
+                              {result.width} × {result.height}
+                            </span>
+                          ) : null}
+                        </div>
                         {!shapeOk(result) && (
-                          <span className={classes.shape} title={tr(I18N_KEYS.INSTAGRAM_NEEDS_4_5)}>
-                            {result.width}×{result.height}
-                          </span>
+                          <small className={classes.shape}>{tr(I18N_KEYS.INSTAGRAM_NEEDS_4_5)}</small>
                         )}
-                        {inPost.has(result.id) && (
-                          <span className={joinClasses(classes.from, classes.inPost, classes.statusLabel)}>
-                            {tr(I18N_KEYS.IN_A_POST_LOWERCASE)}
-                          </span>
-                        )}
-                        <figcaption className={classes.col} style={{ gap: 6 }}>
-                          <div className={classes.row}>
-                            <ResultButtons
-                              r={result}
-                              busy={busy === result.id}
-                              inPost={inPost.has(result.id)}
-                              onStatus={(status) => setStatus(result.id, status)}
-                              onRemove={() => removeResult(result.id)}
-                            />
-                          </div>
-                          <Button type="button" onClick={() => setReview(result.id)}>
-                            {tr(I18N_KEYS.COMPARE_WITH_REFERENCE)}
+                        <div className={classes.resultDecision}>
+                          <ResultButtons
+                            r={result}
+                            busy={busy === result.id}
+                            inPost={inPost.has(result.id)}
+                            onStatus={(status) => setStatus(result.id, status)}
+                            onRemove={() => removeResult(result.id)}
+                          />
+                        </div>
+                        <div className={classes.resultTools}>
+                          <Button
+                            type="button"
+                            title={tr(I18N_KEYS.COMPARE_WITH_REFERENCE)}
+                            onClick={() => setReview(result.id)}
+                          >
+                            {tr(I18N_KEYS.COMPARE)}
                           </Button>
-                          {watermarkEnabled && (
-                            <Button type="button" disabled={!!busy} onClick={() => sendToWatermark(result)}>
-                              {busy === "wm:" + result.id ? tr(I18N_KEYS.SENDING) : tr(I18N_KEYS.CLEAN_WATERMARK)}
-                            </Button>
-                          )}
-                        </figcaption>
-                      </figure>
-                    ))}
-                  </div>
-                </>
-              ) : null}
+                        </div>
+                        {renderWatermark?.({
+                          resultId: result.id,
+                          file: result.file,
+                          disabled: !!busy,
+                          onAccepted: onChanged,
+                        })}
+                      </figcaption>
+                    </figure>
+                  )}
+                </InfiniteList>
+              )}
               {approvedResults.length > 0 && (
                 <div className={classes.row}>
                   <div className={classes.grow} />
-                  <Button variant="primary" onClick={() => setStep(4)}>
+                  <Button variant="primary" onClick={() => advance(4)}>
                     {tr(I18N_KEYS.NEXT_POST)}
                   </Button>
                 </div>
@@ -722,18 +721,18 @@ export function StudioWindow({
                 <p className={classes.muted}>{tr(I18N_KEYS.NO_APPROVED_IMAGE_YET)}</p>
               ) : (
                 <>
-                  <div className={classes.results}>
-                    {approvedResults.map((result, index) => (
+                  <InfiniteList items={approvedResults} className={classes.results}>
+                    {(result, index) => (
                       <figure key={result.id} className={joinClasses(classes.result, classes.good)}>
                         <MediaThumbnail items={approved} index={index} />
                         {inPost.has(result.id) && (
-                          <span className={joinClasses(classes.from, classes.inPost, classes.statusLabel)}>
+                          <span className={joinClasses(classes.inPost, classes.statusLabel)}>
                             {tr(I18N_KEYS.IN_A_POST_LOWERCASE)}
                           </span>
                         )}
                       </figure>
-                    ))}
-                  </div>
+                    )}
+                  </InfiniteList>
                   {unpostedApprovedResults.length ? (
                     <div className={classes.row}>
                       <Button variant="primary" disabled={!!busy} onClick={newPost}>

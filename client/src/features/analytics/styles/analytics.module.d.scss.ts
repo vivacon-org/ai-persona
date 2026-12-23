@@ -7,16 +7,13 @@ declare const styles: {
   coverFallback: string;
   coverMetric: string;
   coverMetrics: string;
-  detailsGrid: string;
   embeddedTabs: string;
   embeddedToolbar: string;
   feedSwitch: string;
   overviewPost: string;
-  pagination: string;
   post: string;
   postDetails: string;
   postHeading: string;
-  posts: string;
   switchTrack: string;
   tabs: string;
   timelineCaption: string;

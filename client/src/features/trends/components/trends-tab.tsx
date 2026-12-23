@@ -17,7 +17,7 @@ import {
   NativeSelect,
   RefreshBar,
   RefreshButton,
-  Spinner,
+  InfiniteList,
   StatusMessage,
 } from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
@@ -49,25 +49,27 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
   const [imgIndex, setImgIndex]: State<Record<string, number>> = useState<Record<string, number>>({});
   const [focus, setFocus]: State<number> = useState(-1); // keyboard: the card J/K moved to
 
-  const STEP = 24; // cards added per scroll step (already loaded, no network)
-  const [shown, setShown]: State<number> = useState<number>(STEP);
-  const [more, setMore]: State<"idle" | "loading" | "paused"> = useState<"idle" | "loading" | "paused">("idle");
-  const emptyLoads: RefObject<number> = useRef(0);
-  const loadView: () => Promise<void> = () =>
-    api<{ sources: Source[]; trends: RankedPost[] }>(`/api/trends/view?${new URLSearchParams(filter)}`)
-      .then((view) => {
-        setSources(view.sources);
-        setPosts(view.trends);
-      })
-      .catch((error) => notify(error.message, "error"));
-  const load: () => Promise<void> = () => loadView();
-  useEffect(() => {
-    if (!active) return;
-    setShown(STEP);
-    setMore("idle");
-    emptyLoads.current = 0;
-    loadView();
-  }, [filter]);
+  const [more, setMore]: State<"idle" | "loading" | "paused" | "failed"> = useState<
+    "idle" | "loading" | "paused" | "failed"
+  >("idle");
+  const [emptyLoads, setEmptyLoads]: State<number> = useState(0);
+  const viewUrl: string = `/api/trends/view?${new URLSearchParams(filter)}`;
+  const [loadedUrl, setLoadedUrl]: State<string> = useState("");
+  const generation: RefObject<number> = useRef(0);
+  const load: () => Promise<void> = async () => {
+    const version: number = generation.current;
+    try {
+      const view: { sources: Source[]; trends: RankedPost[] } = await api(viewUrl);
+      if (version !== generation.current) return;
+      setSources(view.sources);
+      setPosts(view.trends);
+      setLoadedUrl(viewUrl);
+      setMore("idle");
+      setEmptyLoads(0);
+    } catch (error) {
+      if (version === generation.current) notify(errorMessage(error), "error");
+    }
+  };
 
   const hasMore: boolean = filter.source.startsWith("kind:")
     ? sources.some((source) => source.active && source.nextCursor && source.kind === filter.source.slice(5))
@@ -77,55 +79,46 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
 
   // Next page from the network. Cards already on screen keep their place; new ones are added below.
   const loadMore: () => Promise<void> = async () => {
+    const version: number = generation.current;
     setMore("loading");
     try {
       const response: { newPosts: number; hasMore: boolean } = await api<{ newPosts: number; hasMore: boolean }>(
         "/api/trends/more",
         { json: { source: filter.source } },
       );
+      if (version !== generation.current) return;
       const { trends: fresh, sources: nextSources }: { sources: Source[]; trends: RankedPost[] } = await api<{
         sources: Source[];
         trends: RankedPost[];
-      }>(`/api/trends/view?${new URLSearchParams(filter)}`);
+      }>(viewUrl);
+      if (version !== generation.current) return;
+      const known: Set<string> = new Set(posts?.map((post) => post.id));
       setPosts((prev) => {
         const byId: Map<string, RankedPost> = new Map(fresh.map((post) => [post.id, post]));
         const kept: RankedPost[] = (prev ?? []).filter((post) => byId.has(post.id)).map((post) => byId.get(post.id)!);
         const keptIds: Set<string> = new Set(kept.map((post) => post.id));
-        setShown((currentShown) => Math.max(currentShown, kept.length + STEP));
         return [...kept, ...fresh.filter((post) => !keptIds.has(post.id))];
       });
       setSources(nextSources);
-      emptyLoads.current = response.newPosts ? 0 : emptyLoads.current + 1;
-      setMore(emptyLoads.current >= 3 ? "paused" : "idle"); // stop auto-loading after 3 empty pages
+      const empty: number = response.newPosts && fresh.some((post) => !known.has(post.id)) ? 0 : emptyLoads + 1;
+      setEmptyLoads(empty);
+      setMore(empty >= 3 ? "paused" : "idle");
     } catch (error) {
+      if (version !== generation.current) return;
       notify(errorMessage(error), "error");
-      setMore("paused");
+      setMore("failed");
     }
   };
 
-  // Infinite scroll: when the bottom comes near, show more cards; when all are shown, ask the network for more.
-  const [atBottom, setAtBottom]: State<boolean> = useState(false);
-  const sentinel: RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element: HTMLDivElement | null = sentinel.current;
-    if (!element) return;
-    const observer: IntersectionObserver = new IntersectionObserver(
-      ([entry]) => setAtBottom(Boolean(entry?.isIntersecting)),
-      { rootMargin: "800px 0px" },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [posts !== null]);
-  useEffect(() => {
-    if (!atBottom || !posts || more !== "idle" || busy === "fetch") return;
-    if (shown < posts.length) setShown((currentShown) => currentShown + STEP);
-    else if (hasMore && featureReady(status, "trends")) loadMore();
-  }, [atBottom, posts, shown, more, hasMore, busy, status]);
   const pendingWatch: RefObject<boolean> = useRef(false);
   useEffect(() => {
     if (!active) return;
+    setMore("idle");
+    setEmptyLoads(0);
+    setLoadedUrl("");
+    setFocus(-1);
     let cancelled: boolean = false;
-    api<{ sources: Source[]; trends: RankedPost[] }>(`/api/trends/view?${new URLSearchParams(filter)}`)
+    api<{ sources: Source[]; trends: RankedPost[] }>(viewUrl)
       .then(async ({ sources: loadedSources, trends }) => {
         if (cancelled) return;
         setSources(loadedSources);
@@ -134,6 +127,7 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
           setFilter((currentFilter) => ({ ...currentFilter, source: "" }));
         } else {
           setPosts(trends);
+          setLoadedUrl(viewUrl);
         }
         // If a newly added source hasn't finished its background fetch yet, poll briefly until its posts arrive.
         const pending: string[] = loadedSources
@@ -170,8 +164,9 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
       .catch((error) => !cancelled && notify(error.message, "error"));
     return () => {
       cancelled = true;
+      generation.current++;
     };
-  }, [active]);
+  }, [active, filter]);
 
   const lastFetch: number = Math.max(0, ...sources.map((source) => source.lastFetchedAt ?? 0));
   const [progress, setProgress]: State<FetchProgress | null> = useState<FetchProgress | null>(null);
@@ -341,7 +336,6 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
     );
 
   // Keyboard triage: J / K next / previous card, ← → image, P pick, S skip, O open the original.
-  const visible: RankedPost[] = posts?.slice(0, shown) ?? [];
   useEffect(() => {
     if (!active) return;
     const handleKeyDown: (event: KeyboardEvent) => void = (event: KeyboardEvent) => {
@@ -354,12 +348,13 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
       )
         return;
       const pressedKey: string = event.key.toLowerCase();
-      const currentPost: RankedPost | undefined = visible[focus];
+      if (!posts?.length) return;
+      const currentPost: RankedPost | undefined = posts[focus];
       if (pressedKey === "j" || pressedKey === "k") {
-        const nextFocus: number = Math.max(0, Math.min(visible.length - 1, focus + (pressedKey === "j" ? 1 : -1)));
+        const nextFocus: number = Math.max(0, Math.min(posts.length - 1, focus + (pressedKey === "j" ? 1 : -1)));
         setFocus(nextFocus);
         document
-          .getElementById("trend-" + visible[nextFocus]?.id)
+          .getElementById("trend-" + posts[nextFocus]?.id)
           ?.scrollIntoView({ block: "center", behavior: "smooth" });
       } else if (!currentPost) return;
       else if (pressedKey === "arrowright" || pressedKey === "arrowleft") {
@@ -377,7 +372,7 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
     };
     addEventListener("keydown", handleKeyDown);
     return () => removeEventListener("keydown", handleKeyDown);
-  }, [active, visible, focus, imgIndex, busy]);
+  }, [active, posts, focus, imgIndex, busy]);
 
   return (
     <section>
@@ -445,11 +440,28 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
       </RefreshBar>
       {!posts ? (
         <StatusMessage tone="loading" />
-      ) : posts.length === 0 ? (
-        <StatusMessage>{tr(I18N_KEYS.NO_POSTS_PRESS_REFRESH)}</StatusMessage>
       ) : (
-        <div className={classes.grid}>
-          {visible.map((post, cardIndex) => {
+        <InfiniteList
+          key={viewUrl}
+          items={posts}
+          active={active && loadedUrl === viewUrl && !busy && !progress?.running}
+          page={emptyLoads}
+          loading={more === "loading"}
+          failed={more === "failed"}
+          loadNext={hasMore && more !== "paused" && featureReady(status, "trends") ? loadMore : undefined}
+          endMessage={
+            <div className={joinClasses(classes.moreRow, classes.small, classes.muted)}>
+              {tr(
+                !posts.length
+                  ? I18N_KEYS.NO_POSTS_PRESS_REFRESH
+                  : more === "paused"
+                    ? I18N_KEYS.TRENDS_PAUSED
+                    : I18N_KEYS.S_EVERYTHING_NOW_FETCH,
+              )}
+            </div>
+          }
+        >
+          {(post, cardIndex) => {
             const source: Source | undefined = sources.find((item) => item.id === post.sourceId);
             return (
               <TrendCard
@@ -465,31 +477,9 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
                 onFocus={() => setFocus(cardIndex)}
               />
             );
-          })}
-          {more === "loading" &&
-            Array.from({ length: 4 }, (_, skeletonIndex) => (
-              <div key={"sk" + skeletonIndex} className={joinClasses(classes.card, classes.skeleton)} />
-            ))}
-        </div>
+          }}
+        </InfiniteList>
       )}
-      <div ref={sentinel} className={joinClasses(classes.moreRow, classes.small, classes.muted)}>
-        {!posts ? null : more === "loading" ? (
-          <>
-            <Spinner /> {tr(I18N_KEYS.LOADING_MORE_POSTS)}
-          </>
-        ) : shown < posts.length ? null : more === "paused" && hasMore ? (
-          <Button
-            onClick={() => {
-              emptyLoads.current = 0;
-              loadMore();
-            }}
-          >
-            {tr(I18N_KEYS.LOAD_MORE_POSTS)}
-          </Button>
-        ) : hasMore ? null : posts.length ? (
-          tr(I18N_KEYS.S_EVERYTHING_NOW_FETCH)
-        ) : null}
-      </div>
       <p className={joinClasses(classes.muted, classes.small)}>
         {tr(I18N_KEYS.PICKED_POSTS_GO_TO)}{" "}
         <LinkButton onClick={() => go("candidates")}>{tr(I18N_KEYS.STUDIO)}</LinkButton>.
@@ -535,37 +525,39 @@ function TrendCard({
         </Badge>
       </div>
       <div className={classes.cardBody}>
-        <div className={classes.row}>
-          {source?.kind === "account" && (
-            <Badge tone="acct" title={tr(I18N_KEYS.ACCOUNT_FOLLOW_RANKED_HIGHER)}>
-              ★
+        <div className={classes.cardInfo}>
+          <div className={classes.row}>
+            {source?.kind === "account" && (
+              <Badge tone="acct" title={tr(I18N_KEYS.ACCOUNT_FOLLOW_RANKED_HIGHER)}>
+                ★
+              </Badge>
+            )}
+            <Badge>
+              +{compact(Math.round(post.perHour))}
+              {tr(I18N_KEYS.H)}
             </Badge>
-          )}
-          <Badge>
-            +{compact(Math.round(post.perHour))}
-            {tr(I18N_KEYS.H)}
-          </Badge>
-          <Badge tone="light">
-            {post.mediaType === "CAROUSEL_ALBUM"
-              ? tr(I18N_KEYS.CAROUSEL_VALUE1, { value1: post.media.length })
-              : post.productType === "REELS"
-                ? tr(I18N_KEYS.REEL)
-                : post.mediaType.toLowerCase()}
-          </Badge>
+            <Badge tone="light">
+              {post.mediaType === "CAROUSEL_ALBUM"
+                ? tr(I18N_KEYS.CAROUSEL_VALUE1, { value1: post.media.length })
+                : post.productType === "REELS"
+                  ? tr(I18N_KEYS.REEL)
+                  : post.mediaType.toLowerCase()}
+            </Badge>
+          </div>
+          <div className={joinClasses(classes.small, classes.muted)}>
+            {[
+              post.username ? "@" + post.username : source ? (source.kind === "account" ? "@" : "#") + source.name : "",
+              ago(post.postedAt),
+              post.likes === null ? tr(I18N_KEYS.LIKES_HIDDEN) : `♥ ${compact(post.likes)}`,
+              `💬 ${compact(post.comments)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </div>
+          <p className={classes.caption} title={post.caption}>
+            {post.caption}
+          </p>
         </div>
-        <div className={joinClasses(classes.small, classes.muted, classes.metaLine)}>
-          {[
-            post.username ? "@" + post.username : source ? (source.kind === "account" ? "@" : "#") + source.name : "",
-            ago(post.postedAt),
-            post.likes === null ? tr(I18N_KEYS.LIKES_HIDDEN) : `♥ ${compact(post.likes)}`,
-            `💬 ${compact(post.comments)}`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </div>
-        <p className={classes.caption} title={post.caption}>
-          {post.caption.length > 160 ? post.caption.slice(0, 160).trimEnd() + "…" : post.caption}
-        </p>
         <div className={classes.row}>
           <Button
             variant="primary"

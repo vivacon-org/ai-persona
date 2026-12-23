@@ -58,4 +58,4 @@ export type FlowResult = {
   statusAt?: number | null;
 };
 
-export type CandidateView = Candidate & { post: Post | null; results: FlowResult[] };
+export type CandidateView = Candidate & { post: Post | null; results: FlowResult[]; hasDiscardedResults?: boolean };

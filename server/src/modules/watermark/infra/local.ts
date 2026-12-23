@@ -19,9 +19,9 @@ export function createWatermarkFeature(
   return {
     generalAvailable: Boolean(watermarkService),
     customAvailable: Boolean(customWatermarkService),
-    mount: (app: Hono) => {
-      if (watermarkService) watermarkRoutes(app, watermarkService);
-      if (customWatermarkService) watermarkRoutes(app, customWatermarkService, "custom");
+    mount: (app: Hono, studio) => {
+      if (watermarkService) watermarkRoutes(app, watermarkService, "general", studio);
+      if (customWatermarkService) watermarkRoutes(app, customWatermarkService, "custom", studio);
     },
     prune: async (before) => {
       await watermarkService?.prune(before);

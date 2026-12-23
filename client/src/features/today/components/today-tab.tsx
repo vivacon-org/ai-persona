@@ -3,7 +3,7 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import type { RankedPost } from "@/features/trends";
 import { I18N_KEYS, locale, tr } from "@/shared/i18n";
 import type { MetricsRow, Publication } from "@/features/publishing";
-import { Badge, Button, Icon, MediaThumbnail, PageHeader, StatusMessage, Surface } from "@/shared/components";
+import { Badge, Button, Card, Icon, MediaThumbnail, PageHeader, StatusMessage, Surface } from "@/shared/components";
 import { postPreviews, ago, compact, featureProblem, HOT } from "@/shared/utils";
 import { PublicationStatus } from "@/shared/enums";
 import { useToday } from "@/features/today/api/use-today";
@@ -147,10 +147,12 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps): JSX.
       ) : hot.length === 0 ? (
         <StatusMessage>{tr(I18N_KEYS.NONE_RIGHT_NOW)}</StatusMessage>
       ) : (
-        <div className={classes.hotRow}>
+        <div className={classes.grid}>
           {hot.map((post) => (
-            <article key={post.id} className={classes.hotCard}>
-              <MediaThumbnail items={postPreviews(post.media, post.permalink)} index={0} />
+            <Card key={post.id} className={classes.hotCard}>
+              <div className={classes.media}>
+                <MediaThumbnail items={postPreviews(post.media, post.permalink)} index={0} />
+              </div>
               <Badge tone="hot">{post.boost.toFixed(1)}×</Badge>
               <Button
                 type="button"
@@ -164,7 +166,7 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps): JSX.
                   : post.sourceId.replace(/^hashtag:/, "#").replace(/^account:/, "@")}{" "}
                 · {ago(post.postedAt)}
               </Button>
-            </article>
+            </Card>
           ))}
         </div>
       )}

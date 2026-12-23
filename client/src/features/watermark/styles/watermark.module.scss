@@ -420,6 +420,52 @@
   flex: 1 1 110px;
   min-width: 0;
 }
+.wm-studio {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+
+  .row {
+    justify-content: space-between;
+    gap: 6px;
+  }
+  button {
+    min-height: 32px;
+    padding: 5px 8px;
+    white-space: normal;
+    font-size: 12px;
+  }
+  .wm-methods {
+    flex: 1;
+    > button {
+      justify-content: space-between;
+      width: 100%;
+    }
+  }
+  .wm-choices {
+    display: grid;
+    gap: 4px;
+    margin-top: 4px;
+    padding: 5px;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--r);
+    box-shadow: var(--shadow-sm);
+    small {
+      color: var(--muted);
+    }
+  }
+  .wm-script-prompt {
+    margin: 0;
+    padding: 8px;
+  }
+  .progress {
+    min-width: 0;
+  }
+}
 .wm-script-prompt {
   padding: 12px 14px;
   border-radius: var(--r);

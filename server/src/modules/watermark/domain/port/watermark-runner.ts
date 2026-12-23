@@ -14,7 +14,7 @@ export interface WatermarkRunner {
   uploadFile(filename: string, bytes: Uint8Array): Promise<WatermarkItemView>;
   removeItem(itemId: string): Promise<void>;
   reorderItems(ids: string[]): Promise<WatermarkItemView[]>;
-  start(opts: WatermarkRunOptions, itemId?: string): Promise<{ started: true; count: number }>;
+  start(opts: WatermarkRunOptions, itemId?: string, readyOnly?: boolean): Promise<{ started: true; count: number }>;
   stop(itemId?: string): Promise<{ stopping: boolean }>;
   readThumb(itemId: string): Promise<{ bytes: Uint8Array; mime: string } | null>;
   readMedia(

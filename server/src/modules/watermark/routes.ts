@@ -1,15 +1,63 @@
 import type { Context, Hono, TypedResponse } from "hono";
 import { body } from "@/modules/shared/infra/http/request-body";
-import type { WatermarkService } from "./domain/service";
-import type { WatermarkMode, WatermarkMediaSlice } from "./domain/types";
+import type { CandidatesService, FlowResult } from "@/modules/studio";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import type { StartWatermarkOptions, WatermarkService } from "./domain/service";
+import type { WatermarkMode, WatermarkMediaSlice, WatermarkItemView, WatermarkStatusView } from "./domain/types";
 import type { CustomWatermarkScript } from "./domain/custom-scripts";
 import type { FormDataEntryValue } from "undici-types";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 /** Watermark removal routes: upload queue, thumbnails, reorder/remove, Gemini models, and range-aware previews. */
-export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, mode: WatermarkMode = "general"): void {
+export function watermarkRoutes(
+  app: Hono,
+  watermarkService: WatermarkService,
+  mode: WatermarkMode = "general",
+  studio?: CandidatesService,
+): void {
   const base: "/api/watermark/custom" | "/api/watermark" =
     mode === "custom" ? "/api/watermark/custom" : "/api/watermark";
+  if (studio) {
+    app.post(`${base}/studio/:resultId/start`, async (ctx) => {
+      const options: StartWatermarkOptions & { file: string } = await body<StartWatermarkOptions & { file: string }>(
+        ctx,
+      );
+      const result: FlowResult = await studio.studioResult(ctx.req.param("resultId"), options.file);
+      const item: WatermarkItemView = await watermarkService.uploadFile(
+        result.file,
+        await studio.readMedia(result.file),
+      );
+      try {
+        await watermarkService.start(options, item.id, true);
+      } catch (error) {
+        await watermarkService.removeItem(item.id);
+        throw error;
+      }
+      return ctx.json({ itemId: item.id });
+    });
+
+    app.post(`${base}/studio/:resultId/accept/:itemId`, async (ctx) => {
+      const { file }: { file: string } = await body<{ file: string }>(ctx);
+      const result: FlowResult = await studio.studioResult(ctx.req.param("resultId"), file);
+      const itemId: string = ctx.req.param("itemId");
+      const status: WatermarkStatusView = await watermarkService.status(itemId);
+      const item: WatermarkItemView | undefined = status.items.find((entry) => entry.id === itemId);
+      if (item?.status !== "completed" || !item.result || item.media.name !== result.file.split("/").pop())
+        throw new DomainError("No completed output for this result.", "conflict");
+      const before: WatermarkMediaSlice | null = await watermarkService.readMedia(itemId, "before");
+      const source: Uint8Array = await studio.readMedia(result.file);
+      if (
+        !before ||
+        before.bytes.length !== source.length ||
+        !source.every((byte, index) => byte === before.bytes[index])
+      )
+        throw new DomainError("The original media no longer matches.", "conflict");
+      const output: WatermarkMediaSlice | null = await watermarkService.readMedia(itemId, "after");
+      if (!output) throw new DomainError("Clean output unavailable.", "not_found");
+      await studio.replaceResultMedia(result.id, result.file, output.bytes, output.mime);
+      return ctx.json({ ok: true });
+    });
+  }
   if (mode === "general") {
     app.get("/api/watermark/engine", async (ctx) => ctx.json(await watermarkService.engineStatus()));
 

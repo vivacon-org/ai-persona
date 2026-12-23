@@ -3,16 +3,11 @@ declare const styles: {
   badge: string;
   big: string;
   done: string;
-  expired: string;
   "hot-card": string;
-  "hot-row": string;
   hotCard: string;
-  hotRow: string;
   link: string;
   "media-poster": string;
-  "media-thumbnail": string;
   mediaPoster: string;
-  mediaThumbnail: string;
   numbers: string;
   panel: string;
   "section-head": string;

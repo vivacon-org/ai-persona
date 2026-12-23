@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 const ICON_PATHS: Record<string, string> = {
+  "media-stack": "M8 3h11a2 2 0 0 1 2 2v11H8zM3 8v11a2 2 0 0 0 2 2h11",
   "sidebar-collapse": "M15 6 9 12 15 18",
   "chevron-down": "M6 9 12 15 18 9",
   check: "M5 12 10 17 19 8",

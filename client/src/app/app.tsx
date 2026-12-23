@@ -1,3 +1,4 @@
+import type { StudioWatermarkProps, StudioWatermarkSlot } from "@/shared/types/studio-watermark";
 import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, i18n, tr, translateExternalText } from "@/shared/i18n";
@@ -25,8 +26,11 @@ const TrendsTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Elemen
 const PersonaTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
   import("@/features/persona").then((m) => ({ default: m.PersonaTab })),
 );
-const CandidatesTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
-  import("@/features/studio").then((m) => ({ default: m.CandidatesTab })),
+const StudioWatermark: React.LazyExoticComponent<React.ComponentType<StudioWatermarkProps>> = lazy(() =>
+  import("@watermark-tab").then((m) => ({ default: m.StudioWatermark })),
+);
+const CandidatesTab: React.LazyExoticComponent<(props: TabProps & StudioWatermarkSlot) => React.JSX.Element> = lazy(
+  () => import("@/features/studio").then((m) => ({ default: m.CandidatesTab })),
 );
 const PublishTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
   import("@/features/publishing").then((m) => ({ default: m.PublishTab })),
@@ -226,7 +230,18 @@ function Shell({ personas, refused }: { personas: Persona[]; refused: boolean })
         {visited.has("candidates") && (
           <div hidden={activeTab !== "candidates"}>
             <Suspense fallback={<StatusMessage tone="loading" />}>
-              <CandidatesTab {...props("candidates")} />
+              <CandidatesTab
+                {...props("candidates")}
+                renderWatermark={
+                  watermarkAvailable && status?.features
+                    ? (target) => (
+                        <Suspense key={target.file} fallback={<StatusMessage tone="loading" />}>
+                          <StudioWatermark {...target} notify={notify} features={status.features ?? {}} />
+                        </Suspense>
+                      )
+                    : undefined
+                }
+              />
             </Suspense>
           </div>
         )}

@@ -2,7 +2,13 @@ import { CandidateStatus } from "@/modules/studio/domain/valueobject/candidate-s
 import type { Candidate } from "@/modules/studio/domain/entity/candidate";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
-import { MAX_UPLOAD_BYTES, imageUrlOf, type MediaItem } from "@/modules/shared/domain/valueobject/media-item";
+import {
+  MAX_UPLOAD_BYTES,
+  imageUrlOf,
+  isVideoFile,
+  UPLOAD_TYPES,
+  type MediaItem,
+} from "@/modules/shared/domain/valueobject/media-item";
 import { ResultStatus } from "@/modules/studio/domain/valueobject/result-status";
 import type { FlowResult } from "@/modules/studio/domain/entity/flow-result";
 import { promptKindOf } from "@/modules/studio/domain/valueobject/brief";
@@ -102,12 +108,23 @@ export class CandidatesService {
       this.resultRepo.listByCandidates(all.map((candidate) => candidate.id)),
       this.postRepo.findMany(all.map((candidate) => candidate.postId)),
     ]);
+    const discarded: Set<string> = new Set();
+    const visible: Map<string, FlowResult[]> = new Map();
+    for (const result of results) {
+      if (!result.candidateId) continue;
+      if (result.status === ResultStatus.DISCARDED) {
+        discarded.add(result.candidateId);
+        continue;
+      }
+      const items: FlowResult[] = visible.get(result.candidateId) ?? [];
+      items.push(result);
+      visible.set(result.candidateId, items);
+    }
     return all.map((candidate) => ({
       ...candidate,
       post: postsById.get(candidate.postId) ?? null,
-      results: results.filter(
-        (result) => result.candidateId === candidate.id && result.status !== ResultStatus.DISCARDED,
-      ),
+      results: visible.get(candidate.id) ?? [],
+      hasDiscardedResults: discarded.has(candidate.id),
     }));
   }
 
@@ -369,6 +386,36 @@ export class CandidatesService {
     }
     await this.mediaStore.remove(result.file);
     await this.resultRepo.remove(id);
+  }
+
+  async studioResult(id: string, expectedFile: string): Promise<FlowResult> {
+    const result: FlowResult | null = await this.resultRepo.find(id);
+    if (!result?.candidateId || result.status === ResultStatus.DISCARDED)
+      throw new DomainError("Studio result not found.", "not_found");
+    if (result.file !== expectedFile) throw new DomainError("This media has changed. Reload Studio.", "conflict");
+    return result;
+  }
+
+  async replaceResultMedia(id: string, expectedFile: string, bytes: Uint8Array, mime: string): Promise<void> {
+    const result: FlowResult = await this.studioResult(id, expectedFile);
+    const ext: string | undefined = UPLOAD_TYPES[mime];
+    if (
+      !ext ||
+      isVideoFile(result.file) !== mime.startsWith("video/") ||
+      !bytes.length ||
+      bytes.length > MAX_UPLOAD_BYTES
+    )
+      throw new DomainError("Use a matching image or video up to 25 MB.", "invalid");
+    // Media URLs are immutable. Keep the result ID and all publication links, but rotate its file key.
+    const file: string = await this.mediaStore.put(`results/${newId()}.${ext}`, bytes);
+    try {
+      if (!(await this.resultRepo.replaceFile(id, result.file, file, bytes.length)))
+        throw new DomainError("This media has changed. Reload Studio.", "conflict");
+    } catch (error) {
+      await this.mediaStore.remove(file);
+      throw error;
+    }
+    await this.mediaStore.remove(result.file);
   }
 
   readMedia(key: string): Promise<Uint8Array> {

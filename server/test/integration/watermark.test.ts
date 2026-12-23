@@ -421,8 +421,10 @@ it("accepts and processes image uploads in custom watermark mode with matching i
   expect(uploaded.media.kind).toBe("image");
   expect(uploaded.media.mime).toBe("image/png");
 
-  await runner.start({ scriptId: "01" });
+  const unrelated: WatermarkItemView = await runner.uploadFile("unrelated.png", png);
+  await runner.start({ scriptId: "01" }, uploaded.id, true);
   await vi.waitFor(async () => expect((await runner.status()).running).toBe(false));
+  expect((await runner.status()).items.find((item) => item.id === unrelated.id)?.status).toBe("ready");
   const [done]: WatermarkItemView[] = (await runner.status()).items;
   expect(done!.status).toBe("completed");
   expect(done!.result).toMatchObject({
@@ -588,6 +590,7 @@ describe("watermark API routes", () => {
   const fake: FakeWatermarkRunner = new FakeWatermarkRunner();
   const custom: FakeWatermarkRunner = new FakeWatermarkRunner();
   let raw: ReturnType<typeof makeApp>;
+  let studio: ReturnType<typeof buildContainer>["candidatesService"];
   let cookie: string = "";
   const app: { request: (path: string, init?: RequestInit) => Response | Promise<Response> } = {
     request: (path: string, init: RequestInit = {}) =>
@@ -637,6 +640,7 @@ describe("watermark API routes", () => {
       passwordRounds: number;
     } = { ...(await localRuntime(cfg, ":memory:")), watermark: () => createWatermarkFeature(fake, custom) };
     const c: ReturnType<typeof buildContainer> = testContainer(cfg, rt);
+    studio = c.candidatesService;
     await c.tuningService.load();
     raw = makeApp(testPlatform(c));
     await testPlatform(c).accountService.setOwnerAccount("owner@example.com", "correct horse");
@@ -658,6 +662,48 @@ describe("watermark API routes", () => {
     const page: Response = await app.request("/api/watermark/history");
     expect(await page.json()).toEqual({ attempts: [], next: null });
     expect((await app.request("/api/watermark/history/none/logs")).status).toBe(404);
+  });
+
+  it("only accepts a completed watermark job matching the Studio source", async ({ onTestFinished }) => {
+    const file: string = "results/selected.mp4";
+    const lookup = vi.spyOn(studio, "studioResult").mockResolvedValue({
+      id: "selected",
+      candidateId: "candidate",
+      mediaIndex: 0,
+      file,
+      status: "good",
+      createdAt: 1,
+    });
+    const read = vi.spyOn(studio, "readMedia").mockResolvedValue(custom.bytes);
+    const replace = vi.spyOn(studio, "replaceResultMedia").mockResolvedValue(undefined);
+    onTestFinished(() => {
+      lookup.mockRestore();
+      read.mockRestore();
+      replace.mockRestore();
+      custom.startedOpts = null;
+      custom.startedItemId = undefined;
+    });
+    const post = (action: string) =>
+      app.request("/api/watermark/custom/studio/selected/" + action, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ file, scriptId: "01" }),
+      });
+    const response: Response = await post("start");
+    expect(response.status).toBe(200);
+    const { itemId }: { itemId: string } = await readJson<{ itemId: string }>(response);
+    expect(custom.startedItemId).toBe(itemId);
+    const job: WatermarkItemView = custom.items.find((entry) => entry.id === itemId)!;
+    onTestFinished(() => custom.removeItem(itemId));
+    const accept: string = "accept/" + itemId;
+    expect((await post(accept)).status).toBe(409);
+    job.status = "completed";
+    job.result = { name: "clean.mp4", mime: "video/mp4", bytes: 10, kind: "video" };
+    read.mockResolvedValueOnce(new Uint8Array([99]));
+    expect((await post(accept)).status).toBe(409);
+    expect(replace).not.toHaveBeenCalled();
+    expect((await post(accept)).status).toBe(200);
+    expect(replace).toHaveBeenCalledWith("selected", file, custom.bytes, "video/mp4");
   });
 
   it("routes the Custom queue to an allowlisted script without checking the Gemini engine", async ({

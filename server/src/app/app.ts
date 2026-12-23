@@ -229,7 +229,7 @@ export function makePersonaApp(container: Container, options: AppOptions = {}): 
   studioRoutes(app, container);
   postRoutes(app, container);
   analyticsRoutes(app, container.analyticsService);
-  container.watermark?.mount(app);
+  container.watermark?.mount(app, container.candidatesService);
   app.all("/api/*", (context) => context.json({ error: "Not found" }, 404));
   return app;
 }

@@ -1,7 +1,7 @@
 import classes from "@/features/watermark/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
-import { Badge, Modal, ModalHeader, NotificationBadge, Button } from "@/shared/components";
+import { InfiniteList, Badge, Modal, ModalHeader, NotificationBadge, Button } from "@/shared/components";
 import type { State } from "@/shared/types";
 import { useEffect, useState, type JSX } from "react";
 import { api } from "@/shared/api";
@@ -126,8 +126,15 @@ export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated,
             {loading ? tr(I18N_KEYS.LOADING_SCRIPTS) : tr(I18N_KEYS.NO_STATIC_WATERMARK_SCRIPTS)}
           </p>
         ) : (
-          <div className={classes.wmScriptsList} role="list">
-            {scripts.map((script) => {
+          <InfiniteList
+            items={scripts}
+            container={(rows) => (
+              <div className={classes.wmScriptsList} role="list">
+                {rows}
+              </div>
+            )}
+          >
+            {(script) => {
               const isExported: boolean = script.source === "exported";
               const isEditing: boolean = editingId === script.id;
               const isSaving: boolean = savingId === script.id;
@@ -208,8 +215,8 @@ export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated,
                   )}
                 </div>
               );
-            })}
-          </div>
+            }}
+          </InfiniteList>
         )}
       </div>
 

@@ -6,4 +6,5 @@ import type { Post } from "@/modules/trends";
 export type CandidateView = Candidate & {
   post: Post | null;
   results: FlowResult[];
+  hasDiscardedResults: boolean;
 };

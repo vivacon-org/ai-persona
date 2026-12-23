@@ -8,7 +8,7 @@ import { ago } from "@/shared/utils";
 import { api } from "@/shared/api";
 import type { Source } from "@/features/trends";
 import type { Growth, HashtagSlot } from "@/features/settings/types";
-import { Panel, Meter, TableScroll, Badge, Button, NativeSelect } from "@/shared/components";
+import { InfiniteList, Panel, Meter, TableScroll, Badge, Button, NativeSelect } from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
 import { TuningPanel } from "./tuning-panel";
 import { GrowthCell } from "./growth-cell";
@@ -108,83 +108,89 @@ export function TrendSettings({
           </Button>
         </div>
         <TableScroll label={tr(I18N_KEYS.WHAT_WE_WATCH)}>
-          <table className={classes.sourcesTable}>
-            <tbody>
-              {sources.map((source) => (
-                <tr key={source.id} className={source.active ? "" : classes.off}>
-                  <td>
-                    {source.kind === "account" ? "@" : "#"}
-                    {source.name}
-                  </td>
-                  <td className={joinClasses(classes.small, classes.muted)}>
-                    {source.lastFetchedAt
-                      ? tr(I18N_KEYS.FETCHED) + " " + ago(source.lastFetchedAt)
-                      : tr(I18N_KEYS.NOT_FETCHED_YET)}
-                  </td>
-                  <td className={classes.small}>
-                    {source.kind === "account"
-                      ? (() => {
-                          const sourceGrowth: Growth | undefined = growthOf(source.id);
-                          return sourceGrowth ? <GrowthCell g={sourceGrowth} /> : <GrowthCell />;
-                        })()
-                      : null}
-                  </td>
-                  <td className={joinClasses(classes.small, classes.errorText)}>{source.lastError}</td>
-                  <td className={classes.right}>
-                    <Button
-                      disabled={!!busy}
-                      onClick={() =>
-                        run(
-                          "t" + source.id,
-                          async () => {
-                            await api(`/api/sources/${encodeURIComponent(source.id)}`, {
-                              method: "PATCH",
-                              json: { active: !source.active },
-                            });
-                            await refetch();
-                            refresh();
-                          },
-                          onError,
+          <InfiniteList
+            items={sources}
+            active={active}
+            container={(rows) => (
+              <table className={classes.sourcesTable}>
+                <tbody>{rows}</tbody>
+              </table>
+            )}
+          >
+            {(source) => (
+              <tr key={source.id} className={source.active ? "" : classes.off}>
+                <td>
+                  {source.kind === "account" ? "@" : "#"}
+                  {source.name}
+                </td>
+                <td className={joinClasses(classes.small, classes.muted)}>
+                  {source.lastFetchedAt
+                    ? tr(I18N_KEYS.FETCHED) + " " + ago(source.lastFetchedAt)
+                    : tr(I18N_KEYS.NOT_FETCHED_YET)}
+                </td>
+                <td className={classes.small}>
+                  {source.kind === "account"
+                    ? (() => {
+                        const sourceGrowth: Growth | undefined = growthOf(source.id);
+                        return sourceGrowth ? <GrowthCell g={sourceGrowth} /> : <GrowthCell />;
+                      })()
+                    : null}
+                </td>
+                <td className={joinClasses(classes.small, classes.errorText)}>{source.lastError}</td>
+                <td className={classes.right}>
+                  <Button
+                    disabled={!!busy}
+                    onClick={() =>
+                      run(
+                        "t" + source.id,
+                        async () => {
+                          await api(`/api/sources/${encodeURIComponent(source.id)}`, {
+                            method: "PATCH",
+                            json: { active: !source.active },
+                          });
+                          await refetch();
+                          refresh();
+                        },
+                        onError,
+                      )
+                    }
+                  >
+                    {busy === "t" + source.id ? "…" : source.active ? tr(I18N_KEYS.PAUSE) : tr(I18N_KEYS.RESUME)}
+                  </Button>
+                  <Button
+                    variant="danger"
+                    disabled={!!busy}
+                    onClick={() => {
+                      if (
+                        !confirm(
+                          tr(I18N_KEYS.REMOVE_POSTS_TRENDS_REMOVED, {
+                            value1: source.kind === "account" ? "@" : "#",
+                            value2: source.name,
+                          }),
                         )
-                      }
-                    >
-                      {busy === "t" + source.id ? "…" : source.active ? tr(I18N_KEYS.PAUSE) : tr(I18N_KEYS.RESUME)}
-                    </Button>
-                    <Button
-                      variant="danger"
-                      disabled={!!busy}
-                      onClick={() => {
-                        if (
-                          !confirm(
-                            tr(I18N_KEYS.REMOVE_POSTS_TRENDS_REMOVED, {
-                              value1: source.kind === "account" ? "@" : "#",
-                              value2: source.name,
-                            }),
-                          )
-                        )
-                          return;
-                        run(
-                          "d" + source.id,
-                          async () => {
-                            const result: { removedPosts: number } = await api<{ removedPosts: number }>(
-                              `/api/sources/${encodeURIComponent(source.id)}`,
-                              { method: "DELETE" },
-                            );
-                            await refetch();
-                            refresh();
-                            notify(tr(I18N_KEYS.REMOVED_POSTS_TRENDS, { value1: result.removedPosts }));
-                          },
-                          onError,
-                        );
-                      }}
-                    >
-                      {tr(I18N_KEYS.REMOVE)}
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      )
+                        return;
+                      run(
+                        "d" + source.id,
+                        async () => {
+                          const result: { removedPosts: number } = await api<{ removedPosts: number }>(
+                            `/api/sources/${encodeURIComponent(source.id)}`,
+                            { method: "DELETE" },
+                          );
+                          await refetch();
+                          refresh();
+                          notify(tr(I18N_KEYS.REMOVED_POSTS_TRENDS, { value1: result.removedPosts }));
+                        },
+                        onError,
+                      );
+                    }}
+                  >
+                    {tr(I18N_KEYS.REMOVE)}
+                  </Button>
+                </td>
+              </tr>
+            )}
+          </InfiniteList>
         </TableScroll>
       </Panel>
       <Panel

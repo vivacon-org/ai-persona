@@ -3,6 +3,7 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { Notify, State, PreviewMedia } from "@/shared/types";
 import {
+  InfiniteList,
   FileDropZone,
   FilterGroup,
   MediaThumbnail,
@@ -142,29 +143,33 @@ export function NewPostPicker({
             </Button>
           </div>
         ) : (
-          <div className={joinClasses(classes.pickgrid, classes.modalScroll)}>
-            {ready.map((r, index) => {
-              const n: number = chosen.indexOf(r.id);
-              return (
-                <div key={r.id} className={joinClasses(classes.pick, classes.col, n >= 0 ? classes.selected : "")}>
-                  <MediaThumbnail items={media} index={index} />
-                  {n >= 0 && <NotificationBadge className={classes.order}>{n + 1}</NotificationBadge>}
-                  <Button
-                    type="button"
-                    aria-pressed={n >= 0}
-                    aria-label={tr(I18N_KEYS.SELECT_FLOW_RESULT_POST, { value1: index + 1 })}
-                    disabled={n < 0 && chosen.length >= 10}
-                    onClick={() =>
-                      setChosen((current) =>
-                        current.includes(r.id) ? current.filter((id) => id !== r.id) : [...current, r.id].slice(0, 10),
-                      )
-                    }
-                  >
-                    {n >= 0 ? tr(I18N_KEYS.REMOVE) : tr(I18N_KEYS.ADD_TO_POST)}
-                  </Button>
-                </div>
-              );
-            })}
+          <div className={classes.modalScroll}>
+            <InfiniteList items={ready} className={classes.pickgrid}>
+              {(r, index) => {
+                const n: number = chosen.indexOf(r.id);
+                return (
+                  <div key={r.id} className={joinClasses(classes.pick, classes.col, n >= 0 ? classes.selected : "")}>
+                    <MediaThumbnail items={media} index={index} />
+                    {n >= 0 && <NotificationBadge className={classes.order}>{n + 1}</NotificationBadge>}
+                    <Button
+                      type="button"
+                      aria-pressed={n >= 0}
+                      aria-label={tr(I18N_KEYS.SELECT_FLOW_RESULT_POST, { value1: index + 1 })}
+                      disabled={n < 0 && chosen.length >= 10}
+                      onClick={() =>
+                        setChosen((current) =>
+                          current.includes(r.id)
+                            ? current.filter((id) => id !== r.id)
+                            : [...current, r.id].slice(0, 10),
+                        )
+                      }
+                    >
+                      {n >= 0 ? tr(I18N_KEYS.REMOVE) : tr(I18N_KEYS.ADD_TO_POST)}
+                    </Button>
+                  </div>
+                );
+              }}
+            </InfiniteList>
           </div>
         )
       ) : (

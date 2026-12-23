@@ -152,7 +152,11 @@ export class WatermarkService {
     return this.runner.updateWatermarkScriptVersion(id);
   }
 
-  async start(options: StartWatermarkOptions, itemId?: string): Promise<{ started: true; count: number }> {
+  async start(
+    options: StartWatermarkOptions,
+    itemId?: string,
+    readyOnly: boolean = false,
+  ): Promise<{ started: true; count: number }> {
     if (this.mode === "custom") {
       const scripts: CustomWatermarkScript[] = await this.listScripts();
       const script: false | CustomWatermarkScript | undefined =
@@ -165,6 +169,7 @@ export class WatermarkService {
       return this.runner.start(
         { scriptId: script.id, ...(version !== undefined ? { scriptVersion: version } : {}) },
         itemId,
+        readyOnly,
       );
     }
     const model: string = typeof options.model === "string" ? options.model.trim() : "";
@@ -176,7 +181,7 @@ export class WatermarkService {
     if (!engine.models.some((candidate) => candidate.id === model)) {
       throw new DomainError("The selected Gemini model is not available.", "invalid");
     }
-    return this.runner.start({ model }, itemId);
+    return this.runner.start({ model }, itemId, readyOnly);
   }
 
   stop(itemId?: string): Promise<{ stopping: boolean }> {
