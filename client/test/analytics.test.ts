@@ -245,7 +245,7 @@ it.each([true, false])(
         createElement(AnalyticsTab, { active: true, status: statusOf(), embedded, notify }),
       ),
     );
-    const button: HTMLButtonElement = await screen.findByRole("button", { name: "Refresh all" });
+    const button: HTMLButtonElement = await screen.findByRole("button", { name: "Refresh" });
     await user.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(button.disabled).toBe(false));
     expect(reads).toEqual(["/api/analytics/instagram", "/api/analytics/instagram?cursor=12"]);

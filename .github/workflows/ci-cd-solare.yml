@@ -4,7 +4,8 @@
 #   Settings -> Secrets and variables -> Actions -> Variables -> DEPLOY_PROVIDER
 #   Values: solare | cloudflare | both | none
 #
-# You can also trigger this workflow manually anytime via Actions -> CI/CD - Solare -> Run workflow.
+# You can also trigger this workflow manually via Actions -> CI/CD - Solare -> Run workflow. On another branch than main it
+# only runs the checks: there is one Solare server, and it runs main.
 #
 # No .env file is ever uploaded or written to the Solare VM.
 # Configure app secrets as runtime environment variables in the Solare Panel (Startup tab).
@@ -14,6 +15,8 @@
 #   - SOLARE_SFTP_PORT  (optional, defaults to 2022)
 #   - SOLARE_SFTP_USER
 #   - SOLARE_SFTP_PASS
+#   - SOLARE_SFTP_HOST_KEY  the server's own SSH key, so the password never goes to an impostor. Print it with
+#                           ssh-keyscan -p 2022 <host>  and paste its lines. Set it again if Solare moves the server.
 #   - SOLARE_SERVER_ID
 #   - SOLARE_API_KEY
 #
@@ -107,14 +110,14 @@ jobs:
     name: Deploy to Solare VM
     needs: check
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' &&
-       github.ref == 'refs/heads/main' &&
-       (vars.DEPLOY_PROVIDER == 'solare' || vars.DEPLOY_PROVIDER == 'both'))
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' &&
+        (vars.DEPLOY_PROVIDER == 'solare' || vars.DEPLOY_PROVIDER == 'both')))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
-      name: ${{ github.ref == 'refs/heads/main' && 'solare-production' || 'solare-preview' }}
+      name: solare-production
       url: ${{ vars.SOLARE_APP_URL }}
     concurrency:
       group: deploy-solare-production
@@ -161,15 +164,23 @@ jobs:
           SFTP_PORT: ${{ secrets.SOLARE_SFTP_PORT }}
           SFTP_USER: ${{ secrets.SOLARE_SFTP_USER }}
           SFTP_PASS: ${{ secrets.SOLARE_SFTP_PASS }}
+          SFTP_HOST_KEY: ${{ secrets.SOLARE_SFTP_HOST_KEY }}
         run: |
+          # The server must prove it is ours before it gets the password. "solare" stands for its address (HostKeyAlias).
+          known_hosts="$RUNNER_TEMP/solare_known_hosts"
+          printf '%s\n' "$SFTP_HOST_KEY" | tr -d '\r' | awk '{ for (i = 1; i < NF; i++) if ($i ~ /^(ssh|ecdsa)-/) { print "solare " $i " " $(i + 1); next } }' > "$known_hosts"
+          if ! ssh-keygen -l -f "$known_hosts"; then
+            echo "::error::Set the secret SOLARE_SFTP_HOST_KEY to the server's SSH host key (see the top of this workflow)."
+            exit 1
+          fi
           sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-          timeout 120 lftp -u "$SFTP_USER","$SFTP_PASS" -p "${SFTP_PORT:-2022}" "sftp://$SFTP_HOST" << 'EOF'
+          timeout 120 lftp -u "$SFTP_USER","$SFTP_PASS" -p "${SFTP_PORT:-2022}" "sftp://$SFTP_HOST" << EOF
           set cmd:fail-exit yes
           set net:timeout 20
           set net:max-retries 3
           set net:reconnect-interval-base 5
-          set sftp:auto-confirm yes
-          set sftp:connect-program "ssh -a -x -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15"
+          set sftp:auto-confirm no
+          set sftp:connect-program "ssh -a -x -o StrictHostKeyChecking=yes -o HostKeyAlias=solare -o UserKnownHostsFile=$known_hosts -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15"
           put dist-node/index.js -o /index.js
           put dist-node/watermark-local.js -o /watermark-local.js
           put dist-node/package.json -o /package.json

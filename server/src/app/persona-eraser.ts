@@ -9,6 +9,7 @@ export const PERSONA_TABLES: readonly string[] = [
   "hashtag_quota",
   "inbox_items",
   "logs",
+  "media_files",
   "persona_feature_providers",
   "persona_integrations",
   "persona_keys",
@@ -26,6 +27,8 @@ export const PERSONA_TABLES: readonly string[] = [
   "trend_posts",
   "trend_source_stats",
   "trend_sources",
+  "watermark_attempts",
+  "watermark_items",
   "webhook_accounts",
 ];
 

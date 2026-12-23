@@ -30,6 +30,11 @@
     "producers": [{ "binding": "FETCH_QUEUE", "queue": "ai-persona-fetch" }],
     "consumers": [{ "queue": "ai-persona-fetch", "max_batch_size": 1, "max_retries": 2 }],
   },
+  // 600 requests a minute per network, 50 per user on a device (the same numbers as server/src/app/request-limit.ts).
+  "ratelimits": [
+    { "name": "REQUEST_LIMITER", "namespace_id": "1001", "simple": { "limit": 600, "period": 60 } },
+    { "name": "USER_REQUEST_LIMITER", "namespace_id": "1002", "simple": { "limit": 50, "period": 60 } },
+  ],
   // Workers AI: the image model behind Studio "Generate" and the Persona tab (FLUX.2 klein).
   "ai": { "binding": "AI" },
   "triggers": { "crons": ["0 * * * *", "* * * * *"] },
@@ -52,6 +57,8 @@
   },
   "vars": {
     "META_GRAPH_VERSION": "v26.0",
+    // Megabytes of pictures and videos one account may store, over all its personas.
+    "STORAGE_LIMIT_MB": "250",
     // The General watermark tab needs local FFmpeg (Node only).
     "FEATURE_WATERMARK_GENERAL_TAB": "false",
     // After the first deploy: the app's address, e.g. https://ai-persona.<you>.workers.dev (crons need it to publish).

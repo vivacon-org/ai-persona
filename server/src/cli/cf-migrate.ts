@@ -23,7 +23,7 @@ import { LEGACY_PERSONA_ID } from "@/modules/accounts";
 // (whichever wrangler.jsonc turns on). With KV, images older than 5 days go at the next hourly cleanup unless a post waits for them.
 // (--local: to wrangler dev on this Mac, for a test.) Safe to run again: rows are replaced, not doubled.
 // Copied for every persona: accounts (same APP_SECRET needed: it peppers passwords and encrypts API keys) and data.
-// Not copied: sessions, reset links, login attempts, Meta usage state, and the log. Images: each persona's folder of the media store.
+// Not copied: sessions, reset links, login attempts, Meta usage state, the watermark list (its files stay here), and the log. Images: each persona's folder of the media store.
 
 const target: D1Target | null = targetFromArgs();
 if (!target) {
@@ -49,6 +49,8 @@ const SKIP: Set<string> = new Set([
   "login_challenges",
   "auth_throttles",
   "deleted_personas",
+  "watermark_items",
+  "watermark_attempts",
 ]);
 const WHERE: Record<string, string> = { settings: " WHERE key NOT LIKE 'state.%'" };
 const ACCOUNT_TABLES: Set<string> = new Set(["users", "personas"]);

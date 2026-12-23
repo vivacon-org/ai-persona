@@ -29,6 +29,12 @@ declare const styles: {
   "wm-btn-ok": string;
   "wm-exported-note": string;
   "wm-fields": string;
+  "wm-history-error": string;
+  "wm-history-head": string;
+  "wm-history-hint": string;
+  "wm-history-log": string;
+  "wm-history-more": string;
+  "wm-history-toggle": string;
   "wm-indeterminate": string;
   "wm-item-tab": string;
   "wm-item-tab-label": string;
@@ -78,6 +84,12 @@ declare const styles: {
   wmBtnOk: string;
   wmExportedNote: string;
   wmFields: string;
+  wmHistoryError: string;
+  wmHistoryHead: string;
+  wmHistoryHint: string;
+  wmHistoryLog: string;
+  wmHistoryMore: string;
+  wmHistoryToggle: string;
   wmIndeterminate: string;
   wmItemTab: string;
   wmItemTabLabel: string;

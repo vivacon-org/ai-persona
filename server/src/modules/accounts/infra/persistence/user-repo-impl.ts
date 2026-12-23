@@ -5,6 +5,16 @@ import type { UserRepo } from "@/modules/accounts/domain/port/user-repo";
 
 const USER_COLUMNS: string = "id, persona_id, email, password_hash, created_at, updated_at";
 
+/** Everything else that belongs to a user (personas.test.ts compares this list with the database). */
+export const USER_TABLES: readonly string[] = [
+  "login_challenges",
+  "password_resets",
+  "personas",
+  "sessions",
+  "user_recovery_codes",
+  "user_two_factor",
+];
+
 /** Platform table (not persona data): users are looked up by email before anyone knows their persona. */
 export class UserRepoImpl implements UserRepo {
   constructor(private db: Database) {}
@@ -53,6 +63,16 @@ export class UserRepoImpl implements UserRepo {
     if (other && other.id !== id) return false;
     await this.db.run("UPDATE users SET email = ?, updated_at = ? WHERE id = ?", email, now, id);
     return true;
+  }
+  async remove(id: string, now: number): Promise<void> {
+    await this.db.batch([
+      {
+        sql: "INSERT INTO deleted_personas (persona_id, deleted_at) SELECT id, ? FROM personas WHERE user_id = ?",
+        params: [now, id],
+      },
+      ...USER_TABLES.map((table) => ({ sql: `DELETE FROM ${table} WHERE user_id = ?`, params: [id] })),
+      { sql: "DELETE FROM users WHERE id = ?", params: [id] },
+    ]);
   }
 }
 

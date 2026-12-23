@@ -163,22 +163,160 @@ details {
   }
 }
 
-/* Account: change password */
-.account-form {
+/* Account: who is logged in, one row per setting, and the dialogs those rows open. */
+.account-head,
+.account-list li {
   display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.account-head {
+  padding-bottom: 16px;
+  b {
+    overflow-wrap: anywhere;
+  }
+}
+.account-list {
+  list-style: none;
+  margin: 0 0 -8px;
+  padding: 0;
+  li {
+    min-height: 72px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 14px;
+  }
+  p {
+    margin: 3px 0 0;
+    max-width: 56ch;
+  }
+}
+.account-row-text {
+  display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 10px;
-  max-width: 420px;
+  min-width: 0;
+}
+.account-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.account-dialog {
+  overflow: auto;
   label {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    margin: 0;
     font-weight: 600;
     font-size: 13px;
   }
   input {
     width: 100%;
+    min-height: 40px;
     font-weight: 400;
+  }
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+}
+.account-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  h2 {
+    flex: 1;
+    min-width: 0;
+  }
+}
+.qr-code {
+  display: grid;
+  place-items: center;
+  svg {
+    border: 1px solid var(--surface-border);
+    border-radius: 12px;
+  }
+}
+
+/* Storage: this persona's files, each with a box to choose it. */
+.storage-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 14px 0 10px;
+}
+.storage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 14px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.storage-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+  &.chosen {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  > button,
+  > button > span {
+    width: 100%;
+  }
+  img,
+  video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+  > label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 10px;
+    font-size: 13px;
+    cursor: pointer;
+    b {
+      display: block;
+      white-space: nowrap;
+    }
+  }
+  input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+  }
+  > .status-label {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    pointer-events: none;
+    background: var(--surface);
   }
 }
 
@@ -369,6 +507,17 @@ details {
     }
     > button {
       flex: 1;
+    }
+  }
+}
+@include viewport.mobile {
+  .account-list li {
+    flex-wrap: wrap;
+    > .row {
+      flex-basis: 100%;
+      button {
+        flex: 1;
+      }
     }
   }
 }

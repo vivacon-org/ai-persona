@@ -30,7 +30,7 @@ export function Modal({
     const previousFocus: HTMLElement | null = document.activeElement as HTMLElement | null;
     const firstAction: HTMLElement | null =
       box.current?.querySelector<HTMLElement>(
-        "textarea:not(:disabled), input:not(:disabled), button:not(.close):not(:disabled)",
+        "textarea:not(:disabled), input:not(:disabled):not([hidden]), button:not(.close):not(:disabled)",
       ) ??
       box.current?.querySelector<HTMLElement>(`button.${classes.close}:not(:disabled)`) ??
       null;

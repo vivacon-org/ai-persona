@@ -14,31 +14,22 @@ import {
   Spinner,
 } from "@/shared/components";
 import { WatermarkItemStatus } from "@/features/watermark/types";
+import type { CustomWatermarkScript } from "@/features/watermark/utils/custom-scripts";
+import { ITEM_BADGE } from "@/features/watermark/utils/item-badge";
+import { HistoryModal } from "./history-modal";
 import { useId, useState, type JSX } from "react";
+import { formatBytes } from "@/shared/utils";
 import type { WatermarkItemView } from "@/features/watermark/types";
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function formatDur(sec: number): string {
   const totalSeconds: number = Math.round(sec);
   return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
 }
 
-const ITEM_BADGE: Record<WatermarkItemView["status"], { label: TranslationKey; cls: BadgeTone }> = {
-  [WatermarkItemStatus.READY]: { label: I18N_KEYS.READY, cls: "light" },
-  [WatermarkItemStatus.QUEUED]: { label: I18N_KEYS.QUEUED, cls: "draft" },
-  [WatermarkItemStatus.RUNNING]: { label: I18N_KEYS.IN_PROGRESS, cls: "scheduled" },
-  [WatermarkItemStatus.COMPLETED]: { label: I18N_KEYS.DONE, cls: "published" },
-  [WatermarkItemStatus.FAILED]: { label: I18N_KEYS.FAILED, cls: "failed" },
-  [WatermarkItemStatus.CANCELLED]: { label: I18N_KEYS.STOPPED, cls: "draft" },
-};
-
 type Props = {
   endpoint: string;
+  /** Names the scripts in the history. */
+  scripts: readonly CustomWatermarkScript[];
   videoOnly?: boolean;
   items: WatermarkItemView[];
   selectedId: string | null;
@@ -50,9 +41,10 @@ type Props = {
   onReorder: (ids: string[]) => Promise<void>;
 };
 
-/** Separate left-column section listing all uploaded & URL videos/images with thumbnails, status, drag-to-sort, and confirmed remove. */
+/** Separate left-column section listing all uploaded videos/images with thumbnails, status, drag-to-sort, and confirmed remove. */
 export function MediaQueue({
   endpoint,
+  scripts,
   videoOnly,
   items,
   selectedId,
@@ -68,6 +60,7 @@ export function MediaQueue({
   const [overId, setOverId]: State<string | null> = useState<string | null>(null);
   const [confirmItem, setConfirmItem]: State<WatermarkItemView | null> = useState<WatermarkItemView | null>(null);
   const [removing, setRemoving]: State<boolean> = useState(false);
+  const [showHistory, setShowHistory]: State<boolean> = useState(false);
   const media: PreviewMedia[] = items.map((item) => {
     const id: string = encodeURIComponent(item.id);
     return {
@@ -121,12 +114,13 @@ export function MediaQueue({
         {items.length > 1 && (
           <span className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.DRAG_TO_SORT)}</span>
         )}
+        <Button onClick={() => setShowHistory(true)}>{tr(I18N_KEYS.HISTORY)}</Button>
       </div>
 
       {!items.length ? (
         <p className={joinClasses(classes.small, classes.muted)} style={{ margin: 0 }}>
           {tr(I18N_KEYS.NO)} {videoOnly ? tr(I18N_KEYS.VIDEOS_LOWERCASE) : tr(I18N_KEYS.VIDEOS_OR_IMAGES)}{" "}
-          {tr(I18N_KEYS.YET_UPLOAD_FILES_ADD)}
+          {tr(I18N_KEYS.YET_UPLOAD_FILES_ABOVE)}
         </p>
       ) : (
         <div className={classes.wmQueue} role="list">
@@ -208,16 +202,6 @@ export function MediaQueue({
                     )}
                     {item.media.durationSec !== null && <span>{formatDur(item.media.durationSec)}</span>}
                     <span>{formatBytes(item.media.bytes)}</span>
-                    {item.media.sourceUrl && (
-                      <a
-                        href={item.media.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        {tr(I18N_KEYS.URL)}
-                      </a>
-                    )}
                   </div>
                 </div>
 
@@ -280,6 +264,8 @@ export function MediaQueue({
           })}
         </div>
       )}
+
+      {showHistory && <HistoryModal endpoint={endpoint} scripts={scripts} onClose={() => setShowHistory(false)} />}
 
       {confirmItem && (
         <Modal

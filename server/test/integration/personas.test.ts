@@ -9,6 +9,7 @@ import { localRuntime } from "@/app/container";
 import { buildPlatform, type Platform } from "@/app/platform";
 import type { Runtime } from "@/app/runtime";
 import { PERSONA_TABLES, PersonaEraser } from "@/app/persona-eraser";
+import { USER_TABLES } from "@/modules/accounts/infra/persistence/user-repo-impl";
 import { MEDIA_FOLDERS } from "@/modules/shared/domain/valueobject/media-folders";
 import { CallLogRepoImpl } from "@/modules/shared/infra/persistence/call-log-repo-impl.ts";
 import { loadMigrations, migrate } from "@/modules/shared/infra/persistence/sqlite-provider";
@@ -426,6 +427,74 @@ describe("personas: one login, several isolated workspaces", () => {
       await runtime.database.run("UPDATE deleted_personas SET deleted_at = 1");
       await platform.housekeeping();
       expect(await watched()).toBe(0);
+    });
+
+    describe("the whole account", () => {
+      const PASSWORD = { password: "a password" };
+      const remove = (browser: Browser, body: object = PASSWORD): Promise<Response> =>
+        browser.send("POST", "/api/auth/account/delete", body);
+
+      it("knows every table that belongs to a user", async () => {
+        const tables = await runtime.database.all(
+          `SELECT m.name FROM sqlite_master m JOIN pragma_table_info(m.name) c
+           WHERE m.type = 'table' AND c.name = 'user_id' ORDER BY m.name`,
+        );
+        expect(tables.map(({ name }) => String(name))).toEqual(USER_TABLES);
+      });
+
+      it("deletes login, personas, rows and files, and nothing of anybody else", async () => {
+        const bob: Browser = await register("bob@example.com");
+        const bobs: string = (await bob.status()).personaId!;
+        const second: string = await alice.addPersona("Anna");
+        for (const id of [first, second, bobs]) await fill(id);
+        const before = await rowCounts(bobs);
+        const phone: Browser = new Browser(app);
+        await phone.send("POST", "/api/auth/login", { email: "alice@example.com", ...PASSWORD });
+        await setStatus(first, "scheduled");
+        expect(await readJson(await alice.send("GET", "/api/auth/account/deletion"))).toEqual({
+          personas: ["alice", "Anna"],
+          scheduledPosts: 1,
+          asksCode: false,
+        });
+
+        expect((await remove(alice, { password: "wrong password" })).status).toBe(400);
+        expect((await alice.status()).personas).toHaveLength(2);
+        expect((await remove(alice)).status).toBe(200);
+
+        for (const id of [first, second]) {
+          expect(Object.values(await rowCounts(id)).every((count) => count === 0)).toBe(true);
+          expect(files(id)).toEqual([]);
+        }
+        const users = await runtime.database.all("SELECT email FROM users");
+        expect(users.map(({ email }) => email)).toEqual(["bob@example.com"]);
+        expect(
+          await runtime.database.all("SELECT id FROM sessions WHERE user_id NOT IN (SELECT id FROM users)"),
+        ).toEqual([]);
+        expect((await phone.status()).personaId).toBeNull();
+        expect((await phone.send("POST", "/api/auth/login", { email: "alice@example.com", ...PASSWORD })).status).toBe(
+          401,
+        );
+        expect([await rowCounts(bobs), files(bobs).length]).toEqual([before, MEDIA_FOLDERS.length]);
+        expect((runtime.mailer as MemoryMailer).sent.at(-1)).toMatchObject({
+          to: "alice@example.com",
+          subject: "Your AI Persona account was deleted",
+        });
+        // The email is free again, and the new account starts empty.
+        expect((await (await register("alice@example.com")).status()).personas).toHaveLength(1);
+      });
+
+      it("waits for a post that is going out, and keeps the account that runs the server", async () => {
+        await fill(first);
+        await setStatus(first, "publishing");
+        expect((await remove(alice)).status).toBe(409);
+        await platform.accountService.setOwnerAccount("owner@example.com", "a password");
+        const owner: Browser = new Browser(app);
+        await owner.send("POST", "/api/auth/login", { email: "owner@example.com", ...PASSWORD });
+        expect((await owner.send("GET", "/api/auth/account/deletion")).status).toBe(409);
+        expect((await remove(owner)).status).toBe(409);
+        expect((await owner.status()).personaId).toBe("owner");
+        expect((await remove(new Browser(app))).status).toBe(401);
+      });
     });
   });
 });

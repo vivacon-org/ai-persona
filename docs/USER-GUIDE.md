@@ -27,6 +27,8 @@ Your account is private: your persona, media, posts, analytics and keys are visi
    in once if you lose your phone. A password reset does not turn two-factor login off, so keep the codes.
 5. After 5 wrong passwords or codes you have to wait: 1 minute, then 2, 4, up to an hour. A browser you logged in with
    before is counted apart, so somebody else guessing your password does not lock you out there.
+6. A login from a browser we do not know sends you an email with the time, browser and network address. Was it not you?
+   Change your password: that logs out every device.
 
 ## 3. Connect your services (Settings → Connections)
 
@@ -118,6 +120,15 @@ Do you run several Instagram accounts, or several characters? Make a persona for
   accounts from the app, and its scheduled posts never go out. Posts that are already published stay online. You type
   the name to confirm. To delete the persona that is open, open another one first. The very first persona of a
   self-hosted server cannot be deleted.
+
+## 11. Storage and deleting your account
+
+- **Settings → Storage** shows how much of your space is used (250 MB unless the operator of your server set another
+  limit; all your personas share it) and your pictures and videos, largest first. Choose files and click **Delete files**.
+  A file that an unpublished post needs cannot be deleted: discard the post first. Published posts stay online.
+- **Settings → Personas & account → Delete account** deletes your account, all its personas and everything in them, for
+  good. It asks for your password, and a login code if you use two-factor login. Also remove AI Persona's access in the
+  settings of Instagram, Facebook, YouTube or TikTok.
 
 ## Good to know
 

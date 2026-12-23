@@ -60,7 +60,6 @@ describe("Watermark script controls", () => {
         width: 1,
         height: 1,
         durationSec: null,
-        sourceUrl: null,
       },
       hasThumb: false,
       status: WatermarkItemStatus.COMPLETED,

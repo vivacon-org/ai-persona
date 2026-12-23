@@ -12,7 +12,8 @@ import { AppLogger } from "@/modules/shared/infra/logging/app-logger";
 import { ConsoleSink } from "@/modules/shared/infra/logging/console-sink";
 import { servePublicMedia } from "@/modules/shared/infra/http/public-media";
 import type { CloudflareEnv, QueueJob, QueueWork } from "./bindings/cloudflare-env";
-import { cloudflareMedia, cloudflareRuntime } from "./runtime";
+import { refuseFlood } from "@/app/request-limit";
+import { cloudflareMedia, cloudflareRequestLimiter, cloudflareRuntime } from "./runtime";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import { errorMessage } from "@/modules/shared/domain/util/error-message";
@@ -82,6 +83,10 @@ async function handleRequest(
   // Public, no login: only finished Flow results, so Meta can download them when publishing.
   if (url.pathname.startsWith("/pub/results/")) {
     onRoute("/pub/results/:file");
+    // Not through makeApp, so its flood limit is applied here.
+    const ip: string | null = request.headers.get("cf-connecting-ip");
+    const refused: Response | null = await refuseFlood(cloudflareRequestLimiter(env), ip, url.pathname);
+    if (refused) return refused;
     return servePublicMedia(request, url.pathname, publicMediaStore(env));
   }
   if (url.pathname.startsWith("/pub/")) return new Response("Not found", { status: 404 }); // nothing else is public

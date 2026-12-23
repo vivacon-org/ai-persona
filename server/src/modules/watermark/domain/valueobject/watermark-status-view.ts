@@ -7,7 +7,6 @@ export type WatermarkStatusView = {
   running: boolean;
   activeItemId: string | null;
   uploading: boolean;
-  fetchingUrl: boolean;
   items: WatermarkItemView[];
   logsItemId: string | null;
   logs: string[];

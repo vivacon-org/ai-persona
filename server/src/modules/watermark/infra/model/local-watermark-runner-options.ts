@@ -1,4 +1,5 @@
 import type { WatermarkMediaKind } from "@/modules/watermark/domain/types";
+import type { WatermarkHistoryRepo } from "@/modules/watermark/domain/port/watermark-history-repo";
 import type { GeminiRemovalResult } from "./gemini-removal-result";
 import type {
   classifyWatermarkWithScripts,
@@ -7,6 +8,8 @@ import type {
 import type { autoExportWatermarkScript, prepareWatermarkScript } from "@/modules/watermark/infra/export-script-node";
 
 export type LocalWatermarkRunnerOptions = {
+  /** Keeps the list and all attempts over restarts. Left out (tests): memory only. */
+  historyRepo?: WatermarkHistoryRepo;
   repoRoot?: string;
   classifyFn?: typeof classifyWatermarkWithScripts;
   runScriptFn?: typeof runCustomWatermarkScript;

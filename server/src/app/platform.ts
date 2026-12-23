@@ -277,6 +277,8 @@ export function buildPlatform(config: Config, runtime: Runtime) {
   return {
     runtime: runtime.name,
     clientIp: runtime.clientIp ?? ((): null => null),
+    requestLimiter: runtime.requestLimiter ?? null,
+    userRequestLimiter: runtime.userRequestLimiter ?? null,
     config,
     plugins,
     log,

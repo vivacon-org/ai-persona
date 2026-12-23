@@ -17,12 +17,7 @@ import type {
   WatermarkStatusView,
   WatermarkMediaKind,
 } from "@/modules/watermark/domain/types";
-import {
-  classifyWatermarkMedia,
-  cleanUploadFilename,
-  validateMediaUrl,
-  WatermarkService,
-} from "@/modules/watermark/domain/service";
+import { classifyWatermarkMedia, cleanUploadFilename, WatermarkService } from "@/modules/watermark/domain/service";
 import { LocalWatermarkRunner } from "@/modules/watermark/infra/runner-node";
 import * as geminiRemoval from "@/modules/watermark/infra/gemini-removal";
 import * as customRunner from "@/modules/watermark/infra/custom-runner-node";
@@ -78,7 +73,6 @@ class FakeWatermarkRunner implements WatermarkRunner {
       running: false,
       activeItemId: null,
       uploading: false,
-      fetchingUrl: false,
       items: this.items,
       logsItemId: target?.id ?? null,
       logs,
@@ -104,7 +98,6 @@ class FakeWatermarkRunner implements WatermarkRunner {
         width: 1280,
         height: 720,
         durationSec: c.kind === "video" ? 10 : null,
-        sourceUrl: null,
       },
       hasThumb: true,
       status: "ready",
@@ -120,36 +113,6 @@ class FakeWatermarkRunner implements WatermarkRunner {
     };
     this.items.push(item);
     this.logsByItem.set(id, [`log for ${filename}`]);
-    return item;
-  }
-  async fetchFromUrl(url: string): Promise<WatermarkItemView> {
-    const id: string = `item-${++this.seq}`;
-    const item: WatermarkItemView = {
-      id,
-      media: {
-        name: "clip.mp4",
-        kind: "video",
-        mime: "video/mp4",
-        bytes: 42,
-        width: 1920,
-        height: 1080,
-        durationSec: 12,
-        sourceUrl: url,
-      },
-      hasThumb: true,
-      status: "ready",
-      model: null,
-      started: null,
-      finished: null,
-      phase: "Ready",
-      progress: null,
-      cancel: false,
-      error: null,
-      logCount: 1,
-      result: null,
-    };
-    this.items.push(item);
-    this.logsByItem.set(id, [`log for ${url}`]);
     return item;
   }
   async removeItem(itemId: string): Promise<void> {
@@ -214,16 +177,6 @@ describe("watermark domain rules", () => {
     expect(cleanUploadFilename("folder/demo.png")).toBe("demo.png");
   });
 
-  it("validates internet URLs and blocks loopback / private hosts", () => {
-    expect(validateMediaUrl("https://www.youtube.com/watch?v=abc")).toBe("https://www.youtube.com/watch?v=abc");
-    expect(validateMediaUrl("https://www.facebook.com/reel/123")).toBe("https://www.facebook.com/reel/123");
-    expect(() => validateMediaUrl("file:///C:/video.mp4")).toThrow();
-    expect(() => validateMediaUrl("http://localhost:8787/x.mp4")).toThrow();
-    expect(() => validateMediaUrl("http://127.0.0.1/x.mp4")).toThrow();
-    expect(() => validateMediaUrl("http://192.168.1.5/x.mp4")).toThrow();
-    expect(() => validateMediaUrl("not-a-url")).toThrow();
-  });
-
   it("validates the Gemini model option", async () => {
     const fake: FakeWatermarkRunner = new FakeWatermarkRunner();
     const svc: WatermarkService = new WatermarkService(fake);
@@ -270,6 +223,7 @@ describe("watermark domain rules", () => {
       appUrl: string | null;
       mail: { resendApiKey: string; from: string };
       signupOpen: boolean;
+      storageLimitBytes: number;
       clientIpHeader: string | null;
     } = { ...testConfig(dir), features };
     const rt: Runtime = await localRuntime(cfg, ":memory:");
@@ -310,14 +264,7 @@ it("stops and retries items individually while the rest of the batch continues",
     "base64",
   );
   const root: string = mkdtempSync(join(tmpdir(), "aip-wm-stop-"));
-  const runner: LocalWatermarkRunner = new LocalWatermarkRunner(
-    root,
-    "",
-    undefined,
-    "general",
-    undefined,
-    skipStaticScripts,
-  );
+  const runner: LocalWatermarkRunner = new LocalWatermarkRunner(root, "", "general", undefined, skipStaticScripts);
   const first: WatermarkItemView = await runner.uploadFile("first.png", png);
   const second: WatermarkItemView = await runner.uploadFile("second.png", png);
   const third: WatermarkItemView = await runner.uploadFile("third.png", png);
@@ -397,14 +344,7 @@ it("starts only ready, failed, and stopped items in list order and preserves don
     "base64",
   );
   const root: string = mkdtempSync(join(tmpdir(), "aip-wm-queue-"));
-  const runner: LocalWatermarkRunner = new LocalWatermarkRunner(
-    root,
-    "",
-    undefined,
-    "general",
-    undefined,
-    skipStaticScripts,
-  );
+  const runner: LocalWatermarkRunner = new LocalWatermarkRunner(root, "", "general", undefined, skipStaticScripts);
   const completeRepair: ({ outputPath }: { outputPath: string }) => Promise<{
     agentSummary: string;
     sourceExt: string;
@@ -464,7 +404,7 @@ it("accepts and processes image uploads in custom watermark mode with matching i
     "base64",
   );
   const root: string = mkdtempSync(join(tmpdir(), "aip-wm-custom-img-"));
-  const runner: LocalWatermarkRunner = new LocalWatermarkRunner(root, "", fetch, "custom");
+  const runner: LocalWatermarkRunner = new LocalWatermarkRunner(root, "", "custom");
   const runScript: Mock<typeof customRunner.runCustomWatermarkScript> = vi
     .spyOn(customRunner, "runCustomWatermarkScript")
     .mockImplementation(async ({ outputPath }) => {
@@ -567,6 +507,7 @@ it("records General and Custom image phases in the global logs", async ({ onTest
     appUrl: string | null;
     mail: { resendApiKey: string; from: string };
     signupOpen: boolean;
+    storageLimitBytes: number;
     clientIpHeader: string | null;
   } = { ...testConfig(root), features: { watermarkGeneralTab: true } };
   const rt: Runtime = await localRuntime(cfg, ":memory:");
@@ -683,6 +624,7 @@ describe("watermark API routes", () => {
       appUrl: string | null;
       mail: { resendApiKey: string; from: string };
       signupOpen: boolean;
+      storageLimitBytes: number;
       clientIpHeader: string | null;
     } = { ...testConfig(root), features: { watermarkGeneralTab: true } };
     const rt: {
@@ -710,6 +652,12 @@ describe("watermark API routes", () => {
     expect((await raw.request("/api/watermark/status")).status).toBe(401);
     expect((await raw.request("/api/watermark/engine")).status).toBe(401);
     expect((await raw.request("/api/watermark/custom/status")).status).toBe(401);
+  });
+
+  it("has an empty history, and no log, when nothing ran", async () => {
+    const page: Response = await app.request("/api/watermark/history");
+    expect(await page.json()).toEqual({ attempts: [], next: null });
+    expect((await app.request("/api/watermark/history/none/logs")).status).toBe(404);
   });
 
   it("routes the Custom queue to an allowlisted script without checking the Gemini engine", async ({
@@ -751,7 +699,7 @@ describe("watermark API routes", () => {
     expect((await app.request(`${base}/media/${item.id}/before`)).status).toBe(200);
   });
 
-  it("supports combined upload+URL queue, thumbs, reorder, remove, per-item logs, and range preview", async () => {
+  it("supports the upload queue, thumbs, reorder, remove, per-item logs, and range preview", async () => {
     const engine: WatermarkEngineStatus = await readJson<WatermarkEngineStatus>(
       await app.request("/api/watermark/engine"),
     );
@@ -766,14 +714,21 @@ describe("watermark API routes", () => {
     const item1: WatermarkItemView = (await up.json()) as WatermarkItemView;
     expect(item1.media.kind).toBe("image");
 
-    const fromUrl: Response = await app.request("/api/watermark/url", {
+    const second: Response = await app.request("/api/watermark/upload", {
+      method: "POST",
+      headers: { "x-file-name": "clip.mp4", "content-type": "application/octet-stream" },
+      body: new Uint8Array([5, 6, 7]),
+    });
+    expect(second.status).toBe(200);
+    const item2: WatermarkItemView = (await second.json()) as WatermarkItemView;
+
+    // Files only: the server never downloads an address somebody types.
+    const link: Response = await app.request("/api/watermark/url", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ" }),
+      body: JSON.stringify({ url: "https://example.com/clip.mp4" }),
     });
-    expect(fromUrl.status).toBe(200);
-    const item2: WatermarkItemView = (await fromUrl.json()) as WatermarkItemView;
-    expect(item2.media.sourceUrl).toContain("youtube.com");
+    expect(link.status).toBe(404);
 
     // Thumbnail endpoint works for items in queue
     const thumb: Response = await app.request(`/api/watermark/items/${item2.id}/thumb`);
@@ -786,7 +741,7 @@ describe("watermark API routes", () => {
     );
     expect(st2.items.map((x: WatermarkItemView) => x.id)).toEqual([item1.id, item2.id]);
     expect(st2.logsItemId).toBe(item2.id);
-    expect(st2.logs[0]).toContain("youtube.com");
+    expect(st2.logs[0]).toContain("clip.mp4");
 
     // Reorder items
     const reordered: Response = await app.request("/api/watermark/reorder", {
@@ -910,7 +865,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
       reason: "skipped",
     }));
 
-    const runner: LocalWatermarkRunner = new LocalWatermarkRunner(root, "", fetch, "general", undefined, {
+    const runner: LocalWatermarkRunner = new LocalWatermarkRunner(root, "", "general", undefined, {
       classifyFn: async () => ({
         script: CUSTOM_WATERMARK_SCRIPTS[0]!,
         message: "Matched Gemini sparkle icon in bottom-right corner.",
@@ -1037,7 +992,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
       },
     );
 
-    const runner: LocalWatermarkRunner = new LocalWatermarkRunner(join(root, "data"), "", fetch, "general", undefined, {
+    const runner: LocalWatermarkRunner = new LocalWatermarkRunner(join(root, "data"), "", "general", undefined, {
       repoRoot: fakeRepo,
       generalRepairFn: aiSpy,
     });
@@ -1082,7 +1037,6 @@ describe("General static-script classification, pause prompt, and auto-export", 
     const customRunnerInst: LocalWatermarkRunner = new LocalWatermarkRunner(
       join(root, "data"),
       "",
-      fetch,
       "custom",
       undefined,
       {
@@ -1130,7 +1084,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
     onTestFinished(() => safeRm(root));
 
     const newScriptSource = "// new AI-calibrated version 2\n";
-    const runner: LocalWatermarkRunner = new LocalWatermarkRunner(join(root, "data"), "", fetch, "general", undefined, {
+    const runner: LocalWatermarkRunner = new LocalWatermarkRunner(join(root, "data"), "", "general", undefined, {
       repoRoot: fakeRepo,
       classifyFn: async () => ({
         script: listCustomWatermarkScripts(fakeRepo)[0]!,
@@ -1213,7 +1167,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
     await expect(runner.renameScript("02", "   ")).rejects.toThrow("Enter a watermark type name");
     await expect(runner.renameScript("99", "Other")).rejects.toThrow("not found");
 
-    const custom: LocalWatermarkRunner = new LocalWatermarkRunner(join(root, "data"), "", fetch, "custom", undefined, {
+    const custom: LocalWatermarkRunner = new LocalWatermarkRunner(join(root, "data"), "", "custom", undefined, {
       repoRoot: fakeRepo,
     });
     const previous: WatermarkItemView = await custom.uploadFile("old-version.png", png1x1);
@@ -1258,6 +1212,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
       appUrl: string | null;
       mail: { resendApiKey: string; from: string };
       signupOpen: boolean;
+      storageLimitBytes: number;
       clientIpHeader: string | null;
     } = { ...testConfig(join(root, "http")), features: { watermarkGeneralTab: true } };
     const rt: {
@@ -1273,7 +1228,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
       watermark: () =>
         createWatermarkFeature(
           runner,
-          new LocalWatermarkRunner(join(root, "data"), "", fetch, "custom", undefined, { repoRoot: fakeRepo }),
+          new LocalWatermarkRunner(join(root, "data"), "", "custom", undefined, { repoRoot: fakeRepo }),
         ),
     };
     const c: ReturnType<typeof buildContainer> = testContainer(cfg, rt);

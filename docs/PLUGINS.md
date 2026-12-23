@@ -103,7 +103,8 @@ version and the Gemini gateway and models; never `APP_SECRET` or another plugin'
   revoking. The engine (`modules/settings/infra/client/social-oauth.ts`) knows no provider: it keeps state cookies, PKCE,
   encrypted grants and the hourly renewal. The operator's app comes from env by convention: `OAUTH_<ID>_CLIENT_ID`,
   `OAUTH_<ID>_CLIENT_SECRET`, optional `OAUTH_<ID>_REDIRECT_URI` and `OAUTH_<ID>_LOGIN_CONFIG_ID`. The older names
-  (`TIKTOK_CLIENT_KEY`, `YOUTUBE_OAUTH_CLIENT_ID`, `META_APP_ID`, …) still work.
+  (`TIKTOK_CLIENT_KEY`, `YOUTUBE_OAUTH_CLIENT_ID`, `META_APP_ID`, …) still work. The consent page opens in a window of its
+  own, which reports back and closes (`client/src/shared/utils/connection-window.ts`); with popups blocked it uses the tab.
 - **Adapters** implement the core's ports, never expose a provider's client. Fill in one per capability in the manifest.
 
 ## Webhooks

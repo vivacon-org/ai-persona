@@ -8,8 +8,12 @@ declare const styles: {
   badge: string;
   bar: string;
   "bar-fill": string;
+  "bar-slide": string;
+  "bar-sliding": string;
   "bar-track": string;
   barFill: string;
+  barSlide: string;
+  barSliding: string;
   barTrack: string;
   big: string;
   button: string;
@@ -145,6 +149,9 @@ declare const styles: {
   published: string;
   publishing: string;
   quiet: string;
+  "refresh-button": string;
+  refreshButton: string;
+  refreshing: string;
   right: string;
   row: string;
   scheduled: string;

@@ -8,5 +8,4 @@ export type WatermarkMediaInfo = {
   width: number | null;
   height: number | null;
   durationSec: number | null;
-  sourceUrl: string | null;
 };

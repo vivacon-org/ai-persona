@@ -1,6 +1,8 @@
 import type { Hono } from "hono";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import type { WatermarkFeature } from "@/app/runtime";
+import type { Database } from "@/modules/shared/infra/persistence/model/database";
+import { WatermarkHistoryRepoImpl } from "./persistence/watermark-history-repo-impl";
 import { LocalWatermarkRunner } from "./runner-node";
 import { watermarkRoutes } from "@/modules/watermark/routes";
 import { WatermarkService } from "@/modules/watermark/domain/service";
@@ -21,18 +23,32 @@ export function createWatermarkFeature(
       if (watermarkService) watermarkRoutes(app, watermarkService);
       if (customWatermarkService) watermarkRoutes(app, customWatermarkService, "custom");
     },
+    prune: async (before) => {
+      await watermarkService?.prune(before);
+      await customWatermarkService?.prune(before);
+    },
   };
 }
 
-/** The local runner always provides Custom, with General controlled by configuration. */
+/**
+ * The local tool: Custom always, General controlled by configuration. The runners are made once and outlive the
+ * persona's container (which is rebuilt when a key changes), so a running batch and its list are never doubled.
+ */
 export function createLocalWatermarkFeature(
   dataDir: string,
-  apiKey: string,
   generalEnabled: boolean,
-  log: Log,
-): WatermarkFeature {
-  return createWatermarkFeature(
-    generalEnabled ? new LocalWatermarkRunner(dataDir, apiKey, undefined, "general", log) : null,
-    new LocalWatermarkRunner(dataDir, "", undefined, "custom", log),
-  );
+  database: Database,
+  personaId: string,
+): (log: Log, apiKey: string) => WatermarkFeature {
+  const historyRepo: WatermarkHistoryRepoImpl = new WatermarkHistoryRepoImpl(database, personaId);
+  let runners: { general: LocalWatermarkRunner | null; custom: LocalWatermarkRunner } | null = null;
+  return (log, apiKey) => {
+    runners ??= {
+      general: generalEnabled ? new LocalWatermarkRunner(dataDir, apiKey, "general", log, { historyRepo }) : null,
+      custom: new LocalWatermarkRunner(dataDir, "", "custom", log, { historyRepo }),
+    };
+    runners.general?.connect(apiKey, log);
+    runners.custom.connect("", log);
+    return createWatermarkFeature(runners.general, runners.custom);
+  };
 }

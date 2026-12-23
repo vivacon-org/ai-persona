@@ -60,6 +60,10 @@ export const APPROVED_FLOW_RESULT_VALUE1: TranslationKey = "Approved Flow result
 export const APP_SETTINGS: TranslationKey = "App settings";
 export const APP_USAGE_LAST_HOUR: TranslationKey =
   "App usage in the last hour. At 75% only accounts are read; at 90% the app pauses for an hour.";
+export const ATTEMPT_HISTORY: TranslationKey = "Attempt history";
+export const ATTEMPT_HISTORY_HINT: TranslationKey =
+  "Every run on this list, newest first. Runs on removed files are kept for a year.";
+export const ATTEMPT_WROTE_NO_LOG: TranslationKey = "This attempt wrote no log.";
 export const AT_LEAST_8_CHARACTERS: TranslationKey = "At least 8 characters.";
 export const AUTO: TranslationKey = "auto";
 export const AUTOMATIC: TranslationKey = "Automatic";
@@ -123,12 +127,14 @@ export const CLEAN: TranslationKey = "Clean";
 export const CLEANED_IMAGE_AFTER_WATERMARK: TranslationKey = "Cleaned image after watermark removal";
 export const CLEAN_WATERMARK: TranslationKey = "Clean watermark →";
 export const CLEAR_ALL_PICTURES: TranslationKey = "Clear all pictures";
+export const CLEAR_SELECTION: TranslationKey = "Clear selection";
 export const CLICK_POST_IDEA_1: TranslationKey =
   "Click a post idea: ① write the prompt · ② make it in Google Flow and drop the images · ③ post the good ones.";
 export const CLOSE: TranslationKey = "Close";
 export const CLOSE_AND_SAVE: TranslationKey = "Close and save";
 export const CLOSE_MEDIA_PREVIEW: TranslationKey = "Close media preview";
 export const CLOSE_PREVIEW: TranslationKey = "Close preview";
+export const CLOSE_THIS_WINDOW: TranslationKey = "You can close this window.";
 export const CLOUDFLARE_ACCOUNT_ID: TranslationKey = "Cloudflare account ID";
 export const CLOUDFLARE_API_TOKEN_WORKERS: TranslationKey = "Cloudflare API token (Workers AI)";
 export const CLOUDFLARE_WORKERS_AI_IMAGES: TranslationKey = "Cloudflare Workers AI (images)";
@@ -168,6 +174,7 @@ export const CONNECT_SERVICE_CAN_READ: TranslationKey =
 export const CONNECT_YOUTUBE_SET_YOUTUBE: TranslationKey =
   "Connect YouTube or set the YouTube access token or refresh credentials in Settings → Connections.";
 export const CONTINUE: TranslationKey = "Continue";
+export const CONTINUE_IN_OPENED_WINDOW: TranslationKey = "Continue in the window that opened.";
 export const CONTINUING_WITH_AI_SESSION: TranslationKey = "Continuing with AI session";
 export const CONVERTING_AND_UPLOADING: TranslationKey = "Converting and uploading…";
 export const COPIED: TranslationKey = "Copied";
@@ -213,6 +220,16 @@ export const DATE_RANGE: TranslationKey = "Date range";
 export const DAY_S: TranslationKey = "{{value1}} → {{value2}} in {{value3}} day(s)";
 export const DEFAULT: TranslationKey = "· default";
 export const DELETE: TranslationKey = "Delete";
+export const DELETE_ACCOUNT: TranslationKey = "Delete account";
+export const DELETE_ACCOUNT_HINT: TranslationKey =
+  "Deletes your account, all its personas and everything stored in them.";
+export const DELETE_ACCOUNT_KEEPS: TranslationKey =
+  "Posts that are already published stay online. Remove AI Persona's access in the settings of each social network too.";
+export const DELETE_ACCOUNT_LOSES: TranslationKey =
+  "Your account and everything in it is deleted for good: login, posts, drafts, pictures, connected accounts and settings of {{value1}}. This cannot be undone.";
+export const DELETE_FILES: TranslationKey = "Delete files";
+export const DELETE_FILES_ASK: TranslationKey =
+  "Files to delete for good: {{value1}} ({{value2}}). They also leave Studio and the character gallery. Posts that are already published stay online.";
 export const DELETE_FILE_PERMANENTLY: TranslationKey = "Delete file permanently";
 export const DELETE_FOR_GOOD: TranslationKey = "Delete for good";
 export const DELETE_INTEGRATION_S_KEYS: TranslationKey = "Delete this integration's keys and linked account?";
@@ -229,6 +246,7 @@ export const DETAILS_IN_SETTINGS: TranslationKey = "Details in Settings →";
 export const DETECT_VALUE1_WATERMARK: TranslationKey = "Detect {{value1}} watermark";
 export const DISCARD: TranslationKey = "Discard";
 export const DISCARDED: TranslationKey = "Discarded";
+export const DISCARDED_FILE: TranslationKey = "Discarded, deleted soon";
 export const DISCARD_POST: TranslationKey = "Discard post";
 export const DISCARD_POST_IDEA_RETURN: TranslationKey =
   "Discard this post idea and return the original post to Trends?";
@@ -321,11 +339,14 @@ export const FEATURE_READY: TranslationKey = "Works";
 export const FEATURE_TEXT_AI: TranslationKey = "Prompts, captions and replies (AI)";
 export const FEATURE_TRENDS: TranslationKey = "Following trends";
 export const FETCHED: TranslationKey = "fetched";
-export const FETCHING: TranslationKey = "Fetching…";
 export const FETCH_TAKING_LONGER_THAN: TranslationKey =
   "Fetch is taking longer than expected. Click Refresh again in a moment.";
 export const FEWER_POSTS_LIGHTER_NETWORK: TranslationKey = "Fewer posts = lighter on the network's rate limit.";
 export const FEW_POSTS_YET_TREAT: TranslationKey = "Few posts yet: treat this as a hint, not a rule.";
+export const FILES_CHOSEN: TranslationKey = "{{value1}} chosen · {{value2}}";
+export const FILES_DELETED: TranslationKey = "Files deleted: {{value1}}";
+export const FILES_PARTLY_DELETED: TranslationKey =
+  "Files deleted: {{value1}} of {{value2}}. The others are needed by a post or could not be deleted.";
 export const FILE_DELETED: TranslationKey = "File deleted";
 export const FILE_S_FAILED: TranslationKey = "{{value1}} of {{value2}} file(s) failed: {{value3}}";
 export const FILL_FROM: TranslationKey = "Fill from:";
@@ -388,8 +409,11 @@ export const HER_NAME_LOOK_STYLE: TranslationKey =
 export const HIDE_COMMENT: TranslationKey = "Hide comment";
 export const HIDE_COMMENT_NETWORK_ONLY: TranslationKey =
   "Hide this comment on the network? Only its author will still see it.";
+export const HIDE_LOG: TranslationKey = "Hide log";
+export const HIDE_LOG_OF_VALUE1: TranslationKey = "Hide log of {{value1}}";
 export const HIGHER_TRENDS_PAUSE_HIDES: TranslationKey =
   "× higher in Trends. Pause hides a source's posts in Trends (Resume shows them again); Remove deletes them.";
+export const HISTORY: TranslationKey = "History";
 export const HOT: TranslationKey = "🔥 Hot";
 export const HOT_TRENDS: TranslationKey = "Hot trends";
 export const HTTP_VALUE1: TranslationKey = "HTTP {{value1}}";
@@ -441,6 +465,7 @@ export const IN_A_POST_LOWERCASE: TranslationKey = "in a post";
 export const IN_PROGRESS: TranslationKey = "In progress";
 export const IN_PROGRESS_UPPERCASE: TranslationKey = "IN PROGRESS";
 export const IN_THE_GALLERY: TranslationKey = "In the gallery ✓";
+export const IN_UNPUBLISHED_POST: TranslationKey = "In an unpublished post";
 export const ITEM_REMOVED: TranslationKey = "Item removed";
 export const ITS_LIMIT_PER_DAY: TranslationKey = "Its limit per day";
 export const ITS_LIMIT_PER_MINUTE: TranslationKey = "Its limit per minute";
@@ -455,6 +480,7 @@ export const KEY_REMOVED: TranslationKey = "Key removed";
 export const KEY_SAVED: TranslationKey = "Key saved";
 export const KIND_OF_COMMENT: TranslationKey = "Kind of comment";
 export const LANGUAGE: TranslationKey = "Language";
+export const LARGEST_FILES_FIRST: TranslationKey = "Largest files first";
 export const LAST_14_DAYS: TranslationKey = "Last 14 days";
 export const LAST_2_DAYS: TranslationKey = "Last 2 days";
 export const LAST_30_DAYS: TranslationKey = "Last 30 days";
@@ -480,6 +506,7 @@ export const LOADING: TranslationKey = "Loading";
 export const LOADING_ELLIPSIS: TranslationKey = "Loading…";
 export const LOADING_MORE_POSTS: TranslationKey = "Loading more posts…";
 export const LOADING_SCRIPTS: TranslationKey = "Loading scripts…";
+export const LOAD_MORE: TranslationKey = "Load more";
 export const LOAD_MORE_POSTS: TranslationKey = "Load more posts";
 export const LOCATION_ID: TranslationKey = "Location ID";
 export const LOGGED_IN_AS: TranslationKey = "Logged in as";
@@ -489,6 +516,9 @@ export const LOGS: TranslationKey = "Logs";
 export const LOG_AI_PERSONA: TranslationKey = "Log in to AI Persona";
 export const LOG_IN: TranslationKey = "Log in";
 export const LOG_OUT: TranslationKey = "Log out";
+export const LOG_OUT_ASK: TranslationKey = "To come back you need to log in again.";
+export const LOG_OUT_OTHERS_ASK: TranslationKey =
+  "Every other browser and device has to log in again. This one stays logged in.";
 export const LOG_OUT_OTHER_DEVICES: TranslationKey = "Log out other devices";
 export const LOOK_FOR_GENERATED_IMAGES: TranslationKey = "Look for generated images";
 export const MANAGE: TranslationKey = "Manage";
@@ -594,6 +624,7 @@ export const NO_ANSWER_FACEBOOK_CHECK: TranslationKey =
 export const NO_ANSWER_INSTAGRAM_CHECK: TranslationKey =
   "No answer from Instagram. Check the post before sending the reply again.";
 export const NO_APPROVED_IMAGE_YET: TranslationKey = "No approved image yet. Approve Flow images in step 2.";
+export const NO_ATTEMPTS_YET: TranslationKey = "No attempts yet. Each run shows up here.";
 export const NO_CAPTION: TranslationKey = "(no caption)";
 export const NO_CAPTION_YET: TranslationKey = "No caption yet";
 export const NO_CONTINUE_AI: TranslationKey = "No, continue AI";
@@ -643,6 +674,7 @@ export const OPENED_ANOTHER_TAB_TAB: TranslationKey =
   "You opened {{value1}} in another tab. This tab still shows {{value2}}, so nothing was sent.";
 export const OPENED_GOOGLE_FLOW_COPY: TranslationKey = "Opened Google Flow — copy the prompt manually if needed";
 export const OPENING: TranslationKey = "Opening…";
+export const OPENING_SIGN_IN_PAGE: TranslationKey = "Opening the sign-in page…";
 export const OPEN_AGAIN: TranslationKey = "Open again";
 export const OPEN_ANOTHER_PERSONA_FIRST: TranslationKey = "Open another persona first, then delete this one.";
 export const OPEN_GOOGLE_FLOW: TranslationKey = "Open Google Flow";
@@ -663,6 +695,9 @@ export const OPTIONAL_NOTE_AI_E: TranslationKey = "Optional note for the AI, e.g
 export const ORIGINAL_IMAGE_BEFORE_WATERMARK: TranslationKey = "Original image before watermark removal";
 export const ORIGINAL_POST: TranslationKey = "Original post";
 export const ORIGINAL_POST_LOWERCASE: TranslationKey = "original post";
+export const OTHER_DEVICES: TranslationKey = "Other devices";
+export const OTHER_DEVICES_HINT: TranslationKey =
+  "End every login except this one, for example after you lose a phone.";
 export const OTHER_DEVICES_LOGGED_OUT: TranslationKey = "Other devices are logged out.";
 export const OUTPUT_SAVED_READY_PREVIEW: TranslationKey = "Output saved & ready to preview";
 export const OVER: TranslationKey = "over";
@@ -672,6 +707,7 @@ export const PARTS_APP_READY: TranslationKey = "{{value1}} of {{value2}} parts o
 export const PASSWORD: TranslationKey = "Password";
 export const PASSWORD_CHANGED_LOG_NEW: TranslationKey = "Password changed. Log in with the new password.";
 export const PASSWORD_CHANGED_OTHER_DEVICES: TranslationKey = "Password changed. Your other devices were logged out.";
+export const PASSWORD_ROW_HINT: TranslationKey = "Changing it logs out your other devices.";
 export const PASSWORD_TOO_EASY_GUESS: TranslationKey = "This password is too easy to guess. Choose another one.";
 export const PASTE_A_NEW_VALUE: TranslationKey = "Paste a new value";
 export const PASTE_OWN_YOUTUBE_OAUTH: TranslationKey = "Or paste your own YouTube OAuth credentials below.";
@@ -781,6 +817,7 @@ export const REFRESHING: TranslationKey = "Refreshing…";
 export const REFRESH_ALL: TranslationKey = "Refresh all";
 export const REFRESH_MODELS: TranslationKey = "Refresh models";
 export const REMOVE: TranslationKey = "Remove";
+export const REMOVED_FROM_LIST: TranslationKey = "Removed from list";
 export const REMOVED_POSTS_TRENDS: TranslationKey = "Removed, with {{value1}} posts from Trends";
 export const REMOVE_FILE_CHARACTER_GALLERY: TranslationKey = "Remove this file from the character gallery?";
 export const REMOVE_FROM_LIST: TranslationKey = "Remove from list";
@@ -861,11 +898,16 @@ export const SELECT_SUPPORTED_WATERMARK_TYPE: TranslationKey = "Select a support
 export const SENDING: TranslationKey = "Sending…";
 export const SEND_REPLY: TranslationKey = "Send reply";
 export const SEND_RESET_LINK: TranslationKey = "Send reset link";
+export const SERVER_ACCOUNT_KEPT: TranslationKey = "This account runs the server, so it cannot be deleted here.";
 export const SERVER_FIRST_PERSONA: TranslationKey =
   "This is the server's first persona. The watermark tool and the server's own files belong to it, so it cannot be deleted.";
 export const SERVER_PERSONA_IS_OPEN: TranslationKey = "This persona is open. Open another one first, then delete it.";
+export const SERVER_POST_GOING_NOW: TranslationKey = "A post is going out right now. Try again in a few minutes.";
 export const SERVER_POST_GOING_OUT: TranslationKey =
   "A post of this persona is going out right now. Try again in a few minutes.";
+export const SERVER_STOPPED_DURING_ATTEMPT: TranslationKey = "The server stopped during this attempt.";
+export const SERVER_STORAGE_FULL: TranslationKey =
+  "Your storage is full. Delete files you no longer need in Settings → Storage.";
 export const SERVICES_CONNECTED: TranslationKey = "{{value1}} of {{value2}} services connected";
 export const SET: TranslationKey = "set";
 export const SETTING: TranslationKey = "Setting";
@@ -876,6 +918,8 @@ export const SET_UP: TranslationKey = "Set up";
 export const SHAPE_NOT_ALLOWED_INSTAGRAM: TranslationKey = "· shape not allowed on Instagram";
 export const SHARES: TranslationKey = "Shares";
 export const SHORTCUTS_1_4_STEPS: TranslationKey = "Shortcuts: 1-4 steps · J/K next/previous · Esc close";
+export const SHOW_LOG: TranslationKey = "Show log";
+export const SHOW_LOG_OF_VALUE1: TranslationKey = "Show log of {{value1}}";
 export const SHOW_VALUE1: TranslationKey = "Show {{value1}}";
 export const SHOW_WHICH_HASHTAGS_HOLD: TranslationKey = "Show which hashtags hold a slot (";
 export const SIGN_CLOSED_ASK_OWNER: TranslationKey = "Sign-up is closed. Ask the owner of this app for an account.";
@@ -922,6 +966,11 @@ export const STOPPING_ELLIPSIS: TranslationKey = "Stopping…";
 export const STOP_PROCESSING_BEFORE_REMOVING: TranslationKey = "Stop processing before removing";
 export const STOP_QUEUE: TranslationKey = "Stop queue";
 export const STOP_VALUE1: TranslationKey = "Stop {{value1}}";
+export const STORAGE: TranslationKey = "Storage";
+export const STORAGE_EMPTY: TranslationKey = "No pictures or videos stored yet.";
+export const STORAGE_SHARED: TranslationKey =
+  "All personas of your account share this space. This persona uses {{value1}}.";
+export const STORAGE_USED: TranslationKey = "Storage used";
 export const STORY: TranslationKey = "Story";
 export const STORY_PUBLISHING_USES_MEDIA: TranslationKey =
   "Story publishing uses the media only. Put any text into the image or video itself.";
@@ -934,6 +983,7 @@ export const SUPPORTS: TranslationKey = "Supports";
 export const S_CAROUSEL: TranslationKey = "s (carousel)";
 export const S_EVERYTHING_NOW_FETCH: TranslationKey =
   "That's everything there is for now. Fetch again later for new posts.";
+export const TEMPORARY_FILE: TranslationKey = "Temporary";
 export const TEST: TranslationKey = "Test";
 export const TESTING: TranslationKey = "Testing…";
 export const TEXT_ARRIVES_NEXT_CHECK: TranslationKey = "The text arrives at the next check.";
@@ -951,6 +1001,7 @@ export const TIMED_OUT_WAITING: TranslationKey = "Timed out waiting for {{value1
 export const TIP_WRITE_PROMPT_FIRST: TranslationKey =
   "Tip: write the prompt first (step 1). You can still drop or paste images.";
 export const TODAY: TranslationKey = "Today";
+export const TOO_MANY_REQUESTS: TranslationKey = "Too many requests. Wait a minute and try again.";
 export const TOO_MANY_TRIES_WAIT: TranslationKey = "Too many tries. Wait {{value1}} s.";
 export const TO_ANSWER: TranslationKey = "To answer";
 export const TO_REVIEW: TranslationKey = "To review";
@@ -978,6 +1029,8 @@ export const UNKNOWN_INTEGRATION: TranslationKey = "Unknown integration";
 export const UNKNOWN_PERSONA: TranslationKey = "Unknown persona";
 export const UNPIN: TranslationKey = "Unpin";
 export const UNPIN_ANOTHER_IMAGE_FIRST: TranslationKey = "Unpin another image first";
+export const UNPUBLISHED_POST_NEEDS_FILE: TranslationKey =
+  "A post that is not published yet needs this file. Discard the post first.";
 export const UNSAVED_CHANGES_SAVED_WHEN: TranslationKey = "unsaved changes (saved when you close)";
 export const UPDATED_SOURCE_S: TranslationKey = "Updated {{value1}} source(s){{value2}}";
 export const UPDATED_VALUE1: TranslationKey = "Updated: {{value1}}";
@@ -989,9 +1042,8 @@ export const UPLOADING_VALUE1_VALUE2_VALUE3: TranslationKey = "Uploading {{value
 export const UPLOAD_FAILED_HTTP_VALUE1: TranslationKey = "Upload failed (HTTP {{value1}})";
 export const UPLOAD_FAILED_PLEASE_TRY: TranslationKey = "Upload failed. Please try again.";
 export const UPLOAD_FILES: TranslationKey = "Upload files";
-export const UPLOAD_VIDEO_IMAGE_FETCH: TranslationKey = "Upload a video/image or fetch a URL first.";
+export const UPLOAD_VIDEO_IMAGE_FIRST: TranslationKey = "Upload a video or image first.";
 export const UP_TO_3_USERNAMES: TranslationKey = "up to 3 usernames";
-export const URL: TranslationKey = "URL ↗";
 export const USED_ALL_PERSONAS: TranslationKey = "Used by all your personas.";
 export const USED_WHEN_FIRST_MODEL: TranslationKey = "Used when the first model's daily quota is used up.";
 export const USERNAME1_USERNAME2: TranslationKey = "username1, username2";
@@ -1090,7 +1142,7 @@ export const WRONG_EMAIL_OR_PASSWORD: TranslationKey = "Wrong email or password"
 export const YES_USE_STATIC_SCRIPT: TranslationKey = "Yes, use static script";
 export const YES_USE_VALUE1_SCRIPT: TranslationKey = "Yes, use {{value1}} script";
 export const YET: TranslationKey = "yet.";
-export const YET_UPLOAD_FILES_ADD: TranslationKey = "yet. Upload files or add URLs above.";
+export const YET_UPLOAD_FILES_ABOVE: TranslationKey = "yet. Upload files above.";
 export const YOUR_EDITS_ARE_LOST: TranslationKey = "(your edits are lost)";
 export const YOUR_REPLY: TranslationKey = "Your reply";
 export const YOUTUBE_ACCESS_TOKEN: TranslationKey = "YouTube access token";

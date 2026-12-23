@@ -177,6 +177,7 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   clientIpHeader: null,
   mail: { resendApiKey: "", from: "" },
   signupOpen: true,
+  storageLimitBytes: 250 * 1024 * 1024,
 });
 
 /** The saved keys a test config stands for (gemini.apiKey also feeds the watermark tool, so tests set it on the config). */

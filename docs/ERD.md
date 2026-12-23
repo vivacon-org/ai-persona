@@ -1,7 +1,7 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0031_login_protection.sql`.
+> Last synced with migration: `0033_media_files.sql`.
 
 Renders natively in the VS Code Markdown Preview and GitHub via Mermaid `erDiagram`.
 
@@ -32,6 +32,9 @@ erDiagram
     studio_publications ||--o{ social_posts : "publishes (nullable link)"
     social_posts ||--o{ social_post_metrics : "records metrics"
     style_presets |o--o{ studio_idea_slides : "styles prompt"
+    personas ||--o{ media_files : "stored files and their size"
+    personas ||--o{ watermark_items : "media list (Node only)"
+    watermark_items ||--o{ watermark_attempts : "every run"
 
     personas {
         TEXT id PK "'owner' for the data that existed before 0024, else t_..."
@@ -218,6 +221,13 @@ erDiagram
         INTEGER created_at
     }
 
+    media_files {
+        TEXT persona_id PK "FK to personas.id"
+        TEXT file PK "media store key, as in studio_idea_assets.file and character_media.file"
+        INTEGER bytes "counts for the account's storage limit; written by MeteredMediaStore"
+        INTEGER created_at
+    }
+
     style_presets {
         TEXT persona_id PK "FK to personas.id"
         TEXT id PK
@@ -351,6 +361,43 @@ erDiagram
         INTEGER updated_at
     }
 
+    watermark_items {
+        TEXT persona_id PK "FK to personas.id"
+        TEXT id PK "also the name of its folders in web-data/watermark"
+        TEXT mode "general | custom"
+        INTEGER position "order of the list"
+        TEXT name
+        TEXT kind "image | video"
+        TEXT mime
+        INTEGER bytes
+        INTEGER width
+        INTEGER height
+        REAL duration_sec
+        INTEGER created_at
+        INTEGER removed_at "off the list, files deleted; kept for the history"
+    }
+
+    watermark_attempts {
+        TEXT persona_id PK "FK to personas.id"
+        TEXT id PK
+        TEXT item_id "FK to watermark_items.id"
+        TEXT mode "general | custom"
+        TEXT status "running | completed | failed | cancelled"
+        TEXT model
+        TEXT script_id
+        INTEGER script_version
+        INTEGER started_at
+        INTEGER finished_at
+        INTEGER saved_at "last write while running: the end time after a crash"
+        TEXT phase
+        TEXT error
+        TEXT result_name
+        TEXT result_mime
+        INTEGER result_bytes
+        TEXT details "JSON: script exported or prepared by the attempt"
+        TEXT logs "JSON array, last 5,000 lines"
+    }
+
     logs {
         TEXT persona_id "nullable: NULL for platform lines (cron, sign-up, mail)"
         INTEGER at
@@ -404,7 +451,13 @@ erDiagram
 | `inbox_items`               | `inbox_items_received`                         | `(persona_id, received_at)`                                               | Pruning after 90 days                                                                        |
 | `webhook_accounts`          | `webhook_accounts_account`                     | `(plugin_id, account_id, persona_id)`                                     | Which personas an event is for (index only, all personas)                                    |
 | `character_media`           | `character_media_created_at`                   | `(persona_id, created_at, id)`                                            | Gallery order                                                                                |
+| `character_media`           | `character_media_file`                         | `(persona_id, file)`                                                      | What a stored file belongs to (Settings → Storage)                                           |
+| `studio_idea_assets`        | `studio_idea_assets_file`                      | `(persona_id, file)`                                                      | What a stored file belongs to (Settings → Storage)                                           |
+| `media_files`               | `media_files_size`                             | `(persona_id, bytes DESC, file DESC)`                                     | Storage page, largest first; sum per persona                                                 |
 | `style_presets`             | `style_presets_created_at`                     | `(persona_id, created_at, id)`                                            | Preset order                                                                                 |
+| `watermark_items`           | `watermark_items_list`                         | `(persona_id, mode, position, id) WHERE removed_at IS NULL`               | The media list in its order                                                                  |
+| `watermark_attempts`        | `watermark_attempts_history`                   | `(persona_id, mode, started_at DESC, id DESC)`                            | History pages, pruning                                                                       |
+| `watermark_attempts`        | `watermark_attempts_item`                      | `(persona_id, item_id, started_at DESC, id DESC)`                         | Latest attempt of each item                                                                  |
 
 ## Personas and isolation
 
@@ -414,6 +467,6 @@ erDiagram
 
 ## Retention & Query Rules
 
-- **Pruned hourly:** platform housekeeping (`server/src/app/platform.ts`) prunes `logs` (7 d, all personas), expired `sessions`, `password_resets`, `login_challenges` and `auth_throttles`, and `deleted_personas` (1 d, erasing what is left of each persona every hour until then); each persona's `housekeeping` (`server/src/app/build.ts`) prunes `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `inbox_items` (90 d: other people's comments), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
-- **Kept indefinitely:** `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, `personas`, `users`, `user_two_factor` (one row per user), `user_recovery_codes` (10 per user), `persona_keys` (one row per key name), `persona_integrations` (one row per plugin at most), `persona_feature_providers` (one row per part and plugin at most), `webhook_accounts` (two rows per linked Page; deleted on Disconnect), and `character_media` / `style_presets` (hand-made lists capped on write by `CHARACTER_LIMITS`: 24 media, 30 presets).
+- **Pruned hourly:** platform housekeeping (`server/src/app/platform.ts`) prunes `logs` (7 d, all personas), expired `sessions`, `password_resets`, `login_challenges` and `auth_throttles`, and `deleted_personas` (1 d, erasing what is left of each persona every hour until then); each persona's `housekeeping` (`server/src/app/build.ts`) prunes `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `inbox_items` (90 d: other people's comments), `watermark_attempts` of media no longer on the list (365 d) and then their `watermark_items`, `media_files` under `frames/` with their files (1 d), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
+- **Kept indefinitely:** `watermark_items` still on the list with their attempts, `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, `personas`, `users`, `user_two_factor` (one row per user), `user_recovery_codes` (10 per user), `persona_keys` (one row per key name), `persona_integrations` (one row per plugin at most), `persona_feature_providers` (one row per part and plugin at most), `webhook_accounts` (two rows per linked Page; deleted on Disconnect), `media_files` (one row per stored file, limited by `STORAGE_LIMIT_MB` per account), and `character_media` / `style_presets` (hand-made lists capped on write by `CHARACTER_LIMITS`: 24 media, 30 presets).
 - **Single-query joins & explicit columns:** prefer `JOIN` + explicit column lists over `SELECT *` or N+1 queries.

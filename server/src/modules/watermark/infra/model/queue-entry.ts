@@ -10,6 +10,8 @@ import type {
 
 export type QueueEntry = {
   id: string;
+  /** The running or latest attempt (watermark_attempts.id); null before the first one. */
+  attemptId: string | null;
   folder: string;
   sourcePath: string;
   thumbPath: string | null;

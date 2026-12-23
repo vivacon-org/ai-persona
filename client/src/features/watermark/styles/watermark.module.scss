@@ -479,3 +479,40 @@ button.wm-btn-ok {
 .wm-q-thumb.media-thumbnail {
   padding: 0;
 }
+.wm-history-hint {
+  margin: 0 0 12px;
+}
+.wm-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.wm-history-toggle {
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
+}
+.wm-history-error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.wm-history-log {
+  max-height: 260px;
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--surface-border);
+  border-radius: var(--r);
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.wm-history-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}

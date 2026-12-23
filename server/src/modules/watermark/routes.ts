@@ -6,7 +6,7 @@ import type { CustomWatermarkScript } from "./domain/custom-scripts";
 import type { FormDataEntryValue } from "undici-types";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
-/** Watermark removal routes: combined upload/URL queue, thumbnails, reorder/remove, Gemini models, and range-aware previews. */
+/** Watermark removal routes: upload queue, thumbnails, reorder/remove, Gemini models, and range-aware previews. */
 export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, mode: WatermarkMode = "general"): void {
   const base: "/api/watermark/custom" | "/api/watermark" =
     mode === "custom" ? "/api/watermark/custom" : "/api/watermark";
@@ -41,6 +41,11 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
     return ctx.json(await watermarkService.status(itemId, Number(rawOffset)));
   });
 
+  app.get(`${base}/history`, async (ctx) => ctx.json(await watermarkService.history(ctx.req.query("after") || null)));
+  app.get(`${base}/history/:attemptId/logs`, async (ctx) =>
+    ctx.json({ logs: await watermarkService.attemptLogs(ctx.req.param("attemptId")) }),
+  );
+
   app.post(`${base}/upload`, async (ctx) => {
     const contentType: string = ctx.req.header("content-type") ?? "";
     if (contentType.includes("multipart/form-data")) {
@@ -59,11 +64,6 @@ export function watermarkRoutes(app: Hono, watermarkService: WatermarkService, m
     }
     const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(await ctx.req.arrayBuffer());
     return ctx.json(await watermarkService.uploadFile(filename, bytes));
-  });
-
-  app.post(`${base}/url`, async (ctx) => {
-    const payload: { url?: string } = await body<{ url?: string }>(ctx);
-    return ctx.json(await watermarkService.fetchFromUrl(String(payload.url ?? "")));
   });
 
   app.delete(`${base}/items/:itemId`, async (ctx) => {

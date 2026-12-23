@@ -12,6 +12,7 @@ import type { SessionRepo } from "@/modules/accounts/domain/port/session-repo";
 import type { UserRepo } from "@/modules/accounts/domain/port/user-repo";
 import { LEGACY_PERSONA_ID, LEGACY_USER_ID } from "@/modules/accounts/domain/valueobject/legacy-persona";
 import { clientNetwork } from "@/modules/accounts/domain/valueobject/client-network";
+import { deviceName } from "@/modules/accounts/domain/valueobject/device-name";
 import type { LoginClient } from "@/modules/accounts/domain/valueobject/login-client";
 import type { LoginOutcome } from "@/modules/accounts/domain/valueobject/login-outcome";
 import type { LoginResult } from "@/modules/accounts/domain/valueobject/login-result";
@@ -138,7 +139,7 @@ export class AccountService {
     if (check.rehash)
       await userRepo.setPassword(user.id, await authCrypto.hashPassword(password), this.deps.clock.now());
     if (!(await this.deps.twoFactorService.enabled(user.id)))
-      return { session: await this.startSession(user, client), challenge: null };
+      return { session: await this.startLogin(user, client), challenge: null };
     const challenge: string = authCrypto.newToken();
     await this.deps.loginChallengeRepo.create({
       id: await authCrypto.hashToken(challenge),
@@ -161,7 +162,7 @@ export class AccountService {
     if (!(await twoFactorService.verify(user.id, code))) throw new AuthError("Wrong code", 400);
     if (!(await loginChallengeRepo.consume(id, clock.now()))) throw expired;
     await throttleService.clear("two-factor", subject);
-    return this.startSession(user, client);
+    return this.startLogin(user, client);
   }
 
   /** The session behind a cookie token, or null (missing, unknown, expired). */
@@ -331,6 +332,31 @@ export class AccountService {
     return this.deps.twoFactorService.renewRecoveryCodes(user.id);
   }
 
+  /** Refuses the operator's account: the server's local tools and files belong to it. */
+  requireAccountDeletable(session: SessionInfo): void {
+    if (session.userId === LEGACY_USER_ID)
+      throw new AuthError("This account runs the server, so it cannot be deleted here.", 409);
+  }
+
+  /**
+   * Deletes the account for good: its login, sessions and personas. The data and files of the personas are the
+   * platform's work (PersonaEraser). Asks for the password, and for a code when two-factor login is on.
+   */
+  async deleteAccount(session: SessionInfo, password: string, code: string): Promise<void> {
+    this.requireAccountDeletable(session);
+    const user: User = await this.confirmPassword(session, password);
+    if (await this.deps.twoFactorService.enabled(user.id)) await this.confirmCode(user.id, code);
+    await this.deps.userRepo.remove(user.id, this.deps.clock.now());
+    this.forgetUserSessions(user.id);
+    this.deps.log.info("Account deleted");
+    await this.notify(
+      user,
+      "Your AI Persona account was deleted",
+      "Your AI Persona account, its personas and everything stored in them were deleted, as asked from your account settings.",
+      "Posts that were already published stay online. To end AI Persona's access to your social accounts, also remove it in the settings of each network.",
+    );
+  }
+
   /**
    * The server command (npm run account): creates the operator's account in the 'owner' persona, or changes its
    * email and/or password. Logs that account out everywhere and turns its two-factor login off: whoever runs the server
@@ -407,16 +433,46 @@ export class AccountService {
     for (const [id, entry] of this.cache) if (entry.info.userId === userId) this.cache.delete(id);
   }
 
-  /** Tells the user about a change to their login. The change is done, so a failed email only goes to the log. */
-  private async notify(user: Pick<User, "id" | "email">, subject: string, what: string): Promise<void> {
+  /** The session of a finished login. A browser that never logged in to this account before is told to its owner. */
+  private async startLogin(user: User, client: LoginClient): Promise<LoginResult> {
+    const known: boolean = (await this.deviceTokens.read(user.email, client.deviceToken)) !== null;
+    const result: LoginResult = await this.startSession(user, client);
+    if (!known && (await this.mayEmailAboutDevice(user.id)))
+      await this.notify(
+        user,
+        "New login to your AI Persona account",
+        [
+          "Someone logged in to your AI Persona account from a browser it has not seen before.",
+          "",
+          `Time: ${new Date(this.deps.clock.now()).toISOString().slice(0, 16).replace("T", " ")} UTC`,
+          `Browser: ${deviceName(client.userAgent)}`,
+          `IP address: ${client.ip ?? "unknown"}`,
+          "",
+          "If it was you, there is nothing to do. A private window or cleared cookies also count as a new browser.",
+        ].join("\n"),
+      );
+    return result;
+  }
+
+  private async mayEmailAboutDevice(userId: string): Promise<boolean> {
     try {
-      await this.deps.mailer.send({
-        to: user.email,
-        subject,
-        text: [what, "", "If it was not you, reset your password now with Forgot password on the login page."].join(
-          "\n",
-        ),
-      });
+      await this.deps.throttleService.attempt("device-email", userId);
+      return true;
+    } catch (error) {
+      if (error instanceof AuthError) return false;
+      throw error;
+    }
+  }
+
+  /** Tells the user about their login. It happened already, so a failed email only goes to the log. */
+  private async notify(
+    user: Pick<User, "id" | "email">,
+    subject: string,
+    what: string,
+    advice: string = "If it was not you, reset your password now with Forgot password on the login page.",
+  ): Promise<void> {
+    try {
+      await this.deps.mailer.send({ to: user.email, subject, text: [what, "", advice].join("\n") });
     } catch (error) {
       this.deps.log.error(`Security email failed: ${errorMessage(error)}`, { user: user.id });
     }

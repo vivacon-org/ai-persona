@@ -4,11 +4,11 @@ import type { Integration, SocialConnection } from "@/features/settings/types";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr, translateExternalText, type TranslationKey } from "@/shared/i18n";
 import type { State, KeyInfo, LimitItem, TabProps } from "@/shared/types";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { api, personaToName } from "@/shared/api";
 import { useApiView, useBusy } from "@/shared/hooks";
 import { Badge, LimitRow, Panel, Button, SelectField, Surface } from "@/shared/components";
-import { limitItems } from "@/shared/utils";
+import { awaitConnection, limitItems, openConnectionWindow } from "@/shared/utils";
 
 const INTEGRATIONS_URL: string = "/api/integrations";
 const CONNECTIONS_URL: string = "/api/connections";
@@ -152,13 +152,21 @@ export function IntegrationsPanel({
       (message) => notify(message, "error"),
     );
 
-  // Back from a provider's consent page (/?connection=<outcome>#setup): say how it went, then tidy the address.
+  const sayOutcome: (outcome: string) => void = (outcome) => {
+    const message: TranslationKey | undefined = CONNECTION_OUTCOMES[outcome];
+    if (message) notify(tr(message), outcome === "linked" ? "ok" : "error");
+  };
+  /** Ends the wait for an open sign-in window. */
+  const stopWaiting: RefObject<(() => void) | null> = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopWaiting.current?.(), []);
+
+  // Back from a consent page that opened in this tab (/?connection=<outcome>#setup), because popups are blocked: say how
+  // it went, then tidy the address.
   useEffect(() => {
     const url: URL = new URL(window.location.href);
     const outcome: string | null = url.searchParams.get("connection");
     if (!outcome) return;
-    const message: TranslationKey | undefined = CONNECTION_OUTCOMES[outcome];
-    if (message) notify(tr(message), outcome === "linked" ? "ok" : "error");
+    sayOutcome(outcome);
     url.searchParams.delete("connection");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
   }, []);
@@ -168,15 +176,33 @@ export function IntegrationsPanel({
       await api(`${INTEGRATIONS_URL}/${id}`, { method: "PUT", json: { enabled } });
       notify(tr(enabled ? I18N_KEYS.INTEGRATION_TURNED_ON : I18N_KEYS.INTEGRATION_TURNED_OFF));
     });
-  const connect: (provider: string) => void = (provider) =>
+  /** The provider's sign-in runs in its own window, so this page stays as it is. */
+  const connect: (provider: string) => void = (provider) => {
+    const signIn: Window | null = openConnectionWindow(tr(I18N_KEYS.OPENING_SIGN_IN_PAGE));
     void run(
       "c" + provider,
       async () => {
         const result: { url: string } = await api(`${CONNECTIONS_URL}/${provider}/start`, { method: "POST" });
-        window.location.assign(result.url);
+        if (!signIn) {
+          window.location.assign(result.url);
+          return;
+        }
+        stopWaiting.current?.();
+        stopWaiting.current = awaitConnection((outcome) => {
+          sayOutcome(outcome);
+          setTests({});
+          void integrations.refetch();
+          refresh();
+        });
+        signIn.location.replace(result.url);
+        notify(tr(I18N_KEYS.CONTINUE_IN_OPENED_WINDOW));
       },
-      (message) => notify(message, "error"),
+      (message) => {
+        signIn?.close();
+        notify(message, "error");
+      },
     );
+  };
   const unlink: (provider: string) => void = (provider) => {
     if (!confirm(tr(I18N_KEYS.DISCONNECT_THIS_ACCOUNT))) return;
     void act("d" + provider, async () => {

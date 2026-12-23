@@ -17,3 +17,4 @@ export type Growth = {
 export type { Integration } from "./integration";
 export type { SocialConnection } from "./social-connection";
 export type { TwoFactorSetup, TwoFactorStatus } from "./two-factor";
+export type { StorageView, StoredFile } from "./storage";
