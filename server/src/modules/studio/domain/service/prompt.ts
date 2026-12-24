@@ -1,4 +1,5 @@
 import type { BriefPart } from "@/modules/studio/domain/valueobject/brief-part";
+import type { VideoShot } from "@/modules/studio/domain/valueobject/video-shot";
 import type { Brief, PromptKind } from "@/modules/studio/domain/valueobject/brief";
 
 /**
@@ -52,7 +53,7 @@ function imagePrompt(brief: Brief, characterName: string | null): string {
 const partTitle = (part: number, count: number): string => `=== PART ${part} OF ${count} ===`;
 
 function videoPrompt(brief: Brief, characterName: string | null): string {
-  const parts: BriefPart[] = brief.parts?.length ? brief.parts : [onlyPart(brief)];
+  const parts: BriefPart[] = brief.parts?.[0]?.shots ? brief.parts : [onlyPart(brief)];
   if (parts.length === 1) return partPrompt(brief, parts[0]!, characterName);
   return parts
     .map((part, index) =>
@@ -64,53 +65,95 @@ function videoPrompt(brief: Brief, characterName: string | null): string {
     .join("\n\n");
 }
 
-/** A brief without parts: one clip made of its own fields. */
+/** A brief without shots (older ideas): one take made of its own fields. */
 function onlyPart(brief: Brief): BriefPart {
   return {
     seconds: 10,
-    pose: brief.pose,
-    outfit: brief.outfit,
-    setting: brief.setting,
-    action: brief.action ?? brief.moment ?? "",
-    editing: "one continuous shot, no cuts",
-    cameraMove: brief.cameraMove ?? "handheld, following her gently",
-    sound: brief.sound ?? "music and natural ambient sound that fits the moment",
+    shots: [
+      {
+        start: 0,
+        end: 10,
+        cut: true,
+        pose: brief.pose,
+        action: brief.action ?? brief.moment ?? "",
+        outfit: brief.outfit,
+        cameraAngle: brief.camera,
+        cameraDistance: "",
+        frameTop: "",
+        frameBottom: "",
+        composition: "",
+        background: brief.setting,
+        cameraMove: brief.cameraMove ?? "handheld, following her gently",
+        sound: brief.sound ?? "music and natural ambient sound that fits the moment",
+      },
+    ],
   };
 }
 
-/** One clip. Every part repeats the whole scene, because Flow does not remember the clip before. */
+const clock = (seconds: number): string => {
+  const [whole = "0", tenths]: string[] = String(Math.round((seconds % 60) * 10) / 10).split(".");
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${whole.padStart(2, "0")}${tenths ? "." + tenths : ""}`;
+};
+
+/** One line per field, only when it says something new: a line that is not repeated has not changed. */
+function shotLines(shot: VideoShot, before: VideoShot | undefined): string[] {
+  const line = (
+    label: string,
+    key: "cameraAngle" | "cameraDistance" | "frameTop" | "frameBottom" | "composition" | "background" | "outfit",
+  ): string => (shot[key] && shot[key] !== before?.[key] ? `${label}: ${trimTrailingPunctuation(shot[key])}.` : "");
+  return [
+    `[${clock(shot.start)}-${clock(shot.end)}] ${!before ? "First shot" : shot.cut ? "CUT to a new shot" : "Same take, no cut"}`,
+    line("Camera height and angle", "cameraAngle"),
+    line("Camera distance", "cameraDistance"),
+    line("Upper edge of the picture", "frameTop"),
+    line("Lower edge of the picture, lowest visible part of her", "frameBottom"),
+    line("Place in the frame", "composition"),
+    `Camera movement: ${trimTrailingPunctuation(shot.cameraMove)}.`,
+    line("Background", "background"),
+    before ? line("Outfit changes to", "outfit") : "",
+    !before || shot.cut ? `Starting pose: ${trimTrailingPunctuation(shot.pose)}.` : "",
+    shot.action ? `Action: ${trimTrailingPunctuation(shot.action)}.` : "",
+    shot.dialogue ? `Speech, with matching lip movement: ${trimTrailingPunctuation(shot.dialogue)}.` : "",
+    shot.onScreenText ? `Text on the video: ${trimTrailingPunctuation(shot.onScreenText)}.` : "",
+    `Sound: ${trimTrailingPunctuation(shot.sound)}.`,
+  ].filter(Boolean);
+}
+
+/**
+ * One clip as a shot list. Every part repeats the whole scene, because Flow does not remember the clip before. Camera,
+ * background and light are only what the reference has: a fixed phrase here (a blurred background, a handheld camera)
+ * would override it and make every video look the same.
+ */
 function partPrompt(brief: Brief, part: BriefPart, characterName: string | null, partOf = ""): string {
-  const oneShot: boolean = /continuous|no cuts/i.test(part.editing);
-  const music: string = partOf
-    ? " No background music: it is added once, after the parts are joined."
-    : brief.music
-      ? ` Music: ${trimTrailingPunctuation(brief.music)}.`
-      : "";
+  const { shots }: BriefPart = part;
+  const oneTake: boolean = !shots.slice(1).some((shot) => shot.cut);
+  const hasText: boolean = shots.some((shot) => shot.onScreenText);
   return [
     `${whoIs(characterName)} in a real, unedited vertical 9:16 iPhone video posted as an Instagram Reel, about ${part.seconds} seconds. ` +
-      "An everyday clip, not a professional production. Her face, hair and body come only from my saved character.",
+      "Her face, hair and body come only from my saved character.",
+    brief.writtenFrom === "video"
+      ? "This is an exact remake of an existing video. The only change is the person: everything else, the camera, place, light, clothes, " +
+        "movements, timing and cuts, is as written here. Do not improve, simplify or restyle it."
+      : "",
     partOf ? `${partOf}: her hair, outfit, the place and the light look the same as in the other parts.` : "",
     brief.concept ? `Idea${partOf ? " of the whole video" : ""}: ${trimTrailingPunctuation(brief.concept)}.` : "",
-    brief.shot ? `Who is filming: ${trimTrailingPunctuation(brief.shot)}` : "",
-    part.action
-      ? `Action: ${trimTrailingPunctuation(part.action)}. Follow this order and timing exactly and add no other gestures.`
-      : "",
-    `Shots: ${trimTrailingPunctuation(part.editing)}.`,
-    part.dialogue ? `Speech, with matching lip movement: ${trimTrailingPunctuation(part.dialogue)}.` : "",
-    part.onScreenText
-      ? `Text on the video, spelled exactly like this, large and easy to read, never over her face: ${trimTrailingPunctuation(part.onScreenText)}.`
-      : "",
-    `Starting pose: ${trimTrailingPunctuation(part.pose)}`,
-    `Outfit: ${trimTrailingPunctuation(part.outfit)}. Real fabric that moves and folds naturally.`,
-    `Setting: ${trimTrailingPunctuation(part.setting)}. A real, lived-in place with everyday details, not a staged showroom.`,
-    `Light: ${trimTrailingPunctuation(brief.lighting)}. Real light from one clear direction with real shadows.`,
-    `Framing: ${trimTrailingPunctuation(brief.camera)}. Phone-camera look, background softly out of focus.`,
-    `Camera movement: ${trimTrailingPunctuation(part.cameraMove)}. It looks filmed on a phone; no drone or crane effects.`,
-    `Sound: ${trimTrailingPunctuation(part.sound)}.${music}`,
-    `Mood: ${trimTrailingPunctuation(brief.mood)}`,
-    `Realism: ${REALISM}; natural body movement, hair and fabric moving with her, the same face and hands in every frame.`,
-    `Avoid: ${AVOID_IN_VIDEO}${oneShot ? ", jump cuts, scene changes" : ""}, morphing or warping, flickering, extra fingers, ` +
-      `${part.onScreenText ? "any other text" : "captions or text"}, watermarks.`,
+    brief.shot ? `Who is filming: ${trimTrailingPunctuation(brief.shot)}.` : "",
+    `Outfit: ${trimTrailingPunctuation(shots[0]?.outfit ?? brief.outfit)}. Real fabric that moves and folds naturally.`,
+    `Light: ${trimTrailingPunctuation(brief.lighting)}.`,
+    brief.look ? `Picture: ${trimTrailingPunctuation(brief.look)}.` : "",
+    `Mood: ${trimTrailingPunctuation(brief.mood)}.`,
+    partOf
+      ? "No background music: it is added once, after the parts are joined."
+      : brief.music
+        ? `Music: ${trimTrailingPunctuation(brief.music)}.`
+        : "",
+    `\nSHOT LIST (${oneTake ? "one continuous take, no cuts" : "cut exactly where it says CUT"}). Follow the camera, the background, the order ` +
+      "and the timing exactly. Add no other gestures, camera moves or objects. What is not mentioned again stays the same.",
+    ...shots.flatMap((shot, index) => shotLines(shot, shots[index - 1])),
+    hasText ? "Spell the text on the video exactly as written, in the place and style given." : "",
+    `\nRealism: ${brief.look ? "real skin and fabric texture" : REALISM}; natural body movement, hair and fabric moving with her, the same face and hands in every frame.`,
+    `Avoid: ${brief.look ? "airbrushed skin, plastic look" : AVOID_IN_VIDEO}${oneTake ? ", jump cuts, scene changes" : ""}, morphing or warping, flickering, extra fingers, ` +
+      `${hasText ? "any other text" : "captions or text"}, watermarks.`,
     "IMPORTANT: never add a watermark in the video.",
   ]
     .filter(Boolean)

@@ -5,11 +5,13 @@ import type { TextAiRequest } from "@/modules/shared/domain/valueobject/text-ai-
 import { TextAiWriter } from "@/modules/studio";
 
 /** A text AI that records what it was asked and answers with the given JSON. */
-function fakeClient(answer: JsonObject): { client: TextAi; asked: TextAiRequest[] } {
+function fakeClient(answer: JsonObject, takes: JsonObject[] | Error = []): { client: TextAi; asked: TextAiRequest[] } {
   const asked: TextAiRequest[] = [];
   const client: TextAi = {
     listModels: async () => [],
     json: <T>(request: TextAiRequest) => {
+      if (request.schema.properties?.["takes"])
+        return takes instanceof Error ? Promise.reject(takes) : Promise.resolve({ takes } as T);
       asked.push(request);
       return Promise.resolve(answer as T);
     },
@@ -43,19 +45,33 @@ const base: {
   alt_text: "A woman",
 };
 
-const part = {
-  seconds: "6",
+const shot = {
+  start: "0",
+  end: "2.0",
+  cut: "yes",
   pose: "at the fridge",
+  action: "opens the fridge",
   outfit: "pajamas",
-  setting: "kitchen",
-  action: "00:00-00:02: opens the fridge; 00:02-00:06: jumps back",
-  editing: "2 shots, cut at 00:02",
-  camera_move: "still",
+  camera_angle: "chest height, level, from the front",
+  camera_distance: "2 m",
+  frame_top: "10%",
+  frame_bottom: "knees",
+  composition: "center",
+  background: "small kitchen, white fridge on the left",
+  camera_move: "locked off, no movement",
   sound: "fridge hum",
-  dialogue: "00:03: 'Who did this?'",
+  dialogue: "None",
   on_screen_text: "None",
 };
-const script = { ...base, concept: "a prank that backfires", music: "fast drums", parts: [part] };
+const next = { ...shot, start: "2.0", end: "6", cut: "no", action: "jumps back", dialogue: "'Who did this?'" };
+const script = {
+  ...base,
+  concept: "a prank that backfires",
+  look: "warm",
+  music: "fast drums",
+  cuts: [],
+  shots: [shot, next],
+};
 const bytes: Uint8Array = new Uint8Array([1]);
 const keysOf = (request: TextAiRequest | undefined): string[] => Object.keys(request?.schema.properties ?? {});
 
@@ -82,7 +98,23 @@ describe("the brief: photo, Reel or only its cover", () => {
     expect(brief).toMatchObject({
       outfit: "pajamas",
       music: "fast drums",
-      parts: [{ seconds: 6, action: part.action, cameraMove: "still", dialogue: part.dialogue }],
+      setting: shot.background,
+      parts: [
+        {
+          seconds: 6,
+          shots: [
+            {
+              start: 0,
+              end: 2,
+              cut: true,
+              cameraAngle: shot.camera_angle,
+              cameraDistance: "2 m",
+              frameBottom: "knees",
+            },
+            { start: 2, end: 6, cut: false, action: "jumps back", dialogue: "'Who did this?'" },
+          ],
+        },
+      ],
       textMode: "reference",
       writtenFrom: "video",
     });
@@ -104,14 +136,34 @@ describe("the brief: photo, Reel or only its cover", () => {
     expect(brief.writtenFrom).toBe("cover");
   });
 
-  it("a long Reel keeps its parts, each within what Flow can make", async () => {
+  it("asks where the camera is, how far away, what the picture cuts off and what is around her", async () => {
+    const { client, asked } = fakeClient(script);
+    await new TextAiWriter(client).brief({ type: "video", video: bytes }, "", "");
+    for (const field of ["camera_angle", "camera_distance", "frame_top", "frame_bottom", "composition", "background"])
+      expect(asked[0]!.system).toContain(`- ${field}: `);
+    expect(asked[0]!.system).toContain("the metres between the camera and her");
+    expect(keysOf(asked[0]).indexOf("cuts")).toBeLessThan(keysOf(asked[0]).indexOf("shots")); // cuts are found first
+  });
+
+  it("a shot is a cut when the cut list says so, and an unchanged field is filled in", async () => {
     const { client } = fakeClient({
       ...script,
-      parts: ["45", "1", "about ten"].map((seconds) => ({ ...part, seconds, on_screen_text: "top: 'wait for it'" })),
+      cuts: ["00:02.1: other wall behind her"],
+      shots: [shot, { ...next, background: "same", on_screen_text: "top: 'wait for it'" }],
     });
     const { brief } = await new TextAiWriter(client).brief({ type: "video", video: bytes }, "", "");
-    expect(brief.parts?.map(({ seconds }) => seconds)).toEqual([10, 3, 10]);
-    expect(brief.parts?.[2]?.onScreenText).toContain("wait for it");
+    expect(brief.parts?.[0]?.shots[1]).toMatchObject({ cut: true, background: shot.background });
+    expect(brief.parts?.[0]?.onScreenText).toContain("wait for it");
+  });
+
+  it("measured takes are given to the script writer and count as cuts; without them the script is still written", async () => {
+    const { client, asked } = fakeClient(script, [{ start: "0.0" }, { start: "2.0", lower_edge: "upper thighs" }]);
+    const { brief } = await new TextAiWriter(client).brief({ type: "video", video: bytes }, "", "");
+    expect(asked[0]!.text).toContain("upper thighs");
+    expect(brief.parts?.[0]?.shots[1]?.cut).toBe(true);
+    const busy = fakeClient(script, new Error("HTTP 503"));
+    const plain = await new TextAiWriter(busy.client).brief({ type: "video", video: bytes }, "", "");
+    expect(plain.brief.parts?.[0]?.shots).toHaveLength(2);
   });
 
   it("asks for the text the user chose", async () => {
@@ -126,10 +178,10 @@ describe("the brief: photo, Reel or only its cover", () => {
     ]);
   });
 
-  it("a Reel brief missing a field or its parts is refused (the prompt would be incomplete)", async () => {
+  it("a Reel brief missing a field or its shots is refused (the prompt would be incomplete)", async () => {
     const incomplete: [JsonObject, string][] = [
-      [{ ...script, parts: [{ ...part, camera_move: "" }] }, "camera_move"],
-      [{ ...script, parts: [] }, "parts"],
+      [{ ...script, shots: [{ ...shot, camera_distance: "" }] }, "camera_distance"],
+      [{ ...script, shots: [] }, "shots"],
     ];
     for (const [answer, missing] of incomplete) {
       const { client } = fakeClient(answer);

@@ -74,8 +74,10 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 
 1. Pick a trending post as inspiration. Your text AI writes an idea, an image prompt and a caption draft (it never copies the
    face or identity of the person in the original post).
-   - **Reels:** the AI watches the whole video with its sound and writes the same script for your persona: same events, timing,
-     cuts and speech.
+   - **Reels:** the AI watches the whole video with its sound and writes a shot list for your persona: for every shot the height
+     and side of the camera, its distance in metres, what the picture cuts off, the background from left to right, the
+     movements, timing and speech. Distances are estimates, and it can miss a cut: compare the list with the Reel before you
+     use it.
    - **Longer than 10 seconds:** the script comes in numbered parts, because one Flow clip is 10 seconds at most (12 parts at
      most). Make each part in Flow, join them in Flow or a video editor, add the music once, then upload the joined video.
    - **Instagram often does not share the video of a Reel.** The app then reads it from the public post when you write the
