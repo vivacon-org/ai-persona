@@ -1,6 +1,6 @@
 import classes from "@/features/studio/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
-import { Button, Icon } from "@/shared/components";
+import { Button } from "@/shared/components";
 import { type TranslationKey, I18N_KEYS, tr } from "@/shared/i18n";
 import { Stage } from "@/features/studio/utils/stage";
 import type { JSX } from "react";
@@ -33,21 +33,26 @@ export function Steps({
   return (
     <ol className={classes.steps} aria-label={tr(I18N_KEYS.STEPS)}>
       {labels.map(([stepNumber, label]) => {
-        const done: boolean = stepNumber < latest || (stage === Stage.POSTED && stepNumber < 4);
-        const active: boolean = current === undefined ? !done && stepNumber === latest : stepNumber === current;
+        const done: boolean = stage === Stage.POSTED || stepNumber < latest;
+        const now: boolean = !done && stepNumber === latest;
+        const active: boolean =
+          current === undefined ? now || (stage === Stage.POSTED && stepNumber === 4) : stepNumber === current;
         const completedLabel: string | undefined = done ? label + " · " + tr(I18N_KEYS.COMPLETED) : undefined;
         const content: JSX.Element = (
           <>
-            <span className={classes.stepMarker} aria-hidden="true">
-              {done ? <Icon name="check" size={14} /> : stepNumber}
+            <span className={classes.stepSegment} aria-hidden="true" />
+            <span className={classes.stepLabel}>
+              <span className={classes.stepMarker} aria-hidden="true">
+                {stepNumber}
+              </span>
+              <span>{label}</span>
             </span>
-            <span>{label}</span>
           </>
         );
         return (
           <li
             key={stepNumber}
-            className={joinClasses(done && classes.done, active && classes.current)}
+            className={joinClasses(done && classes.done, now && classes.now, active && classes.current)}
             aria-label={onStep ? undefined : (completedLabel ?? label)}
             aria-current={!onStep && active ? "step" : undefined}
           >

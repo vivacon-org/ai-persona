@@ -512,7 +512,11 @@ function TrendCard({
   const hot: boolean = post.boost >= 2;
   const multi: boolean = post.media.length > 1;
   return (
-    <Card id={"trend-" + post.id} className={focused ? classes.focused : ""} onMouseDown={onFocus}>
+    <Card
+      id={"trend-" + post.id}
+      className={joinClasses(classes.tallCard, focused ? classes.focused : "")}
+      onMouseDown={onFocus}
+    >
       <div className={classes.mediaBadges}>
         <MediaViewer media={post.media} permalink={post.permalink} index={index} onIndex={onIndex} />
         <Badge
