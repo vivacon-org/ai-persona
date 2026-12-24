@@ -8,6 +8,8 @@ import { InstagramPublisher } from "@/plugins/meta/instagram-publisher";
 import { MetaClientImpl } from "@/plugins/meta/meta-client-impl";
 import { median, perHour, rank } from "@/modules/trends";
 import { flowPrompt } from "@/modules/studio/domain/service/prompt";
+import type { BriefPart } from "@/modules/studio/domain/valueobject/brief-part";
+import type { VideoShot } from "@/modules/studio/domain/valueobject/video-shot";
 import { brief, HOUR } from "../support/helpers";
 import type { RankedPost } from "@/modules/trends/index";
 import type { Issue } from "@/modules/publishing/index";
@@ -127,8 +129,8 @@ describe("flow prompt for a Reel", () => {
     expect(p).toMatch(
       /^Celine \(my saved character\) in a real, unedited vertical 9:16 iPhone video posted as an Instagram Reel/,
     );
-    expect(p).toContain("Action: walks toward the camera, stops and smiles. Follow this order and timing exactly");
-    expect(p).toContain("Shots: one continuous shot, no cuts.");
+    expect(p).toContain("Action: walks toward the camera, stops and smiles.");
+    expect(p).toContain("one continuous take, no cuts");
     expect(p).toContain("jump cuts");
     expect(p).not.toContain("Speech");
     expect(p).toContain("Camera movement: handheld, following her.");
@@ -136,40 +138,62 @@ describe("flow prompt for a Reel", () => {
     expect(p).toContain("morphing or warping");
     expect(p.split("\n").at(-1)).toBe("IMPORTANT: never add a watermark in the video.");
   });
-  const part = {
-    seconds: 6,
+  const shot: VideoShot = {
+    start: 0,
+    end: 2,
+    cut: true,
     pose: "at the fridge",
+    action: "opens it",
     outfit: "pajamas",
-    setting: "kitchen",
-    action: "00:00-00:06: opens it",
-    editing: "2 shots, cut at 00:02",
-    cameraMove: "still",
+    cameraAngle: "hip height, looking slightly up",
+    cameraDistance: "2 m",
+    frameTop: "10% space",
+    frameBottom: "knees",
+    composition: "left third",
+    background: "kitchen, window on the right",
+    cameraMove: "locked off",
     sound: "fridge hum",
-    dialogue: "00:03: 'Who did this?'",
   };
-  it("keeps the length, cuts, speech and text of the reference", () => {
+  const closer: VideoShot = { ...shot, start: 2, end: 6, cameraDistance: "0.7 m", dialogue: "'Who did this?'" };
+  const part: BriefPart = { seconds: 6, shots: [shot, closer] };
+  it("keeps the camera, place, cuts, speech and text of the reference", () => {
     const p: string = flowPrompt(
       {
         ...video,
         music: "fast drums",
-        parts: [{ ...part, onScreenText: "00:00-00:02, top, bold white: 'POV: day 3'" }],
+        parts: [{ ...part, shots: [shot, { ...closer, onScreenText: "top: 'POV: day 3'" }] }],
       },
       "Celine",
       "video",
     );
     expect(p).toContain("about 6 seconds");
-    expect(p).toContain("Shots: 2 shots, cut at 00:02.");
+    expect(p).toContain("[00:00-00:02] First shot\nCamera height and angle: hip height, looking slightly up.");
+    expect(p).toContain("Camera distance: 2 m.");
+    expect(p).toContain("lowest visible part of her: knees.");
+    expect(p).toContain("[00:02-00:06] CUT to a new shot\nCamera distance: 0.7 m.");
+    expect(p.match(/Background: kitchen, window on the right\./g)).toHaveLength(1); // unchanged: said once
     expect(p).toContain("Who did this?");
     expect(p).toContain("POV: day 3");
     expect(p).toContain("any other text");
-    expect(p).toContain("Sound: fridge hum. Music: fast drums.");
+    expect(p).toContain("Music: fast drums.");
     expect(p).not.toContain("jump cuts");
     expect(p).not.toContain("=== PART");
     expect(p).toContain("only from my saved character");
   });
+  it("adds no camera or background of its own, which would override the reference", () => {
+    const p: string = flowPrompt({ ...video, parts: [part] }, "Celine", "video");
+    expect(p).not.toMatch(/out of focus|lived-in|no drone|handheld/);
+    const remake: string = flowPrompt(
+      { ...video, look: "cool, high contrast", writtenFrom: "video", parts: [part] },
+      "Celine",
+      "video",
+    );
+    expect(remake).toContain("exact remake of an existing video. The only change is the person");
+    expect(remake).not.toMatch(/freckles|true-to-life colors|color grading/);
+  });
   it("a video longer than one clip gets a full prompt per part, with the music left for the end", () => {
     const p: string = flowPrompt(
-      { ...video, parts: [part, { ...part, seconds: 9, pose: "on the floor" }] },
+      { ...video, parts: [part, { seconds: 9, shots: [{ ...shot, end: 9, pose: "on the floor" }] }] },
       "Celine",
       "video",
     );
@@ -178,6 +202,7 @@ describe("flow prompt for a Reel", () => {
     for (const prompt of [first, second]) {
       expect(prompt).toMatch(/^Celine \(my saved character\)/);
       expect(prompt).toContain("Outfit: pajamas.");
+      expect(prompt).toContain("Background: kitchen, window on the right.");
       expect(prompt).toContain("No background music");
       expect(prompt).toContain("captions or text");
     }

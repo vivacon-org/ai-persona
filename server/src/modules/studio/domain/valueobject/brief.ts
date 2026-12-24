@@ -15,6 +15,7 @@ export type Brief = {
   action?: string; // what she does from start to end of the clip
   cameraMove?: string; // how the phone moves while filming
   sound?: string; // older briefs: every sound; now each part has its own
+  look?: string; // color, contrast and sharpness of the picture
   music?: string; // genre, tempo and feel; left out when there is no music
   concept?: string; // why the video works: its hook and its payoff
   parts?: BriefPart[]; // the clips to make, in order (older briefs have none)
