@@ -85,7 +85,7 @@ export interface Plugin {
 export type PluginInstance = {
   connected(): Promise<boolean>; // keys saved or an account linked; no call to the service
   test(): Promise<string>; // the Test button: a free call; throw with a readable message when it fails
-  adapters: PluginAdapters; // textAi, imageAi, trends, publishers, analytics, insights, inbox
+  adapters: PluginAdapters; // textAi, imageAi, trends, videoDownloader, publishers, analytics, insights, inbox
   usage?(): Promise<ServiceUsage>; // how much of the service's limits is used
   sync?(force: boolean): Promise<void>; // picks up what another copy of the app learned
 };
@@ -106,6 +106,9 @@ version and the Gemini gateway and models; never `APP_SECRET` or another plugin'
   (`TIKTOK_CLIENT_KEY`, `YOUTUBE_OAUTH_CLIENT_ID`, `META_APP_ID`, …) still work. The consent page opens in a window of its
   own, which reports back and closes (`client/src/shared/utils/connection-window.ts`); with popups blocked it uses the tab.
 - **Adapters** implement the core's ports, never expose a provider's client. Fill in one per capability in the manifest.
+- **`videoDownloader`** (optional, no capability) gets the video behind a public post link of the plugin's own network:
+  `handles(link)`, `locate(link)` for the player and `download(link, maxBytes)` for the text AI. Studio and the post popup ask
+  whichever plugin that is on handles the link. Only `meta` has one, for Instagram Reels.
 
 ## Webhooks
 

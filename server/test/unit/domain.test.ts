@@ -127,11 +127,64 @@ describe("flow prompt for a Reel", () => {
     expect(p).toMatch(
       /^Celine \(my saved character\) in a real, unedited vertical 9:16 iPhone video posted as an Instagram Reel/,
     );
-    expect(p).toContain("Action: walks toward the camera, stops and smiles. One smooth");
+    expect(p).toContain("Action: walks toward the camera, stops and smiles. Follow this order and timing exactly");
+    expect(p).toContain("Shots: one continuous shot, no cuts.");
+    expect(p).toContain("jump cuts");
+    expect(p).not.toContain("Speech");
     expect(p).toContain("Camera movement: handheld, following her.");
     expect(p).toContain("Sound: waves and wind.");
     expect(p).toContain("morphing or warping");
     expect(p.split("\n").at(-1)).toBe("IMPORTANT: never add a watermark in the video.");
+  });
+  const part = {
+    seconds: 6,
+    pose: "at the fridge",
+    outfit: "pajamas",
+    setting: "kitchen",
+    action: "00:00-00:06: opens it",
+    editing: "2 shots, cut at 00:02",
+    cameraMove: "still",
+    sound: "fridge hum",
+    dialogue: "00:03: 'Who did this?'",
+  };
+  it("keeps the length, cuts, speech and text of the reference", () => {
+    const p: string = flowPrompt(
+      {
+        ...video,
+        music: "fast drums",
+        parts: [{ ...part, onScreenText: "00:00-00:02, top, bold white: 'POV: day 3'" }],
+      },
+      "Celine",
+      "video",
+    );
+    expect(p).toContain("about 6 seconds");
+    expect(p).toContain("Shots: 2 shots, cut at 00:02.");
+    expect(p).toContain("Who did this?");
+    expect(p).toContain("POV: day 3");
+    expect(p).toContain("any other text");
+    expect(p).toContain("Sound: fridge hum. Music: fast drums.");
+    expect(p).not.toContain("jump cuts");
+    expect(p).not.toContain("=== PART");
+    expect(p).toContain("only from my saved character");
+  });
+  it("a video longer than one clip gets a full prompt per part, with the music left for the end", () => {
+    const p: string = flowPrompt(
+      { ...video, parts: [part, { ...part, seconds: 9, pose: "on the floor" }] },
+      "Celine",
+      "video",
+    );
+    const [before, first = "", second = ""]: string[] = p.split(/^=== PART \d OF 2 ===\n/m);
+    expect(before).toBe("");
+    for (const prompt of [first, second]) {
+      expect(prompt).toMatch(/^Celine \(my saved character\)/);
+      expect(prompt).toContain("Outfit: pajamas.");
+      expect(prompt).toContain("No background music");
+      expect(prompt).toContain("captions or text");
+    }
+    expect(first).toContain("about 6 seconds");
+    expect(second).toContain("about 9 seconds");
+    expect(second).toContain("Part 2 of 2");
+    expect(second).toContain("on the floor");
   });
   it("an image prompt stays a photo prompt", () => {
     const p: string = flowPrompt(video, "Celine");

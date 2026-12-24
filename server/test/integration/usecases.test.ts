@@ -1,3 +1,4 @@
+import type { VideoDownloader } from "@/modules/studio";
 import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { SourcesService, TrendsService, TrendFetcher } from "@/modules/trends";
 import { CandidatesService } from "@/modules/studio";
@@ -66,7 +67,14 @@ async function setup(publicBase: string | null = null) {
     ),
     findMediaId: async () => "found-id",
   };
+  /** Downloads nothing until a test says so. */
+  const downloads: VideoDownloader = {
+    handles: () => false,
+    locate: async () => "",
+    download: async () => new Uint8Array(),
+  };
   return {
+    downloads,
     clock,
     feed,
     store,
@@ -87,6 +95,7 @@ async function setup(publicBase: string | null = null) {
       aiWriter: ai,
       characterProvider: persona,
       postRefresher: trendFetch,
+      videoDownloader: downloads,
       clock,
       publicationUsage: {
         usedResultIds: () => repos.pubs.assetIds(),
@@ -661,34 +670,121 @@ describe("variety and growth", () => {
     expect(await t.trendFetch.dueSourceIds()).toEqual(["account:tina"]);
   });
 
-  it("video prompt uses uploaded frames when present, cleans them up, and falls back to cover image otherwise", async () => {
-    const t: Awaited<ReturnType<typeof setup>> = await setup();
-    t.feed.accounts.set("tina", [
-      fetched("reel1", {
-        mediaType: "VIDEO",
-        productType: "REELS",
-        media: [{ type: "VIDEO", url: "https://cdn/reel1.mp4", thumbnailUrl: "https://cdn/reel1.jpg" }],
-      }),
-    ]);
-    await t.sources.add("account", "tina");
-    await t.trendFetch.fetchAll();
-    const c: Candidate = await t.candidates.pickFromPost("reel1");
-
-    for (let i: number = 0; i < 5; i++) {
-      await t.candidates.addFrame(c.id, 0, i, new Uint8Array([0xff, 0xd8, i]));
+  describe("the reference of a Reel prompt", () => {
+    const reel = (url: string | null): MediaItem => ({ type: "VIDEO", url, thumbnailUrl: "https://cdn/cover.jpg" });
+    const text = (t: Awaited<ReturnType<typeof setup>>): string =>
+      t.ai.references
+        .map((seen) => {
+          return new TextDecoder().decode(seen.type === "video" ? seen.video : seen.bytes);
+        })
+        .at(-1) ?? "";
+    async function pick(url: string | null) {
+      const t: Awaited<ReturnType<typeof setup>> = await setup();
+      t.feed.accounts.set("tina", [fetched("reel1", { mediaType: "VIDEO", media: [reel(url)] })]);
+      await t.sources.add("account", "tina");
+      await t.trendFetch.fetchAll();
+      return { t, c: await t.candidates.pickFromPost("reel1") };
     }
-    const prompted: Candidate = await t.candidates.writePrompt(c.id, "sunset", {
-      frameCount: 5,
-      durationSec: 10,
-    });
-    expect(prompted.ideas[0]?.kind).toBe("video");
-    expect(t.ai.frameCounts).toEqual([5]);
-    expect(t.ai.calls[0]).toContain("Reference video duration: ~10s.");
-    expect(t.store.files.has(`frames/${c.id}/0/0.jpg`)).toBe(false);
 
-    // Without uploaded frames, falls back to the single cover thumbnail
-    await t.candidates.writePrompt(c.id, "fallback", { frameCount: 0 });
-    expect(t.ai.frameCounts).toEqual([5, 1]);
+    it("is the whole video, which is never stored", async () => {
+      const { t, c } = await pick("https://cdn/reel1.mp4");
+      const prompted: Candidate = await t.candidates.writePrompt(c.id, "sunset");
+      expect(prompted.ideas[0]?.kind).toBe("video");
+      expect(t.ai.kinds).toEqual(["video"]);
+      expect(text(t)).toBe("https://cdn/reel1.mp4");
+      expect(t.store.files.size).toBe(0);
+    });
+
+    it("is read from a fresh link when the old one expired", async () => {
+      const { t, c } = await pick("https://cdn/old.mp4");
+      t.store.broken.add("https://cdn/old.mp4");
+      t.feed.accounts.set("tina", [fetched("reel1", { mediaType: "VIDEO", media: [reel("https://cdn/new.mp4")] })]);
+      const prompted: Candidate = await t.candidates.writePrompt(c.id);
+      expect(text(t)).toBe("https://cdn/new.mp4");
+      expect(prompted.media[0]?.url).toBe("https://cdn/new.mp4");
+    });
+
+    it("is the cover, marked as such, when Instagram shares no video", async () => {
+      const { t, c } = await pick(null);
+      await t.candidates.writePrompt(c.id);
+      expect(t.ai.kinds).toEqual(["cover"]);
+      expect(text(t)).toBe("https://cdn/cover.jpg");
+    });
+
+    it("is the user's own file when one was added, deleted after use; another idea's file is refused", async () => {
+      const { t, c } = await pick(null);
+      const { key }: { key: string } = await t.candidates.addReferenceVideo(c.id, new TextEncoder().encode("mine"));
+      await t.candidates.writePrompt(c.id, "", { videoKey: key });
+      expect(t.ai.kinds).toEqual(["video"]);
+      expect(text(t)).toBe("mine");
+      expect(t.store.files.size).toBe(0);
+      await expect(t.candidates.writePrompt(c.id, "", { videoKey: "frames/other/x.mp4" })).rejects.toThrow("belong");
+      await expect(t.candidates.writePrompt(c.id, "", { videoKey: key })).rejects.toThrow("Add it again");
+    });
+
+    it("is a public link the user pasted, kept for the next rewrite", async () => {
+      const { t, c } = await pick(null);
+      const link = "https://short.test/1";
+      t.downloads.handles = (asked) => asked === link;
+      t.downloads.download = async (asked) => new TextEncoder().encode(`clip of ${asked}`);
+      const prompted: Candidate = await t.candidates.writePrompt(c.id, "", { videoUrl: link, textMode: "catchy" });
+      expect(t.ai.kinds).toEqual(["video"]);
+      expect(text(t)).toBe(`clip of ${link}`);
+      expect(prompted.ideas[0]?.brief.videoUrl).toBe(link);
+      expect(t.ai.textModes).toEqual(["catchy"]);
+      await expect(t.candidates.writePrompt(c.id, "", { videoUrl: "file:///etc/passwd" })).rejects.toThrow("https://");
+      for (const videoUrl of ["https://youtube.com/shorts/abcdefghijk", "https://www.tiktok.com/@a/video/1"])
+        await expect(t.candidates.writePrompt(c.id, "", { videoUrl })).rejects.toThrow("not supported");
+      expect(t.ai.kinds).toHaveLength(1);
+    });
+
+    it("is downloaded from the public post when Instagram shares no video; the cover when that fails", async () => {
+      const { t, c } = await pick(null);
+      const { permalink } = (await t.repos.posts.find("reel1"))!;
+      const asked: string[] = [];
+      t.downloads.handles = () => true;
+      t.downloads.download = async (link) => (asked.push(link), new TextEncoder().encode("downloaded"));
+      await t.candidates.writePrompt(c.id);
+      expect(t.ai.kinds).toEqual(["video"]);
+      expect(text(t)).toBe("downloaded");
+      expect(t.store.files.size).toBe(0);
+      await t.candidates.writePrompt(c.id, "", { videoUrl: "https://short.test/1" });
+      expect(asked).toEqual([permalink, "https://short.test/1"]);
+      t.downloads.download = () => Promise.reject(new Error("refused"));
+      await t.candidates.writePrompt(c.id);
+      expect(t.ai.kinds.at(-1)).toBe("cover");
+      await expect(t.candidates.writePrompt(c.id, "", { videoUrl: "https://short.test/1" })).rejects.toThrow("refused");
+    });
+
+    it("can be played from the public post, when it is one video a service can find", async () => {
+      const { t } = await pick(null);
+      await expect(t.candidates.videoAddress("reel1")).rejects.toThrow("cannot be shown");
+      const { permalink } = (await t.repos.posts.find("reel1"))!;
+      t.downloads.handles = (link) => link === permalink;
+      t.downloads.locate = async (link) => `https://cdn/found.mp4?of=${link}`;
+      expect(await t.candidates.videoAddress("reel1")).toBe(`https://cdn/found.mp4?of=${permalink}`);
+      expect((await t.repos.posts.find("reel1"))!.media[0]!.url).toBeNull(); // it expires, so it is not saved
+      await expect(t.candidates.videoAddress("nope")).rejects.toThrow("not found");
+      t.feed.accounts.set("tina", [fetched("set", { mediaType: "CAROUSEL_ALBUM", media: [reel(null), reel(null)] })]);
+      await t.trendFetch.fetchAll();
+      t.downloads.handles = () => true;
+      await expect(t.candidates.videoAddress("set")).rejects.toThrow("cannot be shown");
+    });
+
+    it("keeps its own look: only a cover is steered away from recent posts", async () => {
+      const { t, c } = await pick("https://cdn/reel1.mp4");
+      t.feed.accounts.set("tina", [
+        fetched("reel1", { mediaType: "VIDEO", media: [reel("https://cdn/reel1.mp4")] }),
+        fetched("reel2", { mediaType: "VIDEO", media: [reel("https://cdn/reel2.mp4")] }),
+        fetched("reel3", { mediaType: "VIDEO", media: [reel(null)] }),
+      ]);
+      await t.trendFetch.fetchAll();
+      await t.candidates.writePrompt(c.id);
+      await t.candidates.writePrompt((await t.candidates.pickFromPost("reel2")).id);
+      await t.candidates.writePrompt((await t.candidates.pickFromPost("reel3")).id);
+      expect(t.ai.calls[1]).not.toContain("clearly different");
+      expect(t.ai.calls[2]).toContain("clearly different outfit, setting and action");
+    });
   });
 
   it("discarding a post returns images to Studio; discarding in Studio returns the Instagram post to Trends", async () => {

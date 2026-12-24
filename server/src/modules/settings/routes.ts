@@ -33,6 +33,8 @@ export type SettingsRoutesDeps = {
   /** The models of the text AI in use. */
   modelList: ModelList;
   watermark: WatermarkFeature | null;
+  /** Studio downloads the public short videos that a network does not share. */
+  videoDownload: boolean;
   sourcesService: SourcesService;
   candidatesService: CandidatesService;
   postsService: PostsService;
@@ -143,6 +145,7 @@ export function settingsRoutes(app: Hono, container: SettingsRoutesDeps): void {
       features: {
         watermarkGeneralTab: container.watermark?.generalAvailable ?? false,
         watermarkCustomAvailable: container.watermark?.customAvailable ?? false,
+        videoDownload: container.videoDownload,
       },
       counts,
     });

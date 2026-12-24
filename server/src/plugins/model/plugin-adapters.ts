@@ -3,6 +3,7 @@ import type { ImageGenerator } from "@/modules/character";
 import type { AnalyticsSource, InsightsFeed, Publisher } from "@/modules/publishing";
 import type { TextAi } from "@/modules/shared/domain/port/text-ai";
 import type { TrendFeed } from "@/modules/trends";
+import type { VideoDownloader } from "@/modules/studio";
 
 /**
  * What a plugin hands to the core: implementations of the core's ports, never a provider's client. The core does not
@@ -15,6 +16,8 @@ export type PluginAdapters = {
   imageAi?: ImageGenerator;
   /** "trends" */
   trends?: TrendFeed;
+  /** Any social plugin: downloads public videos by their link. Needs no account, only the plugin turned on. */
+  videoDownloader?: VideoDownloader;
   /** "publish": one per network. */
   publishers?: readonly Publisher[];
   /** "analytics": one per network. */

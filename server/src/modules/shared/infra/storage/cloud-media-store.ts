@@ -1,5 +1,6 @@
 import { contentTypeOf } from "@/modules/shared/domain/valueobject/media-item";
 import type { MediaFolderStore } from "@/modules/shared/domain/port/media-folder-store";
+import { readRemote } from "./read-remote";
 
 /** Content-Type of a stored file (images and Flow videos). */
 export const contentType: (key: string) => string = contentTypeOf;
@@ -16,10 +17,8 @@ export abstract class CloudMediaStore implements MediaFolderStore {
   abstract remove(key: string): Promise<void>;
   abstract removeFolder(folder: string): Promise<void>;
 
-  async fetchRemote(url: string): Promise<Uint8Array> {
-    const response: Response = await fetch(url);
-    if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
-    return new Uint8Array(await response.arrayBuffer());
+  async fetchRemote(url: string, maxBytes?: number): Promise<Uint8Array> {
+    return readRemote(await fetch(url), maxBytes);
   }
   publicUrl(key: string): string | null {
     return this.publicBase && key.startsWith("results/") ? `${this.publicBase.replace(/\/$/, "")}/${key}` : null;

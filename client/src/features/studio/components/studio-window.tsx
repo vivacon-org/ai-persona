@@ -2,7 +2,7 @@ import type { StudioWatermarkSlot } from "@/shared/types/studio-watermark";
 import classes from "@/features/studio/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
-import type { State, Notify, Status, Tab, PreviewMedia, MediaItem } from "@/shared/types";
+import type { State, Notify, Status, Tab, PreviewMedia } from "@/shared/types";
 import {
   InfiniteList,
   CloseButton,
@@ -22,17 +22,19 @@ import {
   resultPreview,
   prepareUpload,
   typing as isTyping,
-  extractVideoFrames,
   copy,
 } from "@/shared/utils";
 import { ResultStatus } from "@/shared/enums";
 import { useEffect, useState, type JSX } from "react";
 import { api } from "@/shared/api";
-import type { CandidateView, FlowResult, Idea } from "@/features/studio/types";
+import type { CandidateView, FlowResult, Idea, TextMode } from "@/features/studio/types";
 import { useBusy } from "@/shared/hooks";
 import { Compare } from "./compare";
 import { DropZone } from "./drop-zone";
+import { PromptParts } from "./prompt-parts";
+import { ReferenceVideo } from "./reference-video";
 import { ResultButtons } from "./result-buttons";
+import { joinPrompt, splitPrompt } from "@/features/studio/utils/prompt-parts";
 import { shapeOk } from "@/features/studio/utils/shape-ok";
 import { type Stage } from "@/features/studio/utils/stage";
 import { FLOW_URL } from "@/features/studio/utils/flow-url";
@@ -90,6 +92,8 @@ export function StudioWindow({
     (key: string, action: () => Promise<void>, onError: (message: string) => void) => Promise<void>,
   ] = useBusy();
   const [note, setNote]: State<string> = useState("");
+  // The Reel's own video, added by the user when Instagram does not share it.
+  const [referenceVideo, setReferenceVideo]: State<File | null> = useState<File | null>(null);
   const [review, setReview]: State<string | null> = useState<string | null>(null);
   const [editing, setEditing]: State<{ publication: Publication; results: FlowResult[]; bestHours: number[] } | null> =
     useState<{ publication: Publication; results: FlowResult[]; bestHours: number[] } | null>(null);
@@ -105,8 +109,19 @@ export function StudioWindow({
   useEffect(() => setPresetId(idea?.presetId ?? null), [candidate.id, candidate.mediaIndex, idea?.presetId]);
   // A Reel gets a video prompt (older ideas have no kind: they were written as image prompts)
   const isVideo: boolean = idea ? idea.kind === "video" : candidate.media[candidate.mediaIndex]?.type === "VIDEO";
+  const [videoLink, setVideoLink]: State<string> = useState(idea?.brief.videoUrl ?? "");
+  useEffect(() => {
+    setReferenceVideo(null);
+    setVideoLink(idea?.brief.videoUrl ?? "");
+  }, [candidate.id, candidate.mediaIndex]);
+  const [textMode, setTextMode]: State<TextMode> = useState<TextMode>(idea?.brief.textMode ?? "reference");
+  useEffect(
+    () => setTextMode(idea?.brief.textMode ?? "reference"),
+    [candidate.id, candidate.mediaIndex, idea?.brief.textMode],
+  );
   const [prompt, setPrompt]: State<string> = useState(idea?.prompt ?? "");
   useEffect(() => setPrompt(idea?.prompt ?? ""), [idea?.prompt, candidate.mediaIndex]);
+  const promptParts: string[] = splitPrompt(prompt);
   const notifyError: (message: string) => void = (message: string) => notify(message, "error");
   const working: boolean = busy === "prompt";
   const leaveTo: (tab: Tab) => void = (tab: Tab) => {
@@ -116,7 +131,7 @@ export function StudioWindow({
   const mediaCount: number = candidate.media.length;
   const approvedResults: FlowResult[] = candidate.results.filter((result) => result.status === ResultStatus.GOOD);
   const unpostedApprovedResults: FlowResult[] = approvedResults.filter((result) => !inPost.has(result.id));
-  const references: PreviewMedia[] = postPreviews(candidate.media, candidate.post?.permalink);
+  const references: PreviewMedia[] = postPreviews(candidate.media, candidate.post?.permalink, candidate.post?.id);
   const results: PreviewMedia[] = candidate.results.map((result, index) =>
     resultPreview(result.file, tr(I18N_KEYS.FLOW_RESULT_VALUE1, { value1: index + 1 })),
   );
@@ -169,6 +184,13 @@ export function StudioWindow({
           },
         }
       : undefined;
+  const chooseReferenceVideo: (file: File | null) => Promise<void> = async (file: File | null) => {
+    try {
+      setReferenceVideo(file && (await prepareUpload(file)).file); // refuses other video types and over 25 MB
+    } catch (error) {
+      notifyError(errorMessage(error));
+    }
+  };
   const writePrompt: () => void = () => {
     if (
       idea &&
@@ -183,29 +205,25 @@ export function StudioWindow({
     run(
       "prompt",
       async () => {
-        let frameCount: number = 0;
-        let durationSec: number = 0;
-        const refItem: MediaItem | undefined = candidate.media[candidate.mediaIndex];
-        if (isVideo && refItem?.url) {
-          try {
-            const extracted: { frames: Blob[]; durationSec: number } = await extractVideoFrames(refItem.url, 5);
-            durationSec = extracted.durationSec;
-            // Upload each frame as raw JPEG bytes (same pattern as Flow results, no multipart overhead).
-            await Promise.all(
-              extracted.frames.map((blob, frameIndex) =>
-                api(`/api/candidates/${candidate.id}/frames?mediaIndex=${candidate.mediaIndex}&frame=${frameIndex}`, {
-                  method: "POST",
-                  body: blob,
-                  headers: { "Content-Type": "image/jpeg" },
-                }),
-              ),
-            );
-            frameCount = extracted.frames.length;
-          } catch {
-            frameCount = 0; // CORS or codec issue: server falls back to the Reel's cover image
-          }
+        let videoKey: string | undefined;
+        if (isVideo && referenceVideo) {
+          const uploaded: { key: string } = await api<{ key: string }>(
+            `/api/candidates/${candidate.id}/reference-video`,
+            {
+              method: "POST",
+              body: referenceVideo,
+              headers: { "Content-Type": referenceVideo.type },
+            },
+          );
+          videoKey = uploaded.key;
         }
-        await api(`/api/candidates/${candidate.id}/prompt`, { json: { note, frameCount, durationSec, presetId } });
+        await api(`/api/candidates/${candidate.id}/prompt`, {
+          json: {
+            note,
+            presetId,
+            ...(isVideo ? { videoKey, textMode, videoUrl: videoKey ? undefined : videoLink.trim() || undefined } : {}),
+          },
+        });
         await onChanged();
         notify(tr(I18N_KEYS.PROMPT_AND_CAPTION_READY));
       },
@@ -279,15 +297,23 @@ export function StudioWindow({
     return () => removeEventListener("paste", onPaste);
   }, [step, busy, candidate.id]);
 
-  const copyAndOpenFlow: () => Promise<void> = async () => {
+  const savePrompt: () => void = () => {
+    if (idea && prompt !== idea.prompt) void patchCandidate({ prompt });
+  };
+  const copyPrompt: (text: string, openFlow: boolean) => Promise<void> = async (text: string, openFlow: boolean) => {
+    if (!openFlow) {
+      await copy(text);
+      notify(isVideo ? tr(I18N_KEYS.VIDEO_PROMPT_COPIED) : tr(I18N_KEYS.PROMPT_COPIED));
+      return;
+    }
     try {
-      await copy(prompt);
+      await copy(text);
       notify(tr(I18N_KEYS.PROMPT_COPIED_PASTE_GOOGLE));
     } catch {
       notify(tr(I18N_KEYS.OPENED_GOOGLE_FLOW_COPY));
     }
     window.open(FLOW_URL, "_blank", "noopener,noreferrer");
-    advance(3);
+    if (promptParts.length === 1) advance(3); // with several parts, the next one is copied from here
   };
 
   const generateImages: () => Promise<void> = () =>
@@ -300,7 +326,7 @@ export function StudioWindow({
         try {
           for (let i: number = 0; i < imageCount; i++) {
             await api<FlowResult>(`/api/candidates/${candidate.id}/generate-image`, {
-              json: { prompt, width, height, presetId, direction },
+              json: { prompt: promptParts[0], width, height, presetId, direction }, // of several parts, the first
             });
             made++;
           }
@@ -446,16 +472,25 @@ export function StudioWindow({
                 ① {isVideo ? tr(I18N_KEYS.VIDEO_PROMPT) : tr(I18N_KEYS.PROMPT)} {tr(I18N_KEYS.FOR)}{" "}
                 {tr(isVideo ? I18N_KEYS.VIDEO_LOWERCASE : I18N_KEYS.IMAGE_LOWERCASE)} {candidate.mediaIndex + 1}
               </h2>
-              {isVideo && (
-                <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.REFERENCE_REEL_SO_PROMPT)}</p>
+              {isVideo && <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.AI_WATCHES_REEL)}</p>}
+              {isVideo && !working && (
+                <ReferenceVideo
+                  file={referenceVideo}
+                  shared={!!candidate.media[candidate.mediaIndex]?.url}
+                  downloads={status?.features?.videoDownload === true && candidate.media.length === 1}
+                  writtenFrom={idea?.brief.writtenFrom}
+                  link={videoLink}
+                  onFile={chooseReferenceVideo}
+                  onLink={setVideoLink}
+                />
               )}
               {working ? (
                 <Working
-                  hint={tr(I18N_KEYS.USUALLY_2_10_S)}
+                  hint={isVideo ? tr(I18N_KEYS.VIDEO_TAKES_LONGER) : tr(I18N_KEYS.USUALLY_2_10_S)}
                   steps={[
                     [
                       isVideo
-                        ? tr(I18N_KEYS.SAMPLING_5_FRAMES_REEL)
+                        ? tr(I18N_KEYS.GETTING_THE_REEL)
                         : tr(I18N_KEYS.GETTING_IMAGE_ORIGINAL_POST, { value1: candidate.mediaIndex + 1 }),
                       2.5,
                     ],
@@ -464,26 +499,32 @@ export function StudioWindow({
                 />
               ) : idea ? (
                 <>
-                  <textarea
-                    rows={12}
-                    value={prompt}
-                    aria-label={isVideo ? tr(I18N_KEYS.FLOW_VIDEO_PROMPT) : tr(I18N_KEYS.FLOW_PROMPT)}
-                    onChange={(event) => setPrompt(event.target.value)}
-                    onBlur={() => prompt !== idea.prompt && patchCandidate({ prompt })}
-                  />
+                  {isVideo ? (
+                    <PromptParts
+                      prompt={prompt}
+                      brief={idea.brief}
+                      onChange={setPrompt}
+                      onSave={savePrompt}
+                      onCopy={(text, openFlow) => void copyPrompt(text, openFlow)}
+                    />
+                  ) : (
+                    <>
+                      <textarea
+                        rows={12}
+                        value={prompt}
+                        aria-label={tr(I18N_KEYS.FLOW_PROMPT)}
+                        onChange={(event) => setPrompt(event.target.value)}
+                        onBlur={savePrompt}
+                      />
+                      <div className={classes.row}>
+                        <Button variant="primary" onClick={() => void copyPrompt(prompt, true)}>
+                          {tr(I18N_KEYS.COPY_OPEN_FLOW)}
+                        </Button>
+                        <Button onClick={() => void copyPrompt(prompt, false)}>{tr(I18N_KEYS.COPY_PROMPT)}</Button>
+                      </div>
+                    </>
+                  )}
                   <div className={classes.row}>
-                    <Button variant="primary" onClick={() => void copyAndOpenFlow()}>
-                      {tr(I18N_KEYS.COPY_OPEN_FLOW)}
-                    </Button>
-                    <Button
-                      onClick={() =>
-                        copy(prompt).then(() =>
-                          notify(isVideo ? tr(I18N_KEYS.VIDEO_PROMPT_COPIED) : tr(I18N_KEYS.PROMPT_COPIED)),
-                        )
-                      }
-                    >
-                      {tr(I18N_KEYS.COPY_PROMPT)}
-                    </Button>
                     <div className={classes.grow} />
                     <Button onClick={() => advance(2)}>{tr(I18N_KEYS.NEXT_GENERATE)}</Button>
                   </div>
@@ -512,6 +553,20 @@ export function StudioWindow({
                   </span>
                   <PresetPicker presets={presets} value={presetId} onChange={setPresetId} />
                 </div>
+              )}
+              {isVideo && !working && (
+                <label className={classes.row}>
+                  <span className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.TEXT_ON_VIDEO)}</span>
+                  <NativeSelect<TextMode>
+                    value={textMode}
+                    onChange={setTextMode}
+                    options={[
+                      { value: "reference", label: tr(I18N_KEYS.TEXT_LIKE_TREND) },
+                      { value: "catchy", label: tr(I18N_KEYS.TEXT_CATCHY) },
+                      { value: "none", label: tr(I18N_KEYS.TEXT_NONE) },
+                    ]}
+                  />
+                </label>
               )}
               <FeatureNotice status={status} feature="text-ai" go={leaveTo} />
               <div className={classes.row}>
@@ -582,10 +637,10 @@ export function StudioWindow({
                 <>
                   <textarea
                     rows={10}
-                    value={prompt}
+                    value={promptParts[0]}
                     aria-label={tr(I18N_KEYS.FLOW_PROMPT)}
-                    onChange={(event) => setPrompt(event.target.value)}
-                    onBlur={() => prompt !== idea.prompt && patchCandidate({ prompt })}
+                    onChange={(event) => setPrompt(joinPrompt([event.target.value, ...promptParts.slice(1)]))}
+                    onBlur={savePrompt}
                   />
                   <input
                     disabled={busy === "generate"}
@@ -635,17 +690,23 @@ export function StudioWindow({
               <div className={classes.row}>
                 <h2 style={{ margin: 0 }}>{tr(I18N_KEYS.NUMBER_3_FLOW_IMAGES)}</h2>
                 <span className={classes.grow} />
-                {idea && (
-                  <Button type="button" onClick={() => copy(prompt).then(() => notify(tr(I18N_KEYS.PROMPT_COPIED)))}>
-                    {tr(I18N_KEYS.COPY_PROMPT)}
-                  </Button>
-                )}
+                {idea &&
+                  promptParts.map((text, index) => (
+                    <Button key={index} type="button" onClick={() => void copyPrompt(text, false)}>
+                      {promptParts.length > 1
+                        ? tr(I18N_KEYS.COPY_PART, { value1: index + 1 })
+                        : tr(I18N_KEYS.COPY_PROMPT)}
+                    </Button>
+                  ))}
                 <ButtonLink href={FLOW_URL} target="_blank" rel="noreferrer">
                   {tr(I18N_KEYS.OPEN_GOOGLE_FLOW_EXTERNAL)}
                 </ButtonLink>
               </div>
               {!idea && (
                 <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.TIP_WRITE_PROMPT_FIRST)}</p>
+              )}
+              {promptParts.length > 1 && (
+                <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.JOIN_PARTS_HINT)}</p>
               )}
               <DropZone busy={busy === "upload"} onFiles={upload} />
               {candidate.results.length > 0 && (

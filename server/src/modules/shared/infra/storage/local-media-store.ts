@@ -1,6 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, normalize, relative } from "node:path";
 import type { MediaFolderStore } from "@/modules/shared/domain/port/media-folder-store";
+import { readRemote } from "./read-remote";
 
 /** Files under ~/ai-persona/web-data/media. Not public, so auto-publishing is off until R2. */
 export class LocalMediaStore implements MediaFolderStore {
@@ -18,10 +19,8 @@ export class LocalMediaStore implements MediaFolderStore {
     return filePath;
   }
 
-  async fetchRemote(url: string): Promise<Uint8Array<ArrayBuffer>> {
-    const response: Response = await this.http(url);
-    if (!response.ok) throw new Error(`Download failed: HTTP ${response.status}`);
-    return new Uint8Array(await response.arrayBuffer());
+  async fetchRemote(url: string, maxBytes?: number): Promise<Uint8Array<ArrayBuffer>> {
+    return readRemote(await this.http(url), maxBytes);
   }
 
   async put(key: string, bytes: Uint8Array): Promise<string> {

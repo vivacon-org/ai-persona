@@ -1,3 +1,5 @@
+import type { BriefPart } from "./brief-part";
+import type { TextMode } from "./text-mode";
 import type { MediaItem } from "@/modules/shared/domain/valueobject/media-item";
 
 export type Brief = {
@@ -12,7 +14,13 @@ export type Brief = {
   // Video prompts only (the reference is a Reel):
   action?: string; // what she does from start to end of the clip
   cameraMove?: string; // how the phone moves while filming
-  sound?: string; // natural sound of the place
+  sound?: string; // older briefs: every sound; now each part has its own
+  music?: string; // genre, tempo and feel; left out when there is no music
+  concept?: string; // why the video works: its hook and its payoff
+  parts?: BriefPart[]; // the clips to make, in order (older briefs have none)
+  textMode?: TextMode;
+  videoUrl?: string; // the public link the AI watched, when the user gave one
+  writtenFrom?: "video" | "cover"; // cover: the AI never saw the video, so the action is a guess
 };
 
 /** What Flow should make for a media item: a photo, or a short video when the reference is a Reel. */

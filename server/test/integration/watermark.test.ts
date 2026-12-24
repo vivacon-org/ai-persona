@@ -245,7 +245,7 @@ describe("watermark domain rules", () => {
     expect(custom.status).toBe(200);
     expect(await custom.json()).toMatchObject({ supported: true, items: [] });
     const st: JsonObject = await readJson(await appOff.request("/api/status", { headers: { cookie: ck } }));
-    expect(st.features).toEqual({ watermarkGeneralTab: false, watermarkCustomAvailable: true });
+    expect(st.features).toMatchObject({ watermarkGeneralTab: false, watermarkCustomAvailable: true });
   });
 
   it("is unavailable until GEMINI_API_KEY is set", async () => {

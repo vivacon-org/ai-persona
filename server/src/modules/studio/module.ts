@@ -1,4 +1,5 @@
 import type { PublicationUsage } from "./domain/port/publication-usage";
+import type { Log } from "@/modules/shared/domain/port/logger";
 import type { Clock } from "@/modules/shared/domain/port/clock";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { CharacterProvider } from "@/modules/shared/domain/port/character-provider";
@@ -6,6 +7,7 @@ import type { TextAi } from "@/modules/shared/domain/port/text-ai";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import type { CharacterLibraryService, CharacterRenderService } from "@/modules/character";
 import type { PostRepo } from "@/modules/trends";
+import type { VideoDownloader } from "./domain/port/video-downloader";
 import type { PostRefresher } from "./domain/port/post-refresher";
 import type { AiWriter } from "./domain/port/ai-writer";
 import type { CandidateRepo } from "./domain/port/candidate-repo";
@@ -42,6 +44,8 @@ export type StudioModuleDeps = {
   /** Persona tab services: image generation and style presets. */
   characterRenderService?: CharacterRenderService | null;
   characterLibraryService?: CharacterLibraryService | null;
+  videoDownloader?: VideoDownloader | null;
+  log?: Log;
 };
 
 /** Wires Studio: candidates, prompts, Flow results, AI writer, and media cleanup. */
@@ -71,6 +75,8 @@ export function buildStudioModule(deps: StudioModuleDeps): StudioModule {
     publicationUsage,
     characterRenderService: deps.characterRenderService ?? null,
     characterLibraryService: deps.characterLibraryService ?? null,
+    videoDownloader: deps.videoDownloader ?? null,
+    ...(deps.log ? { log: deps.log } : {}),
   });
   const cleanupService: CleanupService = new CleanupService(
     resultRepo,

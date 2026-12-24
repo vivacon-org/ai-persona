@@ -210,6 +210,8 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
     resultRepo,
     characterRenderService: character.characterRenderService,
     characterLibraryService: character.characterLibraryService,
+    videoDownloader: adapters.videoDownloader,
+    log: shared.log,
   });
   const publishing: PublishingModule = buildPublishingModule({
     database: shared.database,
@@ -298,6 +300,7 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
     refreshConnections: (): Promise<void> =>
       settings.socialOAuthService.keepAlive(shared.log, (provider) => !persona.disabledPlugins.has(provider)),
     watermark,
+    videoDownload: !!adapters.videoDownloader,
     housekeeping,
   };
 }

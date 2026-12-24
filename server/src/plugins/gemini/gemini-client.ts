@@ -12,5 +12,6 @@ export interface GeminiClient {
     images: Uint8Array[],
     schema: SchemaNode,
     temperature: number,
+    video?: Uint8Array,
   ): Promise<T>;
 }

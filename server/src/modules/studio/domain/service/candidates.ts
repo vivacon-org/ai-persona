@@ -12,9 +12,12 @@ import {
 import { ResultStatus } from "@/modules/studio/domain/valueobject/result-status";
 import type { FlowResult } from "@/modules/studio/domain/entity/flow-result";
 import { promptKindOf } from "@/modules/studio/domain/valueobject/brief";
+import type { TextMode } from "@/modules/studio/domain/valueobject/text-mode";
+import type { BriefReference } from "@/modules/studio/domain/valueobject/brief-reference";
 import type { AiWriter } from "@/modules/studio/domain/port/ai-writer";
 import type { CandidateRepo } from "@/modules/studio/domain/port/candidate-repo";
 import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
+import { quietLog, type Log } from "@/modules/shared/domain/port/logger";
 import { newId } from "@/modules/shared/domain/util/utils";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { CharacterProvider } from "@/modules/shared/domain/port/character-provider";
@@ -23,6 +26,7 @@ import type { PublicationUsage } from "@/modules/studio/domain/port/publication-
 import type { ResultRepo } from "@/modules/studio/domain/port/result-repo";
 import { flowPrompt } from "./prompt";
 import { cleanDraft } from "@/modules/studio/domain/valueobject/post-draft";
+import type { VideoDownloader } from "@/modules/studio/domain/port/video-downloader";
 import type { PostRefresher } from "@/modules/studio/domain/port/post-refresher";
 import type { PromptKind, Brief, PostDraft, Idea } from "@/modules/studio/index";
 import type { CandidateView } from "@/modules/studio/domain/valueobject/candidate-view";
@@ -34,6 +38,9 @@ import {
   type CharacterRenderService,
   type StylePreset,
 } from "@/modules/character";
+
+/** Largest Reel read into memory (a Worker has 128 MB for everything). */
+const MAX_REFERENCE_VIDEO_BYTES: number = 40 * 1024 * 1024;
 
 /** Studio: post ideas, their prompts (one per image) and the Flow images uploaded for them. */
 export type CandidatesServiceDeps = {
@@ -49,6 +56,9 @@ export type CandidatesServiceDeps = {
   /** Persona tab: image generation and style presets. Left out: no image model, prompts ignore presets. */
   characterRenderService?: CharacterRenderService | null;
   characterLibraryService?: CharacterLibraryService | null;
+  /** Left out: Reels that the network does not share are read from their cover, unless the user adds the video. */
+  videoDownloader?: VideoDownloader | null;
+  log?: Log;
 };
 
 export class CandidatesService {
@@ -63,6 +73,8 @@ export class CandidatesService {
   private readonly publicationUsage: PublicationUsage | undefined;
   private readonly characterRenderService: CharacterRenderService | null;
   private readonly characterLibraryService: CharacterLibraryService | null;
+  private readonly videoDownloader: VideoDownloader | null;
+  private readonly log: Log;
 
   constructor(deps: CandidatesServiceDeps) {
     this.candidateRepo = deps.candidateRepo;
@@ -76,6 +88,8 @@ export class CandidatesService {
     this.publicationUsage = deps.publicationUsage;
     this.characterRenderService = deps.characterRenderService ?? null;
     this.characterLibraryService = deps.characterLibraryService ?? null;
+    this.videoDownloader = deps.videoDownloader ?? null;
+    this.log = deps.log ?? quietLog;
   }
 
   /** Moves a trend post to Candidates. Only the Instagram links are kept, no image files. */
@@ -128,13 +142,20 @@ export class CandidatesService {
     }));
   }
 
-  /** Stores one raw-byte reference video frame (uploaded by the browser before writePrompt). */
-  async addFrame(id: string, mediaIndex: number, frame: number, bytes: Uint8Array): Promise<{ key: string }> {
+  /** Where a player finds the video of a trend post whose file the network does not share. Never stored: it expires. */
+  async videoAddress(postId: string): Promise<string> {
+    const post: Post | null = await this.postRepo.find(postId);
+    if (!post) throw new DomainError("Post not found", "not_found");
+    if (post.media.length !== 1 || post.media[0]?.type !== "VIDEO" || !this.videoDownloader?.handles(post.permalink))
+      throw new DomainError("The video of this post cannot be shown here", "unavailable");
+    return this.videoDownloader.locate(post.permalink);
+  }
+
+  /** Keeps a Reel's video the user added, until writePrompt has used it (Instagram does not share every file). */
+  async addReferenceVideo(id: string, bytes: Uint8Array): Promise<{ key: string }> {
     const candidate: Candidate = await this.require(id);
-    if (mediaIndex < 0 || mediaIndex >= candidate.media.length) throw new DomainError("No image with that number");
-    if (!Number.isInteger(frame) || frame < 0 || frame >= 10) throw new DomainError("Invalid frame index");
-    if (bytes.length > MAX_UPLOAD_BYTES) throw new DomainError("Frame is too large");
-    const key: string = `frames/${candidate.id}/${mediaIndex}/${frame}.jpg`;
+    if (bytes.length > MAX_UPLOAD_BYTES) throw new DomainError("The video is over 25 MB");
+    const key: string = `frames/${candidate.id}/${newId()}.mp4`; // the temporary folder: pruned after a day
     await this.mediaStore.put(key, bytes);
     return { key };
   }
@@ -143,9 +164,19 @@ export class CandidatesService {
   async writePrompt(
     id: string,
     note = "",
-    opts: { frameCount?: number; durationSec?: number; presetId?: string | null } = {},
+    opts: { videoKey?: string; videoUrl?: string; textMode?: TextMode; presetId?: string | null } = {},
   ): Promise<Candidate> {
     let candidate: Candidate = await this.require(id);
+    if (
+      opts.videoKey &&
+      (!opts.videoKey.startsWith(`frames/${candidate.id}/`) ||
+        promptKindOf(candidate.media[candidate.mediaIndex]) !== "video")
+    )
+      throw new DomainError("This video does not belong to the Reel shown");
+    if (opts.videoUrl && !/^https:\/\/\S{1,500}$/.test(opts.videoUrl))
+      throw new DomainError("Paste the whole link of the video, starting with https://");
+    if (opts.videoUrl && !opts.videoKey && !this.videoDownloader?.handles(opts.videoUrl))
+      throw new DomainError("This link is not supported. Paste the link of a public Reel, or add the video file.");
     // A style preset from the Persona tab: the brief keeps the idea of the reference, dressed and staged in that style.
     const preset: StylePreset | null =
       opts.presetId && this.characterLibraryService
@@ -154,44 +185,31 @@ export class CandidatesService {
     const index: number = candidate.mediaIndex;
     const kind: PromptKind = promptKindOf(candidate.media[index]); // a Reel gets a video prompt
     const post: Post | null = await this.postRepo.find(candidate.postId);
-    const frameCount: number = kind === "video" ? Math.min(Math.max(Math.trunc(opts.frameCount ?? 0), 0), 10) : 0;
-    const frameKeys: string[] = Array.from(
-      { length: frameCount },
-      (_, frameIndex) => `frames/${candidate.id}/${index}/${frameIndex}.jpg`,
-    );
     try {
-      const frames: Uint8Array<ArrayBufferLike>[] = frameKeys.length
-        ? (await Promise.all(frameKeys.map((frameKey) => this.mediaStore.read(frameKey).catch(() => null)))).filter(
-            (bytes): bytes is Uint8Array => !!bytes?.length,
-          )
-        : [];
-      let mediaInput: Uint8Array | Uint8Array[];
-      if (frames.length > 0) {
-        mediaInput = frames;
-      } else {
-        const fetched: { image: Uint8Array; candidate: Candidate } = await this.imageOf(candidate, index);
-        candidate = fetched.candidate;
-        mediaInput = fetched.image;
-      }
-      const recent: string[] = await this.recentLooks(candidate.id);
-      const durationNote: string =
-        opts.durationSec && opts.durationSec > 0 ? `Reference video duration: ~${Math.round(opts.durationSec)}s.` : "";
-      const { brief, draft }: { brief: Brief; draft: PostDraft } = await this.aiWriter.brief(
-        mediaInput,
+      const found = await this.referenceOf(candidate, index, kind, opts);
+      candidate = found.candidate;
+      // A followed video keeps its own look; anything else is steered away from the last posts.
+      const recent: string[] = found.reference.type === "video" ? [] : await this.recentLooks(candidate.id);
+      const written: { brief: Brief; draft: PostDraft } = await this.aiWriter.brief(
+        found.reference,
         [
           note,
           preset ? presetNote(preset) : "",
-          durationNote,
           post ? `Original caption: ${post.caption.slice(0, 300)}` : "",
           recent.length
-            ? `Recent posts already used these, so choose a clearly different outfit and setting:\n${recent.join("\n")}`
+            ? `Recent posts already used these, so choose a clearly different outfit, setting and action:\n${recent.join("\n")}`
             : "",
         ]
           .filter(Boolean)
           .join("\n"),
         await this.characterProvider.profile(),
-        kind,
+        opts.textMode,
       );
+      const { draft } = written;
+      const brief: Brief = {
+        ...written.brief,
+        ...(found.reference.type === "video" && opts.videoUrl && !opts.videoKey ? { videoUrl: opts.videoUrl } : {}),
+      };
       const ideas: (Idea | null)[] = [...candidate.ideas];
       ideas[index] = {
         brief,
@@ -214,11 +232,72 @@ export class CandidatesService {
       await this.candidateRepo.save({ ...candidate, error: msg });
       throw err;
     } finally {
-      if (frameKeys.length) await Promise.allSettled(frameKeys.map((frameKey) => this.mediaStore.remove(frameKey)));
+      if (opts.videoKey) await this.mediaStore.remove(opts.videoKey).catch(() => undefined);
     }
   }
 
-  /** Variety guard: outfit and setting of prompts written in the last 14 days (other candidates), so posts do not look alike. */
+  /** What the AI looks at: the photo, or the whole Reel (the user's file or link first, then Meta's), else the Reel's cover. */
+  private async referenceOf(
+    candidate: Candidate,
+    index: number,
+    kind: PromptKind,
+    { videoKey, videoUrl }: { videoKey?: string; videoUrl?: string },
+  ): Promise<{ reference: BriefReference; candidate: Candidate }> {
+    if (videoKey) {
+      const bytes: Uint8Array | null = await this.mediaStore.read(videoKey).catch(() => null);
+      if (!bytes) throw new DomainError("The added video could not be read. Add it again.", "unavailable");
+      return { reference: { type: "video", video: bytes }, candidate };
+    }
+    if (kind === "video" && videoUrl && this.videoDownloader) {
+      const video: Uint8Array = await this.videoDownloader.download(videoUrl, MAX_REFERENCE_VIDEO_BYTES);
+      return { reference: { type: "video", video }, candidate };
+    }
+    let current: Candidate = candidate;
+    if (kind === "video") {
+      const found = await this.videoOf(candidate, index);
+      const video: Uint8Array | null = found.video ?? (await this.downloadOriginal(found.candidate));
+      if (video) return { reference: { type: "video", video }, candidate: found.candidate };
+      current = found.candidate;
+    }
+    const fetched = await this.imageOf(current, index);
+    return {
+      reference: { type: kind === "video" ? "cover" : "image", bytes: fetched.image },
+      candidate: fetched.candidate,
+    };
+  }
+
+  /** The Reel from its public page, when the network shares no file. Null: not possible, so the cover is used and Studio says so. */
+  private async downloadOriginal(candidate: Candidate): Promise<Uint8Array | null> {
+    const link: string | undefined = (await this.postRepo.find(candidate.postId))?.permalink;
+    if (!link || candidate.media.length > 1 || !this.videoDownloader?.handles(link)) return null; // a carousel page has several
+    try {
+      return await this.videoDownloader.download(link, MAX_REFERENCE_VIDEO_BYTES);
+    } catch (error) {
+      this.log.warn(`Video of a trend post (its cover is used instead): ${errorMessage(error)}`);
+      return null;
+    }
+  }
+
+  /** Downloads the Reel into memory only (never saved), with a fresh link when the old one expired. Null: not shared by Meta. */
+  private async videoOf(
+    candidate: Candidate,
+    index: number,
+  ): Promise<{ video: Uint8Array | null; candidate: Candidate }> {
+    const url: string | null = candidate.media[index]?.url ?? null;
+    if (!url) return { video: null, candidate };
+    const download = (link: string): Promise<Uint8Array | null> =>
+      this.mediaStore.fetchRemote(link, MAX_REFERENCE_VIDEO_BYTES).catch(() => null);
+    const video: Uint8Array | null = await download(url);
+    if (video) return { video, candidate };
+    const post: Post | null = await this.postRefresher.refreshPost(candidate.postId).catch(() => null);
+    const fresh: string | null = post?.media[index]?.url ?? null;
+    if (!post || !fresh) return { video: null, candidate };
+    const updated: Candidate = { ...candidate, media: post.media };
+    await this.candidateRepo.save(updated);
+    return { video: await download(fresh), candidate: updated };
+  }
+
+  /** Variety guard: outfit, setting and action of prompts written in the last 14 days (other candidates), so posts do not look alike. */
   private async recentLooks(exceptId: string): Promise<string[]> {
     const since: number = this.clock.now() - 14 * DAY;
     return (await this.candidateRepo.list())
@@ -228,7 +307,10 @@ export class CandidatesService {
       )
       .sort((a, b) => b.at - a.at)
       .slice(0, 6)
-      .map((idea) => `- outfit: ${idea.brief.outfit.slice(0, 80)}; setting: ${idea.brief.setting.slice(0, 80)}`);
+      .map((idea) => {
+        const action: string = idea.brief.action ? `; action: ${idea.brief.action.slice(0, 160)}` : "";
+        return `- outfit: ${idea.brief.outfit.slice(0, 80)}; setting: ${idea.brief.setting.slice(0, 80)}${action}`;
+      });
   }
 
   /** Downloads the image into memory only (never saved). When the Instagram link has expired, asks Meta for a fresh one. */

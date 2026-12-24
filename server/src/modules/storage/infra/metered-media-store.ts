@@ -37,8 +37,8 @@ export class MeteredMediaStore implements MediaStore {
   read(key: string): Promise<Uint8Array> {
     return this.inner.read(key);
   }
-  fetchRemote(url: string): Promise<Uint8Array> {
-    return this.inner.fetchRemote(url);
+  fetchRemote(url: string, maxBytes?: number): Promise<Uint8Array> {
+    return this.inner.fetchRemote(url, maxBytes);
   }
   publicUrl(key: string): string | null {
     return this.inner.publicUrl(key);
