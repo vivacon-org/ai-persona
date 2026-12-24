@@ -1009,12 +1009,6 @@ export const TEMPORARY_FILE: TranslationKey = "Temporary";
 export const TEST: TranslationKey = "Test";
 export const TESTING: TranslationKey = "Testing…";
 export const TEXT_ARRIVES_NEXT_CHECK: TranslationKey = "The text arrives at the next check.";
-export const TEXT_CATCHY: TranslationKey = "Catchy: like the trend, or a hook written for you";
-export const TEXT_IN_VIDEO: TranslationKey =
-  "Text on the video: {{value1}}. If Flow misspells it, add it in Instagram instead.";
-export const TEXT_LIKE_TREND: TranslationKey = "Like the trend";
-export const TEXT_NONE: TranslationKey = "No text";
-export const TEXT_ON_VIDEO: TranslationKey = "Text on the video";
 export const THEME: TranslationKey = "Theme";
 export const THEME_DEFAULT: TranslationKey = "Default";
 export const THE_CAPTION_IS_EMPTY: TranslationKey = "The caption is empty.";

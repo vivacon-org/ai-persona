@@ -12,13 +12,7 @@ import {
 } from "@/modules/shared/infra/http/request-validators";
 import type { FlowResult } from "./domain/entity/flow-result";
 import type { CandidatesService } from "./domain/service/candidates";
-import { isTextMode, type TextMode } from "./domain/valueobject/text-mode";
 import { ResultStatus } from "./domain/valueobject/result-status";
-
-function textModeOf(text: string | undefined): TextMode | undefined {
-  if (text !== undefined && !isTextMode(text)) throw new DomainError("Unknown text choice");
-  return text;
-}
 
 export type StudioRoutesDeps = {
   candidatesService: CandidatesService;
@@ -39,13 +33,12 @@ export function studioRoutes(app: Hono, container: StudioRoutesDeps): void {
     return ctx.json(await container.candidatesService.addReferenceVideo(ctx.req.param("id"), bytes));
   });
   app.post("/api/candidates/:id/prompt", async (ctx) => {
-    type PromptOptions = { videoKey?: string; videoUrl?: string; textMode?: TextMode; presetId?: string };
+    type PromptOptions = { videoKey?: string; videoUrl?: string; presetId?: string };
     const payload: { note: string; options: PromptOptions } = await parseBody(ctx, (data) => ({
       note: expectOptionalString(data, "note"),
       options: stripUndefined({
         videoKey: expectStringOrUndefined(data, "videoKey"),
         videoUrl: expectStringOrUndefined(data, "videoUrl")?.trim() || undefined,
-        textMode: textModeOf(expectStringOrUndefined(data, "textMode")),
         presetId: expectNullableString(data, "presetId") ?? undefined,
       }) as PromptOptions,
     }));

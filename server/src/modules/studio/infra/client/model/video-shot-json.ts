@@ -14,5 +14,4 @@ export type VideoShotJson = {
   camera_move?: string;
   sound?: string;
   dialogue?: string;
-  on_screen_text?: string;
 };

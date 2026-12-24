@@ -87,11 +87,6 @@ const names = {
   "Music to add once, over the joined video: {{value1}}": "MUSIC_FOR_VIDEO",
   "Part {{value1}} of {{value2}}": "PART_OF_VIDEO",
   "Copy part {{value1}}": "COPY_PART",
-  "Text on the video: {{value1}}. If Flow misspells it, add it in Instagram instead.": "TEXT_IN_VIDEO",
-  "Text on the video": "TEXT_ON_VIDEO",
-  "Like the trend": "TEXT_LIKE_TREND",
-  "Catchy: like the trend, or a hook written for you": "TEXT_CATCHY",
-  "No text": "TEXT_NONE",
   "Link of the video": "VIDEO_LINK",
   "Instagram does not share this video file, so the app downloads it from the public post when you write the prompt. You can also add a link or the file yourself.":
     "DOWNLOADS_REEL",

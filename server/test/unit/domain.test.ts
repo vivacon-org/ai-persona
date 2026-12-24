@@ -161,7 +161,7 @@ describe("flow prompt for a Reel", () => {
       {
         ...video,
         music: "fast drums",
-        parts: [{ ...part, shots: [shot, { ...closer, onScreenText: "top: 'POV: day 3'" }] }],
+        parts: [{ ...part, shots: [shot, closer] }],
       },
       "Celine",
       "video",
@@ -173,8 +173,7 @@ describe("flow prompt for a Reel", () => {
     expect(p).toContain("[00:02-00:06] CUT to a new shot\nCamera distance: 0.7 m.");
     expect(p.match(/Background: kitchen, window on the right\./g)).toHaveLength(1); // unchanged: said once
     expect(p).toContain("Who did this?");
-    expect(p).toContain("POV: day 3");
-    expect(p).toContain("any other text");
+    expect(p).toContain("captions, subtitles, text overlays");
     expect(p).toContain("Music: fast drums.");
     expect(p).not.toContain("jump cuts");
     expect(p).not.toContain("=== PART");
@@ -204,7 +203,7 @@ describe("flow prompt for a Reel", () => {
       expect(prompt).toContain("Outfit: pajamas.");
       expect(prompt).toContain("Background: kitchen, window on the right.");
       expect(prompt).toContain("No background music");
-      expect(prompt).toContain("captions or text");
+      expect(prompt).toContain("captions, subtitles, text overlays");
     }
     expect(first).toContain("about 6 seconds");
     expect(second).toContain("about 9 seconds");

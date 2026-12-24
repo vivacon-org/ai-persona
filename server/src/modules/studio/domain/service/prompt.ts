@@ -114,7 +114,6 @@ function shotLines(shot: VideoShot, before: VideoShot | undefined): string[] {
     !before || shot.cut ? `Starting pose: ${trimTrailingPunctuation(shot.pose)}.` : "",
     shot.action ? `Action: ${trimTrailingPunctuation(shot.action)}.` : "",
     shot.dialogue ? `Speech, with matching lip movement: ${trimTrailingPunctuation(shot.dialogue)}.` : "",
-    shot.onScreenText ? `Text on the video: ${trimTrailingPunctuation(shot.onScreenText)}.` : "",
     `Sound: ${trimTrailingPunctuation(shot.sound)}.`,
   ].filter(Boolean);
 }
@@ -127,7 +126,6 @@ function shotLines(shot: VideoShot, before: VideoShot | undefined): string[] {
 function partPrompt(brief: Brief, part: BriefPart, characterName: string | null, partOf = ""): string {
   const { shots }: BriefPart = part;
   const oneTake: boolean = !shots.slice(1).some((shot) => shot.cut);
-  const hasText: boolean = shots.some((shot) => shot.onScreenText);
   return [
     `${whoIs(characterName)} in a real, unedited vertical 9:16 iPhone video posted as an Instagram Reel, about ${part.seconds} seconds. ` +
       "Her face, hair and body come only from my saved character.",
@@ -150,10 +148,9 @@ function partPrompt(brief: Brief, part: BriefPart, characterName: string | null,
     `\nSHOT LIST (${oneTake ? "one continuous take, no cuts" : "cut exactly where it says CUT"}). Follow the camera, the background, the order ` +
       "and the timing exactly. Add no other gestures, camera moves or objects. What is not mentioned again stays the same.",
     ...shots.flatMap((shot, index) => shotLines(shot, shots[index - 1])),
-    hasText ? "Spell the text on the video exactly as written, in the place and style given." : "",
     `\nRealism: ${brief.look ? "real skin and fabric texture" : REALISM}; natural body movement, hair and fabric moving with her, the same face and hands in every frame.`,
     `Avoid: ${brief.look ? "airbrushed skin, plastic look" : AVOID_IN_VIDEO}${oneTake ? ", jump cuts, scene changes" : ""}, morphing or warping, flickering, extra fingers, ` +
-      `${hasText ? "any other text" : "captions or text"}, watermarks.`,
+      "captions, subtitles, text overlays, stickers, watermarks.",
     "IMPORTANT: never add a watermark in the video.",
   ]
     .filter(Boolean)

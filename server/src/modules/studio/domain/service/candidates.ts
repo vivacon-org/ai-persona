@@ -12,7 +12,6 @@ import {
 import { ResultStatus } from "@/modules/studio/domain/valueobject/result-status";
 import type { FlowResult } from "@/modules/studio/domain/entity/flow-result";
 import { promptKindOf } from "@/modules/studio/domain/valueobject/brief";
-import type { TextMode } from "@/modules/studio/domain/valueobject/text-mode";
 import type { BriefReference } from "@/modules/studio/domain/valueobject/brief-reference";
 import type { AiWriter } from "@/modules/studio/domain/port/ai-writer";
 import type { CandidateRepo } from "@/modules/studio/domain/port/candidate-repo";
@@ -164,7 +163,7 @@ export class CandidatesService {
   async writePrompt(
     id: string,
     note = "",
-    opts: { videoKey?: string; videoUrl?: string; textMode?: TextMode; presetId?: string | null } = {},
+    opts: { videoKey?: string; videoUrl?: string; presetId?: string | null } = {},
   ): Promise<Candidate> {
     let candidate: Candidate = await this.require(id);
     if (
@@ -203,7 +202,6 @@ export class CandidatesService {
           .filter(Boolean)
           .join("\n"),
         await this.characterProvider.profile(),
-        opts.textMode,
       );
       const { draft } = written;
       const brief: Brief = {

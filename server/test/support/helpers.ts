@@ -104,14 +104,7 @@ export class FakeAi implements AiWriter {
   calls: string[] = [];
   kinds: string[] = [];
   references: BriefReference[] = [];
-  textModes: (string | undefined)[] = [];
-  async brief(
-    reference: BriefReference,
-    note: string,
-    _persona = "",
-    textMode?: string,
-  ): Promise<{ brief: Brief; draft: PostDraft }> {
-    this.textModes.push(textMode);
+  async brief(reference: BriefReference, note: string, _persona = ""): Promise<{ brief: Brief; draft: PostDraft }> {
     this.calls.push("brief:" + note);
     this.kinds.push(reference.type);
     this.references.push(reference);
