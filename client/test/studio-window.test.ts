@@ -16,11 +16,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("keeps Post numbered until the item is posted", () => {
+it("marks all four bar segments completed once the item is posted and shows step numbers", () => {
   const { container } = render(createElement(Steps, { stage: Stage.POSTED, latest: 4 }));
   const steps: ReturnType<typeof within> = within(container.querySelector("ol")!);
   expect(steps.getAllByRole("listitem")).toHaveLength(4);
-  expect(steps.getByRole("listitem", { name: /post/i }).textContent).toContain("4");
+  expect(steps.getAllByRole("listitem", { name: /completed/i })).toHaveLength(4);
+  expect(steps.getByRole("listitem", { current: "step" }).textContent).toBe("4Post");
 });
 
 function StudioFixture(): JSX.Element {

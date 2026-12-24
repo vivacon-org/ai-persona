@@ -40,9 +40,13 @@ declare const styles: {
   results: string;
   shape: string;
   "step-bar": string;
+  "step-label": string;
   "step-marker": string;
+  "step-segment": string;
   stepBar: string;
+  stepLabel: string;
   stepMarker: string;
+  stepSegment: string;
   steps: string;
   strip: string;
   "studio-body": string;
