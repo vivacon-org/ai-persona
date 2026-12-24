@@ -21,12 +21,11 @@ describe("a video prompt in parts", () => {
   it("alerts the user, copies one part at a time and edits only that part", () => {
     const onChange = vi.fn();
     const onCopy = vi.fn();
-    const parts = [{ seconds: 10, onScreenText: "wait for it" }, { seconds: 8 }];
+    const parts = [{ seconds: 10 }, { seconds: 8 }];
     render(
       createElement(PromptParts, { prompt: saved, brief: { ...brief, parts }, onChange, onSave: vi.fn(), onCopy }),
     );
     expect(screen.getByRole("status").textContent).toMatch(/18 s.*2 parts.*fast drums/s);
-    expect(document.body.textContent).toContain("wait for it");
     fireEvent.click(screen.getAllByRole("button", { name: "Copy prompt" })[1]!);
     expect(onCopy).toHaveBeenCalledWith("second", false);
     fireEvent.change(screen.getAllByRole("textbox")[1]!, { target: { value: "new" } });

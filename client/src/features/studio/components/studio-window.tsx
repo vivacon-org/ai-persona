@@ -27,7 +27,7 @@ import {
 import { ResultStatus } from "@/shared/enums";
 import { useEffect, useState, type JSX } from "react";
 import { api } from "@/shared/api";
-import type { CandidateView, FlowResult, Idea, TextMode } from "@/features/studio/types";
+import type { CandidateView, FlowResult, Idea } from "@/features/studio/types";
 import { useBusy } from "@/shared/hooks";
 import { Compare } from "./compare";
 import { DropZone } from "./drop-zone";
@@ -114,11 +114,6 @@ export function StudioWindow({
     setReferenceVideo(null);
     setVideoLink(idea?.brief.videoUrl ?? "");
   }, [candidate.id, candidate.mediaIndex]);
-  const [textMode, setTextMode]: State<TextMode> = useState<TextMode>(idea?.brief.textMode ?? "reference");
-  useEffect(
-    () => setTextMode(idea?.brief.textMode ?? "reference"),
-    [candidate.id, candidate.mediaIndex, idea?.brief.textMode],
-  );
   const [prompt, setPrompt]: State<string> = useState(idea?.prompt ?? "");
   useEffect(() => setPrompt(idea?.prompt ?? ""), [idea?.prompt, candidate.mediaIndex]);
   const promptParts: string[] = splitPrompt(prompt);
@@ -221,7 +216,7 @@ export function StudioWindow({
           json: {
             note,
             presetId,
-            ...(isVideo ? { videoKey, textMode, videoUrl: videoKey ? undefined : videoLink.trim() || undefined } : {}),
+            ...(isVideo ? { videoKey, videoUrl: videoKey ? undefined : videoLink.trim() || undefined } : {}),
           },
         });
         await onChanged();
@@ -553,20 +548,6 @@ export function StudioWindow({
                   </span>
                   <PresetPicker presets={presets} value={presetId} onChange={setPresetId} />
                 </div>
-              )}
-              {isVideo && !working && (
-                <label className={classes.row}>
-                  <span className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.TEXT_ON_VIDEO)}</span>
-                  <NativeSelect<TextMode>
-                    value={textMode}
-                    onChange={setTextMode}
-                    options={[
-                      { value: "reference", label: tr(I18N_KEYS.TEXT_LIKE_TREND) },
-                      { value: "catchy", label: tr(I18N_KEYS.TEXT_CATCHY) },
-                      { value: "none", label: tr(I18N_KEYS.TEXT_NONE) },
-                    ]}
-                  />
-                </label>
               )}
               <FeatureNotice status={status} feature="text-ai" go={leaveTo} />
               <div className={classes.row}>

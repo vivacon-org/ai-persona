@@ -727,11 +727,10 @@ describe("variety and growth", () => {
       const link = "https://short.test/1";
       t.downloads.handles = (asked) => asked === link;
       t.downloads.download = async (asked) => new TextEncoder().encode(`clip of ${asked}`);
-      const prompted: Candidate = await t.candidates.writePrompt(c.id, "", { videoUrl: link, textMode: "catchy" });
+      const prompted: Candidate = await t.candidates.writePrompt(c.id, "", { videoUrl: link });
       expect(t.ai.kinds).toEqual(["video"]);
       expect(text(t)).toBe(`clip of ${link}`);
       expect(prompted.ideas[0]?.brief.videoUrl).toBe(link);
-      expect(t.ai.textModes).toEqual(["catchy"]);
       await expect(t.candidates.writePrompt(c.id, "", { videoUrl: "file:///etc/passwd" })).rejects.toThrow("https://");
       for (const videoUrl of ["https://youtube.com/shorts/abcdefghijk", "https://www.tiktok.com/@a/video/1"])
         await expect(t.candidates.writePrompt(c.id, "", { videoUrl })).rejects.toThrow("not supported");

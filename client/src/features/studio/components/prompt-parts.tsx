@@ -3,7 +3,6 @@ import type { Brief, BriefPart } from "@/features/studio/types";
 import { joinPrompt, splitPrompt } from "@/features/studio/utils/prompt-parts";
 import { Button } from "@/shared/components";
 import { I18N_KEYS, tr } from "@/shared/i18n";
-import { joinClasses } from "@/shared/styles/join-classes";
 import type { JSX } from "react";
 
 /** The prompt of a video: one text, or numbered parts to make one by one when it is longer than one Flow clip. */
@@ -53,11 +52,6 @@ export function PromptParts({
               }
               onBlur={onSave}
             />
-            {part?.onScreenText && (
-              <p className={joinClasses(classes.small, classes.muted)}>
-                {tr(I18N_KEYS.TEXT_IN_VIDEO, { value1: part.onScreenText })}
-              </p>
-            )}
             <div className={classes.row}>
               <Button variant="primary" onClick={() => onCopy(text, true)}>
                 {tr(I18N_KEYS.COPY_OPEN_FLOW)}

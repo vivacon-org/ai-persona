@@ -61,7 +61,6 @@ const shot = {
   camera_move: "locked off, no movement",
   sound: "fridge hum",
   dialogue: "None",
-  on_screen_text: "None",
 };
 const next = { ...shot, start: "2.0", end: "6", cut: "no", action: "jumps back", dialogue: "'Who did this?'" };
 const script = {
@@ -115,10 +114,8 @@ describe("the brief: photo, Reel or only its cover", () => {
           ],
         },
       ],
-      textMode: "reference",
       writtenFrom: "video",
     });
-    expect(brief.parts?.[0]).not.toHaveProperty("onScreenText"); // the model said there is none
   });
 
   it("a video prompt holds no sample gestures, which the model copied into every video", async () => {
@@ -149,11 +146,10 @@ describe("the brief: photo, Reel or only its cover", () => {
     const { client } = fakeClient({
       ...script,
       cuts: ["00:02.1: other wall behind her"],
-      shots: [shot, { ...next, background: "same", on_screen_text: "top: 'wait for it'" }],
+      shots: [shot, { ...next, background: "same" }],
     });
     const { brief } = await new TextAiWriter(client).brief({ type: "video", video: bytes }, "", "");
     expect(brief.parts?.[0]?.shots[1]).toMatchObject({ cut: true, background: shot.background });
-    expect(brief.parts?.[0]?.onScreenText).toContain("wait for it");
   });
 
   it("measured takes are given to the script writer and count as cuts; without them the script is still written", async () => {
@@ -166,16 +162,11 @@ describe("the brief: photo, Reel or only its cover", () => {
     expect(plain.brief.parts?.[0]?.shots).toHaveLength(2);
   });
 
-  it("asks for the text the user chose", async () => {
+  it("leaves the captions of the reference out", async () => {
     const { client, asked } = fakeClient(script);
-    for (const mode of ["none", "reference", "catchy"] as const)
-      await new TextAiWriter(client).brief({ type: "video", video: bytes }, "", "", mode);
-    expect(asked[0]!.video).toBe(bytes);
-    expect(asked.map(({ system }) => /on_screen_text: (always|every|the texts)/.exec(system)?.[1])).toEqual([
-      "always",
-      "every",
-      "the texts",
-    ]);
+    await new TextAiWriter(client).brief({ type: "video", video: bytes }, "", "");
+    expect(asked[0]!.system).toContain("The new video has no text on it");
+    expect(asked[0]!.system).not.toContain("on_screen_text");
   });
 
   it("a Reel brief missing a field or its shots is refused (the prompt would be incomplete)", async () => {

@@ -1,5 +1,4 @@
 import type { BriefPart } from "./brief-part";
-import type { TextMode } from "./text-mode";
 import type { MediaItem } from "@/modules/shared/domain/valueobject/media-item";
 
 export type Brief = {
@@ -19,7 +18,6 @@ export type Brief = {
   music?: string; // genre, tempo and feel; left out when there is no music
   concept?: string; // why the video works: its hook and its payoff
   parts?: BriefPart[]; // the clips to make, in order (older briefs have none)
-  textMode?: TextMode;
   videoUrl?: string; // the public link the AI watched, when the user gave one
   writtenFrom?: "video" | "cover"; // cover: the AI never saw the video, so the action is a guess
 };

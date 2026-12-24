@@ -41,11 +41,9 @@ export function toParts(shots: readonly VideoShot[]): BriefPart[] {
 function toPart(shots: VideoShot[]): BriefPart {
   const offset: number = shots[0]!.start;
   const length: number = shots.at(-1)!.end - offset;
-  const texts: string[] = [...new Set(shots.flatMap((shot) => shot.onScreenText ?? []))];
   return {
     seconds: Math.min(PART_SECONDS.max, Math.max(PART_SECONDS.min, Math.round(length))),
     shots: shots.map((shot) => ({ ...shot, start: tenth(shot.start - offset), end: tenth(shot.end - offset) })),
-    ...(texts.length ? { onScreenText: texts.join("; ") } : {}),
   };
 }
 

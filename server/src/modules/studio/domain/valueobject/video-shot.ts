@@ -15,5 +15,4 @@ export type VideoShot = {
   cameraMove: string;
   sound: string; // sounds of the scene, without the music
   dialogue?: string; // left out when nobody speaks
-  onScreenText?: string; // left out when there is none
 };
