@@ -10,6 +10,7 @@ export type { FlowResult } from "./domain/entity/flow-result";
 export type { ResultRepo } from "./domain/port/result-repo";
 export type { AiWriter } from "./domain/port/ai-writer";
 export type { PostRefresher } from "./domain/port/post-refresher";
+export type { VideoDownloader } from "./domain/port/video-downloader";
 export type { PublicationUsage } from "./domain/port/publication-usage";
 export { flowPrompt } from "./domain/service/prompt";
 export { CandidatesService } from "./domain/service/candidates";

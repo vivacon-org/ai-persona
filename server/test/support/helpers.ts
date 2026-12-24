@@ -1,6 +1,7 @@
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import type { AccountProfile, FeedPage, FetchedPost, TrendFeed } from "@/modules/trends";
 import type { AiWriter } from "@/modules/studio";
+import type { BriefReference } from "@/modules/studio/domain/valueobject/brief-reference";
 import type { MediaFolderStore } from "@/modules/shared/domain/port/media-folder-store";
 import type { CharacterProvider } from "@/modules/shared/domain/port/character-provider";
 import type { Publisher, PublishRequest } from "@/modules/publishing";
@@ -102,16 +103,18 @@ export const brief: Brief = { pose: "p", outfit: "o", setting: "s", lighting: "l
 export class FakeAi implements AiWriter {
   calls: string[] = [];
   kinds: string[] = [];
-  frameCounts: number[] = [];
+  references: BriefReference[] = [];
+  textModes: (string | undefined)[] = [];
   async brief(
-    image: Uint8Array | Uint8Array[] | null,
+    reference: BriefReference,
     note: string,
     _persona = "",
-    kind = "image",
+    textMode?: string,
   ): Promise<{ brief: Brief; draft: PostDraft }> {
+    this.textModes.push(textMode);
     this.calls.push("brief:" + note);
-    this.kinds.push(kind);
-    this.frameCounts.push(!image ? 0 : Array.isArray(image) ? image.length : 1);
+    this.kinds.push(reference.type);
+    this.references.push(reference);
     const n: number = this.calls.filter((c) => c.startsWith("brief:")).length;
     return {
       brief,

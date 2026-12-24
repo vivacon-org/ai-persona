@@ -1,5 +1,7 @@
 import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
 import type { GeminiClient } from "./gemini-client";
+import { GeminiVideoFiles, videoPart } from "./gemini-video-files";
+import type { GeminiFile } from "./model/gemini-file";
 import type { GeminiResponse } from "./model/gemini-response";
 import type { QuotaLimiter } from "@/modules/shared/infra/client/model/quota-limiter";
 import type { SchemaNode } from "@/modules/shared/domain/valueobject/schema-node";
@@ -73,16 +75,27 @@ export class GeminiClientImpl implements GeminiClient {
     images: Uint8Array[],
     schema: SchemaNode,
     temperature: number,
+    video?: Uint8Array,
   ): Promise<T> {
     if (!this.apiKey) throw new Error("Gemini API key is not set: add it in Settings → Connections");
+    const videoFiles: GeminiVideoFiles = new GeminiVideoFiles(this.apiKey, this.http);
+    const file: GeminiFile | null = video ? await videoFiles.upload(video) : null;
+    const media: Record<string, unknown>[] = [
+      ...images.map((bytes) => ({ inline_data: { mime_type: sniff(bytes), data: base64(bytes) } })),
+      ...(file ? [videoPart(file)] : []),
+    ];
     let last: Error | null = null;
-    for (const model of models) {
-      try {
-        return await this.once<T>(model, system, text, images, schema, temperature);
-      } catch (error) {
-        if (!(error instanceof QuotaExhausted)) throw error;
-        last = error;
+    try {
+      for (const model of models) {
+        try {
+          return await this.once<T>(model, system, text, media, schema, temperature);
+        } catch (error) {
+          if (!(error instanceof QuotaExhausted)) throw error;
+          last = error;
+        }
       }
+    } finally {
+      if (file) await videoFiles.remove(file);
     }
     throw last ?? new Error("No Gemini model configured");
   }
@@ -91,7 +104,7 @@ export class GeminiClientImpl implements GeminiClient {
     model: string,
     system: string,
     text: string,
-    images: Uint8Array[],
+    media: Record<string, unknown>[],
     schema: SchemaNode,
     temperature: number,
   ): Promise<T> {
@@ -105,10 +118,7 @@ export class GeminiClientImpl implements GeminiClient {
           contents: [
             {
               role: "user",
-              parts: [
-                { text },
-                ...images.map((bytes) => ({ inline_data: { mime_type: sniff(bytes), data: base64(bytes) } })),
-              ],
+              parts: [{ text }, ...media],
             },
           ],
           generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature },

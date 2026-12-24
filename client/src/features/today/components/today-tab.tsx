@@ -151,7 +151,7 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps): JSX.
           {hot.map((post) => (
             <Card key={post.id} className={classes.hotCard}>
               <div className={classes.media}>
-                <MediaThumbnail items={postPreviews(post.media, post.permalink)} index={0} />
+                <MediaThumbnail items={postPreviews(post.media, post.permalink, post.id)} index={0} />
               </div>
               <Badge tone="hot">{post.boost.toFixed(1)}×</Badge>
               <Button

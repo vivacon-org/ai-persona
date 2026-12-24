@@ -28,8 +28,8 @@ export const geminiPlugin: Plugin = {
     );
     const textAi: TextAi = {
       listModels: () => geminiClient.listModels(),
-      json: ({ system, text, images, schema, temperature }) =>
-        geminiClient.json([...gemini.textModels], system, text, images, schema, temperature),
+      json: ({ system, text, images, video, schema, temperature }) =>
+        geminiClient.json([...gemini.textModels], system, text, images, schema, temperature, video),
     };
     return {
       connected: async () => geminiClient.configured,

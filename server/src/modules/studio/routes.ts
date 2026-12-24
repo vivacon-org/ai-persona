@@ -12,7 +12,13 @@ import {
 } from "@/modules/shared/infra/http/request-validators";
 import type { FlowResult } from "./domain/entity/flow-result";
 import type { CandidatesService } from "./domain/service/candidates";
+import { isTextMode, type TextMode } from "./domain/valueobject/text-mode";
 import { ResultStatus } from "./domain/valueobject/result-status";
+
+function textModeOf(text: string | undefined): TextMode | undefined {
+  if (text !== undefined && !isTextMode(text)) throw new DomainError("Unknown text choice");
+  return text;
+}
 
 export type StudioRoutesDeps = {
   candidatesService: CandidatesService;
@@ -22,39 +28,28 @@ export type StudioRoutesDeps = {
 export function studioRoutes(app: Hono, container: StudioRoutesDeps): void {
   // Candidates and Flow results
   app.get("/api/candidates", async (ctx) => ctx.json(await container.candidatesService.list()));
-  app.post("/api/candidates/:id/frames", async (ctx) => {
+  // A Reel's video added by the user, as raw bytes, for the next prompt only. Over 25 MB is refused from the header.
+  app.post("/api/candidates/:id/reference-video", async (ctx) => {
     const type: string = (ctx.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
-    const ext: string | undefined = UPLOAD_TYPES[type];
-    if (!ext || ext === "mp4" || ext === "mov") throw new DomainError("Send a JPEG, PNG or WEBP frame");
+    if (type !== "video/mp4" && type !== "video/quicktime") throw new DomainError("Send an MP4 or MOV video");
     if (Number(ctx.req.header("content-length")) > MAX_UPLOAD_BYTES)
-      return ctx.json({ error: "The frame is over 25 MB" }, 413);
+      return ctx.json({ error: "The video is over 25 MB" }, 413);
     const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(await ctx.req.arrayBuffer());
-    if (!bytes.length) throw new DomainError("No frame in the upload");
-    const mediaIndex: number = Number(ctx.req.query("mediaIndex") ?? 0);
-    const frame: number = Number(ctx.req.query("frame") ?? 0);
-    return ctx.json(await container.candidatesService.addFrame(ctx.req.param("id"), mediaIndex, frame, bytes));
+    if (!bytes.length) throw new DomainError("No video in the upload");
+    return ctx.json(await container.candidatesService.addReferenceVideo(ctx.req.param("id"), bytes));
   });
   app.post("/api/candidates/:id/prompt", async (ctx) => {
-    type PromptPayload = { note: string; frameCount?: number; durationSec?: number; presetId?: string };
-    const payload: PromptPayload = await parseBody(ctx, (data) => ({
+    type PromptOptions = { videoKey?: string; videoUrl?: string; textMode?: TextMode; presetId?: string };
+    const payload: { note: string; options: PromptOptions } = await parseBody(ctx, (data) => ({
       note: expectOptionalString(data, "note"),
-      ...(stripUndefined({
-        frameCount: expectOptionalNumber(data, "frameCount"),
-        durationSec: expectOptionalNumber(data, "durationSec"),
+      options: stripUndefined({
+        videoKey: expectStringOrUndefined(data, "videoKey"),
+        videoUrl: expectStringOrUndefined(data, "videoUrl")?.trim() || undefined,
+        textMode: textModeOf(expectStringOrUndefined(data, "textMode")),
         presetId: expectNullableString(data, "presetId") ?? undefined,
-      }) as { frameCount?: number; durationSec?: number; presetId?: string }),
+      }) as PromptOptions,
     }));
-    return ctx.json(
-      await container.candidatesService.writePrompt(
-        ctx.req.param("id"),
-        payload.note,
-        stripUndefined({
-          frameCount: payload.frameCount,
-          durationSec: payload.durationSec,
-          presetId: payload.presetId,
-        }) as { frameCount?: number; durationSec?: number; presetId?: string },
-      ),
-    );
+    return ctx.json(await container.candidatesService.writePrompt(ctx.req.param("id"), payload.note, payload.options));
   });
   app.patch(
     "/api/candidates/:id",
@@ -161,6 +156,12 @@ export function studioRoutes(app: Hono, container: StudioRoutesDeps): void {
   app.delete("/api/results/:id", async (ctx) => {
     await container.candidatesService.removeResult(ctx.req.param("id"));
     return ctx.json({ ok: true });
+  });
+
+  // The video of a trend post that came with a cover only; the browser plays it from the network's own server.
+  app.get("/api/trends/:id/video", async (ctx) => {
+    ctx.header("Cache-Control", "no-store");
+    return ctx.json({ url: await container.candidatesService.videoAddress(ctx.req.param("id")) });
   });
 
   // Media files (Mac: folder, Cloudflare: R2). Keys are unique and never change, so browsers keep them for a year.

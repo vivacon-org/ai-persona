@@ -13,5 +13,4 @@ export { prepareUpload } from "./prepare-upload";
 export { shortName } from "./short-name";
 export { typing } from "./typing";
 export { visibly } from "./visibly";
-export { extractVideoFrames, frameTimestamps } from "./video-frames";
 export { awaitConnection, openConnectionWindow, reportConnection } from "./connection-window";

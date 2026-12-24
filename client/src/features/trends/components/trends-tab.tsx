@@ -518,7 +518,7 @@ function TrendCard({
       onMouseDown={onFocus}
     >
       <div className={classes.mediaBadges}>
-        <MediaViewer media={post.media} permalink={post.permalink} index={index} onIndex={onIndex} />
+        <MediaViewer media={post.media} permalink={post.permalink} postId={post.id} index={index} onIndex={onIndex} />
         <Badge
           tone={hot ? "hot" : "neutral"}
           title={post.boost >= HOT ? tr(I18N_KEYS.GROWING_FASTER_THAN_USUAL, { value1: HOT }) : undefined}

@@ -1,3 +1,4 @@
+import type { BriefPartJson } from "./brief-part-json";
 import type { DraftJson } from "./draft-json";
 
 export type BriefJson = DraftJson & {
@@ -9,7 +10,7 @@ export type BriefJson = DraftJson & {
   lighting?: string;
   camera?: string;
   mood?: string;
-  action?: string;
-  camera_move?: string;
-  sound?: string;
+  concept?: string;
+  music?: string;
+  parts?: BriefPartJson[];
 };

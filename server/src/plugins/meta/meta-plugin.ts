@@ -8,6 +8,7 @@ import { FacebookPublisher } from "./facebook-publisher";
 import { InstagramInboxChannel } from "./instagram-inbox-channel";
 import { InstagramInsightsFeed } from "./instagram-insights-feed";
 import { InstagramPublisher } from "./instagram-publisher";
+import { InstagramVideoDownloader } from "./instagram-video-downloader";
 import { MetaAnalyticsSource } from "./meta-analytics-source";
 import { MetaOAuthProvider } from "./meta-oauth-provider";
 import { MetaTrendFeed } from "./meta-trend-feed";
@@ -55,6 +56,7 @@ export const metaPlugin: Plugin = {
       sync: (force) => metaClient.sync(force),
       adapters: {
         trends: new MetaTrendFeed(metaClient, context.hashtagCache),
+        videoDownloader: new InstagramVideoDownloader(),
         publishers: [new InstagramPublisher(metaClient), new FacebookPublisher(metaClient, pageId)],
         insights: [new InstagramInsightsFeed(metaClient)],
         analytics: [

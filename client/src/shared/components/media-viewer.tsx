@@ -9,11 +9,13 @@ import type { JSX } from "react";
 export function MediaViewer({
   media,
   permalink,
+  postId,
   index,
   onIndex,
 }: {
   media: MediaItem[];
   permalink: string;
+  postId: string;
   index: number;
   onIndex: (index: number) => void;
 }): JSX.Element {
@@ -21,7 +23,7 @@ export function MediaViewer({
   if (!item) return <div className={joinClasses(classes.media, classes.empty)}>{tr(I18N_KEYS.NO_PREVIEW)}</div>;
   return (
     <div className={classes.media}>
-      <MediaThumbnail items={postPreviews(media, permalink)} index={index} fixedSize />
+      <MediaThumbnail items={postPreviews(media, permalink, postId)} index={index} fixedSize />
       {media.length > 1 && (
         <>
           <button

@@ -3,11 +3,12 @@ import type { MediaItem, PreviewMedia } from "@/shared/types";
 import { isVideoFile } from "./media-item";
 import { mediaUrl } from "./media-url";
 
-export function postPreviews(media: readonly MediaItem[], originalUrl?: string): PreviewMedia[] {
+export function postPreviews(media: readonly MediaItem[], originalUrl?: string, postId?: string): PreviewMedia[] {
   return media.map((item, index) => ({
     ...item,
     label: `${item.type === "VIDEO" ? tr(I18N_KEYS.VIDEO) : tr(I18N_KEYS.IMAGE)} ${index + 1}`,
     ...(originalUrl ? { originalUrl } : {}),
+    ...(postId && media.length === 1 && item.type === "VIDEO" ? { postId } : {}),
   }));
 }
 

@@ -12,5 +12,5 @@ export type Status = {
   hashtagEveryHours: number;
   accountPriority: number;
   quotaResetsAt: number;
-  features?: { watermarkGeneralTab?: boolean; watermarkCustomAvailable?: boolean };
+  features?: { watermarkGeneralTab?: boolean; watermarkCustomAvailable?: boolean; videoDownload?: boolean };
 };

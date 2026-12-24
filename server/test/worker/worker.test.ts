@@ -334,12 +334,13 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     });
     expect((await mf.dispatchFetch("https://app.test/api/sources")).status).toBe(401);
     expect((await call("/api/watermark/status")).status).toBe(404);
-    const { features }: { features: { watermarkGeneralTab: boolean; watermarkCustomAvailable: boolean } } = (await (
-      await call("/api/status")
-    ).json()) as {
-      features: { watermarkGeneralTab: boolean; watermarkCustomAvailable: boolean };
-    };
-    expect(features).toEqual({ watermarkGeneralTab: false, watermarkCustomAvailable: false });
+    const {
+      features,
+    }: { features: { watermarkGeneralTab: boolean; watermarkCustomAvailable: boolean; videoDownload: boolean } } =
+      (await (await call("/api/status")).json()) as {
+        features: { watermarkGeneralTab: boolean; watermarkCustomAvailable: boolean; videoDownload: boolean };
+      };
+    expect(features).toEqual({ watermarkGeneralTab: false, watermarkCustomAvailable: false, videoDownload: true });
     expect(await (await mf.dispatchFetch("https://app.test/trends")).text()).toMatch(/<div id="root"|<!doctype html/i);
   });
 

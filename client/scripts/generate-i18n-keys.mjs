@@ -76,6 +76,39 @@ const names = {
   "Hide log of {{value1}}": "HIDE_LOG_OF_VALUE1",
   "The server stopped during this attempt.": "SERVER_STOPPED_DURING_ATTEMPT",
   "Continue in the window that opened.": "CONTINUE_IN_OPENED_WINDOW",
+  "Getting the video of the Reel": "GETTING_THE_REEL",
+  "a video takes longer than an image": "VIDEO_TAKES_LONGER",
+  "Drop the Reel's video here, or click to choose it (MP4 or MOV, 25 MB at most)": "DROP_REEL_VIDEO",
+  "The AI will watch {{value1}}": "AI_WILL_WATCH_FILE",
+  "This video is {{value1}} s, longer than one Flow clip. Its script has {{value2}} parts: make each one in Flow, in order.":
+    "VIDEO_NEEDS_PARTS",
+  "Join the parts into one video, then add it in step 3. When a part goes on from the one before, start it from the last frame of that clip.":
+    "JOIN_PARTS_HINT",
+  "Music to add once, over the joined video: {{value1}}": "MUSIC_FOR_VIDEO",
+  "Part {{value1}} of {{value2}}": "PART_OF_VIDEO",
+  "Copy part {{value1}}": "COPY_PART",
+  "Text on the video: {{value1}}. If Flow misspells it, add it in Instagram instead.": "TEXT_IN_VIDEO",
+  "Text on the video": "TEXT_ON_VIDEO",
+  "Like the trend": "TEXT_LIKE_TREND",
+  "Catchy: like the trend, or a hook written for you": "TEXT_CATCHY",
+  "No text": "TEXT_NONE",
+  "Link of the video": "VIDEO_LINK",
+  "Instagram does not share this video file, so the app downloads it from the public post when you write the prompt. You can also add a link or the file yourself.":
+    "DOWNLOADS_REEL",
+  "This prompt is a guess from the cover: the video could not be downloaded (Settings → Logs says why). Add a link or the video file and rewrite the prompt to follow the real script.":
+    "DOWNLOAD_FAILED",
+  "Paste the link of a public Instagram Reel": "PASTE_SHORT_LINK",
+  "Loading the video…": "LOADING_THE_VIDEO",
+  "The video could not be loaded here. Open the original post to watch it.": "VIDEO_NOT_SHOWN_HERE",
+  "Instagram does not share this video. To rewrite the script, add the link or the file again.": "ADD_VIDEO_AGAIN",
+  "No video file? Open the original post on your phone, record the screen with sound, and add the recording here.":
+    "SCREEN_RECORDING_HINT",
+  "Instagram shares only the cover of this Reel, not the video, so the AI would have to guess what happens. Add a link or the video file to follow the real script.":
+    "ONLY_COVER_SHARED",
+  "This prompt is a guess from the cover: the AI could not get the video. Add a link or the video file and rewrite the prompt to follow the real script.":
+    "WRITTEN_FROM_COVER",
+  "This reference is a Reel: the AI watches and listens to it, then writes the same video for your persona (9:16, in parts when it is longer than 10 s). In Google Flow, make a video, not an image, then drop the MP4 here (25 MB at most). Videos are posted by hand for now.":
+    "AI_WATCHES_REEL",
   Storage: "STORAGE",
   "Storage used": "STORAGE_USED",
   "All personas of your account share this space. This persona uses {{value1}}.": "STORAGE_SHARED",

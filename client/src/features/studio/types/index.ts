@@ -2,6 +2,10 @@ import type { CandidateStatus, ResultStatus } from "@/shared/enums";
 import type { MediaItem } from "@/shared/types";
 import type { Post } from "@/features/trends";
 
+export type TextMode = "none" | "reference" | "catchy";
+
+export type BriefPart = { seconds: number; onScreenText?: string };
+
 export type Brief = {
   pose: string;
   outfit: string;
@@ -14,6 +18,14 @@ export type Brief = {
   action?: string;
   cameraMove?: string;
   sound?: string;
+  music?: string;
+  /** The clips to make in Flow, in order (older ideas have none). */
+  parts?: BriefPart[];
+  textMode?: TextMode;
+  /** The public link the AI watched. */
+  videoUrl?: string;
+  /** cover: the AI could not see the video of the Reel. */
+  writtenFrom?: "video" | "cover";
 };
 
 export type PromptKind = "image" | "video";

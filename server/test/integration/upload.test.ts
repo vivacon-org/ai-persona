@@ -227,32 +227,20 @@ describe("upload Flow videos (25 MB at most)", () => {
     await expect(cont.candidatesService.addResult("reel", mp4, "avi")).rejects.toThrow("MP4 or MOV");
   });
 
-  it("uploads raw-byte video frames for a Reel and rejects non-image frame types", async () => {
-    await new CandidateRepoImpl(rt.database, "owner").save({
-      id: "reel-frames",
-      postId: "p-reel",
-      mediaIndex: 0,
-      media: [{ type: "VIDEO", url: "https://cdn.example/reel.mp4", thumbnailUrl: "https://cdn.example/cover.jpg" }],
-      ideas: [],
-      status: "new",
-      error: null,
-      createdAt: Date.now(),
-    } as object as Candidate);
-
-    const jpg: Uint8Array<ArrayBuffer> = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
-    const up: Response = await send("/api/candidates/reel-frames/frames?mediaIndex=0&frame=0", {
-      method: "POST",
-      body: jpg,
-      headers: { "Content-Type": "image/jpeg" },
-    });
-    expect(up.status).toBe(200);
-    expect(await up.json()).toEqual({ key: "frames/reel-frames/0/0.jpg" });
-    expect([...(await rt.media.read("frames/reel-frames/0/0.jpg"))]).toEqual([...jpg]);
-
-    const bad: Response = await send("/api/candidates/reel-frames/frames?mediaIndex=0&frame=0", {
+  it("takes a Reel's video for the next prompt and refuses other types", async () => {
+    const res: Response = await send("/api/candidates/reel/reference-video", {
       method: "POST",
       body: mp4,
       headers: { "Content-Type": "video/mp4" },
+    });
+    expect(res.status).toBe(200);
+    const { key }: { key: string } = (await res.json()) as { key: string };
+    expect(key).toMatch(/^frames\/reel\/[\w-]+\.mp4$/);
+    expect([...(await rt.media.read(key))]).toEqual([...mp4]);
+    const bad: Response = await send("/api/candidates/reel/reference-video", {
+      method: "POST",
+      body: mp4,
+      headers: { "Content-Type": "image/jpeg" },
     });
     expect(bad.status).toBe(400);
   });

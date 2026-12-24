@@ -4,8 +4,10 @@ import type { ImageGenerator } from "@/modules/character";
 import type { AnalyticsSource, InsightsFeed, Publisher } from "@/modules/publishing";
 import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
 import type { TextAi } from "@/modules/shared/domain/port/text-ai";
+import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { errorMessage } from "@/modules/shared/domain/util/error-message";
 import type { TrendFeed } from "@/modules/trends";
+import type { VideoDownloader } from "@/modules/studio";
 import type { PluginContext } from "@/plugins/model/plugin-context";
 import type { PluginState } from "@/plugins/model/plugin-state";
 import type { Plugin } from "@/plugins/plugin";
@@ -23,6 +25,8 @@ export type IntegrationAdapters = {
   insightsFeeds: readonly InsightsFeed[];
   analyticsSources: readonly AnalyticsSource[];
   inboxChannels: readonly InboxChannel[];
+  /** Null: no plugin that is on can download videos. */
+  videoDownloader: VideoDownloader | null;
 };
 
 /** One persona's plugins: what they provide, which are on, and their Test button. */
@@ -94,7 +98,7 @@ function buildEntry(plugin: Plugin, input: IntegrationsInput): PluginEntry {
 }
 
 /** The provider is looked up on each call: an account may be linked or unlinked while the container lives. */
-function chosenAdapters(providers: FeatureProviders): IntegrationAdapters {
+function chosenAdapters(providers: FeatureProviders): Omit<IntegrationAdapters, "videoDownloader"> {
   return {
     textAi: {
       listModels: async () => (await providers.one("text-ai", "textAi")).listModels(),
@@ -117,6 +121,22 @@ function chosenAdapters(providers: FeatureProviders): IntegrationAdapters {
   };
 }
 
+/** Each link goes to the plugin that knows it. */
+function linkDownloader(entries: readonly PluginEntry[]): VideoDownloader | null {
+  const downloaders: VideoDownloader[] = entries.flatMap(({ instance }) => instance.adapters.videoDownloader ?? []);
+  if (!downloaders.length) return null;
+  const forLink = (link: string): VideoDownloader => {
+    const downloader: VideoDownloader | undefined = downloaders.find((item) => item.handles(link));
+    if (!downloader) throw new DomainError("No connected service can download this link");
+    return downloader;
+  };
+  return {
+    handles: (link) => downloaders.some((item) => item.handles(link)),
+    locate: async (link) => forLink(link).locate(link),
+    download: async (link, maxBytes) => forLink(link).download(link, maxBytes),
+  };
+}
+
 /** Builds every plugin for one persona (no I/O) and connects the core's ports to them. */
 export function buildIntegrations(input: IntegrationsInput): Integrations {
   const entries: PluginEntry[] = input.plugins.map((plugin) => buildEntry(plugin, input));
@@ -124,7 +144,7 @@ export function buildIntegrations(input: IntegrationsInput): Integrations {
   const providers: FeatureProviders = new FeatureProviders(entries, input.choices);
   return {
     plugins: input.plugins,
-    adapters: chosenAdapters(providers),
+    adapters: { ...chosenAdapters(providers), videoDownloader: linkDownloader(enabled) },
     enabled: (pluginId: string): boolean => enabled.some((entry) => entry.plugin.manifest.id === pluginId),
     async test(pluginId: string): Promise<{ ok: boolean; message: string }> {
       const entry: PluginEntry | undefined = entries.find((item) => item.plugin.manifest.id === pluginId);
