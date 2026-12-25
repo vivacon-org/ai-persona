@@ -44,6 +44,7 @@ function openSettings(hash: string): void {
     keys: [{ name: "MOON_KEY", label: "Moon key", secret: true, set: false, hint: null }],
     connection: null,
     connectHint: null,
+    browser: null,
     webhook: null,
   };
   vi.stubGlobal("fetch", async (path: string) =>

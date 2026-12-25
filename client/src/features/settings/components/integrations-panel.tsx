@@ -9,10 +9,12 @@ import { api, personaToName } from "@/shared/api";
 import { useApiView, useBusy } from "@/shared/hooks";
 import { Badge, LimitRow, Panel, Button, SelectField, Surface } from "@/shared/components";
 import { awaitConnection, limitItems, openConnectionWindow } from "@/shared/utils";
+import { BrowserLinkRow } from "./browser-link-row";
 
 const INTEGRATIONS_URL: string = "/api/integrations";
 const CONNECTIONS_URL: string = "/api/connections";
 const KEYS_URL: string = "/api/keys";
+const BROWSER_URL: string = "/api/browser";
 type TestResult = { ok: boolean; message: string };
 
 /** A social account linked through OAuth with the server's app: who is linked, Connect / Reconnect, Disconnect. */
@@ -237,6 +239,15 @@ export function IntegrationsPanel({
       notify(tr(I18N_KEYS.KEY_REMOVED));
     });
   };
+  /** The code has the address this page was opened with: the server behind a proxy may not know it. */
+  const linkBrowser: (id: string) => Promise<string | null> = async (id) => {
+    let code: string | null = null;
+    await act("b" + id, async () => {
+      const { key }: { key: string } = await api<{ key: string }>(`${BROWSER_URL}/key`, { method: "POST" });
+      code = `${window.location.origin}${BROWSER_URL}#${key}`;
+    });
+    return code;
+  };
   const test: (id: string) => Promise<void> = (id) =>
     run(
       "t" + id,
@@ -244,6 +255,11 @@ export function IntegrationsPanel({
         setTests((prev) => ({ ...prev, [id]: undefined }));
         const result: TestResult = await api<TestResult>(`${INTEGRATIONS_URL}/${id}/test`, { method: "POST" });
         setTests((prev) => ({ ...prev, [id]: result }));
+        // The extension connects on its own, so the page may not know yet.
+        if (integrations.data?.find((integration) => integration.id === id)?.browser) {
+          await integrations.refetch();
+          refresh();
+        }
       },
       (message) => notify(message, "error"),
     );
@@ -255,13 +271,15 @@ export function IntegrationsPanel({
       </p>
       <div className={classes.col} style={{ gap: 14, marginTop: 12 }}>
         {(integrations.data ?? []).map((integration) => {
-          const { id, connection } = integration;
+          const { id, connection, browser } = integration;
           const testResult: TestResult | undefined = tests[id];
           const usage: LimitItem[] = limits.filter((item) => item.service === id);
-          const hasSomething: boolean = integration.keys.some((key) => key.set) || !!connection?.canRemove;
+          const hasSomething: boolean =
+            integration.keys.some((key) => key.set) || !!connection?.canRemove || !!browser?.linked;
           const connected: boolean =
             status?.services.some((service) => service.id === id && service.connected) ?? false;
-          const trouble: boolean = !!connection?.error || usage.some((item) => item.level === "bad");
+          const trouble: boolean =
+            !!connection?.error || !!browser?.paused || usage.some((item) => item.level === "bad");
           const isOpen: boolean = integration.enabled && (opened[id] ?? trouble);
           return (
             <Surface key={id} className={classes.integration}>
@@ -337,6 +355,9 @@ export function IntegrationsPanel({
                       </span>
                     )}
                   </>
+                )}
+                {browser && (
+                  <BrowserLinkRow browser={browser} busy={!!busy} onConnect={() => linkBrowser(id)} notify={notify} />
                 )}
                 {integration.webhook && (
                   <span className={joinClasses(classes.small, classes.muted)}>

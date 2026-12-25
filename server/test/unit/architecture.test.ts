@@ -51,6 +51,7 @@ const DEPLOYED_MODULES: readonly [
   "publishing",
   "offers",
   "autopilot",
+  "browser",
   "inbox",
   "settings",
   "storage",
@@ -62,6 +63,7 @@ const DEPLOYED_MODULES: readonly [
   "publishing",
   "offers",
   "autopilot",
+  "browser",
   "inbox",
   "settings",
   "storage",
@@ -74,6 +76,7 @@ const ALL_DOMAIN_MODULES: readonly [
   "publishing",
   "offers",
   "autopilot",
+  "browser",
   "inbox",
   "settings",
   "storage",
@@ -165,7 +168,16 @@ describe("modular monolith architecture boundaries", () => {
   });
 
   it("enforces Repo/Service naming suffixes on injected domain constructor dependencies", () => {
-    for (const mod of ["trends", "character", "studio", "publishing", "offers", "inbox", "autopilot"] as const) {
+    for (const mod of [
+      "trends",
+      "character",
+      "studio",
+      "publishing",
+      "offers",
+      "inbox",
+      "autopilot",
+      "browser",
+    ] as const) {
       for (const file of walkTs(resolve(ROOT, "server/src/modules", mod, "domain"))) {
         const src: string = readFileSync(file, "utf8");
         for (const m of src.matchAll(/\b(?:private|public|readonly)\s+(\w+)\s*:\s*([A-Z]\w*Repo)\b/g)) {

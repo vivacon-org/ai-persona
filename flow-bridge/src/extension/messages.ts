@@ -1,7 +1,7 @@
 import type { BridgeStatus, WorkerJob } from "../protocol.ts";
 import type { RecipeSlot } from "./recipe.ts";
 
-/** From the Flow tab to the background script, which is the only part that talks to the bridge. */
+/** From the Flow tab to the background script, which is the only part that talks to the app or the bridge. */
 export type BackgroundRequest =
   | { type: "claim"; worker: string }
   | { type: "status" }

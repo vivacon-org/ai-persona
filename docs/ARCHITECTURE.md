@@ -1,6 +1,6 @@
 # AI Persona architecture
 
-The browser uses the standalone React client (`client/`) and Hono API (`server/`) locally (Node.js / Solare) and on Cloudflare Workers. Google Flow is used by hand (copy the prompt, upload the result), or on the user's own computer through the local [`flow-bridge/`](../flow-bridge/README.md), which the `flow` plugin orders from.
+The browser uses the standalone React client (`client/`) and Hono API (`server/`) locally (Node.js / Solare) and on Cloudflare Workers. Google Flow is used by hand (copy the prompt, upload the result), or by the Chrome extension in [`flow-bridge/`](../flow-bridge/README.md), which makes what the `flow` plugin orders in the user's own browser.
 
 ## Accounts and personas
 
@@ -19,6 +19,7 @@ Anyone can sign up (turn it off with `ALLOW_SIGNUP=false`). An account owns one 
 - **Integrations are plugins:** every third-party service (Meta, YouTube, TikTok, Gemini, Cloudflare Workers AI) is a plugin in `server/src/plugins/<id>/`, listed in `plugins/registry.ts`. Its manifest names its credential fields (the allowed `persona_keys` names come from the manifests), its capabilities, and `create()` returns implementations of the core's ports. A plugin a persona turned off (`persona_integrations`) is built without keys or a linked account, so nothing uses it. The core never imports or names a plugin (`architecture.test.ts`). See [PLUGINS.md](PLUGINS.md).
 - **Providers per part:** the core asks for a part of the app (text AI, image AI, video AI, trends, publishing, analytics, inbox), and `app/feature-providers.ts` finds the persona's provider(s) for it among the connected plugins, following the customer's choice (`persona_feature_providers`, Settings → Connections). With none connected, the part says which providers can be connected.
 - **Webhooks:** `POST /api/webhooks/meta` has no session; Meta's signature is the proof. Events reach only the personas that linked the account with OAuth (`webhook_accounts`). See [PLUGINS.md](PLUGINS.md#webhooks).
+- **Work in the user's browser** (`modules/browser`): a plugin whose service has no API (`browser: true` in its manifest) orders through the port `BrowserJobs`. The order is a row in `browser_jobs` with its pictures under `frames/`; the extension asks `POST /api/browser/worker/claim` for the next one (held open for 20 s), does it in the user's tab and uploads the file, and the waiting request gets it. One job at a time and 30 in 24 hours per persona. A started job is never started again, and the same order gets the job it already has, so nothing is paid for twice. The extension proves itself with a key per persona (`browser_links`, only its SHA-256 is stored).
 - **Jobs:** the every-minute cron finds personas with due posts in one index-only query and queues `{personaId, publishId}`; the hourly cron queues one `{personaId, hourly}` message per persona (trend plan, insights, analytics, inbox, Autopilot plan, housekeeping) and Autopilot queues `{personaId, autopilotRunId}` for each step. Locally, `node/local-job-schedule.ts` loops over the personas.
 
 ## Cloudflare deployment
@@ -46,7 +47,8 @@ flowchart LR
   Browser --> Assets
   Browser --> Worker
   Worker -->|"Password reset email"| Resend["Resend (optional)"]
-  Browser -. "Use prompt and upload result" .-> Flow
+  Browser -. "By hand, or the extension in the user's tab" .-> Flow
+  Browser -->|"Extension: takes jobs, uploads results"| Worker
   Worker --> D1
   Worker --> Media
   Worker -->|"Generate persona images (FLUX.2)"| WorkersAI

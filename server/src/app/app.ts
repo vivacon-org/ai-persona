@@ -28,6 +28,7 @@ import { socialRoutes } from "@/modules/settings/social-routes";
 import { featureRoutes } from "./feature-routes";
 import { integrationRoutes } from "./integration-routes";
 import { autopilotRoutes } from "@/modules/autopilot";
+import { BROWSER_WORKER_PATH, browserRoutes, browserWorkerRoutes } from "@/modules/browser";
 import { inboxRoutes } from "@/modules/inbox";
 import { offerRoutes, publicLinkRoutes } from "@/modules/offers";
 import { characterRoutes } from "@/modules/character/routes";
@@ -114,8 +115,8 @@ function routeNotifier(onRoute: (route: string, request?: Request) => void): Mid
 
 /**
  * The HTTP app the web client talks to. The same app runs on Node and on Cloudflare Workers.
- * Without a session only /api/health, /api/auth/*, /api/webhooks/* (signed by the provider) and the public link pages
- * (/p/* and the counting of their visits, /api/links/*) answer. Every other /api and /media request is handed to the
+ * Without a session only /api/health, /api/auth/*, /api/webhooks/* (signed by the provider), /api/browser/worker/* (the
+ * key of the user's extension) and the public link pages (/p/* and the counting of their visits, /api/links/*) answer. Every other /api and /media request is handed to the
  * app of the session's persona (makePersonaApp), which can only reach that persona's data.
  */
 export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
@@ -124,9 +125,13 @@ export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
   app.use("*", async (context, next) => {
     const ip: string | null = platform.clientIp(context);
     const { path, method } = context.req;
+    // The extension has a key instead of a cookie: without this it would share the count of its whole network.
+    const login: string | undefined = path.startsWith(BROWSER_WORKER_PATH)
+      ? context.req.header("authorization")
+      : getCookie(context, SESSION_COOKIE);
     const refused: Response | null =
       (await refuseFlood(platform.requestLimiter, ip, path)) ??
-      (await refuseBusyUser(platform.userRequestLimiter, getCookie(context, SESSION_COOKIE), ip, method, path));
+      (await refuseBusyUser(platform.userRequestLimiter, login, ip, method, path));
     if (!refused) await next();
     return refused ?? undefined;
   });
@@ -163,6 +168,10 @@ export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
   });
 
   webhookRoutes(app, platform);
+  browserWorkerRoutes(app, {
+    workerOf: (key) => platform.browserWorker(key),
+    wrongKey: (context) => platform.throttleService.attempt("browser-key", clientNetwork(platform.clientIp(context))),
+  });
   publicLinkRoutes(app, {
     publicLinkPageService: platform.publicLinkPageService,
     sessionCookie: SESSION_COOKIE,
@@ -207,6 +216,7 @@ export function makePersonaApp(container: Container, options: AppOptions = {}): 
   app.onError(errorHandler(container.log));
   socialRoutes(app, container);
   integrationRoutes(app, container);
+  browserRoutes(app, container);
   featureRoutes(app, container);
   // Settings and a provider's pause may have been changed by another copy of the app (Cloudflare runs several).
   app.use("/api/*", async (_context, next) => {

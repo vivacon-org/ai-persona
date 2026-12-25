@@ -11,6 +11,7 @@ import {
   type PersonaKeyInfo,
   type PersonaKeys,
 } from "@/modules/accounts";
+import { BrowserKeyFinder, type BrowserWorkerService } from "@/modules/browser";
 import { PublicationScheduleImpl, stalePublishingCutoff } from "@/modules/publishing";
 import { LogRepoImpl } from "@/modules/settings";
 import { buildPublicLinkPages } from "@/modules/offers";
@@ -247,6 +248,12 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     if (failure) throw failure;
   }
 
+  /** What the extension with this key may do, for its persona only; null: no such key. */
+  async function browserWorker(key: string): Promise<BrowserWorkerService | null> {
+    const personaId: string | null = await new BrowserKeyFinder(runtime.database).personaOf(key);
+    return personaId === null ? null : (await personaContainer(personaId)).browserWorkerService;
+  }
+
   /** Personas with a scheduled post due, or a post stuck in "publishing" (one index-only query). */
   function personasWithDuePublications(now: number = clock.now()): Promise<string[]> {
     return new PublicationScheduleImpl(runtime.database).personasDueOrStale(now, stalePublishingCutoff(now));
@@ -296,6 +303,7 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     onPersonaDeleted,
     pendingPosts,
     receiveWebhook,
+    browserWorker,
     personasWithDuePublications,
     housekeeping,
     healthCheck,

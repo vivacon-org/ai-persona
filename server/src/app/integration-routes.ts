@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import type { PersonaKeyInfo } from "@/modules/accounts";
+import type { BrowserStatus } from "@/modules/browser";
 import type { SocialConnection } from "@/modules/settings";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { jsonBody } from "@/modules/shared/infra/http/request-body";
@@ -22,6 +23,7 @@ export type IntegrationRoutesDeps = {
     status(origin: string, operator: boolean): Promise<SocialConnection[]>;
     disconnect(provider: string): Promise<void>;
   };
+  browserLinkService: { status(): Promise<BrowserStatus>; disconnect(): Promise<void> };
   setPluginEnabled(pluginId: string, enabled: boolean): Promise<void>;
 };
 
@@ -42,9 +44,10 @@ export function integrationRoutes(app: Hono, deps: IntegrationRoutesDeps): void 
 
   app.get("/api/integrations", async (ctx) => {
     ctx.header("Cache-Control", "no-store");
-    const [keys, connections]: [PersonaKeyInfo[], SocialConnection[]] = await Promise.all([
+    const [keys, connections, browser]: [PersonaKeyInfo[], SocialConnection[], BrowserStatus] = await Promise.all([
       deps.personaKeys.list(),
       deps.socialOAuthService.status(new URL(ctx.req.url).origin, deps.operator),
+      deps.browserLinkService.status(),
     ]);
     const views: IntegrationView[] = deps.integrations.plugins.map(({ manifest, webhook }) => ({
       id: manifest.id,
@@ -57,6 +60,7 @@ export function integrationRoutes(app: Hono, deps: IntegrationRoutesDeps): void 
       keys: keys.filter((key) => key.group === manifest.id),
       connection: connections.find((connection) => connection.provider === manifest.id) ?? null,
       connectHint: manifest.oauth?.hint ?? null,
+      browser: manifest.browser ? browser : null,
       webhook:
         webhook && deps.operator
           ? {
@@ -86,6 +90,7 @@ export function integrationRoutes(app: Hono, deps: IntegrationRoutesDeps): void 
   app.delete("/api/integrations/:id/connection", async (ctx) => {
     const { manifest }: Plugin = requirePlugin(ctx.req.param("id"));
     if (manifest.oauth) await deps.socialOAuthService.disconnect(manifest.id);
+    if (manifest.browser) await deps.browserLinkService.disconnect();
     if (manifest.credentials.length)
       await deps.personaKeys.update(Object.fromEntries(manifest.credentials.map((field) => [field.name, null])));
     return ctx.json({ ok: true });

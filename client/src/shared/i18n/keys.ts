@@ -117,6 +117,20 @@ export const BEFORE_POSTING: TranslationKey = "Before a post goes out";
 export const BEING_MADE: TranslationKey = "Being made";
 export const BEST_HOURS_SO_FAR: TranslationKey = "Best hours so far (by reach):";
 export const BEST_HOURS_UNKNOWN: TranslationKey = "Not enough numbers yet: this needs 3 published posts with insights.";
+export const BROWSER_CODE_ONCE: TranslationKey =
+  "Paste this code into the extension. It is shown only once and works for this persona only.";
+export const BROWSER_CODE_REPLACE: TranslationKey = "The code in use stops working. Make a new one?";
+export const BROWSER_JOBS_USED: TranslationKey = "{{value1}} of {{value2}} jobs used in 24 hours";
+export const BROWSER_LINK_EXPLAINED: TranslationKey =
+  "This service has no API. The extension works in your own Chrome, in the tab where you are signed in, and only while that tab is open. The service may limit or close an account that looks automated, so use a separate one.";
+export const BROWSER_NO_TAB: TranslationKey = "No tab is ready: open the service in Chrome and turn on the extension";
+export const BROWSER_PAUSED: TranslationKey = "Paused: {{value1}}";
+export const BROWSER_STEP_CODE: TranslationKey =
+  "Press Connect your browser, copy the code and paste it into the extension.";
+export const BROWSER_STEP_INSTALL: TranslationKey =
+  "Download the extension and unzip it. Open chrome://extensions in Chrome, turn on Developer mode, press Load unpacked and choose the folder.";
+export const BROWSER_STEP_TEACH: TranslationKey =
+  "Open the service in Chrome, show the extension the steps once, and turn it on in that tab.";
 export const BUILD_POST_GOOD_IMAGES: TranslationKey = "Build a post from good images of any post idea";
 export const BUILT_IN: TranslationKey = "Built-in";
 export const BY_AI: TranslationKey = "By AI";
@@ -227,6 +241,7 @@ export const CONNECT_SERVICES_CHOOSE_WHAT: TranslationKey =
 export const CONNECT_SERVICE_CAN_READ: TranslationKey =
   "Connect a service that can read trends in Settings → Connections first.";
 export const CONNECT_VIDEO_AI_SETTINGS: TranslationKey = "Connect a video AI in Settings → Connections first.";
+export const CONNECT_YOUR_BROWSER: TranslationKey = "Connect your browser";
 export const CONNECT_YOUTUBE_SET_YOUTUBE: TranslationKey =
   "Connect YouTube or set the YouTube access token or refresh credentials in Settings → Connections.";
 export const CONTINUE: TranslationKey = "Continue";
@@ -329,6 +344,7 @@ export const DOWNLOADS_REEL: TranslationKey =
 export const DOWNLOAD_FAILED: TranslationKey =
   "This prompt is a guess from the cover: the video could not be downloaded (Settings → Logs says why). Add a link or the video file and rewrite the prompt to follow the real script.";
 export const DOWNLOAD_MD: TranslationKey = "Download .md";
+export const DOWNLOAD_THE_EXTENSION: TranslationKey = "Download the extension";
 export const DO_ACCEPT_REMOVE_WATERMARK: TranslationKey =
   "). Do you accept to remove this watermark using the static script instead of starting a new AI session?";
 export const DRAFT: TranslationKey = "draft";
@@ -446,7 +462,6 @@ export const FINALIZING_OUTPUT: TranslationKey = "Finalizing output";
 export const FINISH_SETTING_UP: TranslationKey = "Finish setting up";
 export const FIX_ERRORS_ABOVE_FIRST: TranslationKey = "Fix the errors above first";
 export const FLOW: TranslationKey = "Flow";
-export const FLOW_BRIDGE_KEY: TranslationKey = "Flow bridge key";
 export const FLOW_IMAGE: TranslationKey = "Flow image";
 export const FLOW_IMAGES: TranslationKey = "Flow images";
 export const FLOW_PROMPT: TranslationKey = "Flow prompt";
@@ -640,6 +655,7 @@ export const MAKES_PICTURES_VIDEOS_OWN: TranslationKey =
   "Makes pictures and videos in your own Google Flow tab with the Flow bridge extension. It uses your Flow credits. Google may limit or close an account that is automated.";
 export const MAKE_ANOTHER_ONE: TranslationKey = "Make another one";
 export const MAKE_ANOTHER_POST_NOW: TranslationKey = "Make another post now";
+export const MAKE_A_NEW_CODE: TranslationKey = "Make a new code";
 export const MAKE_BOTH: TranslationKey = "Photos and videos in turn";
 export const MAKE_PHOTOS: TranslationKey = "Photos";
 export const MAKE_POST_NOW: TranslationKey = "Make a post now";
@@ -975,6 +991,7 @@ export const READINGS_SO_FAR: TranslationKey = "readings so far).";
 export const READING_SOURCES: TranslationKey = "Reading sources:";
 export const READS_POSTS_DUE_NOW: TranslationKey = "Reads posts that are due now (a few calls to the networks)";
 export const READY: TranslationKey = "Ready";
+export const READY_FOR_JOBS: TranslationKey = "Ready for jobs";
 export const READY_LOWERCASE: TranslationKey = "ready";
 export const READY_TO_POST: TranslationKey = "Ready to post";
 export const READ_CHANNEL_S_VIDEOS: TranslationKey =
@@ -1089,6 +1106,17 @@ export const SEND_RESET_LINK: TranslationKey = "Send reset link";
 export const SERVER_ACCOUNT_KEPT: TranslationKey = "This account runs the server, so it cannot be deleted here.";
 export const SERVER_ADD_FILE_FIRST: TranslationKey = "Add a picture or a video first.";
 export const SERVER_ALREADY_DECIDED: TranslationKey = "This post was already decided on.";
+export const SERVER_BROWSER_LATE: TranslationKey = "{{value1}} did not start in time. Look at its tab, then try again.";
+export const SERVER_BROWSER_LIMIT: TranslationKey =
+  "The limit of {{value1}} jobs in 24 hours is reached for {{value2}}.";
+export const SERVER_BROWSER_NOT_LINKED: TranslationKey =
+  "Connect your browser for {{value1}} in Settings → Connections.";
+export const SERVER_BROWSER_NO_TAB: TranslationKey =
+  "No {{value1}} tab is ready for jobs. Open it in Chrome and turn on the extension in that tab.";
+export const SERVER_BROWSER_PAUSED: TranslationKey =
+  "{{value1}} is paused: {{value2}} Look at its tab, then press Resume in the extension.";
+export const SERVER_BROWSER_READY: TranslationKey =
+  "{{value1}} tab connected, {{value2}} of {{value3}} jobs used in 24 hours";
 export const SERVER_CHOOSE_TIMES: TranslationKey = "Choose 1 to 3 times of the day.";
 export const SERVER_EARNING_AMOUNT: TranslationKey = "Enter an amount of 0 or more.";
 export const SERVER_EARNING_CURRENCY: TranslationKey = "Use a currency code of 3 letters, like USD.";
@@ -1344,6 +1372,7 @@ export const VIEW_ON_VALUE1: TranslationKey = "View on {{value1}}";
 export const WAITING_FOR_EVENTS: TranslationKey = "Waiting for events…";
 export const WAITING_FOR_FLOW_IMAGES: TranslationKey = "Waiting for Flow images";
 export const WAITING_FOR_MEDIA: TranslationKey = "Waiting for media";
+export const WAITING_FOR_THE_EXTENSION: TranslationKey = "Waiting for the extension";
 export const WAITING_FOR_YOUR_YES: TranslationKey = "Waiting for your yes";
 export const WAITING_PREVIOUS_STEPS_FINISH: TranslationKey = "Waiting for previous steps to finish.";
 export const WARDROBE: TranslationKey = "Wardrobe";
