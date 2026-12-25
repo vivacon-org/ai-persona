@@ -18,6 +18,9 @@ buildClient();
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 
+// The bundle says which commit it is (GET /api/health), so a deploy can check that the new one is live.
+const commit = process.env.BUILD_COMMIT ?? "";
+
 // 3. Bundle server/src/node/node.ts and watermark plugin (externalize npm deps for the host's npm install).
 const esbuildModule = await import(pathToFileURL(resolve(serverDir, "node_modules/esbuild/lib/main.js")).href);
 await esbuildModule.build({
@@ -29,6 +32,7 @@ await esbuildModule.build({
   packages: "external",
   tsconfig: resolve(serverDir, "tsconfig.json"),
   outfile: resolve(outDir, "index.js"),
+  banner: commit ? { js: `process.env.BUILD_COMMIT = ${JSON.stringify(commit)};` } : {},
   logLevel: "info",
 });
 

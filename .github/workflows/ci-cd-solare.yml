@@ -156,6 +156,8 @@ jobs:
         run: npm ci
       - name: Build Solare bundle (includes watermark module)
         if: steps.latest.outputs.deploy == 'true'
+        env:
+          BUILD_COMMIT: ${{ github.sha }}
         run: node scripts/node-build.mjs
       - name: Upload Solare bundle via SFTP (no .env file)
         if: steps.latest.outputs.deploy == 'true'
@@ -202,18 +204,19 @@ jobs:
             -H "Content-Type: application/json" \
             -H "Accept: application/json" \
             -d '{"signal": "restart"}'
-      - name: Verify Solare /api/health
+      - name: Verify live Solare health and commit
         if: steps.latest.outputs.deploy == 'true' && vars.SOLARE_APP_URL != ''
         env:
           SOLARE_APP_URL: ${{ vars.SOLARE_APP_URL }}
         run: |
-          for i in $(seq 1 12); do
-            if body=$(curl -fsS "${SOLARE_APP_URL}/api/health" 2>/dev/null); then
-              echo "$body"
+          for i in $(seq 1 24); do
+            body=$(curl -fsS -m 10 "${SOLARE_APP_URL}/api/health" 2>/dev/null || true)
+            echo "$body"
+            if echo "$body" | grep -q "\"commit\":\"$GITHUB_SHA\""; then
               echo "Solare live: ${GITHUB_SHA:0:7}"
               exit 0
             fi
             sleep 5
           done
-          echo "::error::Solare app did not respond on ${SOLARE_APP_URL}/api/health within 60s"
+          echo "::error::Solare app does not report commit $GITHUB_SHA on ${SOLARE_APP_URL}/api/health"
           exit 1
