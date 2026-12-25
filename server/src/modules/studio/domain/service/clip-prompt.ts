@@ -1,6 +1,14 @@
 import type { Brief } from "@/modules/studio/domain/valueobject/brief";
 import type { VideoShot } from "@/modules/studio/domain/valueobject/video-shot";
-import { AVOID_IN_VIDEO, onlyPart, REALISM, trimTrailingPunctuation } from "./prompt";
+import {
+  avoidInVideo,
+  finishOf,
+  onlyPart,
+  ORIGINAL_DESIGN,
+  styleLine,
+  trimTrailingPunctuation,
+  videoKind,
+} from "./prompt";
 import { PART_SECONDS } from "./video-parts";
 
 /** Shorter than this, nothing can happen in a clip. */
@@ -27,11 +35,20 @@ export function clipSeconds(brief: Brief): number {
 const line = (label: string, text: string | undefined): string =>
   text?.trim() ? `${label}: ${trimTrailingPunctuation(text)}.` : "";
 
+const styleLines = (brief: Brief): string[] => [styleLine(brief), brief.medium === "art" ? ORIGINAL_DESIGN : ""];
+
+/** A phone clip has the full list of what makes it look real, also when its colors are described. */
+function plain({ look: _look, ...brief }: Brief): Brief {
+  return brief;
+}
+
 export function firstFramePrompt(brief: Brief): string {
   const shot: VideoShot | undefined = openingTake(brief)[0];
   return [
-    "One sharp still: the very first frame of a real, unedited vertical 9:16 iPhone video posted as an Instagram Reel. " +
-      "An everyday moment, not a professional shoot. The picture fills the whole frame: no collage, no borders, no phone or app around it.",
+    `One sharp still: the very first frame of ${videoKind(brief)} posted as an Instagram Reel. ` +
+      (brief.medium ? "" : "An everyday moment, not a professional shoot. ") +
+      "The picture fills the whole frame: no collage, no borders, no phone or app around it.",
+    ...styleLines(brief),
     line("Who is filming", brief.shot),
     line("Pose", shot?.pose ?? brief.pose),
     line("About to happen, not yet visible", shot?.action),
@@ -45,8 +62,8 @@ export function firstFramePrompt(brief: Brief): string {
     line("Lower edge of the picture, lowest visible part of her", shot?.frameBottom),
     line("Place in the frame", shot?.composition),
     line("Mood", brief.mood),
-    `Realism: ${REALISM}.`,
-    `Avoid: ${AVOID_IN_VIDEO}, extra fingers, motion blur on her face, captions, text, logos, watermarks.`,
+    `${finishOf(plain(brief))}.`,
+    `Avoid: ${avoidInVideo(plain(brief))}, extra fingers, motion blur on her face, captions, text, logos, watermarks.`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -58,7 +75,8 @@ export function motionPrompt(brief: Brief): string {
   const spoken: boolean = shots.some((shot) => shot.dialogue);
   return [
     "The attached picture is the first frame of the video. Keep the woman, her face, hair, body and clothes, the place, the light and the colors exactly as in it, in every frame.",
-    `A real, unedited vertical 9:16 iPhone video of ${seconds} seconds, posted as an Instagram Reel. One single continuous shot: no scene cuts, no transitions, no zoom jumps.`,
+    `This is ${videoKind(brief)} ${seconds} seconds long, posted as an Instagram Reel. One single continuous shot: no scene cuts, no transitions, no zoom jumps.`,
+    ...styleLines(brief),
     line("Idea", brief.concept),
     line("Who is filming", brief.shot),
     ...shots.map((shot, index) => {
@@ -75,8 +93,8 @@ export function motionPrompt(brief: Brief): string {
     spoken ? "" : "Nobody speaks.",
     brief.music ? line("Music, quiet and in the background", brief.music) : "No music.",
     line("Mood", brief.mood),
-    "Natural weight and speed of movement, hair and fabric moving with her, real skin texture, the same face and hands in every frame.",
-    `Avoid: ${AVOID_IN_VIDEO}, slow motion, morphing or warping, flickering, extra fingers, new people or objects, captions, subtitles, text overlays, stickers, logos, watermarks.`,
+    `Natural weight and speed of movement, hair and fabric moving with her, ${brief.medium === "art" ? "the same art style" : "real skin texture"}, the same face and hands in every frame.`,
+    `Avoid: ${avoidInVideo(plain(brief))}, slow motion, morphing or warping, flickering, extra fingers, new people or objects, captions, subtitles, text overlays, stickers, logos, watermarks.`,
   ]
     .filter(Boolean)
     .join("\n");

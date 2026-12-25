@@ -6,6 +6,7 @@ import type { Brief, PromptKind } from "@/modules/studio/domain/valueobject/brie
  * Prompt to paste into Google Flow, where the character is already saved.
  * Written to look like a real phone photo or clip, not a production: words like "photorealistic", "cinematic",
  * "85mm", "bokeh" or "perfect" push image and video models toward the glossy AI look, so they are not used.
+ * That is for references that are phone pictures themselves. Any other look (a studio photo, a comic, an animation) is kept.
  * kind "video" (the reference is a Reel): a short vertical clip for Flow's video model that follows the
  * timeline, shots, speech and sound of the reference, played by the persona. A longer video gets one prompt per part.
  */
@@ -16,7 +17,7 @@ export function flowPrompt(brief: Brief, characterName: string | null, kind: Pro
 export const trimTrailingPunctuation: (text: string) => string = (text: string) => text.trim().replace(/[.\s]+$/, ""); // no ".." when the brief ends with a period
 const whoIs: (characterName: string | null) => string = (characterName: string | null) =>
   characterName ? `${characterName} (my saved character)` : "My saved character";
-export const REALISM: string =
+const REALISM: string =
   "visible skin texture and pores, faint freckles, a little redness on cheeks and nose, flyaway hairs and frizz, " +
   "small natural asymmetry in face and pose, light phone-camera grain, true-to-life colors";
 const AVOID: string =
@@ -24,11 +25,70 @@ const AVOID: string =
   "straight at the camera, HDR, oversaturated colors, cinematic color grading";
 
 // Many Reels are spoken straight to the camera, so a video prompt does not forbid looking at it.
-export const AVOID_IN_VIDEO: string =
+const AVOID_IN_VIDEO: string =
   "studio lighting, airbrushed or glossy skin, plastic look, perfect symmetry, catalog-perfect room, HDR, " +
   "oversaturated colors, cinematic color grading";
 
+/** The style of the reference in one line; "" for an everyday phone picture, which has its own wording. */
+export function styleLine({ medium, style }: Brief): string {
+  if (!medium || !style) return "";
+  const text: string = trimTrailingPunctuation(style);
+  return medium === "art"
+    ? `Art style: ${text}. Everything is made in this one style, her face, skin and hair too.`
+    : `Photo style: ${text}. Keep this light, color, contrast and finish.`;
+}
+
+/** What kind of video it is, such as "a real, unedited vertical 9:16 iPhone video". */
+export function videoKind({ medium }: Brief): string {
+  if (medium === "art") return "an animated vertical 9:16 video, not a real-life recording,";
+  return medium === "photo" ? "a real vertical 9:16 video" : "a real, unedited vertical 9:16 iPhone video";
+}
+
+export const ORIGINAL_DESIGN: string =
+  "She and everything around her are original designs, not a known character, costume or emblem.";
+const ART_AVOID: string = "photo look, real skin texture, a mix of styles, known characters, emblems, speech bubbles";
+
+/** A look of its own is kept as it is: none of the phone wording, which would turn it into a snapshot. */
+function styledImagePrompt(brief: Brief, characterName: string | null): string {
+  const art: boolean = brief.medium === "art";
+  const line = (label: string, text: string | undefined): string =>
+    text ? `${label}: ${trimTrailingPunctuation(text)}.` : "";
+  return [
+    art
+      ? `${whoIs(characterName)} as the only main character of an artwork, vertical 4:5. Not a photo.`
+      : `${whoIs(characterName)} in a real photo, vertical 4:5.`,
+    styleLine(brief),
+    art
+      ? "Who she is: an adult woman with the face shape, hair and body of my saved character, remade in this style. Pictures of her only show who she is: do not copy their photo look."
+      : "",
+    line("Moment", brief.moment),
+    line("Pose", brief.pose),
+    line("Outfit", brief.outfit),
+    line("Setting", brief.setting),
+    line("Light", brief.lighting),
+    `${line("Framing", brief.camera)} One single picture that fills the whole frame.`,
+    line("Mood", brief.mood),
+    art ? ORIGINAL_DESIGN : "Realism: real skin with pores, real fabric, natural proportions.",
+    `Avoid: ${art ? ART_AVOID : "waxy or plastic skin, a drawn or 3D look"}, several panels, extra fingers, text, logos, watermarks.`,
+    "IMPORTANT: never add a watermark in the image.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** What the picture must look like up close: skin and fabric, or one drawn style all over. */
+export function finishOf({ medium, look }: Brief): string {
+  if (medium === "art") return "Finish: the same art style in every frame";
+  return `Realism: ${medium || look ? "real skin and fabric texture" : REALISM}`;
+}
+
+export function avoidInVideo({ medium, look }: Brief): string {
+  if (medium === "art") return ART_AVOID;
+  return medium || look ? "airbrushed skin, plastic look" : AVOID_IN_VIDEO;
+}
+
 function imagePrompt(brief: Brief, characterName: string | null): string {
+  if (styleLine(brief)) return styledImagePrompt(brief, characterName);
   return [
     `${whoIs(characterName)} in a real, unedited iPhone photo posted on Instagram, vertical 4:5. An everyday snapshot, not a professional shoot.`,
     brief.shot ? `Who took it: ${trimTrailingPunctuation(brief.shot)}` : "",
@@ -127,16 +187,18 @@ function partPrompt(brief: Brief, part: BriefPart, characterName: string | null,
   const { shots }: BriefPart = part;
   const oneTake: boolean = !shots.slice(1).some((shot) => shot.cut);
   return [
-    `${whoIs(characterName)} in a real, unedited vertical 9:16 iPhone video posted as an Instagram Reel, about ${part.seconds} seconds. ` +
+    `${whoIs(characterName)} in ${videoKind(brief)} posted as an Instagram Reel, about ${part.seconds} seconds. ` +
       "Her face, hair and body come only from my saved character.",
-    brief.writtenFrom === "video"
+    styleLine(brief),
+    brief.medium === "art" ? ORIGINAL_DESIGN : "",
+    brief.writtenFrom === "video" && brief.medium !== "art"
       ? "This is an exact remake of an existing video. The only change is the person: everything else, the camera, place, light, clothes, " +
         "movements, timing and cuts, is as written here. Do not improve, simplify or restyle it."
       : "",
     partOf ? `${partOf}: her hair, outfit, the place and the light look the same as in the other parts.` : "",
     brief.concept ? `Idea${partOf ? " of the whole video" : ""}: ${trimTrailingPunctuation(brief.concept)}.` : "",
     brief.shot ? `Who is filming: ${trimTrailingPunctuation(brief.shot)}.` : "",
-    `Outfit: ${trimTrailingPunctuation(shots[0]?.outfit ?? brief.outfit)}. Real fabric that moves and folds naturally.`,
+    `Outfit: ${trimTrailingPunctuation(shots[0]?.outfit ?? brief.outfit)}. ${brief.medium === "art" ? "It moves and folds naturally" : "Real fabric that moves and folds naturally"}.`,
     `Light: ${trimTrailingPunctuation(brief.lighting)}.`,
     brief.look ? `Picture: ${trimTrailingPunctuation(brief.look)}.` : "",
     `Mood: ${trimTrailingPunctuation(brief.mood)}.`,
@@ -148,8 +210,8 @@ function partPrompt(brief: Brief, part: BriefPart, characterName: string | null,
     `\nSHOT LIST (${oneTake ? "one continuous take, no cuts" : "cut exactly where it says CUT"}). Follow the camera, the background, the order ` +
       "and the timing exactly. Add no other gestures, camera moves or objects. What is not mentioned again stays the same.",
     ...shots.flatMap((shot, index) => shotLines(shot, shots[index - 1])),
-    `\nRealism: ${brief.look ? "real skin and fabric texture" : REALISM}; natural body movement, hair and fabric moving with her, the same face and hands in every frame.`,
-    `Avoid: ${brief.look ? "airbrushed skin, plastic look" : AVOID_IN_VIDEO}${oneTake ? ", jump cuts, scene changes" : ""}, morphing or warping, flickering, extra fingers, ` +
+    `\n${finishOf(brief)}; natural body movement, hair and fabric moving with her, the same face and hands in every frame.`,
+    `Avoid: ${avoidInVideo(brief)}${oneTake ? ", jump cuts, scene changes" : ""}, morphing or warping, flickering, extra fingers, ` +
       "captions, subtitles, text overlays, stickers, watermarks.",
     "IMPORTANT: never add a watermark in the video.",
   ]
