@@ -15,7 +15,7 @@ function presetLines(preset: StylePreset): string[] {
 /** Note for the AI that writes the Studio brief: keep the idea of the reference post, dress and stage it in this style. */
 export function presetNote(preset: StylePreset): string {
   return [
-    `Style preset "${preset.name}": keep the reusable idea of the reference, but let outfit, setting, lighting and mood follow this style.`,
+    `Style preset "${preset.name}": keep the reusable idea of the reference, but let outfit, setting, lighting and mood follow this style. The medium of the reference (phone photo, studio photo, drawing, animation) stays.`,
     ...presetLines(preset),
   ].join("\n");
 }

@@ -86,6 +86,31 @@ describe("the brief: photo, Reel or only its cover", () => {
     expect(brief).not.toHaveProperty("writtenFrom");
   });
 
+  it("keeps how the reference is made; a phone picture, or no answer, has the everyday wording", async () => {
+    const styleOf = async (medium?: string, style: string = "inked, flat colors"): Promise<JsonObject> => {
+      const { client } = fakeClient({ ...base, style, ...(medium === undefined ? {} : { medium }) });
+      const { brief } = await new TextAiWriter(client).brief({ type: "image", bytes }, "", "");
+      return { medium: brief.medium ?? null, style: brief.style ?? null };
+    };
+    expect(await styleOf("art")).toEqual({ medium: "art", style: "inked, flat colors" });
+    expect(await styleOf('"Photo"')).toEqual({ medium: "photo", style: "inked, flat colors" });
+    for (const phone of ["phone", "Phone photo", "", undefined])
+      expect(await styleOf(phone)).toEqual({ medium: null, style: null });
+    expect(await styleOf("art", "none")).toEqual({ medium: null, style: null });
+  });
+
+  it("asks for the medium first, and for an original design when it is art", async () => {
+    const photo = fakeClient(base);
+    await new TextAiWriter(photo.client).brief({ type: "image", bytes }, "", "");
+    const reel = fakeClient({ ...script, medium: "art", style: "soft 3D animation" });
+    const { brief } = await new TextAiWriter(reel.client).brief({ type: "video", video: bytes }, "", "");
+    expect(brief).toMatchObject({ medium: "art", style: "soft 3D animation" });
+    for (const [request] of [photo.asked, reel.asked]) {
+      expect(keysOf(request).slice(0, 2)).toEqual(["medium", "style"]);
+      expect(request!.system).toContain("Never the costume, emblem, props, hairstyle, name or world of a known");
+    }
+  });
+
   it("a Reel is sent as a video and its script is followed, without the reference person", async () => {
     const { client, asked } = fakeClient(script);
     const { brief } = await new TextAiWriter(client).brief({ type: "video", video: bytes }, "", "");

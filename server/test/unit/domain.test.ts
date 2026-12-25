@@ -7,6 +7,7 @@ import { checkPost } from "@/modules/publishing";
 import { InstagramPublisher } from "@/plugins/meta/instagram-publisher";
 import { MetaClientImpl } from "@/plugins/meta/meta-client-impl";
 import { median, perHour, rank } from "@/modules/trends";
+import { type Brief, firstFramePrompt, motionPrompt } from "@/modules/studio";
 import { flowPrompt } from "@/modules/studio/domain/service/prompt";
 import type { BriefPart } from "@/modules/studio/domain/valueobject/brief-part";
 import type { VideoShot } from "@/modules/studio/domain/valueobject/video-shot";
@@ -98,6 +99,54 @@ describe("names and prompts", () => {
   it("flow prompt names the saved character", () => {
     expect(flowPrompt(brief, "Celine")).toMatch(/^Celine \(my saved character\)/);
     expect(flowPrompt(brief, null)).toMatch(/^My saved character/);
+  });
+
+  const PHONE_WORDS: RegExp =
+    /iPhone|snapshot|Who took it|Phone-camera|freckles|small wrinkles|lived-in|Caught in the middle/;
+
+  it("a drawn reference stays a drawing, with an original design and none of the phone wording", () => {
+    const p: string = flowPrompt(
+      {
+        ...brief,
+        shot: "drawn",
+        moment: "laughing and waving",
+        medium: "art",
+        style: "inked comic art, flat warm colors.",
+      },
+      "Celine",
+    );
+    expect(p).toMatch(
+      /^Celine \(my saved character\) as the only main character of an artwork, vertical 4:5\. Not a photo\./,
+    );
+    expect(p).toContain("Art style: inked comic art, flat warm colors. Everything is made in this one style");
+    expect(p).toContain("Moment: laughing and waving.");
+    expect(p).toContain("an adult woman");
+    expect(p).toContain("not a known character, costume or emblem");
+    expect(p).not.toMatch(PHONE_WORDS);
+    expect(p.split("\n").at(-1)).toBe("IMPORTANT: never add a watermark in the image.");
+  });
+
+  it("a studio, film or edited photo keeps its own look", () => {
+    const p: string = flowPrompt(
+      { ...brief, medium: "photo", style: "black and white film, hard side light" },
+      "Celine",
+    );
+    expect(p).toMatch(/^Celine \(my saved character\) in a real photo, vertical 4:5\./);
+    expect(p).toContain(
+      "Photo style: black and white film, hard side light. Keep this light, color, contrast and finish.",
+    );
+    expect(p).not.toMatch(PHONE_WORDS);
+    expect(p).not.toContain("studio lighting"); // it may be exactly what the reference has
+  });
+
+  it("an animated Reel stays animated in the script, the first frame and the clip", () => {
+    const animated: Brief = { ...brief, medium: "art", style: "soft 3D animation", writtenFrom: "video" };
+    for (const p of [flowPrompt(animated, "Celine", "video"), firstFramePrompt(animated), motionPrompt(animated)]) {
+      expect(p).toContain("an animated vertical 9:16 video, not a real-life recording");
+      expect(p).toContain("Art style: soft 3D animation.");
+      expect(p).toContain("not a known character, costume or emblem");
+      expect(p).not.toMatch(/iPhone|freckles|exact remake|Realism|Real fabric/);
+    }
   });
 
   it("flow prompt ends with the no-watermark rule", () => {
