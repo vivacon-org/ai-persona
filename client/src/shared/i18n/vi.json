@@ -1270,5 +1270,17 @@
   "No {{value1}} tab is ready for jobs. Open it in Chrome and turn on the extension in that tab.": "Chưa có tab {{value1}} nào sẵn sàng. Hãy mở trong Chrome và bật tiện ích ở tab đó.",
   "The limit of {{value1}} jobs in 24 hours is reached for {{value2}}.": "Đã đạt giới hạn {{value1}} việc trong 24 giờ cho {{value2}}.",
   "{{value1}} did not start in time. Look at its tab, then try again.": "{{value1}} không bắt đầu kịp. Hãy xem tab đó rồi thử lại.",
-  "{{value1}} tab connected, {{value2}} of {{value3}} jobs used in 24 hours": "Đã kết nối tab {{value1}}, đã dùng {{value2}} trên {{value3}} việc trong 24 giờ"
+  "{{value1}} tab connected, {{value2}} of {{value3}} jobs used in 24 hours": "Đã kết nối tab {{value1}}, đã dùng {{value2}} trên {{value3}} việc trong 24 giờ",
+  "The post may already be online on {{value1}}. Look there, then choose:": "Bài có thể đã được đăng trên {{value1}}. Hãy xem ở đó rồi chọn:",
+  "It is online": "Đã đăng",
+  "It is not online": "Chưa đăng",
+  "No clear answer came back. Check there before you try again.": "Không nhận được phản hồi rõ ràng. Hãy kiểm tra ở đó trước khi thử lại.",
+  "Could not be reached. Nothing was posted, so you can try again.": "Không kết nối được. Chưa có gì được đăng, bạn có thể thử lại.",
+  "Not posted: the app stopped before this network.": "Chưa đăng: ứng dụng đã dừng trước mạng xã hội này.",
+  "Not posted": "Chưa được đăng",
+  "There is nothing to say about this network.": "Không cần xác nhận gì cho mạng xã hội này.",
+  "Say first whether this post is already online on {{value1}}.": "Trước tiên hãy cho biết bài này đã được đăng trên {{value1}} chưa.",
+  "Instagram could not publish the media. Nothing was posted, so you can try again.": "Instagram không thể đăng tệp này. Chưa có gì được đăng, bạn có thể thử lại.",
+  "YouTube did not get the whole video. Nothing was posted, so you can try again.": "YouTube chưa nhận đủ video. Chưa có gì được đăng, bạn có thể thử lại.",
+  "This server cannot send emails. Ask whoever runs it to reset your password.": "Máy chủ này không gửi được email. Hãy nhờ người vận hành đặt lại mật khẩu cho bạn."
 }

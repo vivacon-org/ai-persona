@@ -105,6 +105,9 @@ Account. Step by step: [flow-bridge/README.md](../flow-bridge/README.md).
 - **Post now** or **Schedule** a time. Photos, carousels, Reels and Stories are supported for Instagram and your
   Facebook Page; the app checks each format's rules before posting.
 - If one platform fails, a retry only posts to the ones that did not succeed.
+- Sometimes a network takes a post, but its answer never arrives. The app checks by itself where it can. If it cannot tell, open the
+  post under **Failed**, look at the network, and press **It is online** or **It is not online**. Until then it is not sent again, so
+  nothing is posted twice.
 
 - **YouTube** takes vertical videos only (they become Shorts). A channel you linked earlier has to be connected again once, to
   allow uploads.

@@ -17,5 +17,9 @@ export interface Publisher {
   ready(): Promise<boolean>;
   /** The network's own rules: "error" blocks auto-publishing, "warn" is advice. No I/O. */
   check(post: PostFacts): Issue[];
+  /**
+   * Throws when nothing was posted, so that trying again is safe. When the answer to the step that makes the post public
+   * is lost, it asks the network what happened, and throws UnansweredError if that stays unknown.
+   */
   publish(req: PublishRequest): Promise<PlatformResult>;
 }

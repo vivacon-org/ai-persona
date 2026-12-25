@@ -17,6 +17,7 @@ import {
 import type { InsightsFeed } from "@/modules/publishing";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import { openNodeSql } from "@/modules/shared/infra/persistence/sqlite-provider";
+import { UnansweredError } from "@/modules/shared/domain/valueobject/unanswered-error";
 import { metaPostIssues } from "@/plugins/meta/meta-post-rules";
 import { FakeAi, FakeClock, FakeFeed, FakePublisher, MemoryStore, fetched, HOUR, persona } from "../support/helpers";
 import type { FetchSummary, RankedPost, Post } from "@/modules/trends/index";
@@ -581,6 +582,98 @@ describe("publishing", () => {
     expect(retry.status).toBe("published");
     expect(t.ig.requests).toHaveLength(1);
     expect(t.fb.requests).toHaveLength(2);
+  });
+
+  it("never sends a post again whose answer got lost, until the user says that it is not online", async () => {
+    const t: Awaited<ReturnType<typeof setup>> = await setup("https://media.example");
+    const { r } = await goodImage(t);
+    const draft: Publication = await t.posts.create([r.id]);
+    await t.posts.update(draft.id, { caption: "Hi", platforms: ["instagram", "facebook"] });
+    t.fb.result = {};
+    const send = t.ig.publish.bind(t.ig);
+    t.ig.publish = async (request) => {
+      await send(request);
+      throw new UnansweredError("Instagram");
+    };
+    const sent: Publication = await t.publishing.submit(draft.id, "now", null);
+    expect(sent.status).toBe("failed");
+    const stored: Publication | null = await t.repos.pubs.find(draft.id);
+    expect(stored?.results.find((result) => result.platform === "instagram")).toMatchObject({
+      ok: false,
+      unconfirmed: true,
+    });
+    for (const mode of ["now", "schedule"] as const)
+      await expect(t.publishing.submit(draft.id, mode, t.clock.now() + HOUR)).rejects.toThrow(
+        "Say first whether this post is already online on Instagram.",
+      );
+    expect(t.ig.requests).toHaveLength(1);
+
+    // Not online: it can be sent again, to that network only.
+    t.ig.publish = send;
+    const settled: Publication = await t.publishing.settle(draft.id, "instagram", false);
+    expect(settled.status).toBe("failed");
+    await expect(t.publishing.settle(draft.id, "instagram", true)).rejects.toThrow("nothing to say");
+    expect((await t.publishing.submit(draft.id, "now", null)).status).toBe("published");
+    expect(t.ig.requests).toHaveLength(2);
+    expect(t.fb.requests).toHaveLength(1);
+  });
+
+  it("leaves out a network that failed once the user takes it off, but not one where the post may be online", async () => {
+    const t: Awaited<ReturnType<typeof setup>> = await setup("https://media.example");
+    const { r } = await goodImage(t);
+    const draft: Publication = await t.posts.create([r.id]);
+    await t.posts.update(draft.id, { platforms: ["instagram", "facebook"] });
+    const send = t.ig.publish.bind(t.ig);
+    t.ig.publish = async () => {
+      throw new UnansweredError("Instagram");
+    };
+    await t.publishing.submit(draft.id, "now", null); // Facebook fails for good, Instagram's answer is lost
+    expect(t.fb.requests).toHaveLength(1);
+    await t.posts.update(draft.id, { platforms: ["instagram"] });
+    expect((await t.repos.pubs.find(draft.id))?.platforms).toEqual(["instagram"]);
+    expect((await t.posts.update(draft.id, { platforms: ["facebook"] })).platforms).toEqual(["facebook", "instagram"]);
+    await t.posts.update(draft.id, { platforms: ["instagram"] });
+    await t.publishing.settle(draft.id, "instagram", false);
+    t.ig.publish = send;
+    expect((await t.publishing.submit(draft.id, "now", null)).status).toBe("published");
+    expect(t.fb.requests).toHaveLength(1);
+  });
+
+  it("counts a post as published from when it was sent, once the user has seen it online", async () => {
+    const t: Awaited<ReturnType<typeof setup>> = await setup("https://media.example");
+    const { r } = await goodImage(t);
+    const draft: Publication = await t.posts.create([r.id]);
+    t.ig.publish = async () => {
+      throw new UnansweredError("Instagram");
+    };
+    const sentAt: number = t.clock.now();
+    await t.publishing.submit(draft.id, "now", null);
+    t.clock.advance(HOUR);
+    const settled: Publication = await t.publishing.settle(draft.id, "instagram", true);
+    expect(settled).toMatchObject({ status: "published", publishedAt: sentAt });
+    expect(settled.results).toEqual([{ platform: "instagram", ok: true }]);
+  });
+
+  it("asks only about the network it was posting to when the app stopped", async () => {
+    const t: Awaited<ReturnType<typeof setup>> = await setup("https://media.example");
+    const { r } = await goodImage(t);
+    const draft: Publication = await t.posts.create([r.id]);
+    await t.repos.pubs.save({
+      ...draft,
+      platforms: ["facebook", "instagram", "youtube"],
+      status: "publishing",
+      results: [{ platform: "facebook", ok: true, id: "f1" }],
+      updatedAt: t.clock.now(),
+    });
+    t.clock.advance(20 * 60_000);
+    await t.publishing.publishDue();
+    const freed: Publication | null = await t.repos.pubs.find(draft.id);
+    expect(freed?.status).toBe("failed");
+    expect(freed?.results.map(({ platform, ok, unconfirmed }) => [platform, ok, !!unconfirmed])).toEqual([
+      ["facebook", true, false],
+      ["instagram", false, true],
+      ["youtube", false, false],
+    ]);
   });
 
   it("frees a post stuck in publishing, and marks an impossible scheduled post failed", async () => {

@@ -1,4 +1,6 @@
+import { hiddenStep } from "@/modules/shared/domain/util/hidden-step";
 import { asJsonObject } from "@/modules/shared/domain/util/json-object";
+import { UnansweredError } from "@/modules/shared/domain/valueobject/unanswered-error";
 import type { YoutubeCredentials } from "./model/youtube-credentials";
 import { YoutubeAccess } from "./youtube-access";
 import type { LinkedAccount } from "@/plugins/model/linked-account";
@@ -14,6 +16,9 @@ import {
   YOUTUBE_UPLOAD_PATH,
   YOUTUBE_UPLOAD_ORIGINS,
 } from "./youtube-urls";
+
+/** Resumable uploads: "not all of the file is here yet". */
+const UPLOAD_INCOMPLETE: number = 308;
 
 export class YoutubeClientImpl implements YoutubeClient {
   private access: YoutubeAccess;
@@ -62,12 +67,14 @@ export class YoutubeClientImpl implements YoutubeClient {
 
   async uploadVideo(video: Blob, metadata: YoutubeVideoMetadata): Promise<string> {
     if (!video.size || !video.type.startsWith("video/")) throw new YoutubeError("A non-empty video file is required.");
-    const session: Response = await this.call(
-      YOUTUBE_UPLOAD_URL,
-      "POST",
-      { uploadType: "resumable", part: Object.keys(metadata).join(",") },
-      JSON.stringify(metadata),
-      { "X-Upload-Content-Type": video.type, "X-Upload-Content-Length": String(video.size) },
+    const session: Response = await hiddenStep(
+      this.call(
+        YOUTUBE_UPLOAD_URL,
+        "POST",
+        { uploadType: "resumable", part: Object.keys(metadata).join(",") },
+        JSON.stringify(metadata),
+        { "X-Upload-Content-Type": video.type, "X-Upload-Content-Length": String(video.size) },
+      ),
     );
     const location: URL | null = URL.parse(session.headers.get("location") ?? "");
     // Only forward credentials and video bytes to a trusted Google upload endpoint.
@@ -79,9 +86,23 @@ export class YoutubeClientImpl implements YoutubeClient {
       location.password
     )
       throw new YoutubeError("YouTube returned an invalid upload session.");
-    const result: YoutubePayload = await this.payload(await this.call(location.href, "PUT", {}, video));
-    if (typeof result.id !== "string" || !result.id) throw new YoutubeError("YouTube did not return a video ID.");
-    return result.id;
+    const response: Response = await this.call(location.href, "PUT", {}, video).catch((error: unknown) => {
+      if (error instanceof UnansweredError) return this.uploadOutcome(location.href, video.size, error);
+      throw error;
+    });
+    if (response.status === UPLOAD_INCOMPLETE)
+      throw new YoutubeError("YouTube did not get the whole video. Nothing was posted, so you can try again.");
+    // Taken, but an answer that cannot be read does not say which video it became.
+    const { id }: YoutubePayload = await this.payload(response).catch(() => ({}));
+    if (!id) throw new UnansweredError("YouTube");
+    return id;
+  }
+
+  /** The upload address still knows what became of an upload whose answer got lost, and gives the same answer again. */
+  private uploadOutcome(url: string, size: number, lost: UnansweredError): Promise<Response> {
+    return this.call(url, "PUT", {}, undefined, { "Content-Range": `bytes */${size}` }).catch(() => {
+      throw lost;
+    });
   }
 
   private async call(
@@ -109,6 +130,7 @@ export class YoutubeClientImpl implements YoutubeClient {
           signal: AbortSignal.timeout(method === "PUT" ? 300_000 : 10_000),
         });
       } catch {
+        if (method !== "GET") throw new UnansweredError("YouTube");
         throw new YoutubeError("Could not reach YouTube. Try again shortly.");
       }
     };
@@ -132,8 +154,11 @@ export class YoutubeClientImpl implements YoutubeClient {
         `YouTube ${step} (HTTP ${response.status}). ${denialReason(error, response.status, method, resource)}`,
       );
     }
-    if (!response.ok) throw new YoutubeError("YouTube request failed (HTTP " + response.status + ").");
-    return response;
+    if (response.ok || (method === "PUT" && response.status === UPLOAD_INCOMPLETE)) return response;
+    const failure: string = "YouTube request failed (HTTP " + response.status + ").";
+    // A server error does not say whether the change was made.
+    if (method !== "GET" && response.status >= 500) throw new UnansweredError("YouTube", failure);
+    throw new YoutubeError(failure);
   }
 
   private async payload(response: Response): Promise<YoutubePayload> {

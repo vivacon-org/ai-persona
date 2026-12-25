@@ -4,9 +4,11 @@ import type { MailMessage } from "@/modules/accounts/domain/valueobject/mail-mes
 
 /**
  * No mail provider configured (local use): the email goes to the server log (console / Workers Logs), where only the
- * operator can read it. Never to the database log, which personas can read.
+ * operator can read it. Never to the database log, which personas can read. A public server sends no reset links this way
+ * (accounts/routes.ts): whoever reads its log could take over an account.
  */
 export class LogMailer implements Mailer {
+  readonly delivers: boolean = false;
   constructor(private consoleLog: Log) {}
   async send(message: MailMessage): Promise<void> {
     this.consoleLog.warn(

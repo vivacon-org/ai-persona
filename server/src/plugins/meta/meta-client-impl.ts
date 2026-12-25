@@ -1,3 +1,4 @@
+import { UnansweredError } from "@/modules/shared/domain/valueobject/unanswered-error";
 import { META_GRAPH_URL, META_UPLOAD_URL } from "./meta-urls";
 import { MetaAccess } from "./meta-access";
 import { MetaError } from "./meta-error";
@@ -6,6 +7,9 @@ import type { MetaPayload } from "./model/meta-payload";
 import type { UsageStore } from "./usage-store";
 
 const HOUR = 3_600_000;
+/** Meta can take a while to publish; longer than this, the answer is taken as lost. */
+const POST_TIMEOUT_MS = 120_000;
+const UPLOAD_TIMEOUT_MS = 300_000;
 type Fetch = typeof fetch;
 
 /**
@@ -75,6 +79,9 @@ export class MetaClientImpl implements MetaClient {
       method: "POST",
       redirect: "error",
       headers: { Authorization: `OAuth ${pageToken}`, file_url: mediaUrl },
+      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+    }).catch(() => {
+      throw new UnansweredError("Facebook");
     });
     const payload: { success?: boolean } = (await response.json().catch(() => ({}))) as { success?: boolean };
     if (!response.ok || payload.success !== true)
@@ -106,13 +113,16 @@ export class MetaClientImpl implements MetaClient {
       );
     const queryString: string = new URLSearchParams(params).toString();
     const url: string = `${META_GRAPH_URL}${this.version}/${path}${method === "GET" && queryString ? "?" + queryString : ""}`;
+    const changes: boolean = method === "POST";
     const response: Response = await this.http(url, {
       method,
       headers: {
         Authorization: `Bearer ${token}`,
-        ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
+        ...(changes ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
       },
-      ...(method === "POST" ? { body: queryString } : {}),
+      ...(changes ? { body: queryString, signal: AbortSignal.timeout(POST_TIMEOUT_MS) } : {}),
+    }).catch((error: unknown) => {
+      throw changes ? new UnansweredError("Meta") : error;
     });
     const before: number = this.usage;
     this.usage = usageOf(response.headers.get("x-app-usage"));
@@ -124,11 +134,13 @@ export class MetaClientImpl implements MetaClient {
       this.savedUsage = this.usage;
       await this.shared.save({ usage: this.usage, at: this.usageAt }).catch(() => {});
     }
-    const json: MetaPayload = (await response.json().catch(() => ({}))) as MetaPayload;
-    if (!response.ok || json.error) {
-      const message: string = json.error?.error_user_msg || json.error?.message || `HTTP ${response.status}`;
-      throw new MetaError(friendly(message));
-    }
+    const answer: MetaPayload | null = (await response.json().catch(() => null)) as MetaPayload | null;
+    const json: MetaPayload = answer ?? ({} as MetaPayload);
+    const message: string = json.error?.error_user_msg || json.error?.message || `HTTP ${response.status}`;
+    // A server error, or a success that cannot be read, does not say whether the change was made.
+    if (changes && (response.status >= 500 || (response.ok && !answer)))
+      throw new UnansweredError("Meta", response.ok ? "" : friendly(message));
+    if (!response.ok || json.error) throw new MetaError(friendly(message));
     return json;
   }
 }

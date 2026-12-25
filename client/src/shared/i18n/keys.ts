@@ -582,6 +582,8 @@ export const IN_UNPUBLISHED_POST: TranslationKey = "In an unpublished post";
 export const ITEM_REMOVED: TranslationKey = "Item removed";
 export const ITS_LIMIT_PER_DAY: TranslationKey = "Its limit per day";
 export const ITS_LIMIT_PER_MINUTE: TranslationKey = "Its limit per minute";
+export const IT_IS_NOT_ONLINE: TranslationKey = "It is not online";
+export const IT_IS_ONLINE: TranslationKey = "It is online";
 export const JOB_STOPPED_BY_USER: TranslationKey = "Job stopped by user.";
 export const JOIN_PARTS_HINT: TranslationKey =
   "Join the parts into one video, then add it in step 3. When a part goes on from the one before, start it from the last frame of that clip.";
@@ -934,6 +936,8 @@ export const POST_IDEA: TranslationKey = "Post idea";
 export const POST_LABELS: TranslationKey = "Labels";
 export const POST_LABELS_HINT: TranslationKey = "(sent to the network with the post)";
 export const POST_LOWERCASE: TranslationKey = "post";
+export const POST_MAY_BE_ONLINE: TranslationKey =
+  "The post may already be online on {{value1}}. Look there, then choose:";
 export const POST_MEDIA_VALUE1: TranslationKey = "post media {{value1}}";
 export const POST_NOW: TranslationKey = "Post now";
 export const POST_NOW_AS_VALUE1: TranslationKey = "Post now as {{value1}}";
@@ -1117,6 +1121,8 @@ export const SERVER_BROWSER_PAUSED: TranslationKey =
   "{{value1}} is paused: {{value2}} Look at its tab, then press Resume in the extension.";
 export const SERVER_BROWSER_READY: TranslationKey =
   "{{value1}} tab connected, {{value2}} of {{value3}} jobs used in 24 hours";
+export const SERVER_CANNOT_EMAIL: TranslationKey =
+  "This server cannot send emails. Ask whoever runs it to reset your password.";
 export const SERVER_CHOOSE_TIMES: TranslationKey = "Choose 1 to 3 times of the day.";
 export const SERVER_EARNING_AMOUNT: TranslationKey = "Enter an amount of 0 or more.";
 export const SERVER_EARNING_CURRENCY: TranslationKey = "Use a currency code of 3 letters, like USD.";
@@ -1125,6 +1131,8 @@ export const SERVER_FIRST_PERSONA: TranslationKey =
   "This is the server's first persona. The watermark tool and the server's own files belong to it, so it cannot be deleted.";
 export const SERVER_GEMINI_KEY_FREE: TranslationKey =
   "Google makes no pictures or videos with a free Gemini key. Turn on billing for the key, or connect another AI for them in Settings → Connections.";
+export const SERVER_INSTAGRAM_NOT_POSTED: TranslationKey =
+  "Instagram could not publish the media. Nothing was posted, so you can try again.";
 export const SERVER_LINK_ADDRESS_FORMAT: TranslationKey =
   "Use 3 to 30 letters, numbers, dots, dashes or underscores for the address.";
 export const SERVER_LINK_ADDRESS_TAKEN: TranslationKey = "This address is taken. Choose another one.";
@@ -1133,6 +1141,11 @@ export const SERVER_MAYBE_FORBIDDEN: TranslationKey = "The networks may not allo
 export const SERVER_NEEDS_NO_FILE: TranslationKey = "This post does not need a file now.";
 export const SERVER_NEEDS_PICTURE: TranslationKey = "This post needs a picture.";
 export const SERVER_NEEDS_VIDEO: TranslationKey = "This post needs a video.";
+export const SERVER_NOTHING_TO_SETTLE: TranslationKey = "There is nothing to say about this network.";
+export const SERVER_NOT_POSTED: TranslationKey = "Not posted";
+export const SERVER_NOT_REACHED_SAFE: TranslationKey =
+  "Could not be reached. Nothing was posted, so you can try again.";
+export const SERVER_NO_CLEAR_ANSWER: TranslationKey = "No clear answer came back. Check there before you try again.";
 export const SERVER_NO_FINISHED_SLIDE: TranslationKey = "No slide is finished yet.";
 export const SERVER_NO_GOOD_PICTURE: TranslationKey = "None of {{value1}} pictures was good enough to become a video.";
 export const SERVER_NO_NEW_PHOTO: TranslationKey =
@@ -1154,12 +1167,16 @@ export const SERVER_POST_GONE: TranslationKey = "This post no longer exists.";
 export const SERVER_POST_INCOMPLETE: TranslationKey = "A part of this post is missing. Make another one.";
 export const SERVER_POST_IN_WORK: TranslationKey = "This post is being worked on. Try again in a moment.";
 export const SERVER_QUOTA_USED_UP: TranslationKey = "AI quota used up: {{value1}}";
+export const SERVER_SAY_IF_ONLINE: TranslationKey = "Say first whether this post is already online on {{value1}}.";
+export const SERVER_STOPPED_BEFORE: TranslationKey = "Not posted: the app stopped before this network.";
 export const SERVER_STOPPED_DURING_ATTEMPT: TranslationKey = "The server stopped during this attempt.";
 export const SERVER_STOPPED_TOO_OFTEN: TranslationKey =
   "Stopped half way too often. Try again, or look at the app log in Settings.";
 export const SERVER_STORAGE_FULL: TranslationKey =
   "Your storage is full. Delete files you no longer need in Settings → Storage.";
 export const SERVER_TEXT_TOO_LONG: TranslationKey = "Too long: max {{value1}} characters";
+export const SERVER_YOUTUBE_NOT_POSTED: TranslationKey =
+  "YouTube did not get the whole video. Nothing was posted, so you can try again.";
 export const SERVICES_CONNECTED: TranslationKey = "{{value1}} of {{value2}} services connected";
 export const SET: TranslationKey = "set";
 export const SETTING: TranslationKey = "Setting";
