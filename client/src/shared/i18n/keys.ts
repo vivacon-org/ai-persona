@@ -117,6 +117,20 @@ export const BEFORE_POSTING: TranslationKey = "Before a post goes out";
 export const BEING_MADE: TranslationKey = "Being made";
 export const BEST_HOURS_SO_FAR: TranslationKey = "Best hours so far (by reach):";
 export const BEST_HOURS_UNKNOWN: TranslationKey = "Not enough numbers yet: this needs 3 published posts with insights.";
+export const BROWSER_CODE_ONCE: TranslationKey =
+  "Paste this code into the extension. It is shown only once and works for this persona only.";
+export const BROWSER_CODE_REPLACE: TranslationKey = "The code in use stops working. Make a new one?";
+export const BROWSER_JOBS_USED: TranslationKey = "{{value1}} of {{value2}} jobs used in 24 hours";
+export const BROWSER_LINK_EXPLAINED: TranslationKey =
+  "This service has no API. The extension works in your own Chrome, in the tab where you are signed in, and only while that tab is open. The service may limit or close an account that looks automated, so use a separate one.";
+export const BROWSER_NO_TAB: TranslationKey = "No tab is ready: open the service in Chrome and turn on the extension";
+export const BROWSER_PAUSED: TranslationKey = "Paused: {{value1}}";
+export const BROWSER_STEP_CODE: TranslationKey =
+  "Press Connect your browser, copy the code and paste it into the extension.";
+export const BROWSER_STEP_INSTALL: TranslationKey =
+  "Download the extension and unzip it. Open chrome://extensions in Chrome, turn on Developer mode, press Load unpacked and choose the folder.";
+export const BROWSER_STEP_TEACH: TranslationKey =
+  "Open the service in Chrome, show the extension the steps once, and turn it on in that tab.";
 export const BUILD_POST_GOOD_IMAGES: TranslationKey = "Build a post from good images of any post idea";
 export const BUILT_IN: TranslationKey = "Built-in";
 export const BY_AI: TranslationKey = "By AI";
@@ -227,6 +241,7 @@ export const CONNECT_SERVICES_CHOOSE_WHAT: TranslationKey =
 export const CONNECT_SERVICE_CAN_READ: TranslationKey =
   "Connect a service that can read trends in Settings → Connections first.";
 export const CONNECT_VIDEO_AI_SETTINGS: TranslationKey = "Connect a video AI in Settings → Connections first.";
+export const CONNECT_YOUR_BROWSER: TranslationKey = "Connect your browser";
 export const CONNECT_YOUTUBE_SET_YOUTUBE: TranslationKey =
   "Connect YouTube or set the YouTube access token or refresh credentials in Settings → Connections.";
 export const CONTINUE: TranslationKey = "Continue";
@@ -329,6 +344,7 @@ export const DOWNLOADS_REEL: TranslationKey =
 export const DOWNLOAD_FAILED: TranslationKey =
   "This prompt is a guess from the cover: the video could not be downloaded (Settings → Logs says why). Add a link or the video file and rewrite the prompt to follow the real script.";
 export const DOWNLOAD_MD: TranslationKey = "Download .md";
+export const DOWNLOAD_THE_EXTENSION: TranslationKey = "Download the extension";
 export const DO_ACCEPT_REMOVE_WATERMARK: TranslationKey =
   "). Do you accept to remove this watermark using the static script instead of starting a new AI session?";
 export const DRAFT: TranslationKey = "draft";
@@ -446,7 +462,6 @@ export const FINALIZING_OUTPUT: TranslationKey = "Finalizing output";
 export const FINISH_SETTING_UP: TranslationKey = "Finish setting up";
 export const FIX_ERRORS_ABOVE_FIRST: TranslationKey = "Fix the errors above first";
 export const FLOW: TranslationKey = "Flow";
-export const FLOW_BRIDGE_KEY: TranslationKey = "Flow bridge key";
 export const FLOW_IMAGE: TranslationKey = "Flow image";
 export const FLOW_IMAGES: TranslationKey = "Flow images";
 export const FLOW_PROMPT: TranslationKey = "Flow prompt";
@@ -567,6 +582,8 @@ export const IN_UNPUBLISHED_POST: TranslationKey = "In an unpublished post";
 export const ITEM_REMOVED: TranslationKey = "Item removed";
 export const ITS_LIMIT_PER_DAY: TranslationKey = "Its limit per day";
 export const ITS_LIMIT_PER_MINUTE: TranslationKey = "Its limit per minute";
+export const IT_IS_NOT_ONLINE: TranslationKey = "It is not online";
+export const IT_IS_ONLINE: TranslationKey = "It is online";
 export const JOB_STOPPED_BY_USER: TranslationKey = "Job stopped by user.";
 export const JOIN_PARTS_HINT: TranslationKey =
   "Join the parts into one video, then add it in step 3. When a part goes on from the one before, start it from the last frame of that clip.";
@@ -640,6 +657,7 @@ export const MAKES_PICTURES_VIDEOS_OWN: TranslationKey =
   "Makes pictures and videos in your own Google Flow tab with the Flow bridge extension. It uses your Flow credits. Google may limit or close an account that is automated.";
 export const MAKE_ANOTHER_ONE: TranslationKey = "Make another one";
 export const MAKE_ANOTHER_POST_NOW: TranslationKey = "Make another post now";
+export const MAKE_A_NEW_CODE: TranslationKey = "Make a new code";
 export const MAKE_BOTH: TranslationKey = "Photos and videos in turn";
 export const MAKE_PHOTOS: TranslationKey = "Photos";
 export const MAKE_POST_NOW: TranslationKey = "Make a post now";
@@ -918,6 +936,8 @@ export const POST_IDEA: TranslationKey = "Post idea";
 export const POST_LABELS: TranslationKey = "Labels";
 export const POST_LABELS_HINT: TranslationKey = "(sent to the network with the post)";
 export const POST_LOWERCASE: TranslationKey = "post";
+export const POST_MAY_BE_ONLINE: TranslationKey =
+  "The post may already be online on {{value1}}. Look there, then choose:";
 export const POST_MEDIA_VALUE1: TranslationKey = "post media {{value1}}";
 export const POST_NOW: TranslationKey = "Post now";
 export const POST_NOW_AS_VALUE1: TranslationKey = "Post now as {{value1}}";
@@ -975,6 +995,7 @@ export const READINGS_SO_FAR: TranslationKey = "readings so far).";
 export const READING_SOURCES: TranslationKey = "Reading sources:";
 export const READS_POSTS_DUE_NOW: TranslationKey = "Reads posts that are due now (a few calls to the networks)";
 export const READY: TranslationKey = "Ready";
+export const READY_FOR_JOBS: TranslationKey = "Ready for jobs";
 export const READY_LOWERCASE: TranslationKey = "ready";
 export const READY_TO_POST: TranslationKey = "Ready to post";
 export const READ_CHANNEL_S_VIDEOS: TranslationKey =
@@ -1089,6 +1110,19 @@ export const SEND_RESET_LINK: TranslationKey = "Send reset link";
 export const SERVER_ACCOUNT_KEPT: TranslationKey = "This account runs the server, so it cannot be deleted here.";
 export const SERVER_ADD_FILE_FIRST: TranslationKey = "Add a picture or a video first.";
 export const SERVER_ALREADY_DECIDED: TranslationKey = "This post was already decided on.";
+export const SERVER_BROWSER_LATE: TranslationKey = "{{value1}} did not start in time. Look at its tab, then try again.";
+export const SERVER_BROWSER_LIMIT: TranslationKey =
+  "The limit of {{value1}} jobs in 24 hours is reached for {{value2}}.";
+export const SERVER_BROWSER_NOT_LINKED: TranslationKey =
+  "Connect your browser for {{value1}} in Settings → Connections.";
+export const SERVER_BROWSER_NO_TAB: TranslationKey =
+  "No {{value1}} tab is ready for jobs. Open it in Chrome and turn on the extension in that tab.";
+export const SERVER_BROWSER_PAUSED: TranslationKey =
+  "{{value1}} is paused: {{value2}} Look at its tab, then press Resume in the extension.";
+export const SERVER_BROWSER_READY: TranslationKey =
+  "{{value1}} tab connected, {{value2}} of {{value3}} jobs used in 24 hours";
+export const SERVER_CANNOT_EMAIL: TranslationKey =
+  "This server cannot send emails. Ask whoever runs it to reset your password.";
 export const SERVER_CHOOSE_TIMES: TranslationKey = "Choose 1 to 3 times of the day.";
 export const SERVER_EARNING_AMOUNT: TranslationKey = "Enter an amount of 0 or more.";
 export const SERVER_EARNING_CURRENCY: TranslationKey = "Use a currency code of 3 letters, like USD.";
@@ -1097,6 +1131,8 @@ export const SERVER_FIRST_PERSONA: TranslationKey =
   "This is the server's first persona. The watermark tool and the server's own files belong to it, so it cannot be deleted.";
 export const SERVER_GEMINI_KEY_FREE: TranslationKey =
   "Google makes no pictures or videos with a free Gemini key. Turn on billing for the key, or connect another AI for them in Settings → Connections.";
+export const SERVER_INSTAGRAM_NOT_POSTED: TranslationKey =
+  "Instagram could not publish the media. Nothing was posted, so you can try again.";
 export const SERVER_LINK_ADDRESS_FORMAT: TranslationKey =
   "Use 3 to 30 letters, numbers, dots, dashes or underscores for the address.";
 export const SERVER_LINK_ADDRESS_TAKEN: TranslationKey = "This address is taken. Choose another one.";
@@ -1105,6 +1141,11 @@ export const SERVER_MAYBE_FORBIDDEN: TranslationKey = "The networks may not allo
 export const SERVER_NEEDS_NO_FILE: TranslationKey = "This post does not need a file now.";
 export const SERVER_NEEDS_PICTURE: TranslationKey = "This post needs a picture.";
 export const SERVER_NEEDS_VIDEO: TranslationKey = "This post needs a video.";
+export const SERVER_NOTHING_TO_SETTLE: TranslationKey = "There is nothing to say about this network.";
+export const SERVER_NOT_POSTED: TranslationKey = "Not posted";
+export const SERVER_NOT_REACHED_SAFE: TranslationKey =
+  "Could not be reached. Nothing was posted, so you can try again.";
+export const SERVER_NO_CLEAR_ANSWER: TranslationKey = "No clear answer came back. Check there before you try again.";
 export const SERVER_NO_FINISHED_SLIDE: TranslationKey = "No slide is finished yet.";
 export const SERVER_NO_GOOD_PICTURE: TranslationKey = "None of {{value1}} pictures was good enough to become a video.";
 export const SERVER_NO_NEW_PHOTO: TranslationKey =
@@ -1126,12 +1167,16 @@ export const SERVER_POST_GONE: TranslationKey = "This post no longer exists.";
 export const SERVER_POST_INCOMPLETE: TranslationKey = "A part of this post is missing. Make another one.";
 export const SERVER_POST_IN_WORK: TranslationKey = "This post is being worked on. Try again in a moment.";
 export const SERVER_QUOTA_USED_UP: TranslationKey = "AI quota used up: {{value1}}";
+export const SERVER_SAY_IF_ONLINE: TranslationKey = "Say first whether this post is already online on {{value1}}.";
+export const SERVER_STOPPED_BEFORE: TranslationKey = "Not posted: the app stopped before this network.";
 export const SERVER_STOPPED_DURING_ATTEMPT: TranslationKey = "The server stopped during this attempt.";
 export const SERVER_STOPPED_TOO_OFTEN: TranslationKey =
   "Stopped half way too often. Try again, or look at the app log in Settings.";
 export const SERVER_STORAGE_FULL: TranslationKey =
   "Your storage is full. Delete files you no longer need in Settings → Storage.";
 export const SERVER_TEXT_TOO_LONG: TranslationKey = "Too long: max {{value1}} characters";
+export const SERVER_YOUTUBE_NOT_POSTED: TranslationKey =
+  "YouTube did not get the whole video. Nothing was posted, so you can try again.";
 export const SERVICES_CONNECTED: TranslationKey = "{{value1}} of {{value2}} services connected";
 export const SET: TranslationKey = "set";
 export const SETTING: TranslationKey = "Setting";
@@ -1344,6 +1389,7 @@ export const VIEW_ON_VALUE1: TranslationKey = "View on {{value1}}";
 export const WAITING_FOR_EVENTS: TranslationKey = "Waiting for events…";
 export const WAITING_FOR_FLOW_IMAGES: TranslationKey = "Waiting for Flow images";
 export const WAITING_FOR_MEDIA: TranslationKey = "Waiting for media";
+export const WAITING_FOR_THE_EXTENSION: TranslationKey = "Waiting for the extension";
 export const WAITING_FOR_YOUR_YES: TranslationKey = "Waiting for your yes";
 export const WAITING_PREVIOUS_STEPS_FINISH: TranslationKey = "Waiting for previous steps to finish.";
 export const WARDROBE: TranslationKey = "Wardrobe";

@@ -18,6 +18,8 @@ import { twoFactorRoutes } from "./two-factor-routes";
 /** Logins and sign-ups are a few short texts: far below an upload. */
 const MAX_AUTH_BODY: number = 16 * 1024;
 
+const LOCAL_HOSTS: readonly string[] = ["localhost", "127.0.0.1", "[::1]"];
+
 export type AccountRoutesDeps = {
   accountService: AccountService;
   personasService: PersonasService;
@@ -167,10 +169,16 @@ export function accountRoutes(
     async (ctx) => {
       // The request's own origin comes from the Host header, which a client can set: only trusted for local use.
       const origin: URL = new URL(ctx.req.url);
-      const local: boolean = ["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname);
+      const base: string = (appUrl || origin.origin).replace(/\/$/, "");
+      const local: boolean = [origin.href, base].every((address) => LOCAL_HOSTS.includes(new URL(address).hostname));
       if (!appUrl && !local)
         throw new DomainError("Password reset is not set up on this server (APP_URL).", "unavailable");
-      const base: string = (appUrl || origin.origin).replace(/\/$/, "");
+      // Said to everybody alike, so it does not tell whether the email has an account.
+      if (!accountService.sendsEmail && !local)
+        throw new DomainError(
+          "This server cannot send emails. Ask whoever runs it to reset your password.",
+          "unavailable",
+        );
       await accountService.requestPasswordReset(
         ctx.req.valid("json").email,
         (token) => `${base}/#reset-password/${encodeURIComponent(token)}`,

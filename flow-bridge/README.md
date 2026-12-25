@@ -1,13 +1,14 @@
 # Flow bridge
 
-Makes pictures and videos in **your own Google Flow tab** and gives them to your apps through a small local API. Google Flow has
-no API of its own.
+Makes pictures and videos in **your own Google Flow tab**, for AI Persona and for your other apps. Google Flow has no API of its own.
+A Chrome extension repeats steps that you showed it once. It gets its jobs from one of two places:
 
 ```mermaid
 flowchart LR
-  A[AI Persona] & B[Your other apps] -->|key per app| API[Bridge on 127.0.0.1:8790]
-  X[Chrome extension] -->|asks for jobs, hands in files| API
+  A[AI Persona, online or on this computer] --- X[Chrome extension]
   X -->|repeats your recorded steps| F[Your Flow tab]
+  B[Your other apps] -->|key per app| API[Local bridge on 127.0.0.1:8790]
+  API -.->|instead of AI Persona| X
 ```
 
 ## Read this first
@@ -16,23 +17,20 @@ flowchart LR
   looks automated. Use a separate Google Account for Flow, never the one that owns your YouTube channel or your mail.
 - **It does not get around anything.** When Flow shows a check for humans, an "unusual activity" notice or a sign-in, all jobs stop
   until you look at it and press Resume. A prompt that Flow refuses fails with Flow's reason.
-- **For your own apps.** Do not sell or share access to your Flow account through it.
-- Every job uses your Flow credits. The limit is 30 jobs a day unless you change it.
+- **For yourself.** Do not sell or share access to your Flow account through it.
+- Every job uses your Flow credits. The limit is 30 jobs in 24 hours.
+- It works only while Chrome is open with the Flow tab. Without it, a job is refused or taken back, and Autopilot waits.
 
-## Set up
+## Set up with AI Persona
 
-1. In the main folder of the project: `npm run flow`. It builds the extension, prints two keys the first time (save them), and starts
-   the bridge and AI Persona on `http://localhost:8787`. Next time the same command is all you need.
-2. Chrome → `chrome://extensions` → Developer mode → **Load unpacked** → choose `flow-bridge/dist/extension`. After an update of this
-   project, press the reload arrow there and reload the Flow tab.
-3. Open a project in [Google Flow](https://flow.google.com/), click the extension, paste the **extension's key**, **Save**.
-4. Under **Teach the steps**, record each kind you need by hand (see below).
+1. In AI Persona: Settings → Connections → **Google Flow (your Chrome)** → Set up → **Download the extension**. Unzip it.
+2. Chrome → `chrome://extensions` → Developer mode → **Load unpacked** → choose the folder. For a new version, replace the files in the
+   folder, press the reload arrow there and reload the Flow tab.
+3. In AI Persona press **Connect your browser** and copy the code. Click the extension, paste the code, press **Connect**, and allow the
+   address of the app when Chrome asks. A code is for one persona; the extension works for the persona whose code it got last.
+4. Open a project in [Google Flow](https://flow.google.com/). Under **Teach the steps**, record each kind you need by hand (see below).
 5. Click **Use this Flow tab for jobs**. Keep the tab in a window of its own that stays visible: Chrome slows hidden tabs down.
-6. In AI Persona: Settings → Connections → Google Flow, paste the **other key**, press Test, and choose Google Flow for pictures and
-   videos under Providers.
-
-The app must run on the same computer. The copy on Cloudflare cannot reach the bridge. Lost a key? Run
-`npm --prefix flow-bridge run key -- extension` or `npm --prefix flow-bridge run key -- add ai-persona` for a new one.
+6. In AI Persona press **Test**, then choose Google Flow for pictures and videos under Providers.
 
 ### Teach the steps
 
@@ -55,10 +53,16 @@ While you record:
 "Could not be read" with an address: press **Allow downloads from Google** in the extension, and record again.
 When Flow changes its page, a job fails with the name of the control that is gone. Record that kind again.
 
-## API
+## Your other apps: the local bridge
 
-Every request needs `Authorization: Bearer <key>`. Make one key per app with `npm run key -- add <name>`; `npm run key -- remove <name>`
-takes it away at once. An app sees only its own jobs.
+The bridge gives apps on your computer an API. It needs Node.js 24.
+
+1. In this folder: `npm install`, then `npm run key -- extension`. Paste the code it prints into the extension. The extension now works for
+   the bridge instead of AI Persona, until you paste another code.
+2. `npm run key -- add <name>` prints a key for an app.
+3. `npm start`
+
+Every request needs `Authorization: Bearer <key>`. `npm run key -- remove <name>` takes a key away at once. An app sees only its own jobs.
 
 | Request                   | What it does                                                                                                                                                                    |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -84,4 +88,8 @@ curl -s http://127.0.0.1:8790/v1/jobs -H "Authorization: Bearer $FLOW_KEY" -H "C
 | `FLOW_BRIDGE_DAILY_LIMIT` | 30                                                                            |
 | `FLOW_BRIDGE_HOST`        | 127.0.0.1. Any other value opens the bridge, and your credits, to the network |
 
-`npm start` in this folder runs the bridge alone. `npm run check` runs format, types, tests and the build. The tests use an invented page, never Google Flow.
+## Develop
+
+`npm run build` puts the extension into `dist/extension`. `npm run check` runs format, types, tests and the build. The tests use an
+invented page, never Google Flow. AI Persona serves the same endpoints for the extension as the bridge does under `/v1/worker/`
+(`server/src/modules/browser/worker-routes.ts`): change both. Raise `version` in the manifest with every change of the extension.

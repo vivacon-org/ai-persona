@@ -51,7 +51,8 @@ const PUBLICATION_JOIN_SELECT: string = `SELECT
   t.ok AS target_ok,
   t.external_post_id AS target_external_id,
   t.permalink AS target_permalink,
-  t.error AS target_error
+  t.error AS target_error,
+  t.unconfirmed AS target_unconfirmed
 FROM studio_publications p
 LEFT JOIN studio_publication_assets a ON a.persona_id = p.persona_id AND a.publication_id = p.id
 LEFT JOIN studio_publication_targets t ON t.persona_id = p.persona_id AND t.publication_id = p.id`;
@@ -113,8 +114,8 @@ function childSyncStmts(personaId: string, publication: Publication, guard: Guar
       const result: PlatformResult | undefined = resultsByPlatform.get(platform);
       return {
         sql: `INSERT INTO studio_publication_targets (
-          persona_id, publication_id, platform, ok, external_post_id, permalink, error, extra
-        ) SELECT ?, ?, ?, ?, ?, ?, ?, NULL WHERE ${guard.sql}`,
+          persona_id, publication_id, platform, ok, external_post_id, permalink, error, unconfirmed, extra
+        ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, NULL WHERE ${guard.sql}`,
         params: [
           personaId,
           publication.id,
@@ -123,6 +124,7 @@ function childSyncStmts(personaId: string, publication: Publication, guard: Guar
           result?.id ?? null,
           result?.permalink ?? null,
           result?.error ?? null,
+          result?.unconfirmed ? 1 : 0,
           ...guard.params,
         ],
       };
@@ -206,6 +208,7 @@ function groupPublications(rows: SqlRow[]): Publication[] {
           ...(row.target_external_id ? { id: String(row.target_external_id) } : {}),
           ...(row.target_permalink ? { permalink: String(row.target_permalink) } : {}),
           ...(row.target_error ? { error: String(row.target_error) } : {}),
+          ...(row.target_unconfirmed ? { unconfirmed: true } : {}),
         };
         acc.results.set(platform, result);
       }

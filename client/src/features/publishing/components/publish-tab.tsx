@@ -25,6 +25,7 @@ import {
 import { useBusy } from "@/shared/hooks";
 import { AnalyticsTab } from "@/features/analytics";
 import { PostModal } from "./post-modal";
+import { failureText } from "@/features/publishing/utils/failure-text";
 import { bestHoursOf } from "@/features/publishing/utils/insights";
 import { NewPostPicker } from "./new-post-picker";
 import { Published } from "./published";
@@ -222,10 +223,7 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps): J
                     </div>
                     {publication.status === PublicationStatus.FAILED && (
                       <div className={joinClasses(classes.small, classes.errorText)}>
-                        {publication.results
-                          .filter((result) => !result.ok)
-                          .map((result) => `${networkName(status, result.platform)}: ${result.error}`)
-                          .join("; ")}
+                        {failureText(publication, status)}
                       </div>
                     )}
                   </div>

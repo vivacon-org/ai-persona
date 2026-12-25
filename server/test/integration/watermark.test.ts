@@ -226,7 +226,6 @@ describe("watermark domain rules", () => {
       signupOpen: boolean;
       storageLimitBytes: number;
       clientIpHeader: string | null;
-      mediaBridgeUrl: string | null;
     } = { ...testConfig(dir), features };
     const rt: Runtime = await localRuntime(cfg, ":memory:");
     const c: ReturnType<typeof buildContainer> = testContainer(cfg, rt);
@@ -514,7 +513,6 @@ it("records General and Custom image phases in the global logs", async ({ onTest
     signupOpen: boolean;
     storageLimitBytes: number;
     clientIpHeader: string | null;
-    mediaBridgeUrl: string | null;
   } = { ...testConfig(root), features: { watermarkGeneralTab: true } };
   const rt: Runtime = await localRuntime(cfg, ":memory:");
   const recorded: string[] = [];
@@ -634,7 +632,6 @@ describe("watermark API routes", () => {
       signupOpen: boolean;
       storageLimitBytes: number;
       clientIpHeader: string | null;
-      mediaBridgeUrl: string | null;
     } = { ...testConfig(root), features: { watermarkGeneralTab: true } };
     const rt: {
       watermark: () => WatermarkFeature;
@@ -1267,7 +1264,6 @@ describe("General static-script classification, pause prompt, and auto-export", 
       signupOpen: boolean;
       storageLimitBytes: number;
       clientIpHeader: string | null;
-      mediaBridgeUrl: string | null;
     } = { ...testConfig(join(root, "http")), features: { watermarkGeneralTab: true } };
     const rt: {
       watermark: () => WatermarkFeature;

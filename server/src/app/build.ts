@@ -8,6 +8,7 @@ import {
   type PublishingModule,
 } from "@/modules/publishing";
 import { buildAutopilotModule, type AutopilotModule } from "@/modules/autopilot";
+import { buildBrowserModule, type BrowserModule } from "@/modules/browser";
 import { buildInboxModule, type InboxModule } from "@/modules/inbox";
 import { buildOffersModule, type OffersModule } from "@/modules/offers";
 import { buildSettingsModule, type SettingsModule } from "@/modules/settings";
@@ -55,6 +56,7 @@ export const RETENTION_DAYS: {
   watermark: number;
   offerStats: number;
   autopilotRuns: number;
+  browserJobs: number;
 } = {
   logs: DbSink.KEEP_DAYS,
   /** Gemini rate limiter: looks back one (Pacific) day at most. */
@@ -70,6 +72,8 @@ export const RETENTION_DAYS: {
   offerStats: 400,
   /** Counted from the planned time. */
   autopilotRuns: 90,
+  /** The limit of jobs looks back 24 hours. */
+  browserJobs: 2,
 };
 
 /** The persona a container serves. Everything the container reads or writes belongs to this persona only. */
@@ -130,7 +134,6 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
   const plugins: readonly Plugin[] = runtime.plugins ?? PLUGINS;
   const pluginConfig: PluginConfig = {
     metaGraphVersion: config.meta.version,
-    mediaBridgeUrl: config.mediaBridgeUrl,
     // The same model list and limits objects the settings change in place, so a plugin always reads the current ones.
     gemini: config.gemini,
     media: config.media,
@@ -145,6 +148,19 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
     webhookAccounts: persona.webhookAccounts,
     oauthProviders: plugins.flatMap((plugin) => plugin.oauth?.(pluginConfig) ?? []),
     keys: persona.keyValues,
+  });
+  const storage: StorageModule = buildStorageModule({
+    database: runtime.database,
+    personaId,
+    mediaStore: new PersonaMediaStore(runtime.media, personaId, persona.legacy),
+    clock,
+    limitBytes: config.storageLimitBytes,
+  });
+  const browser: BrowserModule = buildBrowserModule({
+    database: runtime.database,
+    personaId,
+    mediaStore: storage.mediaStore,
+    clock,
   });
   const quotaLimiter: QuotaLimiter = personaQuotaLimiter(runtime.database, personaId, config);
   // Every third-party service is a plugin (server/src/plugins/): built from the persona's own keys and linked accounts.
@@ -163,17 +179,11 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
       hashtagCache,
       // The server's Workers AI binding is the operator's own: never offered to other personas.
       aiBinding: persona.operator ? (runtime.aiBinding ?? null) : null,
+      browserJobs: browser.browserJobs,
       clock,
     },
   });
   const { adapters }: Integrations = integrations;
-  const storage: StorageModule = buildStorageModule({
-    database: runtime.database,
-    personaId,
-    mediaStore: new PersonaMediaStore(runtime.media, personaId, persona.legacy),
-    clock,
-    limitBytes: config.storageLimitBytes,
-  });
   const shared: SharedModule = buildSharedModule({
     database: runtime.database,
     mediaStore: storage.mediaStore,
@@ -303,6 +313,7 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
     await inboxService.prune(ago(RETENTION_DAYS.inbox));
     await offersService.pruneStats(ago(RETENTION_DAYS.offerStats));
     await autopilot.prune(ago(RETENTION_DAYS.autopilotRuns));
+    await browser.prune(ago(RETENTION_DAYS.browserJobs));
     await watermark?.prune(ago(RETENTION_DAYS.watermark));
   }
 
@@ -334,6 +345,8 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
     insightsService: publishing.insightsService,
     analyticsService,
     storageService: storage.storageService,
+    browserLinkService: browser.browserLinkService,
+    browserWorkerService: browser.browserWorkerService,
     inboxService,
     offersService,
     autopilotSettingsService: autopilot.autopilotSettingsService,

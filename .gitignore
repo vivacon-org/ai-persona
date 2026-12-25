@@ -29,6 +29,7 @@ node_modules/
 yarn.lock
 dist/
 dist-node/
+client/public/browser-extension.zip
 .dev.vars
 .wrangler/
 *.tsbuildinfo

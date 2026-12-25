@@ -1,7 +1,7 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0037_autopilot_slides.sql`.
+> Last synced with migration: `0039_unconfirmed_posts.sql`.
 
 Renders natively in the VS Code Markdown Preview and GitHub via Mermaid `erDiagram`.
 
@@ -39,6 +39,8 @@ erDiagram
     offers ||--o{ offer_earnings : "paid per month"
     offers |o--o{ studio_publications : "promoted by"
     personas ||--o{ autopilot_runs : "posts made by Autopilot"
+    personas ||--o| browser_links : "extension in the user's browser"
+    personas ||--o{ browser_jobs : "made in the user's browser"
     studio_ideas |o--o| autopilot_runs : "idea of the run"
     studio_publications |o--o| autopilot_runs : "draft of the run"
     personas ||--o{ watermark_items : "media list (Node only)"
@@ -373,6 +375,33 @@ erDiagram
         INTEGER updated_at
     }
 
+    browser_links {
+        TEXT persona_id PK "FK to personas.id"
+        TEXT key_hash "SHA-256 of the extension's key, unique"
+        INTEGER seen_at "last time a tab asked for work, 0 = never"
+        TEXT paused "why no job starts, NULL while it works"
+        INTEGER created_at
+    }
+
+    browser_jobs {
+        TEXT persona_id PK "FK to personas.id"
+        TEXT id PK
+        TEXT request_key "SHA-256 of the order: the same order gets the same job"
+        TEXT kind "image | video"
+        TEXT prompt
+        INTEGER tall "1 = 9:16 picture"
+        TEXT pictures "JSON: file, name, mimeType of each picture under frames/"
+        TEXT status "queued | running | done | taken | failed | cancelled"
+        TEXT error
+        TEXT worker "tab that took it"
+        TEXT output_file "under frames/, until the app has taken it"
+        TEXT output_type
+        INTEGER width
+        INTEGER height
+        INTEGER created_at
+        INTEGER updated_at "when it got its status"
+    }
+
     studio_publication_assets {
         TEXT persona_id PK "FK to personas.id"
         TEXT publication_id PK
@@ -388,6 +417,7 @@ erDiagram
         TEXT external_post_id
         TEXT permalink
         TEXT error
+        INTEGER unconfirmed "1 = no clear answer came back, the post may be online"
         TEXT extra "nullable JSON"
     }
 
@@ -534,6 +564,9 @@ erDiagram
 | `autopilot_runs`            | `autopilot_runs_slot`                          | `(persona_id, slot_at)` UNIQUE `WHERE status IN (open)`                   | One open post per planned time, also when two copies of the app plan at once                 |
 | `autopilot_runs`            | `autopilot_runs_status`                        | `(persona_id, status, slot_at, id)`                                       | Open and failed runs                                                                         |
 | `autopilot_runs`            | `autopilot_runs_created`                       | `(persona_id, created_at, id)`                                            | Posts started in the last day, last media kind                                               |
+| `browser_links`             | `browser_links_key`                            | `(key_hash)` UNIQUE                                                       | Whose key the extension sent (all personas)                                                  |
+| `browser_jobs`              | `browser_jobs_open`                            | `(persona_id, request_key)` UNIQUE `WHERE status IN (open)`               | One open job per order, also when it is asked twice at once                                  |
+| `browser_jobs`              | `browser_jobs_status`                          | `(persona_id, status, updated_at, id)`                                    | The next job, jobs to give up on                                                             |
 | `watermark_items`           | `watermark_items_list`                         | `(persona_id, mode, position, id) WHERE removed_at IS NULL`               | The media list in its order                                                                  |
 | `watermark_attempts`        | `watermark_attempts_history`                   | `(persona_id, mode, started_at DESC, id DESC)`                            | History pages, pruning                                                                       |
 | `watermark_attempts`        | `watermark_attempts_item`                      | `(persona_id, item_id, started_at DESC, id DESC)`                         | Latest attempt of each item                                                                  |
@@ -546,6 +579,6 @@ erDiagram
 
 ## Retention & Query Rules
 
-- **Pruned hourly:** platform housekeeping (`server/src/app/platform.ts`) prunes `logs` (7 d, all personas), expired `sessions`, `password_resets`, `login_challenges` and `auth_throttles`, and `deleted_personas` (1 d, erasing what is left of each persona every hour until then); each persona's `housekeeping` (`server/src/app/build.ts`) prunes `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `inbox_items` (90 d: other people's comments), `watermark_attempts` of media no longer on the list (365 d) and then their `watermark_items`, `media_files` under `frames/` with their files (1 d), `offer_stats` (400 d), `autopilot_runs` (90 d after their planned time), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
-- **Kept indefinitely:** `watermark_items` still on the list with their attempts, `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, `personas`, `users`, `user_two_factor` (one row per user), `user_recovery_codes` (10 per user), `persona_keys` (one row per key name), `persona_integrations` (one row per plugin at most), `persona_feature_providers` (one row per part and plugin at most), `webhook_accounts` (two rows per linked Page; deleted on Disconnect), `media_files` (one row per stored file, limited by `STORAGE_LIMIT_MB` per account), `offers` (30 at most), `link_pages` (one per persona), `offer_earnings` (one row per offer, month and currency; deleted with the offer), and `character_media` / `style_presets` (hand-made lists capped on write by `CHARACTER_LIMITS`: 24 media, 30 presets).
+- **Pruned hourly:** platform housekeeping (`server/src/app/platform.ts`) prunes `logs` (7 d, all personas), expired `sessions`, `password_resets`, `login_challenges` and `auth_throttles`, and `deleted_personas` (1 d, erasing what is left of each persona every hour until then); each persona's `housekeeping` (`server/src/app/build.ts`) prunes `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `inbox_items` (90 d: other people's comments), `watermark_attempts` of media no longer on the list (365 d) and then their `watermark_items`, `media_files` under `frames/` with their files (1 d), `offer_stats` (400 d), `autopilot_runs` (90 d after their planned time), `browser_jobs` (2 d), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
+- **Kept indefinitely:** `watermark_items` still on the list with their attempts, `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, `personas`, `users`, `user_two_factor` (one row per user), `user_recovery_codes` (10 per user), `persona_keys` (one row per key name), `persona_integrations` (one row per plugin at most), `persona_feature_providers` (one row per part and plugin at most), `webhook_accounts` (two rows per linked Page; deleted on Disconnect), `browser_links` (one per persona; deleted on Disconnect), `media_files` (one row per stored file, limited by `STORAGE_LIMIT_MB` per account), `offers` (30 at most), `link_pages` (one per persona), `offer_earnings` (one row per offer, month and currency; deleted with the offer), and `character_media` / `style_presets` (hand-made lists capped on write by `CHARACTER_LIMITS`: 24 media, 30 presets).
 - **Single-query joins & explicit columns:** prefer `JOIN` + explicit column lists over `SELECT *` or N+1 queries.

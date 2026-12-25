@@ -24,7 +24,8 @@ How the app protects accounts and data, and what to keep in mind when changing i
 
 ## Requests and pages
 
-- **CSRF** (`app/csrf-protection.ts`): every `/api` change must come from the app's own page (`Sec-Fetch-Site`, or `Origin` in older browsers), whatever its content type. Cookies are `HttpOnly`, `SameSite=Lax` (the OAuth return needs Lax) and `Secure` on https. Webhooks are exempt: they use no cookie and carry a signature. Never change data in a `GET` route.
+- **CSRF** (`app/csrf-protection.ts`): every `/api` change must come from the app's own page (`Sec-Fetch-Site`, or `Origin` in older browsers), whatever its content type. Cookies are `HttpOnly`, `SameSite=Lax` (the OAuth return needs Lax) and `Secure` on https. Exempt are webhooks (no cookie, a signature) and `/api/browser/worker/*` (no cookie, the key of the user's extension). Never change data in a `GET` route.
+- **The browser extension** (`modules/browser/worker-routes.ts`): sends a random 256-bit key with every request, never a cookie. The key opens only the job queue of one persona, not its data, and stops working when a new code is made or on **Disconnect**. Only its SHA-256 is stored. Wrong keys count per network (`browser-key`, 50), and a right key is never locked out by them.
 - **CSP and other headers** (`app/security-headers.ts`): own scripts and styles only, no framing. No inline `<script>` or `<style>`, and no script, font or API of another site in the client. Cloudflare serves the static files without the Worker, so `client/public/_headers` repeats the page headers; a test keeps the two equal.
 
 - **Public link pages** (`/p/<handle>`, `modules/offers`): the only pages without a login. They set no cookie, load only the app's own style and script, and all text is escaped. Links must be `https` and point straight at the saved offer, so there is no open redirect. Counting (`POST /api/links/<handle>/count`) is the only write a visitor causes: a network counts at most 600 times in 10 minutes (`link-count`), after that the page still works but does not count. The network address is stored only as a keyed hash in `auth_throttles`. The page says that the persona is AI-made.
@@ -51,7 +52,7 @@ How the app protects accounts and data, and what to keep in mind when changing i
 - `APP_SECRET`: long and random (`openssl rand -base64 32`), and never changed: passwords, API keys and two-factor secrets depend on it.
 - `CLIENT_IP_HEADER` (Node only): behind a proxy, the header in which _your_ proxy writes the client's address (`cf-connecting-ip`, `x-forwarded-for`). Without it all visitors count as one network, or are not limited at all when the proxy runs on the same machine. Leave it empty without a proxy, because then anybody can send that header. Cloudflare Workers needs no setting.
 - `ALLOW_SIGNUP=false` when only existing accounts should use the server.
-- `RESEND_API_KEY` and `MAIL_FROM`: without them, security emails and reset links only go to the server log.
+- `RESEND_API_KEY` and `MAIL_FROM`: without them, security emails only go to the server log. Reset links are never written to the log of a public server, because whoever reads it could take over an account: the login page then says that this server cannot send emails. On `localhost` the link is logged.
 
 ## Known limits
 

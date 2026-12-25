@@ -311,7 +311,7 @@ describe("personas: one login, several isolated workspaces", () => {
     }
 
     /** Unique over all personas, so every filled row needs its own. */
-    const UNIQUE_COLUMNS: string[] = ["handle"];
+    const UNIQUE_COLUMNS: string[] = ["handle", "key_hash"];
 
     /** One row in every table and one file in every folder, whatever the columns are. */
     async function fill(personaId: string): Promise<void> {

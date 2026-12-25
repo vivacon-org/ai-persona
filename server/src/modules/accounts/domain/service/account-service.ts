@@ -215,6 +215,11 @@ export class AccountService {
     for (const [id, entry] of this.cache) if (entry.info.personaId === personaId) this.cache.delete(id);
   }
 
+  /** Whether emails reach their reader, or only the server's log. */
+  get sendsEmail(): boolean {
+    return this.deps.mailer.delivers;
+  }
+
   /**
    * Emails a single-use reset link. Says nothing about whether the email has an account (the caller always answers
    * the same), and sends at most one email per account per minute.

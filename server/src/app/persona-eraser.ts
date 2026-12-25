@@ -6,6 +6,8 @@ import type { Database } from "@/modules/shared/infra/persistence/model/database
 export const PERSONA_TABLES: readonly string[] = [
   "api_calls",
   "autopilot_runs",
+  "browser_jobs",
+  "browser_links",
   "character_media",
   "hashtag_quota",
   "inbox_items",

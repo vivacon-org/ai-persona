@@ -52,6 +52,7 @@ export function bridgeApp({ queue, keys, claimWaitMs = 20_000 }: BridgeAppDeps):
   app.use("/v1/*", bodyLimit({ maxSize: MAX_BODY, onError: (ctx) => ctx.json({ error: "Too large" }, 413) }));
 
   app.get("/v1/status", (ctx) => ctx.json(queue.status()));
+  app.get("/v1/worker/status", (ctx) => ctx.json(queue.status()));
 
   app.post("/v1/jobs", async (ctx) =>
     ctx.json(await queue.create(ctx.get("caller"), parseJobRequest(await body(ctx))), 202),

@@ -6,6 +6,7 @@ import {
   type Publisher,
   type PublishRequest,
 } from "@/modules/publishing";
+import { hiddenStep } from "@/modules/shared/domain/util/hidden-step";
 import { isVideoFile } from "@/modules/shared/domain/valueobject/media-item";
 import { MetaError } from "./meta-error";
 import { metaPostIssues } from "./meta-post-rules";
@@ -80,10 +81,8 @@ export class FacebookPublisher implements Publisher {
         return this.publishVideo("video_reels", firstMedia.url, pageToken, request);
       case PublicationFormat.STORY:
         if (firstMedia.kind === "video") return this.publishVideo("video_stories", firstMedia.url, pageToken, request);
-        const photo: MetaPayload = await this.metaClient.post(
-          photosPath,
-          { url: firstMedia.url, published: "false" },
-          pageToken,
+        const photo: MetaPayload = await hiddenStep(
+          this.metaClient.post(photosPath, { url: firstMedia.url, published: "false" }, pageToken),
         );
         const story: MetaPayload = await this.metaClient.post(
           `${this.pageId}/photo_stories`,
@@ -103,10 +102,8 @@ export class FacebookPublisher implements Publisher {
           throw new MetaError("Facebook Page carousels accept photos only.");
         const attachments: { media_fbid: string }[] = [];
         for (const media of request.media) {
-          const child: MetaPayload = await this.metaClient.post(
-            photosPath,
-            { url: media.url, published: "false" },
-            pageToken,
+          const child: MetaPayload = await hiddenStep(
+            this.metaClient.post(photosPath, { url: media.url, published: "false" }, pageToken),
           );
           attachments.push({ media_fbid: child.id });
         }
@@ -127,10 +124,10 @@ export class FacebookPublisher implements Publisher {
     { caption, aiLabel }: PublishRequest,
   ): Promise<string> {
     const path: string = `${this.pageId}/${edge}`;
-    const session: MetaPayload = await this.metaClient.post(path, { upload_phase: "start" }, pageToken);
+    const session: MetaPayload = await hiddenStep(this.metaClient.post(path, { upload_phase: "start" }, pageToken));
     const videoId: string | undefined = session.video_id;
     if (typeof videoId !== "string" || !videoId) throw new MetaError("Facebook did not open a video upload session.");
-    await this.metaClient.uploadHostedVideo(videoId, mediaUrl, pageToken);
+    await hiddenStep(this.metaClient.uploadHostedVideo(videoId, mediaUrl, pageToken));
     const completion: MetaPayload = await this.metaClient.post(
       path,
       {
