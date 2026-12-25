@@ -141,7 +141,7 @@ function rowValues(publication: Publication): SqlValue[] {
     JSON.stringify(publication.collaborators ?? []),
     publication.aiLabel ? 1 : 0,
     publication.paidPartnership ? 1 : 0,
-    publication.offerId,
+    publication.offerId ?? null,
     publication.mode ?? "schedule",
     publication.format ?? null,
     publication.status,
