@@ -10,6 +10,9 @@ export type Brief = {
   mood: string;
   shot?: string; // who took it: selfie, a friend's phone, mirror, phone on a timer (older briefs have none)
   moment?: string; // the candid action she is in the middle of
+  // How the reference is made, when it is not an everyday phone photo or phone video (both are left out then):
+  medium?: "photo" | "art"; // photo: a studio, film, flash or edited look; art: drawn, painted or animated
+  style?: string; // the technique alone: light, colors and finish, or line work, shading and palette
   // Video prompts only (the reference is a Reel):
   action?: string; // what she does from start to end of the clip
   cameraMove?: string; // how the phone moves while filming
