@@ -1,13 +1,15 @@
 import type { Hono } from "hono";
-import { MAX_UPLOAD_BYTES, UPLOAD_TYPES, contentTypeOf } from "@/modules/shared/domain/valueobject/media-item";
+import { UPLOAD_TYPES, contentTypeOf } from "@/modules/shared/domain/valueobject/media-item";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { stripUndefined } from "@/modules/shared/domain/util/utils";
 import { jsonBody, parseBody } from "@/modules/shared/infra/http/request-body";
+import { uploadBytes, uploadSize, uploadType } from "@/modules/shared/infra/http/raw-upload";
 import {
   expectNullableString,
   expectOptionalNonNegInt,
   expectOptionalNumber,
   expectOptionalString,
+  expectString,
   expectStringOrUndefined,
 } from "@/modules/shared/infra/http/request-validators";
 import type { FlowResult } from "./domain/entity/flow-result";
@@ -22,14 +24,11 @@ export type StudioRoutesDeps = {
 export function studioRoutes(app: Hono, container: StudioRoutesDeps): void {
   // Candidates and Flow results
   app.get("/api/candidates", async (ctx) => ctx.json(await container.candidatesService.list()));
-  // A Reel's video added by the user, as raw bytes, for the next prompt only. Over 25 MB is refused from the header.
+  // A Reel's video added by the user, for the next prompt only.
   app.post("/api/candidates/:id/reference-video", async (ctx) => {
-    const type: string = (ctx.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+    const type: string = uploadType(ctx);
     if (type !== "video/mp4" && type !== "video/quicktime") throw new DomainError("Send an MP4 or MOV video");
-    if (Number(ctx.req.header("content-length")) > MAX_UPLOAD_BYTES)
-      return ctx.json({ error: "The video is over 25 MB" }, 413);
-    const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(await ctx.req.arrayBuffer());
-    if (!bytes.length) throw new DomainError("No video in the upload");
+    const bytes: Uint8Array = await uploadBytes(ctx);
     return ctx.json(await container.candidatesService.addReferenceVideo(ctx.req.param("id"), bytes));
   });
   app.post("/api/candidates/:id/prompt", async (ctx) => {
@@ -82,26 +81,38 @@ export function studioRoutes(app: Hono, container: StudioRoutesDeps): void {
     );
     return ctx.json(await container.candidatesService.generateImage(ctx.req.param("id"), payload));
   });
-  // One image or video per request, sent as raw bytes: Content-Type image/jpeg|png|webp or video/mp4|quicktime,
-  // ?w=&h= measured by the browser. No form to parse, so the Worker spends almost no CPU whatever the size
-  // (free plan: 10 ms per request). Over 25 MB is refused from the header, before the body is read.
+  // A Reel's own video in two steps, so the page can show the first frame while the clip is made (minutes).
+  app.post("/api/candidates/:id/first-frame", async (ctx) => {
+    type FrameOptions = { presetId?: string | null; direction?: string };
+    const payload: FrameOptions = await parseBody(
+      ctx,
+      (data) =>
+        stripUndefined({
+          presetId: expectNullableString(data, "presetId"),
+          direction: expectStringOrUndefined(data, "direction"),
+        }) as FrameOptions,
+    );
+    return ctx.json(await container.candidatesService.generateFirstFrame(ctx.req.param("id"), payload));
+  });
+  app.post(
+    "/api/candidates/:id/clip",
+    jsonBody((data) => ({ frameId: expectString(data, "frameId") })),
+    async (ctx) =>
+      ctx.json(await container.candidatesService.generateClip(ctx.req.param("id"), ctx.req.valid("json").frameId)),
+  );
+  // One image or video per request: Content-Type image/jpeg|png|webp or video/mp4|quicktime.
   app.post("/api/candidates/:id/results", async (ctx, next) => {
-    const type: string = (ctx.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+    const type: string = uploadType(ctx);
     if (type.startsWith("multipart/")) return next(); // the old form upload, for a page still open from before
     const ext: string | undefined = UPLOAD_TYPES[type];
     if (!ext) throw new DomainError("Send a JPEG, PNG or WEBP image, or an MP4 or MOV video");
-    if (Number(ctx.req.header("content-length")) > MAX_UPLOAD_BYTES)
-      return ctx.json({ error: "The file is over 25 MB" }, 413);
-    const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(await ctx.req.arrayBuffer());
-    if (!bytes.length) throw new DomainError("No file in the upload");
-    const [width = 0, height = 0]: [number, number] = [Number(ctx.req.query("w")), Number(ctx.req.query("h"))];
+    const bytes: Uint8Array = await uploadBytes(ctx);
+    const slide: string | undefined = ctx.req.query("slide"); // of a carousel; left out: the picture shown now
     return ctx.json(
-      await container.candidatesService.addResult(
-        ctx.req.param("id"),
-        bytes,
-        ext,
-        width > 0 && height > 0 ? { width, height } : {},
-      ),
+      await container.candidatesService.addResult(ctx.req.param("id"), bytes, ext, {
+        ...uploadSize(ctx),
+        ...(slide === undefined ? {} : { mediaIndex: Number(slide) }),
+      }),
     );
   });
   // Old form upload (several files in one multipart request). Kept so a page loaded before the change still works.
@@ -129,21 +140,25 @@ export function studioRoutes(app: Hono, container: StudioRoutesDeps): void {
     return ctx.json(saved);
   });
   app.post("/api/results/upload", async (ctx) => {
-    const type: string = (ctx.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
+    const type: string = uploadType(ctx);
     const ext: string | undefined = UPLOAD_TYPES[type];
     if (!ext) throw new DomainError("Send a JPEG, PNG or WEBP image, or an MP4 or MOV video");
-    if (Number(ctx.req.header("content-length")) > MAX_UPLOAD_BYTES)
-      return ctx.json({ error: "The file is over 25 MB" }, 413);
-    const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(await ctx.req.arrayBuffer());
-    if (!bytes.length) throw new DomainError("No file in the upload");
-    const [width = 0, height = 0]: [number, number] = [Number(ctx.req.query("w")), Number(ctx.req.query("h"))];
-    return ctx.json(
-      await container.candidatesService.addDirectResult(bytes, ext, width > 0 && height > 0 ? { width, height } : {}),
-    );
+    const bytes: Uint8Array = await uploadBytes(ctx);
+    return ctx.json(await container.candidatesService.addDirectResult(bytes, ext, uploadSize(ctx)));
   });
   app.get("/api/results", async (ctx) => ctx.json(await container.candidatesService.listResults()));
   app.post(`/api/results/:id/:status{${Object.values(ResultStatus).join("|")}}`, async (ctx) => {
     await container.candidatesService.setResult(ctx.req.param("id"), ctx.req.param("status") as ResultStatus);
+    return ctx.json({ ok: true });
+  });
+  // The same picture in another format (raw bytes): networks take JPEG only, and only a browser can convert one here.
+  app.put("/api/results/:id/media", async (ctx) => {
+    await container.candidatesService.replaceResultMedia(
+      ctx.req.param("id"),
+      ctx.req.query("file") ?? "",
+      await uploadBytes(ctx),
+      uploadType(ctx),
+    );
     return ctx.json({ ok: true });
   });
   app.delete("/api/results/:id", async (ctx) => {

@@ -7,6 +7,7 @@ export { ComparisonGrid } from "./comparison-grid";
 export { FeatureNotice } from "./feature-notice";
 export { FileDropZone } from "./file-drop-zone";
 export { FilterGroup, type FilterOption } from "./filter-group";
+export { FormDialog } from "./form-dialog";
 export { Icon } from "./icons";
 export { IgImage } from "./ig-image";
 export { LimitRow } from "./limit-row";

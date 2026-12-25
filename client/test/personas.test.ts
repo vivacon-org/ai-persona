@@ -31,6 +31,7 @@ beforeEach(() => {
     const shown: string | null = new Headers(init?.headers).get("X-Persona");
     if (init?.method && init.method !== "GET") server.sent.push(`${init.method} ${path} ${String(init.body ?? "")}`);
     if (path === "/api/auth/status") return Response.json(authStatus());
+    if (path === "/api/offers") return Response.json({ offers: [] });
     const opened: string | undefined = /^\/api\/personas\/(.+)\/open$/.exec(path)?.[1];
     if (opened) server.personaId = opened;
     if (path.endsWith("/deletion"))
@@ -165,6 +166,9 @@ it("names the persona on the post button when there are several", async () => {
     altText: "",
     locationId: null,
     collaborators: [],
+    aiLabel: true,
+    paidPartnership: false,
+    offerId: null,
     platforms: ["instagram"],
     mode: "now",
     scheduledAt: null,

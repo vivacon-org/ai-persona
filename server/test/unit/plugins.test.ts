@@ -105,6 +105,12 @@ describe("plugins", () => {
     const keys = { CLOUDFLARE_ACCOUNT_ID: "a", CLOUDFLARE_API_TOKEN: "t" };
     expect((await feature(integrations({ keys }), "image-ai")).state).toBe("ready");
   });
+
+  it("a Gemini key for texts never starts paid pictures while Cloudflare already makes them", async () => {
+    const keys = { CLOUDFLARE_ACCOUNT_ID: "a", CLOUDFLARE_API_TOKEN: "t", GEMINI_API_KEY: "g" };
+    const used = (await feature(integrations({ keys }), "image-ai")).providers.filter((provider) => provider.used);
+    expect(used.map((provider) => provider.id)).toEqual(["cloudflare"]);
+  });
 });
 
 describe("choosing providers", () => {

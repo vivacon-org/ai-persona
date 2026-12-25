@@ -10,7 +10,7 @@
     "directory": "../client/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/media/*", "/pub/*"],
+    "run_worker_first": ["/api/*", "/media/*", "/pub/*", "/p/*"],
   },
   // Tables: migrations/*.sql, applied by "wrangler d1 migrations apply" (npm run cf:deploy and cf:dev do it).
   "d1_databases": [

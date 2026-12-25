@@ -16,6 +16,7 @@ export function personaConfig(base: Config, keys: PersonaKeys, legacy: boolean):
       textModels: [...base.gemini.textModels],
       limits: structuredClone(base.gemini.limits),
     },
+    media: { ...base.media },
     imageGen: {
       refDir: legacy ? (base.imageGen?.refDir ?? "") : "",
     },

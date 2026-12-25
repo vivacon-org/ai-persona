@@ -22,6 +22,16 @@ export function mergeResults(old: PlatformResult[], add: PlatformResult[]): Plat
   return [...old.filter((result) => result.ok && !add.some((added) => added.platform === result.platform)), ...add];
 }
 
+/** Whether the network takes this kind of post with these files. */
+export function takesPost(
+  { formats, carouselVideos }: Pick<Publisher, "formats" | "carouselVideos">,
+  format: PublicationFormat,
+  files: readonly string[],
+): boolean {
+  if (formats?.includes(format) === false) return false;
+  return carouselVideos !== false || format !== PublicationFormat.CAROUSEL || !files.some(isVideoFile);
+}
+
 /**
  * Checks before posting (pure: no I/O): the app's own rules, then the rules of each chosen network, which only its
  * publisher knows. "error" blocks auto-publishing; "warn" is advice. Manual posting is never blocked.
@@ -30,7 +40,8 @@ export function checkPost(
   publication: Publication,
   images: (ImageFacts | null)[],
   postedBefore: Set<string>,
-  publishers: readonly Pick<Publisher, "platform" | "check">[],
+  publishers: readonly (Pick<Publisher, "platform" | "check"> &
+    Partial<Pick<Publisher, "name" | "formats" | "carouselVideos">>)[],
 ): Issue[] {
   const out: Issue[] = [];
   const format: PublicationFormat = publicationFormatOf(
@@ -55,11 +66,18 @@ export function checkPost(
       text: "Story publishing uses the media only. Put any text into the image or video itself.",
     });
   const media: ImageFacts[] = images.filter((image): image is ImageFacts => image !== null);
-  const { caption, hashtags }: Publication = publication;
+  const files: string[] = media.map(({ file }) => file);
+  const { caption, hashtags, aiLabel, paidPartnership }: Publication = publication;
   // Two networks may share a rule: said once.
-  for (const publisher of publishers.filter(({ platform }) => publication.platforms.includes(platform)))
-    for (const issue of publisher.check({ format, caption, hashtags, media }))
+  for (const publisher of publishers.filter(({ platform }) => publication.platforms.includes(platform))) {
+    if (!takesPost(publisher, format, files))
+      out.push({
+        level: "error",
+        text: `${publisher.name ?? publisher.platform} does not take this kind of post or these files. Take it off this post.`,
+      });
+    for (const issue of publisher.check({ format, caption, hashtags, aiLabel, paidPartnership, media }))
       if (!out.some(({ text }) => text === issue.text)) out.push(issue);
+  }
   if (publication.resultIds.some((resultId) => postedBefore.has(resultId)))
     out.push({ level: "error", text: "An image was already posted before." });
   if (!publication.caption.trim()) out.push({ level: "warn", text: "The caption is empty." });

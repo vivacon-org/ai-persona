@@ -70,6 +70,7 @@ export function configFrom(values: Record<string, string | undefined>, root = ""
       textModels: [...DEFAULT_MODELS],
       limits: structuredClone(DEFAULT_LIMITS),
     },
+    media: { quality: "standard" },
     imageGen: {
       refDir: readValue("PERSONA_REF_DIR"),
     },

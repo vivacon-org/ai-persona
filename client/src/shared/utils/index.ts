@@ -6,7 +6,7 @@ export { errorMessage } from "./error-message";
 export { FEATURE_NAMES, featureOf, featureProblem, featureReady, networkName } from "./features";
 export { formatBytes } from "./format-bytes";
 export { limitItems } from "./limit-items";
-export { imageUrlOf, isVideoFile } from "./media-item";
+export { IMAGE_ACCEPT, imageUrlOf, isVideoFile, MEDIA_ACCEPT, VIDEO_ACCEPT } from "./media-item";
 export { postPreviews, publicationPreviews, resultPreview } from "./media-previews";
 export { mediaUrl } from "./media-url";
 export { prepareUpload } from "./prepare-upload";

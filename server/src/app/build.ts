@@ -7,7 +7,9 @@ import {
   type PublicationRepo,
   type PublishingModule,
 } from "@/modules/publishing";
+import { buildAutopilotModule, type AutopilotModule } from "@/modules/autopilot";
 import { buildInboxModule, type InboxModule } from "@/modules/inbox";
+import { buildOffersModule, type OffersModule } from "@/modules/offers";
 import { buildSettingsModule, type SettingsModule } from "@/modules/settings";
 import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
@@ -40,7 +42,8 @@ export type Container = ReturnType<typeof buildContainer>;
  * How long rows are kept (housekeeping, hourly on both runtimes). Every table that grows is listed here or trimmed on write:
  * trend_post_snapshots (PostRepoImpl.addSnapshot), trend_posts (TrendFetcher.prune). Kept for good: trend_sources, studio_ideas, studio_idea_assets in use,
  * studio_publications and their insights (social_post_metrics where source = 'insights_job'), settings, hashtag_quota (30 per week at most),
- * media_files (a row per stored file, capped by the storage limit),
+ * media_files (a row per stored file, capped by the storage limit), offers and link_pages (hand-made, capped by OFFER_LIMITS),
+ * offer_earnings (one row per offer, month and currency, typed in by the user),
  * and the Persona tab's gallery and style presets (character_media, style_presets: hand-made lists, capped on write by CHARACTER_LIMITS).
  */
 export const RETENTION_DAYS: {
@@ -50,6 +53,8 @@ export const RETENTION_DAYS: {
   analytics: number;
   inbox: number;
   watermark: number;
+  offerStats: number;
+  autopilotRuns: number;
 } = {
   logs: DbSink.KEEP_DAYS,
   /** Gemini rate limiter: looks back one (Pacific) day at most. */
@@ -61,6 +66,10 @@ export const RETENTION_DAYS: {
   inbox: 90,
   /** Attempts on media that is no longer on the watermark list. */
   watermark: 365,
+  /** Views and clicks of the link page: a year to compare with, and a month to spare. */
+  offerStats: 400,
+  /** Counted from the planned time. */
+  autopilotRuns: 90,
 };
 
 /** The persona a container serves. Everything the container reads or writes belongs to this persona only. */
@@ -123,6 +132,7 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
     metaGraphVersion: config.meta.version,
     // The same model list and limits objects the settings change in place, so a plugin always reads the current ones.
     gemini: config.gemini,
+    media: config.media,
   };
   const settings: SettingsModule = buildSettingsModule({
     database: runtime.database,
@@ -193,6 +203,7 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
     characterProvider: settings.characterRepo,
     clock: shared.clock,
     imageGenerator: adapters.imageGenerator,
+    videoGenerator: adapters.videoGenerator,
     // A folder on the server's disk: the operator's own pictures, never offered to other personas.
     folderRefStore: persona.legacy ? (runtime.characterRefStore ?? null) : null,
   });
@@ -213,6 +224,12 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
     videoDownloader: adapters.videoDownloader,
     log: shared.log,
   });
+  const { offersService }: OffersModule = buildOffersModule({
+    database: shared.database,
+    personaId,
+    offerUsage: { publishedPosts: (): Promise<Map<string, number>> => publicationRepo.publishedByOffer() },
+    clock: shared.clock,
+  });
   const publishing: PublishingModule = buildPublishingModule({
     database: shared.database,
     personaId,
@@ -224,6 +241,7 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
     postRepo: trends.postRepo,
     candidateRepo,
     resultRepo,
+    offersService,
     clock: shared.clock,
     publicationRepo,
   });
@@ -234,6 +252,30 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
     channels: adapters.inboxChannels,
     textAi: adapters.textAi,
     characterProvider: settings.characterRepo,
+    offersService,
+    clock: shared.clock,
+  });
+
+  // Local-only tool of the operator: never offered to other personas.
+  const watermark: WatermarkFeature | null = persona.legacy
+    ? (runtime.watermark?.(shared.log, config.gemini.apiKey) ?? null)
+    : null;
+
+  // Works through the same services as the tabs, so it follows the same rules and limits as the user.
+  const autopilot: AutopilotModule = buildAutopilotModule({
+    database: shared.database,
+    personaId,
+    settingsRepo: settings.settingsRepo,
+    textAi: adapters.textAi,
+    trendsService: trends.trendsService,
+    trendFetchService: trends.trendFetchService,
+    candidatesService: studio.candidatesService,
+    characterLibraryService: character.characterLibraryService,
+    characterRenderService: character.characterRenderService,
+    postsService: publishing.postsService,
+    publishingService: publishing.publishingService,
+    offersService,
+    watermarkCleaner: watermark,
     clock: shared.clock,
   });
 
@@ -244,11 +286,6 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
     shared.clock,
     RETENTION_DAYS.analytics,
   );
-
-  // Local-only tool of the operator: never offered to other personas.
-  const watermark: WatermarkFeature | null = persona.legacy
-    ? (runtime.watermark?.(shared.log, config.gemini.apiKey) ?? null)
-    : null;
 
   /** Hourly on both runtimes, per persona: old trend posts, discarded Flow images (all images past mediaMaxAgeDays on KV), rows past RETENTION_DAYS. The app log is pruned for all personas at once (platform housekeeping). */
   async function housekeeping(): Promise<void> {
@@ -263,6 +300,8 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
     await trends.trendStatsService.pruneSourceStats(ago(RETENTION_DAYS.sourceStats));
     await analyticsRepo.prune(ago(RETENTION_DAYS.analytics));
     await inboxService.prune(ago(RETENTION_DAYS.inbox));
+    await offersService.pruneStats(ago(RETENTION_DAYS.offerStats));
+    await autopilot.prune(ago(RETENTION_DAYS.autopilotRuns));
     await watermark?.prune(ago(RETENTION_DAYS.watermark));
   }
 
@@ -295,6 +334,12 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
     analyticsService,
     storageService: storage.storageService,
     inboxService,
+    offersService,
+    autopilotSettingsService: autopilot.autopilotSettingsService,
+    autopilotPlanService: autopilot.autopilotPlanService,
+    autopilotMakerService: autopilot.autopilotMakerService,
+    autopilotReviewService: autopilot.autopilotReviewService,
+    postQueueService: autopilot.postQueueService,
     inboxLive: persona.webhookAccounts.live,
     /** Hourly on both runtimes: renews linked OAuth tokens before they expire (see SocialOAuth.keepAlive). */
     refreshConnections: (): Promise<void> =>

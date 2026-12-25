@@ -32,7 +32,12 @@ export class InstagramPublisher implements Publisher {
     const instagramUserId: string = this.metaClient.igUserId;
     const mediaPath: string = `${instagramUserId}/media`;
     const story: boolean = request.format === PublicationFormat.STORY;
-    const common: Record<string, string> = story ? {} : { caption: request.caption };
+    // Labels go on the post itself, never on the items of a carousel. Stories take them too.
+    const common: Record<string, string> = {
+      ...(story ? {} : { caption: request.caption }),
+      ...(request.aiLabel ? { is_ai_generated: "true" } : {}),
+      ...(request.paidPartnership ? { is_paid_partnership: "true" } : {}),
+    };
     if (!story && request.locationId) common.location_id = request.locationId;
     if (!story && request.collaborators.length) common.collaborators = JSON.stringify(request.collaborators);
 
@@ -65,7 +70,7 @@ export class InstagramPublisher implements Publisher {
         : request.format === PublicationFormat.REEL
           ? "REELS"
           : null;
-      const firstMedia: { url: string; kind: "image" | "video" } | undefined = request.media[0];
+      const firstMedia: PublishRequest["media"][number] | undefined = request.media[0];
       if (!firstMedia) throw new MetaError("No media to publish.");
       creationId = (
         await this.metaClient.post(mediaPath, {

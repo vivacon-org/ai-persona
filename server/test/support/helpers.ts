@@ -118,8 +118,10 @@ export class FakeAi implements AiWriter {
       },
     };
   }
-  async caption(): Promise<PostDraft> {
+  captionNotes: string[] = [];
+  async caption(_brief: Brief | null = null, note = ""): Promise<PostDraft> {
     this.calls.push("caption");
+    this.captionNotes.push(note);
     return { caption: "Sunny day", hashtags: ["#Beach", "summer"], altText: "A woman at the beach" };
   }
 }
@@ -164,6 +166,7 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   },
   webhooks: { meta: { verifyToken: "" } },
   gemini: { apiKey: "", textModels: ["m"], limits: {} },
+  media: { quality: "standard" },
   imageGen: { refDir: "" },
   features: { watermarkGeneralTab: process.env.FEATURE_WATERMARK_GENERAL_TAB !== "false" },
   trends: { accountPage: 25, hashtagPage: 10, accountEveryHours: 0, hashtagEveryHours: 0, accountPriority: 2 },

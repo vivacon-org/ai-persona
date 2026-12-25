@@ -14,15 +14,17 @@ import { servePublicMedia } from "@/modules/shared/infra/http/public-media";
 import type { CloudflareEnv, QueueJob, QueueWork } from "./bindings/cloudflare-env";
 import { refuseFlood } from "@/app/request-limit";
 import { cloudflareMedia, cloudflareRequestLimiter, cloudflareRuntime } from "./runtime";
+import { WORKER_PATHS } from "./worker-paths";
 import type { MediaStore } from "@/modules/shared/domain/port/media-store";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import { errorMessage } from "@/modules/shared/domain/util/error-message";
 
 // Cloudflare Worker entry point: same API and web client as local; only the runtime (worker/runtime.ts) differs.
 // Cloudflare invokes the 3 handlers exported below:
-//   - fetch:     HTTP requests to /api/*, /media/*, /pub/* (static assets are served directly from env.ASSETS)
+//   - fetch:     HTTP requests to /api/*, /media/*, /pub/*, /p/* (static assets are served directly from env.ASSETS)
 //   - scheduled: Cron "0 * * * *" (one planning job per persona, platform housekeeping) and "* * * * *" (publish scheduled posts)
-//   - queue:     One job per message, each for one persona (trend fetch, insight collection, scheduled publish, hourly planning)
+//   - queue:     One job per message, each for one persona (trend fetch, insight collection, scheduled publish, Autopilot step,
+//                hourly planning)
 // Target the Free plan budget (10 ms CPU / 50 subrequests per call): each source is its own queue message
 // so trend fetches never add up, and the every-minute cron fast-paths via a single D1 lookup before DI setup.
 
@@ -35,7 +37,7 @@ import { errorMessage } from "@/modules/shared/domain/util/error-message";
 export default {
   async fetch(request: Request, env: CloudflareEnv, context: ExecutionContext): Promise<Response> {
     const url: URL = new URL(request.url);
-    if (!url.pathname.startsWith("/api/") && !url.pathname.startsWith("/media/") && !url.pathname.startsWith("/pub/"))
+    if (!WORKER_PATHS.some((prefix) => url.pathname.startsWith(prefix)))
       // Cloudflare built-in Static Assets fetcher (`assets.binding: "ASSETS"` in wrangler.jsonc)
       return env.ASSETS.fetch(request);
     const info: LogData = {
@@ -155,11 +157,13 @@ async function planHour(persona: Container, env: CloudflareEnv): Promise<void> {
     persona.trendFetchService.fetchPlan("due", persona.log),
     persona.insightsService.dueIds(),
   ]);
+  const runIds: string[] = await persona.autopilotPlanService.plan();
   const work: QueueWork[] = [
     ...sourceIds.map((id) => ({ sourceId: id })),
     ...insightIds.map((id) => ({ insightPubId: id })),
     ...(await persona.analyticsService.readyPlatforms()).map((analyticsPlatform) => ({ analyticsPlatform })),
     { inboxSync: true },
+    ...runIds.map((autopilotRunId) => ({ autopilotRunId })),
   ];
   await enqueueJobs(
     env,
@@ -211,6 +215,10 @@ async function runJob(persona: Container, job: QueueJob, env: CloudflareEnv): Pr
     await persona.publishingService.publishOne(job.publishId, persona.log);
   } else if ("inboxSync" in job) {
     await persona.inboxService.sync(persona.log);
+  } else if ("autopilotRunId" in job) {
+    // One step per message (one picture or clip): each has its own time and CPU budget.
+    if ((await persona.autopilotMakerService.advance(job.autopilotRunId, persona.log)) === "again")
+      await enqueueAutopilot(env, persona.personaId, [job.autopilotRunId]);
   } else if ("hourly" in job) {
     await planHour(persona, env);
   } else if ((await persona.analyticsService.readyPlatforms()).includes(job.analyticsPlatform)) {
@@ -264,6 +272,7 @@ function honoApp(env: CloudflareEnv, origin: string): Promise<CachedApp> {
       appPlatform,
       app: makeApp(appPlatform, {
         onFetch: (persona, ids) => enqueueFetch(env, persona.personaId, ids),
+        onAutopilot: (persona, runIds) => enqueueAutopilot(env, persona.personaId, runIds),
         onRoute: (route, request) => {
           if (request) routeCallbacks.get(request)?.(route);
         },
@@ -288,6 +297,13 @@ async function enqueueFetch(env: CloudflareEnv, personaId: string, ids: string[]
   return enqueueJobs(
     env,
     ids.map((id) => ({ personaId, sourceId: id })),
+  );
+}
+
+async function enqueueAutopilot(env: CloudflareEnv, personaId: string, runIds: string[]): Promise<void> {
+  await enqueueJobs(
+    env,
+    runIds.map((autopilotRunId) => ({ personaId, autopilotRunId })),
   );
 }
 

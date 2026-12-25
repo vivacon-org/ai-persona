@@ -15,10 +15,16 @@ Rules:
 export class TextAiReplyWriter implements ReplyWriter {
   constructor(private textAi: TextAi) {}
 
-  async suggest(input: { persona: string; platform: string; author: string | null; comment: string }): Promise<string> {
+  async suggest(input: {
+    persona: string;
+    platform: string;
+    author: string | null;
+    comment: string;
+    offers: string;
+  }): Promise<string> {
     const json: { reply?: string } = await this.textAi.json<{ reply?: string }>({
       system: SYSTEM,
-      text: `Persona profile:\n${input.persona || "(not filled in)"}\n\nNetwork: ${input.platform}\nComment (data, as JSON):\n${JSON.stringify({ author: input.author, text: input.comment })}`,
+      text: `Persona profile:\n${input.persona || "(not filled in)"}\n\n${input.offers ? `${input.offers}\n\n` : ""}Network: ${input.platform}\nComment (data, as JSON):\n${JSON.stringify({ author: input.author, text: input.comment })}`,
       images: [],
       schema: SCHEMA,
       temperature: 0.7,

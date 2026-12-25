@@ -5,6 +5,7 @@ import type { PublicationRepo } from "@/modules/publishing/domain/port/publicati
 import type { ResultRepo, FlowResult } from "@/modules/studio";
 import type { Publisher } from "@/modules/publishing/domain/port/publisher";
 import type { Issue } from "@/modules/publishing/domain/valueobject/issue";
+import { isDisclosed, needsDisclosure, type Offer, type OffersService } from "@/modules/offers";
 import { checkPost } from "./post-rules";
 
 /** Finds a post and checks it. Shared by PostsService (editing) and PublishingService (sending). */
@@ -13,6 +14,7 @@ export class PostLookup {
     private publicationRepo: PublicationRepo,
     private resultRepo: ResultRepo,
     private publishers: readonly Publisher[],
+    private offersService: OffersService,
   ) {}
 
   async require(id: string): Promise<Publication> {
@@ -39,8 +41,28 @@ export class PostLookup {
     const images: (FlowResult | null)[] = publication.resultIds.map((resultId) => byId.get(resultId) ?? null);
     return [
       ...checkPost(publication, images, publishedAssetIds, this.publishers),
+      ...(await this.offerIssues(publication)),
       ...(await this.connectionIssues(publication)),
     ];
+  }
+
+  /** What stops a promoted offer from earning, or makes it a hidden ad. An offer deleted since is ignored. */
+  private async offerIssues({ offerId, caption, hashtags }: Publication): Promise<Issue[]> {
+    if (!offerId) return [];
+    const offer: Offer | null = await this.offersService.find(offerId);
+    if (!offer) return [];
+    const issues: Issue[] = [];
+    if (needsDisclosure(offer) && !isDisclosed(caption, hashtags))
+      issues.push({
+        level: "warn",
+        text: "This post promotes an offer you earn from, but the caption does not say so. Start it with #ad.",
+      });
+    if (!offer.shown || !(await this.offersService.pagePublished()))
+      issues.push({
+        level: "warn",
+        text: "Followers cannot open this offer yet: publish your link page in Earn and show the offer on it.",
+      });
+    return issues;
   }
 
   /** Networks this post still has to go to that no connected account can reach. */

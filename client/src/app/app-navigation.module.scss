@@ -410,13 +410,14 @@
       flex-direction: column;
       justify-content: center;
       gap: 3px;
-      min-width: 44px;
+      min-width: min-content; // the longest word fits; with many tabs the bar scrolls
       min-height: 50px;
       padding: 4px 2px;
       font-size: clamp(10px, 2.6vw, 11px);
 
       .label {
         flex: none;
+        min-width: 40px;
         max-width: 100%;
         min-height: 2.2em;
         display: -webkit-box;
@@ -426,7 +427,6 @@
         line-height: 1.1;
         text-align: center;
         white-space: normal;
-        overflow-wrap: anywhere;
       }
 
       .notification-badge {

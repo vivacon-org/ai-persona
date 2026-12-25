@@ -6,6 +6,8 @@ export type PostFacts = {
   format: PublicationFormat;
   caption: string;
   hashtags: string[];
+  aiLabel: boolean;
+  paidPartnership: boolean;
   /** The media that still exists, in order. */
   media: ImageFacts[];
 };

@@ -1,4 +1,5 @@
 import type { VideoDownloader } from "@/modules/studio";
+import { buildOffersModule, OfferKind, type Offer } from "@/modules/offers";
 import { beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { SourcesService, TrendsService, TrendFetcher } from "@/modules/trends";
 import { CandidatesService } from "@/modules/studio";
@@ -26,6 +27,12 @@ import type { Publication, MetricsRow } from "@/modules/publishing/index";
 async function setup(publicBase: string | null = null) {
   const db: Database = await openNodeSql(":memory:");
   const clock: FakeClock = new FakeClock();
+  const { offersService } = buildOffersModule({
+    database: db,
+    personaId: "owner",
+    offerUsage: { publishedPosts: async () => new Map() },
+    clock,
+  });
   const repos: {
     sources: SourceRepo;
     posts: PostRepo;
@@ -55,7 +62,7 @@ async function setup(publicBase: string | null = null) {
     clock,
     sourceStatsRepo: stats,
   });
-  const lookup: PostLookup = new PostLookup(repos.pubs, repos.results, [ig, fb]);
+  const lookup: PostLookup = new PostLookup(repos.pubs, repos.results, [ig, fb], offersService);
   const insightCalls: string[] = [];
   const insights: InsightsFeed = {
     platform: "instagram",
@@ -74,6 +81,7 @@ async function setup(publicBase: string | null = null) {
     download: async () => new Uint8Array(),
   };
   return {
+    offers: offersService,
     downloads,
     clock,
     feed,
@@ -112,6 +120,8 @@ async function setup(publicBase: string | null = null) {
       clock,
       postLookupService: lookup,
       publishers: [ig, fb],
+      mediaStore: store,
+      offersService,
     }),
     publishing: new PublishingService({
       publicationRepo: repos.pubs,
@@ -454,6 +464,37 @@ describe("publishing", () => {
     await expect(t.posts.update(p.id, { caption: "x" })).rejects.toThrow("published");
   });
 
+  it("writes a caption for the offer of the post: honest facts only, and always marked as an ad", async () => {
+    const t: Awaited<ReturnType<typeof setup>> = await setup("https://media.example");
+    const { r } = await goodImage(t);
+    const p: Publication = await t.posts.create([r.id]);
+    const offer: Offer = await t.offers.create({
+      kind: OfferKind.AFFILIATE,
+      title: "Desk lamp",
+      url: "https://shop.example.com/lamp",
+      details: "Warm light, three levels",
+      code: "ANNA10",
+      shown: true,
+    });
+    await t.posts.update(p.id, { offerId: offer.id });
+    const drafted: Publication = await t.posts.draftCaption(p.id, "keep it short");
+    expect(drafted.caption).toBe("#ad Sunny day"); // the AI forgot the disclosure
+    const [note = ""] = t.ai.captionNotes;
+    for (const part of [
+      "keep it short",
+      "Desk lamp",
+      "Warm light, three levels",
+      "ANNA10",
+      "Never invent",
+      "link is in the bio",
+    ])
+      expect(note).toContain(part);
+    // The labels reach the network.
+    await t.publishing.submit(p.id, "now", null);
+    expect(t.ig.requests[0]).toMatchObject({ aiLabel: true, paidPartnership: false });
+    expect((await t.repos.pubs.publishedByOffer()).get(offer.id)).toBe(1);
+  });
+
   it("validates images, caption length and collaborators", async () => {
     const t: Awaited<ReturnType<typeof setup>> = await setup();
     const {
@@ -591,7 +632,9 @@ describe("publishing", () => {
     const texts: string = (await t.posts.check(p.id)).map((x) => x.level + ": " + x.text).join("\n");
     expect(texts).toContain("error: The image is not a JPEG");
     expect(texts).toContain("1000×2000");
-    expect(texts).toContain("warn: No AI disclosure");
+    expect(texts).not.toContain("AI label"); // on unless the user turns it off
+    await t.posts.update(p.id, { aiLabel: false });
+    expect((await t.posts.check(p.id)).map((x) => x.text).join()).toContain("The AI label is off");
     await expect(t.publishing.submit(p.id, "now", null)).rejects.toThrow("JPEG");
     // manual posting is never blocked
     expect((await t.publishing.submit(p.id, "manual", null)).mode).toBe("manual");

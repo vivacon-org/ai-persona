@@ -7,7 +7,7 @@ import { Badge, Button, Card, Icon, MediaThumbnail, PageHeader, StatusMessage, S
 import { postPreviews, ago, compact, featureProblem, HOT } from "@/shared/utils";
 import { PublicationStatus } from "@/shared/enums";
 import { useToday } from "@/features/today/api/use-today";
-import type { Tab, TabProps } from "@/shared/types";
+import type { Feature, Tab, TabProps } from "@/shared/types";
 import type { JSX } from "react";
 import { LimitsCard } from "./limits-card";
 import { SetupCard } from "./setup-card";
@@ -45,10 +45,10 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps): JSX.
   const todo: Todo[] = counts
     ? [
         { count: counts.failed, text: tr(I18N_KEYS.FAILED_POSTS_TO_RETRY), tab: "publish", urgent: true },
+        { count: counts.toApprove, text: tr(I18N_KEYS.POSTS_TO_APPROVE), tab: "autopilot" },
         { count: counts.inbox, text: tr(I18N_KEYS.COMMENTS_TO_ANSWER), tab: "inbox" },
         { count: counts.toReview, text: tr(I18N_KEYS.IMAGES_TO_REVIEW), tab: "candidates" },
         { count: counts.ready, text: tr(I18N_KEYS.GOOD_IMAGES_NOT_POST), tab: "candidates" },
-        { count: counts.drafts, text: tr(I18N_KEYS.DRAFTS_TO_FINISH), tab: "publish" },
         { count: counts.needPrompt, text: tr(I18N_KEYS.IDEAS_NEED_PROMPT), tab: "candidates" },
         { count: counts.needImages, text: tr(I18N_KEYS.PROMPTS_WAITING_FOR_IMAGES), tab: "candidates" },
       ]
@@ -68,7 +68,8 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps): JSX.
   const nextAt: Date | null = next?.scheduledAt ? new Date(next.scheduledAt) : null;
   /** While loading "…", then a dash when there is nothing to show. */
   const none: string = data ? "–" : "…";
-  const needsSetup: boolean = status?.capabilities.some((feature) => featureProblem(feature) !== null) ?? false;
+  const needed: Feature[] = status?.capabilities.filter(({ optional }) => !optional) ?? [];
+  const needsSetup: boolean = needed.some((feature) => featureProblem(feature) !== null);
 
   return (
     <section>
@@ -127,7 +128,7 @@ export function TodayTab({ go, status, counts, active, notify }: TabProps): JSX.
             <StatusMessage tone="loading" />
           </Surface>
         ) : needsSetup ? (
-          <SetupCard features={status.capabilities} go={go} />
+          <SetupCard features={needed} go={go} />
         ) : (
           <LimitsCard status={status} go={go} />
         )}

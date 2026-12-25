@@ -13,4 +13,5 @@ export type YoutubeVideoMetadata = {
     selfDeclaredMadeForKids?: boolean;
     containsSyntheticMedia?: boolean;
   };
+  paidProductPlacementDetails?: { hasPaidProductPlacement: boolean };
 };

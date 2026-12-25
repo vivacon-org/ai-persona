@@ -12,6 +12,8 @@ export interface PublicationRepo {
   hasDueOrStale(now: number, updatedBefore: number): Promise<boolean>;
   /** Distinct media IDs used by the publications matching the filter. */
   assetIds(filter?: PublicationAssetFilter): Promise<Set<string>>;
+  /** Published posts per offer they promote. */
+  publishedByOffer(): Promise<Map<string, number>>;
   /** Inserts or overwrites; bumps the version of an existing row. */
   save(p: Publication): Promise<void>;
   /**

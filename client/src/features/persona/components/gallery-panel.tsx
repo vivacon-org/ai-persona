@@ -3,9 +3,9 @@ import classes from "../styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { Notify, PreviewMedia } from "@/shared/types";
-import { api } from "@/shared/api";
+import { api, uploadMedia } from "@/shared/api";
 import { useBusy } from "@/shared/hooks";
-import { prepareUpload, resultPreview } from "@/shared/utils";
+import { IMAGE_ACCEPT, resultPreview } from "@/shared/utils";
 import { InfiniteList, Badge, Button, FileDropZone, MediaThumbnail, Panel, StatusMessage } from "@/shared/components";
 import type { PersonaLibrary, PersonaMedia } from "../types";
 
@@ -41,12 +41,7 @@ export function GalleryPanel({
         let lastError: string = "";
         for (const picked of files) {
           try {
-            const prepared: { file: File; width: number; height: number } = await prepareUpload(picked);
-            await api<PersonaMedia>(`/api/persona/media?w=${prepared.width}&h=${prepared.height}`, {
-              method: "POST",
-              body: prepared.file,
-              headers: { "Content-Type": prepared.file.type || "image/jpeg" },
-            });
+            await uploadMedia<PersonaMedia>("/api/persona/media", picked);
           } catch (error) {
             failed++;
             lastError = (error as Error).message;
@@ -101,7 +96,7 @@ export function GalleryPanel({
     >
       <p className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.UPLOAD_FILES, { value1: maxPinned })}</p>
       <FileDropZone
-        accept="image/png,image/jpeg,image/webp"
+        accept={IMAGE_ACCEPT}
         multiple
         disabled={!!busy || media.length >= maxMedia}
         onFiles={(files) => void upload(files)}

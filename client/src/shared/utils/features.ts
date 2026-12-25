@@ -4,6 +4,7 @@ import type { Feature, FeatureId, Network, Status } from "@/shared/types";
 export const FEATURE_NAMES: Record<FeatureId, TranslationKey> = {
   "text-ai": I18N_KEYS.FEATURE_TEXT_AI,
   "image-ai": I18N_KEYS.FEATURE_IMAGE_AI,
+  "video-ai": I18N_KEYS.FEATURE_VIDEO_AI,
   trends: I18N_KEYS.FEATURE_TRENDS,
   publish: I18N_KEYS.FEATURE_PUBLISH,
   analytics: I18N_KEYS.FEATURE_ANALYTICS,

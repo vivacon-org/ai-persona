@@ -9,6 +9,9 @@ export type PublicationPatch = {
   altText?: string;
   locationId?: string | null;
   collaborators?: string[];
+  aiLabel?: boolean;
+  paidPartnership?: boolean;
+  offerId?: string | null;
   platforms?: Platform[];
   mode?: PublishMode;
   format?: PublicationFormat | null;

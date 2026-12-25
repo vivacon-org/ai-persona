@@ -6,14 +6,16 @@ import type { PluginInstance } from "@/plugins/model/plugin-instance";
 import { YoutubeAnalyticsSource } from "./youtube-analytics-source";
 import { YoutubeOAuthProvider } from "./youtube-oauth-provider";
 import { YoutubeInboxChannel } from "./youtube-inbox-channel";
+import { YoutubePublisher } from "./youtube-publisher";
 
-/** A YouTube channel: videos, analytics and comments (read-only when linked, replies with the customer's own credentials). */
+/** A YouTube channel: uploads, analytics and comments (replies only with the customer's own credentials). */
 export const youtubePlugin: Plugin = {
   manifest: {
     id: "youtube",
     name: "YouTube",
     category: "social",
-    description: "Read your channel's videos, analytics and comments; reply with your own Google credentials.",
+    description:
+      "Upload Shorts, and read your channel's videos, analytics and comments; reply with your own Google credentials.",
     docsUrl: "https://developers.google.com/youtube/v3",
     credentials: [
       { name: "YOUTUBE_ACCESS_TOKEN", label: "YouTube access token", secret: true },
@@ -22,9 +24,9 @@ export const youtubePlugin: Plugin = {
       { name: "YOUTUBE_REFRESH_TOKEN", label: "YouTube refresh token", secret: true },
     ],
     oauth: {
-      hint: "Or paste your own YouTube OAuth credentials below.",
+      hint: "Linked before uploads were possible? Connect again to allow them. Or paste your own YouTube OAuth credentials below.",
     },
-    capabilities: ["analytics", "inbox"],
+    capabilities: ["publish", "analytics", "inbox"],
   },
   oauth: () => new YoutubeOAuthProvider(),
   create(context: PluginContext): PluginInstance {
@@ -44,6 +46,7 @@ export const youtubePlugin: Plugin = {
       connected: () => youtubeClient.ready(),
       test: () => youtubeClient.check(),
       adapters: {
+        publishers: [new YoutubePublisher(youtubeClient, linkedAccount)],
         analytics: [new YoutubeAnalyticsSource(youtubeClient)],
         inbox: [new YoutubeInboxChannel(youtubeClient)],
       },

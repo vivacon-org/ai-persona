@@ -200,7 +200,7 @@ export class PublishingService {
   private async publishRequest(publication: Publication): Promise<PublishRequest> {
     const byId: Map<string, FlowResult> = await this.resultRepo.findMany(publication.resultIds);
     const results: (FlowResult | undefined)[] = publication.resultIds.map((id) => byId.get(id));
-    const media: { url: string; kind: "image" | "video" }[] = results.map((result): PublishRequest["media"][number] => {
+    const media: PublishRequest["media"] = results.map((result): PublishRequest["media"][number] => {
       const url: string | null | undefined = result && this.mediaStore.publicUrl(result.file);
       if (!result || !url) {
         throw new DomainError(
@@ -208,7 +208,8 @@ export class PublishingService {
           "unavailable",
         );
       }
-      return { url, kind: isVideoFile(result.file) ? "video" : "image" };
+      const { file } = result;
+      return { url, kind: isVideoFile(file) ? "video" : "image", read: () => this.mediaStore.read(file) };
     });
     return {
       format: publicationFormatOf(
@@ -220,6 +221,8 @@ export class PublishingService {
       altText: publication.altText,
       locationId: publication.locationId,
       collaborators: publication.collaborators,
+      aiLabel: publication.aiLabel,
+      paidPartnership: publication.paidPartnership,
     };
   }
 }

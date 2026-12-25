@@ -13,10 +13,10 @@ export function flowPrompt(brief: Brief, characterName: string | null, kind: Pro
   return kind === "video" ? videoPrompt(brief, characterName) : imagePrompt(brief, characterName);
 }
 
-const trimTrailingPunctuation: (text: string) => string = (text: string) => text.trim().replace(/[.\s]+$/, ""); // no ".." when the brief ends with a period
+export const trimTrailingPunctuation: (text: string) => string = (text: string) => text.trim().replace(/[.\s]+$/, ""); // no ".." when the brief ends with a period
 const whoIs: (characterName: string | null) => string = (characterName: string | null) =>
   characterName ? `${characterName} (my saved character)` : "My saved character";
-const REALISM: string =
+export const REALISM: string =
   "visible skin texture and pores, faint freckles, a little redness on cheeks and nose, flyaway hairs and frizz, " +
   "small natural asymmetry in face and pose, light phone-camera grain, true-to-life colors";
 const AVOID: string =
@@ -24,7 +24,7 @@ const AVOID: string =
   "straight at the camera, HDR, oversaturated colors, cinematic color grading";
 
 // Many Reels are spoken straight to the camera, so a video prompt does not forbid looking at it.
-const AVOID_IN_VIDEO: string =
+export const AVOID_IN_VIDEO: string =
   "studio lighting, airbrushed or glossy skin, plastic look, perfect symmetry, catalog-perfect room, HDR, " +
   "oversaturated colors, cinematic color grading";
 
@@ -66,7 +66,7 @@ function videoPrompt(brief: Brief, characterName: string | null): string {
 }
 
 /** A brief without shots (older ideas): one take made of its own fields. */
-function onlyPart(brief: Brief): BriefPart {
+export function onlyPart(brief: Brief): BriefPart {
   return {
     seconds: 10,
     shots: [

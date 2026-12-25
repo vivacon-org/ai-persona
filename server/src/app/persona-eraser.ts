@@ -5,11 +5,16 @@ import type { Database } from "@/modules/shared/infra/persistence/model/database
 /** Every table with rows of one persona (personas.test.ts compares this list with the database). */
 export const PERSONA_TABLES: readonly string[] = [
   "api_calls",
+  "autopilot_runs",
   "character_media",
   "hashtag_quota",
   "inbox_items",
+  "link_pages",
   "logs",
   "media_files",
+  "offer_earnings",
+  "offer_stats",
+  "offers",
   "persona_feature_providers",
   "persona_integrations",
   "persona_keys",

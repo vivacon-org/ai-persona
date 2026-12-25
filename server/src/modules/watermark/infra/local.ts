@@ -3,6 +3,7 @@ import type { Log } from "@/modules/shared/domain/port/logger";
 import type { WatermarkFeature } from "@/app/runtime";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import { WatermarkHistoryRepoImpl } from "./persistence/watermark-history-repo-impl";
+import { cleanKnownWatermark } from "./known-watermark";
 import { LocalWatermarkRunner } from "./runner-node";
 import { watermarkRoutes } from "@/modules/watermark/routes";
 import { WatermarkService } from "@/modules/watermark/domain/service";
@@ -19,6 +20,7 @@ export function createWatermarkFeature(
   return {
     generalAvailable: Boolean(watermarkService),
     customAvailable: Boolean(customWatermarkService),
+    clean: (name, bytes) => cleanKnownWatermark(name, bytes),
     mount: (app: Hono, studio) => {
       if (watermarkService) watermarkRoutes(app, watermarkService, "general", studio);
       if (customWatermarkService) watermarkRoutes(app, customWatermarkService, "custom", studio);

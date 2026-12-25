@@ -59,6 +59,8 @@ declare const styles: {
   focused: string;
   "fold-panel": string;
   foldPanel: string;
+  "form-fields": string;
+  formFields: string;
   grid: string;
   grow: string;
   hot: string;

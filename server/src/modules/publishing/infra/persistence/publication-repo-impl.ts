@@ -34,6 +34,9 @@ const PUBLICATION_JOIN_SELECT: string = `SELECT
   p.alt_text,
   p.location_id,
   p.collaborators,
+  p.ai_label,
+  p.paid_partnership,
+  p.offer_id,
   p.mode,
   p.format,
   p.status,
@@ -136,6 +139,9 @@ function rowValues(publication: Publication): SqlValue[] {
     publication.altText ?? "",
     publication.locationId ?? null,
     JSON.stringify(publication.collaborators ?? []),
+    publication.aiLabel ? 1 : 0,
+    publication.paidPartnership ? 1 : 0,
+    publication.offerId,
     publication.mode ?? "schedule",
     publication.format ?? null,
     publication.status,
@@ -167,6 +173,9 @@ function groupPublications(rows: SqlRow[]): Publication[] {
           altText: String(row.alt_text ?? ""),
           locationId: (row.location_id as string | null) ?? null,
           collaborators: parseStringList("collaborators", row.collaborators, id),
+          aiLabel: Boolean(row.ai_label),
+          paidPartnership: Boolean(row.paid_partnership),
+          offerId: typeof row.offer_id === "string" ? row.offer_id : null,
           platforms: [],
           mode: parsePublishMode(row.mode, id),
           ...(format ? { format } : {}),
@@ -291,18 +300,30 @@ export class PublicationRepoImpl implements PublicationRepo {
     );
     return new Set(rows.map((row) => String(row.asset_id)));
   }
+  async publishedByOffer(): Promise<Map<string, number>> {
+    const rows: SqlRow[] = await this.db.all(
+      `SELECT offer_id, COUNT(*) AS posts FROM studio_publications
+       WHERE persona_id = ? AND status = ? AND offer_id IS NOT NULL GROUP BY offer_id`,
+      this.personaId,
+      PublicationStatus.PUBLISHED,
+    );
+    return new Map(rows.map((row) => [String(row.offer_id), Number(row.posts)]));
+  }
   async save(publication: Publication): Promise<void> {
     const saveStmt: SqlStatement = {
       sql: `INSERT INTO studio_publications (
-        caption, hashtags, alt_text, location_id, collaborators,
+        caption, hashtags, alt_text, location_id, collaborators, ai_label, paid_partnership, offer_id,
         mode, format, status, scheduled_at, published_at, updated_at, persona_id, id, created_at, version, platform_extra
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)
       ON CONFLICT (persona_id, id) DO UPDATE SET
         caption = excluded.caption,
         hashtags = excluded.hashtags,
         alt_text = excluded.alt_text,
         location_id = excluded.location_id,
         collaborators = excluded.collaborators,
+        ai_label = excluded.ai_label,
+        paid_partnership = excluded.paid_partnership,
+        offer_id = excluded.offer_id,
         mode = excluded.mode,
         format = excluded.format,
         status = excluded.status,
@@ -333,6 +354,9 @@ export class PublicationRepoImpl implements PublicationRepo {
           alt_text = ?,
           location_id = ?,
           collaborators = ?,
+          ai_label = ?,
+          paid_partnership = ?,
+          offer_id = ?,
           mode = ?,
           format = ?,
           status = ?,

@@ -1,3 +1,4 @@
+import type { MediaQuality } from "./media-quality";
 import type { OAuthApp } from "./oauth-app";
 
 export type Config = {
@@ -20,6 +21,8 @@ export type Config = {
     textModels: string[];
     limits: Record<string, { rpm: number; rpd: number }>;
   };
+  /** The persona's choice for generated pictures and clips; each plugin maps it to its own models. */
+  media: { quality: MediaQuality };
   /** The owner on the Mac: the local folder of reference images. */
   imageGen?: { refDir: string };
   features: { watermarkGeneralTab: boolean };

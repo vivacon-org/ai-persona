@@ -21,10 +21,22 @@ export const ADD: TranslationKey = "Add";
 export const ADDED_CHARACTER_GALLERY: TranslationKey = "Added to the character gallery";
 export const ADDED_IMAGES_SAVED_JPEG: TranslationKey = "Added (images saved as JPEG)";
 export const ADDED_ITEMS_LIST: TranslationKey = "Added {{value1}} items to list";
+export const ADDED_VALUE1: TranslationKey = "Added: {{value1}}. Look at them below and approve the good ones.";
 export const ADDED_VALUE1_TO_LIST: TranslationKey = "Added {{value1}} to list";
+export const ADDED_WITHOUT_CAPTION_VALUE1: TranslationKey = "Added, but the AI could not write a caption: {{value1}}";
 export const ADDING: TranslationKey = "Adding…";
+export const ADDING_VALUE1_OF_VALUE2: TranslationKey = "Adding {{value1}} of {{value2}}…";
+export const ADD_EARNINGS: TranslationKey = "Add earnings";
 export const ADD_IMAGE: TranslationKey = "+ Add image…";
+export const ADD_MEDIA: TranslationKey = "Add pictures and videos";
+export const ADD_MEDIA_HINT: TranslationKey =
+  "Drop your files here or click to choose. Each file becomes one post, and the AI writes its caption.";
+export const ADD_OFFER: TranslationKey = "Add offer";
+export const ADD_OWN_PICTURE: TranslationKey = "Add your own picture";
+export const ADD_OWN_SLIDE: TranslationKey = "Add a file for slide {{value1}}";
+export const ADD_OWN_VIDEO: TranslationKey = "Add your own video";
 export const ADD_PRESS_ENTER: TranslationKey = "add, press Enter";
+export const ADD_TIME: TranslationKey = "Add a time";
 export const ADD_TO_GALLERY: TranslationKey = "Add to gallery";
 export const ADD_TO_POST: TranslationKey = "Add to post";
 export const ADD_VIDEO_AGAIN: TranslationKey =
@@ -52,6 +64,7 @@ export const ALL_SOURCES: TranslationKey = "All sources";
 export const ALL_TYPES: TranslationKey = "All types";
 export const ALREADY_HAVE_AN_ACCOUNT: TranslationKey = "Already have an account?";
 export const ALT_TEXT: TranslationKey = "Alt text";
+export const AMOUNT: TranslationKey = "Amount";
 export const ANALYZING_WATERMARK: TranslationKey = "Analyzing watermark";
 export const ANOTHER_PERSONA_IS_OPEN: TranslationKey = "Another persona is open";
 export const ANOTHER_PERSONA_OPENED_ANOTHER: TranslationKey = "Another persona was opened in another tab.";
@@ -60,10 +73,15 @@ export const API_KEYS: TranslationKey = "API keys";
 export const API_KEY_CONNECTED: TranslationKey = "API key connected";
 export const API_KEY_REQUIRED: TranslationKey = "API key required";
 export const APPLYING: TranslationKey = "Applying…";
+export const APPROVAL_ASK: TranslationKey = "I approve every post";
+export const APPROVAL_AUTO: TranslationKey = "Post what passes the quality check, ask me about the rest";
+export const APPROVAL_AUTO_RISK: TranslationKey =
+  "The check is an AI and misses mistakes. Posts then go out on your real accounts without anybody looking. Approve by hand until you trust the results.";
 export const APPROVE: TranslationKey = "Approve";
 export const APPROVED: TranslationKey = "Approved";
 export const APPROVED_FLOW_RESULT_LOWERCASE: TranslationKey = "approved Flow result {{value1}}";
 export const APPROVED_FLOW_RESULT_VALUE1: TranslationKey = "Approved Flow result {{value1}}";
+export const APPROVE_ALL_VALUE1: TranslationKey = "Approve all ({{value1}})";
 export const APP_SETTINGS: TranslationKey = "App settings";
 export const APP_USAGE_LAST_HOUR: TranslationKey =
   "App usage in the last hour. At 75% only accounts are read; at 90% the app pauses for an hour.";
@@ -75,6 +93,15 @@ export const AT_LEAST_8_CHARACTERS: TranslationKey = "At least 8 characters.";
 export const AUTO: TranslationKey = "auto";
 export const AUTOMATIC: TranslationKey = "Automatic";
 export const AUTOMATIC_NOW: TranslationKey = "Automatic ({{value1}})";
+export const AUTOPILOT_EXPLAINED: TranslationKey =
+  "Autopilot looks for a trend, makes the picture or video, checks it and writes the caption, two days ahead. It uses your image AI.";
+export const AUTOPILOT_NEEDS_PUBLISHING: TranslationKey =
+  "Automatic publishing is off in Settings, so approved posts cannot go out.";
+export const AUTOPILOT_NEXT_TRY: TranslationKey = "Goes on within an hour";
+export const AUTOPILOT_NOTHING_YET: TranslationKey =
+  "Nothing here yet. Autopilot looks for a new trend every hour and makes the posts of the next two days.";
+export const AUTOPILOT_ON: TranslationKey = "Autopilot: make posts for the days that are still empty";
+export const AUTOPILOT_SETTINGS: TranslationKey = "Posting times and Autopilot";
 export const AUTO_EXPORTED: TranslationKey = "Auto-exported";
 export const AUTO_EXPORTED_NEW_STATIC: TranslationKey = "Auto-exported new static script:";
 export const AUTO_PUBLISH: TranslationKey = "Auto-publish";
@@ -86,11 +113,17 @@ export const AVERAGE_REACH: TranslationKey = "Average reach:";
 export const BACK_TO_LOG_IN: TranslationKey = "Back to log in";
 export const BEFORE: TranslationKey = "Before";
 export const BEFORE_AFTER: TranslationKey = "Before & After —";
+export const BEFORE_POSTING: TranslationKey = "Before a post goes out";
+export const BEING_MADE: TranslationKey = "Being made";
 export const BEST_HOURS_SO_FAR: TranslationKey = "Best hours so far (by reach):";
+export const BEST_HOURS_UNKNOWN: TranslationKey = "Not enough numbers yet: this needs 3 published posts with insights.";
 export const BUILD_POST_GOOD_IMAGES: TranslationKey = "Build a post from good images of any post idea";
 export const BUILT_IN: TranslationKey = "Built-in";
 export const BY_AI: TranslationKey = "By AI";
 export const BY_SCRIPT: TranslationKey = "By Script";
+export const CALENDAR: TranslationKey = "Calendar";
+export const CALENDAR_DESCRIPTION: TranslationKey =
+  "Add pictures and videos, say yes to the good ones, and each one gets its own day.";
 export const CALLS_TODAY_RESETS_MIDNIGHT: TranslationKey =
   "Calls today{{value1}}. Resets at {{value2}} (midnight Pacific).";
 export const CANCEL: TranslationKey = "Cancel";
@@ -115,7 +148,18 @@ export const CHECKING: TranslationKey = "Checking…";
 export const CHECKING_EVERY_5_S: TranslationKey = "Checking every 5 s (up to 60 s). You can keep working.";
 export const CHECKS_BEFORE_POSTING: TranslationKey = "Checks before posting";
 export const CHECK_ACCOUNTS: TranslationKey = "Check accounts";
+export const CHECK_AI_LABEL_FACEBOOK: TranslationKey =
+  "Facebook takes the AI label from this app only for Reels and video Stories. Add it to this post on Facebook after posting.";
+export const CHECK_AI_LABEL_OFF: TranslationKey =
+  "The AI label is off. Instagram stops recommending realistic AI posts without it, and can stop recommending the whole account.";
+export const CHECK_FOUND: TranslationKey = "The quality check found:";
 export const CHECK_HASHTAGS: TranslationKey = "Check hashtags";
+export const CHECK_HIDDEN_AD: TranslationKey =
+  "This post promotes an offer you earn from, but the caption does not say so. Start it with #ad.";
+export const CHECK_OFFER_UNREACHABLE: TranslationKey =
+  "Followers cannot open this offer yet: publish your link page in Earn and show the offer on it.";
+export const CHECK_PARTNERSHIP_FACEBOOK: TranslationKey =
+  "Facebook does not take the paid partnership label from this app. Add it to this post on Facebook after posting.";
 export const CHOOSE_10_PHOTOS_VIDEOS: TranslationKey = "Choose up to 10 photos or videos in posting order.";
 export const CHOOSE_2_10_ITEMS: TranslationKey = "Choose 2 to 10 items for a carousel.";
 export const CHOOSE_ANOTHER_IMAGE_LEFT: TranslationKey =
@@ -137,8 +181,10 @@ export const CLEAN_MEDIA_ACCEPTED: TranslationKey = "Clean media accepted.";
 export const CLEAN_WATERMARK: TranslationKey = "Clean watermark →";
 export const CLEAR_ALL_PICTURES: TranslationKey = "Clear all pictures";
 export const CLEAR_SELECTION: TranslationKey = "Clear selection";
+export const CLICKS_ON_OFFERS: TranslationKey = "Clicks on offers";
 export const CLICK_POST_IDEA_1: TranslationKey =
   "Click a post idea: ① write the prompt · ② make it in Google Flow and drop the images · ③ post the good ones.";
+export const CLIP_TAKES_MINUTES: TranslationKey = "a clip takes a few minutes and costs more than a picture";
 export const CLOSE: TranslationKey = "Close";
 export const CLOSE_AND_SAVE: TranslationKey = "Close and save";
 export const CLOSE_MEDIA_PREVIEW: TranslationKey = "Close media preview";
@@ -180,6 +226,7 @@ export const CONNECT_SERVICES_CHOOSE_WHAT: TranslationKey =
   "Connect services, choose what to follow, and manage your account.";
 export const CONNECT_SERVICE_CAN_READ: TranslationKey =
   "Connect a service that can read trends in Settings → Connections first.";
+export const CONNECT_VIDEO_AI_SETTINGS: TranslationKey = "Connect a video AI in Settings → Connections first.";
 export const CONNECT_YOUTUBE_SET_YOUTUBE: TranslationKey =
   "Connect YouTube or set the YouTube access token or refresh credentials in Settings → Connections.";
 export const CONTINUE: TranslationKey = "Continue";
@@ -194,6 +241,7 @@ export const COPY_LOG: TranslationKey = "Copy log";
 export const COPY_OPEN_FLOW: TranslationKey = "Copy & Open Flow ↗";
 export const COPY_PART: TranslationKey = "Copy part {{value1}}";
 export const COPY_PROMPT: TranslationKey = "Copy prompt";
+export const COPY_PROMPT_OPEN_FLOW: TranslationKey = "Copy the prompt and open Google Flow";
 export const COULD_NOT_COPY_LOG: TranslationKey = "Could not copy log to clipboard";
 export const COULD_NOT_LOAD_SCRIPTS: TranslationKey = "Could not load scripts.";
 export const COULD_NOT_READ_FLOW: TranslationKey = "Could not read Flow image";
@@ -208,6 +256,7 @@ export const CREATE_AND_OPEN: TranslationKey = "Create and open";
 export const CREATE_CAROUSEL_ITEMS: TranslationKey = "Create a carousel with {{value1}} items";
 export const CREATE_POST: TranslationKey = "Create post";
 export const CREATE_YOUR_ACCOUNT: TranslationKey = "Create your account";
+export const CURRENCY: TranslationKey = "Currency";
 export const CURRENT_MEDIA: TranslationKey = "Current media";
 export const CURRENT_PASSWORD: TranslationKey = "Current password";
 export const CUSTOM: TranslationKey = "Custom";
@@ -225,7 +274,9 @@ export const DASHBOARD_REACTIONS: TranslationKey = "Reactions";
 export const DASHBOARD_SAVES: TranslationKey = "Saves";
 export const DASHBOARD_UNTITLED: TranslationKey = "Untitled post";
 export const DATE_RANGE: TranslationKey = "Date range";
+export const DAYS_WITH_POST_VALUE1: TranslationKey = "{{value1}} of the next 7 days have a post.";
 export const DAY_S: TranslationKey = "{{value1}} → {{value2}} in {{value3}} day(s)";
+export const DAY_WITHOUT_POST: TranslationKey = "No post";
 export const DEFAULT: TranslationKey = "· default";
 export const DELETE: TranslationKey = "Delete";
 export const DELETE_ACCOUNT: TranslationKey = "Delete account";
@@ -241,6 +292,8 @@ export const DELETE_FILES_ASK: TranslationKey =
 export const DELETE_FILE_PERMANENTLY: TranslationKey = "Delete file permanently";
 export const DELETE_FOR_GOOD: TranslationKey = "Delete for good";
 export const DELETE_INTEGRATION_S_KEYS: TranslationKey = "Delete this integration's keys and linked account?";
+export const DELETE_OFFER_LOSES: TranslationKey =
+  "Its clicks and earnings are deleted too. Posts that promote it stay as they are.";
 export const DELETE_PERSONA_KEEPS: TranslationKey =
   "Posts that are already published stay online, and your AI keys keep working for your other personas.";
 export const DELETE_PERSONA_LOSES: TranslationKey =
@@ -252,6 +305,7 @@ export const DESCRIBE_ANY_SCENE_PICK: TranslationKey =
 export const DETAILS: TranslationKey = "Details →";
 export const DETAILS_IN_SETTINGS: TranslationKey = "Details in Settings →";
 export const DETECT_VALUE1_WATERMARK: TranslationKey = "Detect {{value1}} watermark";
+export const DID_NOT_WORK: TranslationKey = "Did not work";
 export const DISCARD: TranslationKey = "Discard";
 export const DISCARDED: TranslationKey = "Discarded";
 export const DISCARDED_FILE: TranslationKey = "Discarded, deleted soon";
@@ -280,7 +334,6 @@ export const DO_ACCEPT_REMOVE_WATERMARK: TranslationKey =
 export const DRAFT: TranslationKey = "draft";
 export const DRAFTING: TranslationKey = "Drafting…";
 export const DRAFTS: TranslationKey = "Drafts";
-export const DRAFTS_TO_FINISH: TranslationKey = "Drafts to finish";
 export const DRAFT_SAVED: TranslationKey = "Draft saved";
 export const DRAFT_WITH_AI: TranslationKey = "Draft with AI";
 export const DRAG_TO_REORDER: TranslationKey = "Drag to reorder";
@@ -289,6 +342,9 @@ export const DROP: TranslationKey = "Drop";
 export const DROP_FLOW_IMAGES: TranslationKey = "Drop Flow images";
 export const DROP_FLOW_IMAGES_VIDEOS: TranslationKey =
   "Drop Flow images or videos here, paste (Ctrl+V), or click to choose (PNG, JPG, WEBP saved as JPEG; MP4, MOV; 25 MB max)";
+export const DROP_OWN_PICTURE: TranslationKey = "Drop the picture here or click to choose";
+export const DROP_OWN_SLIDE: TranslationKey = "Drop the picture or video here or click to choose";
+export const DROP_OWN_VIDEO: TranslationKey = "Drop the video here or click to choose";
 export const DROP_PHOTOS_CHARACTER_HERE: TranslationKey = "Drop photos of your character here, or click to choose";
 export const DROP_REEL_VIDEO: TranslationKey =
   "Drop the Reel's video here, or click to choose it (MP4 or MOV, 25 MB at most)";
@@ -298,8 +354,27 @@ export const EACH_IMAGE_KEEPS_OWN: TranslationKey =
   ". Each image keeps its own prompt; new Flow images count as made from this one.";
 export const EACH_PERSONA_OWN_SOCIAL: TranslationKey =
   "Each persona has its own social accounts, posts, trends and comments. Your AI keys work for all of them.";
+export const EARLIER_WEEKS: TranslationKey = "Earlier weeks";
+export const EARN: TranslationKey = "Earn";
+export const EARNED_THIS_MONTH: TranslationKey = "Earned this month";
+export const EARNED_WITH_VALUE1: TranslationKey = "Earned with {{value1}}";
+export const EARNINGS_HINT: TranslationKey =
+  "Copy it from the shop's or brand's report. One amount per month: saving again replaces it, and 0 removes it.";
+export const EARN_DESCRIPTION: TranslationKey =
+  "What your persona recommends, its public link page, and what it brings in.";
+export const EARN_HOW: TranslationKey = "How this earns money";
+export const EARN_STEP_LINK: TranslationKey =
+  "Join the partner programme of a shop, or agree on a deal with a brand. They give you a link.";
+export const EARN_STEP_PAID: TranslationKey =
+  "When a follower buys through the link, the shop or brand pays you. This app never pays out money.";
+export const EARN_STEP_POST: TranslationKey =
+  "Choose the offer in a post. The AI writes the caption and marks it as an ad.";
+export const EARN_STEP_SAVE: TranslationKey =
+  "Save that link here as an offer, and put your link page in the persona's profile.";
+export const EARN_STEP_TRACK: TranslationKey = "Type in what you got, so you see which offers are worth another post.";
 export const EDIT: TranslationKey = "Edit";
 export const EDIT_CHARACTER_AND_PRESETS: TranslationKey = "Edit character and presets →";
+export const EDIT_OFFER: TranslationKey = "Edit offer";
 export const EDIT_POST: TranslationKey = "Edit post";
 export const EMAIL: TranslationKey = "Email";
 export const EMOJI: TranslationKey = "Emoji";
@@ -339,8 +414,6 @@ export const E_G_OVERSIZED_KNITWEAR: TranslationKey = "e.g. oversized knitwear, 
 export const E_G_SOFT_WARM: TranslationKey = "e.g. soft, warm and unhurried";
 export const E_G_WARM_LAMP: TranslationKey = "e.g. warm lamp light, close and casual framing";
 export const FACEBOOK_PAGE_ID: TranslationKey = "Facebook page ID";
-export const FACEBOOK_PAGE_MULTI_PHOTO: TranslationKey =
-  "Facebook Page multi-photo posts accept photos only. Use Instagram for a carousel with video.";
 export const FAILED: TranslationKey = "Failed";
 export const FAILED_LOWERCASE: TranslationKey = "failed";
 export const FAILED_POSTS_TO_RETRY: TranslationKey = "Failed posts to retry";
@@ -353,10 +426,13 @@ export const FEATURE_PUBLISH: TranslationKey = "Publishing posts";
 export const FEATURE_READY: TranslationKey = "Works";
 export const FEATURE_TEXT_AI: TranslationKey = "Prompts, captions and replies (AI)";
 export const FEATURE_TRENDS: TranslationKey = "Following trends";
+export const FEATURE_VIDEO_AI: TranslationKey = "Videos of the persona (AI)";
 export const FETCHED: TranslationKey = "fetched";
 export const FETCH_TAKING_LONGER_THAN: TranslationKey =
   "Fetch is taking longer than expected. Click Refresh again in a moment.";
 export const FEWER_POSTS_LIGHTER_NETWORK: TranslationKey = "Fewer posts = lighter on the network's rate limit.";
+export const FEW_POSTS_PAY: TranslationKey =
+  "One or two good posts a day are enough: networks do not pay for content that looks mass-produced.";
 export const FEW_POSTS_YET_TREAT: TranslationKey = "Few posts yet: treat this as a hint, not a rule.";
 export const FILES_CHOSEN: TranslationKey = "{{value1}} chosen · {{value2}}";
 export const FILES_DELETED: TranslationKey = "Files deleted: {{value1}}";
@@ -398,14 +474,18 @@ export const GENERATED_PICTURE: TranslationKey = "Generated picture";
 export const GENERATES_IMAGES_PERSONA_NEEDS: TranslationKey =
   "Generates images of your persona. Needs a Cloudflare account ID and an API token with Workers AI access.";
 export const GENERATE_IMAGE: TranslationKey = "Generate image";
+export const GENERATE_VIDEO: TranslationKey = "Generate video";
 export const GENERATING_IMAGE: TranslationKey = "Generating image…";
+export const GETS_NEXT_FREE_DAY: TranslationKey = "Gets the next free day when you approve it";
 export const GETTING_IMAGE_ORIGINAL_POST: TranslationKey = "Getting image {{value1}} of the original post";
 export const GETTING_THE_REEL: TranslationKey = "Getting the video of the Reel";
 export const GIVE_PERSONA_NAME: TranslationKey = "Give the persona a name";
+export const GOES_OUT_VALUE1: TranslationKey = "Goes out {{value1}}";
 export const GOOD_IMAGES_NOT_POST: TranslationKey = "Good images not in a post yet";
 export const GOOGLE_FLOW_GEMINI_TRANSLUCENT: TranslationKey =
   "Google Flow / Gemini translucent sparkle watermark in the bottom-right corner (video & image up to 4K).";
 export const GOOGLE_GEMINI: TranslationKey = "Google Gemini";
+export const GO_ON_WITH_FILES: TranslationKey = "Go on with these files ({{value1}})";
 export const GO_ON_WITH_VALUE1: TranslationKey = "Go on with {{value1}}";
 export const GROWING_FASTER_THAN_USUAL: TranslationKey = "Growing {{value1}}× faster than usual or more";
 export const H: TranslationKey = "/h";
@@ -497,6 +577,8 @@ export const KEYS_STORED_ENCRYPTED_USED: TranslationKey =
 export const KEY_REMOVED: TranslationKey = "Key removed";
 export const KEY_SAVED: TranslationKey = "Key saved";
 export const KIND_OF_COMMENT: TranslationKey = "Kind of comment";
+export const LABEL_AI_GENERATED: TranslationKey = "AI-generated";
+export const LABEL_PAID_PARTNERSHIP: TranslationKey = "Paid partnership";
 export const LANGUAGE: TranslationKey = "Language";
 export const LARGEST_FILES_FIRST: TranslationKey = "Largest files first";
 export const LAST_14_DAYS: TranslationKey = "Last 14 days";
@@ -508,15 +590,29 @@ export const LAST_7_DAYS_MAC: TranslationKey =
 export const LAST_READ: TranslationKey = "last read";
 export const LAST_SAVED_VERSION: TranslationKey = "(of the last saved version)";
 export const LAST_TRY_FAILED: TranslationKey = "Last try failed:";
+export const LAST_VALUE1_DAYS: TranslationKey = "Last {{value1}} days";
+export const LATER_WEEKS: TranslationKey = "Later weeks";
 export const LATEST: TranslationKey = "(latest)";
 export const LEAST_FASTER_THAN_USUAL: TranslationKey = "At least {{value1}}× faster than usual in the last 2 days";
 export const LEAST_ONE_SERVICE_MUST: TranslationKey = "At least one service must stay on.";
+export const LEAVE_OUT_SLIDES: TranslationKey = "Leave out the missing slides";
 export const LIGHT: TranslationKey = "Light";
 export const LIGHT_AND_CAMERA: TranslationKey = "Light and camera";
 export const LIKES_HIDDEN: TranslationKey = "likes hidden";
 export const LIKES_ICON: TranslationKey = "♥";
 export const LIMITS: TranslationKey = "Limits";
 export const LINK_EXPIRED: TranslationKey = "Link expired";
+export const LINK_PAGE: TranslationKey = "Link page";
+export const LINK_PAGE_ABOUT: TranslationKey = "A short text (optional)";
+export const LINK_PAGE_ADDRESS: TranslationKey = "Address";
+export const LINK_PAGE_EXPLAINED: TranslationKey =
+  "A post cannot hold a link, but a profile can. This page lists your offers and counts views and clicks.";
+export const LINK_PAGE_IN_PROFILE: TranslationKey = "Put this link in the persona's profile on each network.";
+export const LINK_PAGE_ONLINE: TranslationKey = "Saved. The page is online.";
+export const LINK_PAGE_PUBLISHED: TranslationKey = "Published: anybody with the link can open it";
+export const LINK_PAGE_SAYS_AI: TranslationKey =
+  "The page says that the persona is AI-generated and which links are advertising.";
+export const LINK_PAGE_VIEWS: TranslationKey = "Link page views";
 export const LIVE_ACTIVITY: TranslationKey = "Live activity";
 export const LOADED_WATERMARK_CHOOSE_MODEL: TranslationKey =
   "Loaded into Watermark — choose a model and click Remove watermark";
@@ -538,6 +634,16 @@ export const LOG_OUT_OTHERS_ASK: TranslationKey =
   "Every other browser and device has to log in again. This one stays logged in.";
 export const LOG_OUT_OTHER_DEVICES: TranslationKey = "Log out other devices";
 export const LOOK_FOR_GENERATED_IMAGES: TranslationKey = "Look for generated images";
+export const MAKE_ANOTHER_ONE: TranslationKey = "Make another one";
+export const MAKE_ANOTHER_POST_NOW: TranslationKey = "Make another post now";
+export const MAKE_BOTH: TranslationKey = "Photos and videos in turn";
+export const MAKE_PHOTOS: TranslationKey = "Photos";
+export const MAKE_POST_NOW: TranslationKey = "Make a post now";
+export const MAKE_POST_NOW_EXPLAINED: TranslationKey =
+  "One click: Autopilot takes a trend, makes the picture or video, checks the quality and writes the caption. A trend with several pictures becomes a carousel. You only look at it and approve.";
+export const MAKE_POST_NOW_WATERMARK: TranslationKey = "A watermark it knows is removed on this computer, without AI.";
+export const MAKE_VIDEOS: TranslationKey = "Videos (need an AI key with billing)";
+export const MAKING_FIRST_FRAME: TranslationKey = "Making the first frame";
 export const MANAGE: TranslationKey = "Manage";
 export const MARK_AS_DONE: TranslationKey = "Mark as done";
 export const MARK_AS_POSTED: TranslationKey = "Mark as posted";
@@ -561,6 +667,7 @@ export const MODEL_TRIED_FIRST: TranslationKey = "Model tried first";
 export const MODEL_TRIED_NEXT: TranslationKey = "Model tried next";
 export const MODEL_VALUE1: TranslationKey = "· Model: {{value1}}";
 export const MODEL_VALUE1_VALUE2: TranslationKey = "Model: {{value1}}{{value2}}";
+export const MONTH: TranslationKey = "Month";
 export const MOOD: TranslationKey = "Mood";
 export const MORE: TranslationKey = "… more";
 export const MORE_FOR_VALUE1: TranslationKey = "More for {{value1}}";
@@ -582,6 +689,8 @@ export const NETWORK_CANNOT_PUBLISHED: TranslationKey = "This network cannot be 
 export const NETWORK_NOT_CONNECTED: TranslationKey = "{{value1}} is not connected yet.";
 export const NETWORK_NOT_CONNECTED_POST: TranslationKey =
   "{{value1}} is not connected. Connect it in Settings → Connections, or take it off this post.";
+export const NETWORK_REFUSES_POST: TranslationKey =
+  "{{value1}} does not take this kind of post or these files. Take it off this post.";
 export const NEVER: TranslationKey = "never";
 export const NEW_AI_CAPTION_USES: TranslationKey = "New AI caption (uses 1 AI call)";
 export const NEW_COMMENTS_ARRIVE_WITHIN: TranslationKey = "New comments arrive within seconds.";
@@ -621,6 +730,7 @@ export const NOTHING_POSTED_YET: TranslationKey = "Nothing posted yet.";
 export const NOTHING_QUEUED_FETCH_RIGHT: TranslationKey = "Nothing queued to fetch right now.";
 export const NOTHING_SCHEDULED: TranslationKey = "Nothing scheduled.";
 export const NOTHING_WAITING_PICK_TREND: TranslationKey = "Nothing waiting. Pick a trend to start a new post.";
+export const NOTHING_WAITS_FOR_YOU: TranslationKey = "Nothing waits for you.";
 export const NOT_CONNECTED: TranslationKey = "not connected";
 export const NOT_FETCHED_YET: TranslationKey = "not fetched yet";
 export const NOT_FOUND: TranslationKey = "Not found";
@@ -635,8 +745,6 @@ export const NOT_STARTED: TranslationKey = "NOT STARTED";
 export const NOT_WATCHED: TranslationKey = "(not watched)";
 export const NO_ACCOUNT_YET: TranslationKey = "No account yet";
 export const NO_ACTIVE_SOURCES_FETCH: TranslationKey = "No active sources to fetch. Add or resume one in Settings.";
-export const NO_AI_DISCLOSURE_META: TranslationKey =
-  "No AI disclosure. Meta asks to label realistic AI images: add e.g. #aigenerated, or turn on the AI label in the Instagram app.";
 export const NO_ANSWER_FACEBOOK_CHECK: TranslationKey =
   "No answer from Facebook. Check the post before sending the reply again.";
 export const NO_ANSWER_INSTAGRAM_CHECK: TranslationKey =
@@ -652,7 +760,11 @@ export const NO_FAILED_POSTS: TranslationKey = "No failed posts.";
 export const NO_INSIGHTS_POST_S: TranslationKey =
   "No insights: the post's link was not given when it was marked as posted.";
 export const NO_MEDIA: TranslationKey = "No media";
+export const NO_NETWORK_FOR_POST: TranslationKey =
+  "No connected network takes this post. Connect one in Settings, or choose it here with Edit.";
 export const NO_NUMBERS_YET: TranslationKey = "No numbers yet";
+export const NO_OFFERS_YET: TranslationKey =
+  "No offers yet. Add a product you get a commission for, a brand that pays you, or something of your own. Then choose it in a post.";
 export const NO_POSTS_PRESS_REFRESH: TranslationKey = "No posts. Press Refresh, or widen the filters.";
 export const NO_POST_DUE_NEW: TranslationKey = "No post is due for a new reading yet";
 export const NO_PRESET: TranslationKey = "No preset";
@@ -680,6 +792,24 @@ export const NUMBER_OF_IMAGES: TranslationKey = "Number of images";
 export const OAUTH: TranslationKey = "OAuth";
 export const OF: TranslationKey = "of";
 export const OFF: TranslationKey = "off";
+export const OFFERS: TranslationKey = "Offers";
+export const OFFER_AFFILIATE: TranslationKey = "Affiliate";
+export const OFFER_AFFILIATE_LONG: TranslationKey = "Affiliate: a commission for each sale";
+export const OFFER_CLICKS_VALUE1: TranslationKey = "Clicks: {{value1}}";
+export const OFFER_CODE: TranslationKey = "Promo code (optional)";
+export const OFFER_FACTS: TranslationKey = "Facts about it";
+export const OFFER_FACTS_HINT: TranslationKey =
+  "Visitors see this, and the AI writes captions from it. Write only what is true: the AI is told to add nothing.";
+export const OFFER_HOW_YOU_EARN: TranslationKey = "How you earn";
+export const OFFER_LINK: TranslationKey = "Link of the offer";
+export const OFFER_NAME: TranslationKey = "Name of the offer";
+export const OFFER_NOT_ON_PAGE: TranslationKey = "Not on the page";
+export const OFFER_OWN: TranslationKey = "Own product";
+export const OFFER_OWN_LONG: TranslationKey = "Own product or service";
+export const OFFER_POSTS_VALUE1: TranslationKey = "Posts: {{value1}}";
+export const OFFER_SHOW_ON_PAGE: TranslationKey = "Show on the link page";
+export const OFFER_SPONSORED: TranslationKey = "Sponsored";
+export const OFFER_SPONSORED_LONG: TranslationKey = "Sponsored: a brand pays for the post";
 export const OFF_ONLY_REFRESH_BUTTON: TranslationKey = "Off (only the Refresh button)";
 export const OFF_UPPERCASE: TranslationKey = "OFF";
 export const OF_30_LEFT: TranslationKey = "of 30 left";
@@ -723,6 +853,12 @@ export const OUTPUT_SAVED_READY_PREVIEW: TranslationKey = "Output saved & ready 
 export const OVER: TranslationKey = "over";
 export const OVERRIDING: TranslationKey = "Overriding…";
 export const OVER_8_MB_INSTAGRAM: TranslationKey = "{{value1}} is over 8 MB (Instagram's limit).";
+export const OWN_PICTURE_EXPLAINED: TranslationKey =
+  "You can make this picture yourself for free: copy the prompt, use it with your character in Google Flow, and add the picture here. The app does the rest.";
+export const OWN_SLIDES_EXPLAINED: TranslationKey =
+  "You can make the missing slides yourself for free: copy each prompt, use it with your character in Google Flow, and add each result to its slide. A picture and a video both work. The app does the rest.";
+export const OWN_VIDEO_EXPLAINED: TranslationKey =
+  "You can make this video yourself for free: copy the prompt, use it with your character in Google Flow, and add the video here. The app does the rest.";
 export const PARTS_APP_READY: TranslationKey = "{{value1}} of {{value2}} parts of the app are ready.";
 export const PART_OF_VIDEO: TranslationKey = "Part {{value1}} of {{value2}}";
 export const PASSWORD: TranslationKey = "Password";
@@ -748,6 +884,7 @@ export const PERSONA_SAVED_TIP_ADD: TranslationKey =
 export const PERSONA_SAVED_VALUE1: TranslationKey = "Persona saved ({{value1}})";
 export const PERSONA_WAS_DELETED: TranslationKey = "{{value1}} was deleted.";
 export const PHOTO: TranslationKey = "Photo";
+export const PHOTO_OR_VIDEO: TranslationKey = "Photo or video";
 export const PHOTO_POST_NEEDS_ONE: TranslationKey = "A photo post needs one image.";
 export const PICK: TranslationKey = "Pick";
 export const PICKED_POSTS_GO_TO: TranslationKey = "Picked posts go to";
@@ -765,15 +902,27 @@ export const POSTS_BEST_POSTS: TranslationKey = "posts. Best posts:";
 export const POSTS_NEW: TranslationKey = "{{value1}} posts, {{value2}} new{{value3}}";
 export const POSTS_PER_ACCOUNT_CHECK: TranslationKey = "Posts per account check";
 export const POSTS_PER_HASHTAG_CHECK: TranslationKey = "Posts per hashtag check";
+export const POSTS_PLANNED_VALUE1: TranslationKey = "Posts planned: {{value1}}";
+export const POSTS_TO_APPROVE: TranslationKey = "Posts to approve";
+export const POST_BEING_MADE_ALREADY: TranslationKey = "A post is being made already.";
 export const POST_DISCARD_POST_POSTS: TranslationKey = "In a post — discard the post in Posts first";
 export const POST_DRAFT_SAME_AI: TranslationKey = "Post draft (same AI call, used when you post)";
 export const POST_EDITOR: TranslationKey = "Post editor";
+export const POST_EVERY_DAY_AT: TranslationKey = "Post every day at";
 export const POST_FORMAT: TranslationKey = "Post format";
 export const POST_IDEA: TranslationKey = "Post idea";
+export const POST_LABELS: TranslationKey = "Labels";
+export const POST_LABELS_HINT: TranslationKey = "(sent to the network with the post)";
 export const POST_LOWERCASE: TranslationKey = "post";
 export const POST_MEDIA_VALUE1: TranslationKey = "post media {{value1}}";
 export const POST_NOW: TranslationKey = "Post now";
 export const POST_NOW_AS_VALUE1: TranslationKey = "Post now as {{value1}}";
+export const POST_PROMOTES: TranslationKey = "Promotes";
+export const POST_PROMOTES_HINT: TranslationKey =
+  "(an offer from Earn; AI captions then mention it and say it is an ad)";
+export const POST_PROMOTES_NOTHING: TranslationKey = "Nothing";
+export const POST_PROMOTES_UNKNOWN: TranslationKey = "An offer that was deleted";
+export const POST_READY_LOOK: TranslationKey = "Your post is ready: look at it";
 export const POST_TO: TranslationKey = "Post to";
 export const POST_WITH_ARROW: TranslationKey = "Post →";
 export const PREPARE_CLASSIFY_MEDIA: TranslationKey = "Prepare & classify media";
@@ -792,10 +941,15 @@ export const PROBLEMS: TranslationKey = "Problems";
 export const PROCESSES_ONE_ITEM_TIME: TranslationKey = "Processes one item at a time in list order.";
 export const PROCESSING_QUEUE: TranslationKey = "Processing queue…";
 export const PROFILE: TranslationKey = "Profile";
+export const PROMOTE_EVERY_VALUE1: TranslationKey = "In 1 of every {{value1}} posts, marked as an ad";
+export const PROMOTE_NEVER: TranslationKey = "Never";
+export const PROMOTE_YOUR_OFFERS: TranslationKey = "Promote my offers (from Earn)";
 export const PROMPT: TranslationKey = "Prompt";
 export const PROMPTS_WAITING_FOR_IMAGES: TranslationKey = "Prompts waiting for images";
 export const PROMPT_AND_CAPTION_READY: TranslationKey = "Prompt and caption ready";
 export const PROMPT_COPIED: TranslationKey = "Prompt copied";
+export const PROMPT_COPIED_ADD_HERE: TranslationKey =
+  "Prompt copied. Paste it in Google Flow, then add the result here.";
 export const PROMPT_COPIED_PASTE_GOOGLE: TranslationKey =
   "Prompt copied — paste it in Google Flow, then drop or Ctrl+V the results here";
 export const PROVIDERS: TranslationKey = "Providers";
@@ -805,6 +959,7 @@ export const PUBLISHED_LOWERCASE: TranslationKey = "published";
 export const PUBLISHING: TranslationKey = "publishing";
 export const PUBLISH_INSTAGRAM_FACEBOOK_PAGE: TranslationKey =
   "Publish to Instagram and a Facebook Page, read insights, and follow hashtags and accounts.";
+export const QUALITY_VALUE1: TranslationKey = "Quality {{value1}}/100";
 export const QUEUED: TranslationKey = "Queued";
 export const RANKED_GROWTH_PER_HOUR: TranslationKey =
   "Ranked by growth per hour compared with each source's usual. Last fetch:";
@@ -825,6 +980,9 @@ export const READ_INSIGHTS_POST_S: TranslationKey = "Read insights of {{value1}}
 export const READ_TIKTOK_VIDEOS_VIEWS: TranslationKey =
   "Read your TikTok videos and their views, likes, comments and shares.";
 export const RECOVERY_CODES_LEFT: TranslationKey = "Recovery codes left: {{value1}}";
+export const REDO_COSTS_AGAIN: TranslationKey =
+  "The idea stays, the picture or video is made again. Your AI provider charges for it again.";
+export const REDO_WHICH: TranslationKey = "What to make again";
 export const REEL: TranslationKey = "Reel";
 export const REELS: TranslationKey = "REELS";
 export const REEL_NEEDS_ONE_VIDEO: TranslationKey = "A Reel needs one video.";
@@ -836,6 +994,9 @@ export const REFRESH: TranslationKey = "Refresh";
 export const REFRESHING: TranslationKey = "Refreshing…";
 export const REFRESH_ALL: TranslationKey = "Refresh all";
 export const REFRESH_MODELS: TranslationKey = "Refresh models";
+export const REJECT: TranslationKey = "Reject";
+export const REJECT_POST_ASK: TranslationKey =
+  "Reject this post? It is deleted with its picture or video, and its trend is not suggested again.";
 export const REMOVE: TranslationKey = "Remove";
 export const REMOVED_FROM_LIST: TranslationKey = "Removed from list";
 export const REMOVED_POSTS_TRENDS: TranslationKey = "Removed, with {{value1}} posts from Trends";
@@ -849,6 +1010,7 @@ export const REMOVE_PUBLISHED_RETURN_IMAGES: TranslationKey = "Remove from Publi
 export const REMOVE_THE_PRESET_VALUE1: TranslationKey = 'Remove the preset "{{value1}}"?';
 export const REMOVE_THIS_KEY: TranslationKey = "Remove this key?";
 export const REMOVE_THIS_PICTURE: TranslationKey = "Remove this picture";
+export const REMOVE_TIME_VALUE1: TranslationKey = "Remove time {{value1}}";
 export const REMOVE_VALUE1: TranslationKey = "Remove {{value1}}";
 export const REMOVE_WATERMARK: TranslationKey = "Remove watermark";
 export const REMOVE_WATERMARK_VALUE1_ITEMS: TranslationKey = "Remove watermark ({{value1}} items)";
@@ -921,15 +1083,51 @@ export const SENDING: TranslationKey = "Sending…";
 export const SEND_REPLY: TranslationKey = "Send reply";
 export const SEND_RESET_LINK: TranslationKey = "Send reset link";
 export const SERVER_ACCOUNT_KEPT: TranslationKey = "This account runs the server, so it cannot be deleted here.";
+export const SERVER_ADD_FILE_FIRST: TranslationKey = "Add a picture or a video first.";
+export const SERVER_ALREADY_DECIDED: TranslationKey = "This post was already decided on.";
+export const SERVER_CHOOSE_TIMES: TranslationKey = "Choose 1 to 3 times of the day.";
+export const SERVER_EARNING_AMOUNT: TranslationKey = "Enter an amount of 0 or more.";
+export const SERVER_EARNING_CURRENCY: TranslationKey = "Use a currency code of 3 letters, like USD.";
+export const SERVER_EARNING_MONTH: TranslationKey = "Choose a month.";
 export const SERVER_FIRST_PERSONA: TranslationKey =
   "This is the server's first persona. The watermark tool and the server's own files belong to it, so it cannot be deleted.";
+export const SERVER_GEMINI_KEY_FREE: TranslationKey =
+  "Google makes no pictures or videos with a free Gemini key. Turn on billing for the key, or connect another AI for them in Settings → Connections.";
+export const SERVER_LINK_ADDRESS_FORMAT: TranslationKey =
+  "Use 3 to 30 letters, numbers, dots, dashes or underscores for the address.";
+export const SERVER_LINK_ADDRESS_TAKEN: TranslationKey = "This address is taken. Choose another one.";
+export const SERVER_LINK_PAGE_NAME: TranslationKey = "Give the page a name.";
+export const SERVER_MAYBE_FORBIDDEN: TranslationKey = "The networks may not allow this";
+export const SERVER_NEEDS_NO_FILE: TranslationKey = "This post does not need a file now.";
+export const SERVER_NEEDS_PICTURE: TranslationKey = "This post needs a picture.";
+export const SERVER_NEEDS_VIDEO: TranslationKey = "This post needs a video.";
+export const SERVER_NO_FINISHED_SLIDE: TranslationKey = "No slide is finished yet.";
+export const SERVER_NO_GOOD_PICTURE: TranslationKey = "None of {{value1}} pictures was good enough to become a video.";
+export const SERVER_NO_NEW_PHOTO: TranslationKey =
+  "No new photo in Trends to start from. Add accounts or hashtags there.";
+export const SERVER_NO_NEW_REEL: TranslationKey =
+  "No new Reel in Trends to start from. Add accounts or hashtags there.";
+export const SERVER_NO_SUCH_SLIDE: TranslationKey = "This post has no such slide.";
+export const SERVER_OFFER_GONE: TranslationKey = "This offer no longer exists.";
+export const SERVER_OFFER_LIMIT: TranslationKey = "You can have {{value1}} offers. Delete one first.";
+export const SERVER_OFFER_LINK: TranslationKey = "Paste the whole link, starting with https://";
+export const SERVER_OFFER_NAME: TranslationKey = "Give the offer a name.";
 export const SERVER_PERSONA_IS_OPEN: TranslationKey = "This persona is open. Open another one first, then delete it.";
+export const SERVER_POST_CHANGED: TranslationKey = "This post changed meanwhile. Reload the page.";
+export const SERVER_POST_DELETED: TranslationKey = "This post is gone. Make another one.";
 export const SERVER_POST_GOING_NOW: TranslationKey = "A post is going out right now. Try again in a few minutes.";
 export const SERVER_POST_GOING_OUT: TranslationKey =
   "A post of this persona is going out right now. Try again in a few minutes.";
+export const SERVER_POST_GONE: TranslationKey = "This post no longer exists.";
+export const SERVER_POST_INCOMPLETE: TranslationKey = "A part of this post is missing. Make another one.";
+export const SERVER_POST_IN_WORK: TranslationKey = "This post is being worked on. Try again in a moment.";
+export const SERVER_QUOTA_USED_UP: TranslationKey = "AI quota used up: {{value1}}";
 export const SERVER_STOPPED_DURING_ATTEMPT: TranslationKey = "The server stopped during this attempt.";
+export const SERVER_STOPPED_TOO_OFTEN: TranslationKey =
+  "Stopped half way too often. Try again, or look at the app log in Settings.";
 export const SERVER_STORAGE_FULL: TranslationKey =
   "Your storage is full. Delete files you no longer need in Settings → Storage.";
+export const SERVER_TEXT_TOO_LONG: TranslationKey = "Too long: max {{value1}} characters";
 export const SERVICES_CONNECTED: TranslationKey = "{{value1}} of {{value2}} services connected";
 export const SET: TranslationKey = "set";
 export const SETTING: TranslationKey = "Setting";
@@ -942,6 +1140,7 @@ export const SHARES: TranslationKey = "Shares";
 export const SHORTCUTS_1_4_STEPS: TranslationKey = "Shortcuts: 1-4 steps · J/K next/previous · Esc close";
 export const SHOW_LOG: TranslationKey = "Show log";
 export const SHOW_LOG_OF_VALUE1: TranslationKey = "Show log of {{value1}}";
+export const SHOW_PROMPT: TranslationKey = "Show the prompt";
 export const SHOW_VALUE1: TranslationKey = "Show {{value1}}";
 export const SHOW_WHICH_HASHTAGS_HOLD: TranslationKey = "Show which hashtags hold a slot (";
 export const SIGN_CLOSED_ASK_OWNER: TranslationKey = "Sign-up is closed. Ask the owner of this app for an account.";
@@ -951,6 +1150,9 @@ export const SKIP: TranslationKey = "Skip";
 export const SKIPPED: TranslationKey = "Skipped";
 export const SKIPPED_UPPERCASE: TranslationKey = "SKIPPED";
 export const SKIPPED_WITH_PERIOD: TranslationKey = "Skipped.";
+export const SLIDE_OF: TranslationKey = "Slide {{value1}} of {{value2}}";
+export const SLIDE_PROBLEM: TranslationKey = "Slide {{value1}}: {{value2}}";
+export const SLIDE_VALUE1: TranslationKey = "Slide {{value1}}";
 export const SLOT_FREE: TranslationKey = "slot free";
 export const SOCIAL_ACCESS_NOT_GRANTED: TranslationKey = "Account access was declined.";
 export const SOCIAL_ACCOUNTS: TranslationKey = "Social accounts";
@@ -966,6 +1168,10 @@ export const SOURCE: TranslationKey = "Source";
 export const SOURCES: TranslationKey = "sources ·";
 export const SOURCES_FAILED_SEE_SETTINGS: TranslationKey = ", {{value1}} sources failed (see Settings)";
 export const SOURCE_TYPE: TranslationKey = "Source type";
+export const STAGE_CHECK: TranslationKey = "Quality check";
+export const STAGE_IDEA: TranslationKey = "Idea";
+export const STAGE_PICTURE: TranslationKey = "Picture";
+export const STAGE_READY: TranslationKey = "Ready for your yes";
 export const STARTING_GEMINI_ANALYSIS: TranslationKey = "Starting Gemini analysis";
 export const STARTING_VALUE1_WATERMARK_SCRIPT: TranslationKey = "Starting {{value1}} watermark script";
 export const START_THE_SETUP_AGAIN: TranslationKey = "Start the setup again";
@@ -976,6 +1182,14 @@ export const STATIC_WATERMARK_REMOVAL_SCRIPTS: TranslationKey =
 export const STATUS_VALUE1: TranslationKey = "Status: {{value1}}";
 export const STEPS: TranslationKey = "steps";
 export const STEP_3_NEW_POST: TranslationKey = "(step ③) or with + New post.";
+export const STEP_CHECKING_CLIP: TranslationKey = "Checking the clip";
+export const STEP_CHECKING_PICTURE: TranslationKey = "Checking the picture";
+export const STEP_MAKING_CLIP: TranslationKey = "Making the clip, this takes minutes";
+export const STEP_MAKING_PICTURE: TranslationKey = "Making the picture";
+export const STEP_READING_TRENDS: TranslationKey = "Reading the newest trends";
+export const STEP_REMOVING_WATERMARK: TranslationKey = "Looking for a watermark";
+export const STEP_WRITING_IDEA: TranslationKey = "Writing the idea";
+export const STEP_WRITING_POST: TranslationKey = "Writing the post";
 export const STILL_UPDATING_BACKGROUND_DONE: TranslationKey =
   "Still updating in the background ({{value1}}/{{value2}} done). Click Refresh again in a moment.";
 export const STOP: TranslationKey = "Stop";
@@ -997,6 +1211,8 @@ export const STORY: TranslationKey = "Story";
 export const STORY_PUBLISHING_USES_MEDIA: TranslationKey =
   "Story publishing uses the media only. Put any text into the image or video itself.";
 export const STUDIO: TranslationKey = "Studio";
+export const STYLE_FROM_TREND: TranslationKey = "From the trend";
+export const STYLE_OF_POSTS: TranslationKey = "Style";
 export const STYLE_PRESET: TranslationKey = "Style preset";
 export const STYLE_PRESETS: TranslationKey = "Style presets";
 export const STYLE_PRESET_PROMPT_KEEPS: TranslationKey =
@@ -1013,12 +1229,15 @@ export const THEME: TranslationKey = "Theme";
 export const THEME_DEFAULT: TranslationKey = "Default";
 export const THE_CAPTION_IS_EMPTY: TranslationKey = "The caption is empty.";
 export const THE_IMAGE: TranslationKey = "The image";
+export const THIS_WEEK: TranslationKey = "This week";
 export const TIENG_VIET: TranslationKey = "Tiếng Việt";
 export const TIKTOK_ACCESS_TOKEN: TranslationKey = "TikTok access token";
 export const TIKTOK_CLIENT_KEY: TranslationKey = "TikTok client key";
 export const TIKTOK_CLIENT_SECRET: TranslationKey = "TikTok client secret";
 export const TIKTOK_REFRESH_TOKEN: TranslationKey = "TikTok refresh token";
 export const TIKTOK_TURNED_DOWN_SAVED: TranslationKey = "TikTok turned down the saved login. Reconnect TikTok.";
+export const TIMES_ARE_IN_ZONE: TranslationKey = "Times in {{value1}}.";
+export const TIME_VALUE1: TranslationKey = "Time {{value1}}";
 export const TIP_WRITE_PROMPT_FIRST: TranslationKey =
   "Tip: write the prompt first (step 1). You can still drop or paste images.";
 export const TODAY: TranslationKey = "Today";
@@ -1074,6 +1293,7 @@ export const USERNAME_OR_PROFILE_LINK: TranslationKey = "username or profile lin
 export const USES_1_LAST_HASHTAG: TranslationKey =
   "This uses 1 of your last {{value1}} hashtag slots for 7 days. Add #{{value2}}?";
 export const USE_AS_REFERENCE: TranslationKey = "Use as reference";
+export const USE_BEST_HOURS: TranslationKey = "Use my best hours";
 export const USE_MP4_MOV_VIDEO: TranslationKey = "{{value1}}: use an MP4 or MOV video";
 export const USING_STATIC_WATERMARK_SCRIPT: TranslationKey = "Using static watermark script";
 export const USING_VALUE1_STATIC_SCRIPT: TranslationKey = "Using {{value1}} static script";
@@ -1104,6 +1324,7 @@ export const VIDEOS: TranslationKey = "Videos";
 export const VIDEOS_LOWERCASE: TranslationKey = "videos";
 export const VIDEOS_OR_IMAGES: TranslationKey = "videos or images";
 export const VIDEO_IMAGE: TranslationKey = "video/image";
+export const VIDEO_IS_READY: TranslationKey = "The video is ready.";
 export const VIDEO_LINK: TranslationKey = "Link of the video";
 export const VIDEO_LOWERCASE: TranslationKey = "video";
 export const VIDEO_NEEDS_PARTS: TranslationKey =
@@ -1119,6 +1340,7 @@ export const VIEW_ON_VALUE1: TranslationKey = "View on {{value1}}";
 export const WAITING_FOR_EVENTS: TranslationKey = "Waiting for events…";
 export const WAITING_FOR_FLOW_IMAGES: TranslationKey = "Waiting for Flow images";
 export const WAITING_FOR_MEDIA: TranslationKey = "Waiting for media";
+export const WAITING_FOR_YOUR_YES: TranslationKey = "Waiting for your yes";
 export const WAITING_PREVIOUS_STEPS_FINISH: TranslationKey = "Waiting for previous steps to finish.";
 export const WARDROBE: TranslationKey = "Wardrobe";
 export const WARN: TranslationKey = "warn";
@@ -1138,6 +1360,9 @@ export const WATERMARK_REMOVAL_STEPS: TranslationKey = "Watermark removal steps"
 export const WATERMARK_REMOVAL_UNAVAILABLE_RUNTIME: TranslationKey =
   "Watermark removal is unavailable on this runtime.";
 export const WATERMARK_SCRIPTS: TranslationKey = "Watermark scripts";
+export const WATERMARK_STEP_FAILED: TranslationKey =
+  "The watermark step did not work. Look at the corners of the picture yourself.";
+export const WATERMARK_STEP_REMOVED: TranslationKey = "A watermark was removed.";
 export const WATERMARK_TYPE: TranslationKey = "Watermark type";
 export const WATERMARK_TYPE_STATIC_SCRIPTS: TranslationKey = "watermark type in our static scripts";
 export const WATERMARK_TYPE_VALUE1: TranslationKey = "Watermark type: {{value1}}";
@@ -1147,11 +1372,17 @@ export const WEEKLY_HASHTAG_USAGE: TranslationKey = "Different hashtags looked u
 export const WELCOME_BACK: TranslationKey = "Welcome back";
 export const WE_ALREADY_HAVE_THE: TranslationKey = "We already have the";
 export const WHAT_NEEDS_YOU_NEXT: TranslationKey = "What needs you next.";
+export const WHAT_SHOULD_BE_DIFFERENT: TranslationKey = "What should be different? (optional)";
+export const WHAT_TO_MAKE: TranslationKey = "What to make";
 export const WHAT_WE_WATCH: TranslationKey = "What we watch";
 export const WHAT_WORKED: TranslationKey = "What worked";
 export const WHEN: TranslationKey = "When";
+export const WHOLE_CAROUSEL: TranslationKey = "The whole carousel";
 export const WHO_SHE_WHAT_SHE: TranslationKey =
   "Who she is, what she looks like and the styles you shoot her in. Studio uses all of it.";
+export const WISHES_EXAMPLE: TranslationKey =
+  "E.g. she runs a small plant shop in Da Lat; no alcohol; captions in Vietnamese";
+export const WISHES_FOR_POSTS: TranslationKey = "Wishes for every post (optional)";
 export const WORKFLOW: TranslationKey = "Workflow";
 export const WORKING: TranslationKey = "Working…";
 export const WRITES_CAPTIONS_IDEAS_ANALYZES: TranslationKey =

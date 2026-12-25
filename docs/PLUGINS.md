@@ -8,9 +8,9 @@ the database.
 | Plugin       | Connects with                         | Parts of the app it can do                  |
 | ------------ | ------------------------------------- | ------------------------------------------- |
 | `meta`       | OAuth (Facebook Login) or token + IDs | publish, analytics, trends, inbox (webhook) |
-| `youtube`    | OAuth (Google, read-only) or own keys | analytics, inbox                            |
+| `youtube`    | OAuth (Google) or own keys            | publish (Shorts), analytics, inbox          |
 | `tiktok`     | OAuth (Login Kit) or access token     | analytics                                   |
-| `gemini`     | API key                               | text-ai                                     |
+| `gemini`     | API key                               | text-ai, image-ai, video-ai (paid tier)     |
 | `cloudflare` | account ID + API token                | image-ai                                    |
 
 ## Parts of the app and who does the work
@@ -22,6 +22,7 @@ the persona's provider for it:
 | ----------- | -------------- | -------------------------------------------------------------------------------- |
 | `text-ai`   | one            | `TextAi` (prompts, captions, reply drafts)                                       |
 | `image-ai`  | one            | `ImageGenerator` (pictures of the persona)                                       |
+| `video-ai`  | one            | `VideoGenerator` (a clip that starts with a given picture)                       |
 | `trends`    | one            | `TrendFeed`                                                                      |
 | `publish`   | many           | `Publisher`, one per network (posting and that network's rules)                  |
 | `analytics` | many           | `AnalyticsSource` per network; `InsightsFeed` for single posts made with the app |
@@ -85,7 +86,7 @@ export interface Plugin {
 export type PluginInstance = {
   connected(): Promise<boolean>; // keys saved or an account linked; no call to the service
   test(): Promise<string>; // the Test button: a free call; throw with a readable message when it fails
-  adapters: PluginAdapters; // textAi, imageAi, trends, videoDownloader, publishers, analytics, insights, inbox
+  adapters: PluginAdapters; // textAi, imageAi, videoAi, trends, videoDownloader, publishers, analytics, insights, inbox
   usage?(): Promise<ServiceUsage>; // how much of the service's limits is used
   sync?(force: boolean): Promise<void>; // picks up what another copy of the app learned
 };
@@ -106,6 +107,12 @@ version and the Gemini gateway and models; never `APP_SECRET` or another plugin'
   (`TIKTOK_CLIENT_KEY`, `YOUTUBE_OAUTH_CLIENT_ID`, `META_APP_ID`, …) still work. The consent page opens in a window of its
   own, which reports back and closes (`client/src/shared/utils/connection-window.ts`); with popups blocked it uses the tab.
 - **Adapters** implement the core's ports, never expose a provider's client. Fill in one per capability in the manifest.
+- **`formats`** of a `Publisher` (optional) lists the formats a network takes, when it does not take all. A post for it in another
+  format is refused before posting, and Autopilot leaves the network out. When none of the networks the user chose takes a post, it
+  waits for them with the reason. YouTube takes `reel` only. **`carouselVideos: false`**
+  says that a carousel may hold pictures only, like on a Facebook Page.
+- **Order in `registry.ts` matters** for "one" parts: Cloudflare stands before Gemini, so a Gemini key saved for texts never
+  starts paid pictures by itself. The customer chooses Gemini for pictures in Settings → Connections → Providers.
 - **`videoDownloader`** (optional, no capability) gets the video behind a public post link of the plugin's own network:
   `handles(link)`, `locate(link)` for the player and `download(link, maxBytes)` for the text AI. Studio and the post popup ask
   whichever plugin that is on handles the link. Only `meta` has one, for Instagram Reels.

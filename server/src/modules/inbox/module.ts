@@ -2,6 +2,7 @@ import type { Clock } from "@/modules/shared/domain/port/clock";
 import type { CharacterProvider } from "@/modules/shared/domain/port/character-provider";
 import type { TextAi } from "@/modules/shared/domain/port/text-ai";
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
+import type { OffersService } from "@/modules/offers";
 import type { InboxChannel } from "./domain/port/inbox-channel";
 import { InboxService } from "./domain/service/inbox-service";
 import { TextAiReplyWriter } from "./infra/client/text-ai-reply-writer";
@@ -16,6 +17,7 @@ export type InboxModuleDeps = {
   channels: readonly InboxChannel[];
   textAi: TextAi;
   characterProvider: CharacterProvider;
+  offersService: OffersService;
   clock: Clock;
 };
 
@@ -27,6 +29,7 @@ export function buildInboxModule(deps: InboxModuleDeps): InboxModule {
       channels: deps.channels,
       replyWriter: new TextAiReplyWriter(deps.textAi),
       characterProvider: deps.characterProvider,
+      offersService: deps.offersService,
       clock: deps.clock,
     }),
   };

@@ -5,15 +5,35 @@ import type { Publication } from "@/modules/publishing/domain/entity/publication
 import { ResultStatus } from "@/modules/studio";
 import { hashtagsIn, normalizeName } from "@/modules/shared/domain/util/instagram-name-utils";
 import { newId, stripUndefined } from "@/modules/shared/domain/util/utils";
-import type { AiWriter, CandidateRepo, ResultRepo, PostDraft, Candidate, Idea, FlowResult } from "@/modules/studio";
+import type {
+  AiWriter,
+  CandidateRepo,
+  CaptionMedia,
+  ResultRepo,
+  PostDraft,
+  Candidate,
+  Idea,
+  FlowResult,
+} from "@/modules/studio";
 import type { Clock } from "@/modules/shared/domain/port/clock";
+import type { MediaStore } from "@/modules/shared/domain/port/media-store";
+import { isVideoFile } from "@/modules/shared/domain/valueobject/media-item";
 import type { CharacterProvider } from "@/modules/shared/domain/port/character-provider";
 import type { PostRepo, Post } from "@/modules/trends";
 import type { PublicationRepo } from "@/modules/publishing/domain/port/publication-repo";
 import type { Publisher } from "@/modules/publishing/domain/port/publisher";
 import type { Issue } from "@/modules/publishing/domain/valueobject/issue";
 import type { Platform } from "@/modules/publishing/domain/valueobject/platform";
-import { LIMITS, cleanDraft } from "./post-rules";
+import {
+  needsDisclosure,
+  offerCaptionNote,
+  OfferKind,
+  withDisclosure,
+  type Offer,
+  type OffersService,
+} from "@/modules/offers";
+import { LIMITS, cleanDraft, takesPost } from "./post-rules";
+import { publicationFormatOf } from "./publication-format-resolver";
 import type { PostLookup } from "./post-lookup";
 import type { PublicationPatch } from "@/modules/publishing/domain/valueobject/publication-patch";
 
@@ -29,6 +49,8 @@ export type PostsServiceDeps = {
   postLookupService: PostLookup;
   /** The networks a post can go to. */
   publishers: readonly Publisher[];
+  mediaStore: MediaStore;
+  offersService: OffersService;
 };
 
 export class PostsService {
@@ -41,6 +63,8 @@ export class PostsService {
   private readonly clock: Clock;
   private readonly postLookupService: PostLookup;
   private readonly publishers: readonly Publisher[];
+  private readonly mediaStore: MediaStore;
+  private readonly offersService: OffersService;
 
   constructor(deps: PostsServiceDeps) {
     this.publicationRepo = deps.publicationRepo;
@@ -52,6 +76,8 @@ export class PostsService {
     this.clock = deps.clock;
     this.postLookupService = deps.postLookupService;
     this.publishers = deps.publishers;
+    this.mediaStore = deps.mediaStore;
+    this.offersService = deps.offersService;
   }
 
   list(): Promise<Publication[]> {
@@ -62,7 +88,8 @@ export class PostsService {
     return this.postLookupService.check(id);
   }
 
-  async create(resultIds: string[]): Promise<Publication> {
+  /** wanted: the networks to post on, as far as they take these files; empty for all. Left out: the first that does. */
+  async create(resultIds: string[], wanted?: readonly Platform[]): Promise<Publication> {
     await this.checkImages(resultIds);
     const now: number = this.clock.now();
     const draft: PostDraft | null = (await this.sourceOf(resultIds))?.idea?.draft ?? null; // written with the prompt: no extra AI call
@@ -74,7 +101,10 @@ export class PostsService {
       altText: draft?.altText ?? "",
       locationId: null,
       collaborators: [],
-      platforms: await this.defaultPlatforms(),
+      aiLabel: true,
+      paidPartnership: false,
+      offerId: null,
+      platforms: await this.platformsFor(resultIds, wanted),
       mode: "manual",
       scheduledAt: null,
       status: PublicationStatus.DRAFT,
@@ -112,6 +142,12 @@ export class PostsService {
       updatedAt: this.clock.now(),
     };
     if (patchFormat === null) delete updated.format;
+    if (updated.offerId !== publication.offerId && updated.offerId !== null) {
+      // Chosen now: the post starts with the labels its kind of offer needs. The user can still change them.
+      const offer: Offer = await this.offersService.require(updated.offerId);
+      if (needsDisclosure(offer)) updated.caption = withDisclosure(updated.caption, LIMITS.caption);
+      if (offer.kind === OfferKind.SPONSORED) updated.paidPartnership = true;
+    }
     if (updated.caption.length > LIMITS.caption) throw new DomainError(`Caption is over ${LIMITS.caption} characters`);
     if (updated.hashtags.length > LIMITS.hashtags) throw new DomainError(`Max ${LIMITS.hashtags} hashtags`);
     if (updated.collaborators.length > 3) throw new DomainError("Max 3 collaborators");
@@ -127,9 +163,17 @@ export class PostsService {
       candidate: Candidate;
       idea: Idea | null;
     } | null = await this.sourceOf(publication.resultIds);
+    const offer: Offer | null = publication.offerId ? await this.offersService.find(publication.offerId) : null;
     const draft: PostDraft = cleanDraft(
-      await this.aiWriter.caption(source?.idea?.brief ?? null, note, await this.characterProvider.profile()),
+      await this.aiWriter.caption(
+        source?.idea?.brief ?? null,
+        [note, offer ? offerCaptionNote(offer) : ""].filter(Boolean).join("\n\n"),
+        await this.characterProvider.profile(),
+        source?.idea ? undefined : await this.firstMedia(publication),
+      ),
     );
+    // The AI is told to say that it is an ad; this makes sure of it.
+    if (offer && needsDisclosure(offer)) draft.caption = withDisclosure(draft.caption, LIMITS.caption);
     return this.update(id, draft);
   }
 
@@ -156,6 +200,13 @@ export class PostsService {
     return this.update(id, { caption: caption.slice(0, LIMITS.caption), hashtags });
   }
 
+  /** What the post shows, for the AI that writes its caption. */
+  private async firstMedia({ resultIds }: Publication): Promise<CaptionMedia | undefined> {
+    const first: FlowResult | null = resultIds[0] ? await this.resultRepo.find(resultIds[0]) : null;
+    if (!first) return undefined;
+    return { type: isVideoFile(first.file) ? "video" : "image", bytes: await this.mediaStore.read(first.file) };
+  }
+
   /** The candidate and the prompt behind the first image of a post. */
   private async sourceOf(resultIds: string[]) {
     const first: FlowResult | null = resultIds[0] ? await this.resultRepo.find(resultIds[0]) : null;
@@ -173,10 +224,24 @@ export class PostsService {
     await this.publicationRepo.remove(id);
   }
 
-  /** The first network with a connected account; with none connected, the first one offered (for posting by hand). */
-  private async defaultPlatforms(): Promise<Platform[]> {
-    for (const publisher of this.publishers) if (await publisher.ready()) return [publisher.platform];
-    return this.publishers.slice(0, 1).map((publisher) => publisher.platform);
+  private async platformsFor(resultIds: string[], wanted?: readonly Platform[]): Promise<Platform[]> {
+    const fitting: Platform[] = await this.fittingPlatforms(resultIds);
+    const chosen: Platform[] = !wanted
+      ? fitting.slice(0, 1)
+      : fitting.filter((platform) => !wanted.length || wanted.includes(platform));
+    if (chosen.length) return chosen;
+    // The check of the post says what is wrong with these; the first one offered is for posting by hand.
+    return wanted?.length ? [...wanted] : this.publishers.slice(0, 1).map(({ platform }) => platform);
+  }
+
+  /** The networks with a connected account that take a post of these files. */
+  private async fittingPlatforms(resultIds: string[]): Promise<Platform[]> {
+    const results: Map<string, FlowResult> = await this.resultRepo.findMany(resultIds);
+    const files: string[] = resultIds.flatMap((id) => results.get(id)?.file ?? []);
+    const format: PublicationFormat = publicationFormatOf({ resultIds }, files);
+    const fitting: Publisher[] = this.publishers.filter((publisher) => takesPost(publisher, format, files));
+    const ready: boolean[] = await Promise.all(fitting.map((publisher) => publisher.ready()));
+    return fitting.filter((_, index) => ready[index]).map(({ platform }) => platform);
   }
 
   private async checkImages(ids: string[]) {

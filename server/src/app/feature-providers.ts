@@ -8,7 +8,7 @@ import type { PluginEntry } from "./plugin-entry";
 
 type Network = { platform: string; name: string; ready(): Promise<boolean> };
 type NetworkAdapter = "publishers" | "analytics" | "insights" | "inbox";
-type SingleAdapter = "textAi" | "imageAi" | "trends";
+type SingleAdapter = "textAi" | "imageAi" | "videoAi" | "trends";
 
 const NETWORKS: Partial<Record<PluginCapability, NetworkAdapter>> = {
   publish: "publishers",
@@ -45,7 +45,7 @@ export class FeatureProviders {
   async views(): Promise<FeatureView[]> {
     const connected: ReadonlySet<PluginEntry> = await this.connected(this.entries);
     return Promise.all(
-      FEATURES.map(async ({ id, mode }) => {
+      FEATURES.map(async ({ id, mode, optional = false }) => {
         const offering: PluginEntry[] = this.offering(id);
         const usable: PluginEntry[] = offering.filter((entry) => connected.has(entry));
         const chosenId: string | null = this.chosen(id);
@@ -58,6 +58,7 @@ export class FeatureProviders {
         return {
           id,
           mode,
+          optional,
           state: usable.some(used) ? "ready" : usable.length ? "choice_unavailable" : "not_connected",
           chosen: mode === "one" ? chosenId !== null : offering.some((entry) => !this.includes(id, entry)),
           providers: offering.map((entry) => ({

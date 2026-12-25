@@ -41,6 +41,10 @@ export function tr(key: TranslationKey, values?: Interpolation): string {
 /** Server messages that carry a name or number: the pattern finds it, the key says it in the user's language. */
 const NAMED_MESSAGES: readonly (readonly [RegExp, TranslationKey])[] = [
   [/^Too many tries\. Wait (\d+) s\.$/, I18N_KEYS.TOO_MANY_TRIES_WAIT],
+  [/^Too long: max (\d+) characters$/, I18N_KEYS.SERVER_TEXT_TOO_LONG],
+  [/^You can have (\d+) offers\. Delete one first\.$/, I18N_KEYS.SERVER_OFFER_LIMIT],
+  [/^None of (\d+) pictures was good enough to become a video\.$/, I18N_KEYS.SERVER_NO_GOOD_PICTURE],
+  [/^AI quota used up: (.+)$/, I18N_KEYS.SERVER_QUOTA_USED_UP],
   [/^Connect a provider in Settings → Connections to use this: (.+)\.$/, I18N_KEYS.CONNECT_ONE_OF],
   [
     /^(.+) is chosen for this but is not connected\. Connect it, or choose another provider in Settings → Connections\.$/,
@@ -51,6 +55,7 @@ const NAMED_MESSAGES: readonly (readonly [RegExp, TranslationKey])[] = [
     I18N_KEYS.NETWORK_NOT_CONNECTED_POST,
   ],
   [/^(.+) is not connected\. Connect it in Settings → Connections\.$/, I18N_KEYS.NETWORK_NOT_CONNECTED],
+  [/^(.+) does not take this kind of post or these files\. Take it off this post\.$/, I18N_KEYS.NETWORK_REFUSES_POST],
 ];
 
 export function translateExternalText(message: string, values?: Interpolation): string {

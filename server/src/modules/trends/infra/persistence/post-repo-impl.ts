@@ -1,6 +1,6 @@
 import type { MediaItem, MediaType } from "@/modules/shared/domain/valueobject/media-item";
 import type { Database, SqlRow, SqlValue } from "@/modules/shared/infra/persistence/model/database";
-import { placeholders } from "@/modules/shared/infra/persistence/sql-helpers";
+import { idList, IN_LIST } from "@/modules/shared/infra/persistence/sql-helpers";
 import type { Post } from "@/modules/trends/domain/entity/post";
 import type { PostRepo } from "@/modules/trends/domain/port/post-repo";
 import type { PostStatus } from "@/modules/trends/domain/valueobject/post-status";
@@ -86,18 +86,13 @@ export class PostRepoImpl implements PostRepo {
     return row ? toPost(row) : null;
   }
   async findMany(ids: string[]): Promise<Map<string, Post>> {
-    const out: Map<string, Post> = new Map<string, Post>();
-    const unique: string[] = [...new Set(ids)].filter(Boolean);
-    for (let i: number = 0; i < unique.length; i += 900) {
-      const chunk: string[] = unique.slice(i, i + 900);
-      const rows: SqlRow[] = await this.db.all(
-        `SELECT ${POST_COLUMNS} FROM trend_posts WHERE persona_id = ? AND id IN (${placeholders(chunk.length)})`,
-        this.personaId,
-        ...chunk,
-      );
-      for (const row of rows) out.set(row.id as string, toPost(row));
-    }
-    return out;
+    if (!ids.length) return new Map();
+    const rows: SqlRow[] = await this.db.all(
+      `SELECT ${POST_COLUMNS} FROM trend_posts WHERE persona_id = ? AND id IN ${IN_LIST}`,
+      this.personaId,
+      idList(ids),
+    );
+    return new Map(rows.map(toPost).map((post) => [post.id, post]));
   }
   async listSince(since: number): Promise<Post[]> {
     return (

@@ -8,6 +8,7 @@ import { featureOf, featureReady, isVideoFile, networkName, publicationPreviews 
 import { PublicationFormat, PublicationStatus } from "@/shared/enums";
 import { useEffect, useState, type JSX } from "react";
 import { api, openPersona, personaToName } from "@/shared/api";
+import type { Offer, OffersView } from "@/features/earn";
 import type { FlowResult } from "@/features/studio";
 import { fullCaption } from "@/features/publishing/utils/full-caption";
 import { type Check, type Publication, type PublishMode } from "@/features/publishing/types";
@@ -21,8 +22,23 @@ const EDITABLE: readonly [
   "altText",
   "locationId",
   "collaborators",
+  "aiLabel",
+  "paidPartnership",
+  "offerId",
   "platforms",
-] = ["resultIds", "format", "caption", "hashtags", "altText", "locationId", "collaborators", "platforms"] as const;
+] = [
+  "resultIds",
+  "format",
+  "caption",
+  "hashtags",
+  "altText",
+  "locationId",
+  "collaborators",
+  "aiLabel",
+  "paidPartnership",
+  "offerId",
+  "platforms",
+] as const;
 
 function toLocalInput(timestampMs: number) {
   const localDate: Date = new Date(timestampMs - new Date(timestampMs).getTimezoneOffset() * 60_000);
@@ -56,8 +72,12 @@ export function PostModal({
     api<Check[]>(`/api/publications/${pub.id}/check`)
       .then(setChecks)
       .catch(() => setChecks(null));
+  const [offers, setOffers]: State<Offer[]> = useState<Offer[]>([]);
   useEffect(() => {
     loadChecks();
+    api<OffersView>("/api/offers")
+      .then((view) => setOffers(view.offers))
+      .catch(() => setOffers([])); // the post can still be edited; its offer stays as it is
   }, []);
   /** Every answer from the server is the saved state. */
   const applySavedPublication: (saved: Publication) => void = (saved: Publication) => {
@@ -94,7 +114,7 @@ export function PostModal({
 
   const patchPublication: (updates: Partial<Publication>) => void = (updates: Partial<Publication>) =>
     setPublicationState({ ...publication, ...updates });
-  const save: () => Promise<void> = async () =>
+  const save: (over?: Partial<Publication>) => Promise<void> = async (over = {}) =>
     applySavedPublication(
       await api<Publication>(`/api/publications/${publication.id}`, {
         method: "PATCH",
@@ -106,7 +126,11 @@ export function PostModal({
           altText: publication.altText,
           locationId: publication.locationId || null,
           collaborators: publication.collaborators,
+          aiLabel: publication.aiLabel,
+          paidPartnership: publication.paidPartnership,
+          offerId: publication.offerId,
           platforms: publication.platforms,
+          ...over,
         },
       }),
     );
@@ -400,6 +424,52 @@ export function PostModal({
                 onChange={(event) => patchPublication({ locationId: event.target.value || null })}
               />
             </div>
+          </div>
+          <label htmlFor="publication-offer">
+            {tr(I18N_KEYS.POST_PROMOTES)}{" "}
+            <span className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.POST_PROMOTES_HINT)}</span>
+          </label>
+          <div className={classes.row}>
+            <NativeSelect
+              id="publication-offer"
+              className={classes.grow}
+              disabled={isLocked || !!busy}
+              value={publication.offerId ?? ""}
+              // Saved at once: the server then marks the caption as an ad, and the user sees it before posting.
+              onChange={(id) => void run("offer", () => save({ offerId: id || null }), notifyError)}
+              options={[
+                { value: "", label: tr(I18N_KEYS.POST_PROMOTES_NOTHING) },
+                ...offers.map((offer) => ({ value: offer.id, label: offer.title })),
+                ...(publication.offerId && !offers.some((offer) => offer.id === publication.offerId)
+                  ? [{ value: publication.offerId, label: tr(I18N_KEYS.POST_PROMOTES_UNKNOWN) }]
+                  : []),
+              ]}
+            />
+            <Button onClick={() => leaveTo("earn")}>{tr(I18N_KEYS.ADD_OFFER)}</Button>
+          </div>
+          <label>
+            {tr(I18N_KEYS.POST_LABELS)}{" "}
+            <span className={joinClasses(classes.muted, classes.small)}>{tr(I18N_KEYS.POST_LABELS_HINT)}</span>
+          </label>
+          <div className={classes.row}>
+            <label className={classes.check}>
+              <input
+                type="checkbox"
+                disabled={isLocked}
+                checked={publication.aiLabel}
+                onChange={(event) => patchPublication({ aiLabel: event.target.checked })}
+              />
+              {tr(I18N_KEYS.LABEL_AI_GENERATED)}
+            </label>
+            <label className={classes.check}>
+              <input
+                type="checkbox"
+                disabled={isLocked}
+                checked={publication.paidPartnership}
+                onChange={(event) => patchPublication({ paidPartnership: event.target.checked })}
+              />
+              {tr(I18N_KEYS.LABEL_PAID_PARTNERSHIP)}
+            </label>
           </div>
           <label>{tr(I18N_KEYS.POST_TO)}</label>
           <FeatureNotice status={status} feature="publish" go={leaveTo} />

@@ -35,6 +35,8 @@ export function buildRenderPrompt(parts: {
   direction?: string;
   referenceCount?: number;
   snapshot?: boolean;
+  /** One more picture is attached after the references: another one of the same series. */
+  sameShoot?: boolean;
 }): string {
   const scene: string = parts.scene.trim();
   const character: string = parts.character.trim();
@@ -44,8 +46,11 @@ export function buildRenderPrompt(parts: {
   const blocks: string[] = [
     references > 0
       ? references === 1
-        ? "Keep the exact same woman as in the reference image (input_image_0): same face, hair and body."
-        : `Keep the exact same woman as in the reference images (input_image_0 to input_image_${references - 1}): same face, hair and body.`
+        ? "Keep the exact same woman as in the attached reference image (input_image_0): same face, hair and body. Take only her from it, not its clothes, place or light."
+        : `Keep the exact same woman as in the ${references} attached reference images (input_image_0 to input_image_${references - 1}): same face, hair and body. Take only her from them, not their clothes, places or light.`
+      : "",
+    parts.sameShoot
+      ? `The ${references > 0 ? "last " : ""}attached image (input_image_${references}) is another picture of the same series, taken minutes before: the same woman, and exactly the same clothes, hairstyle, place and light. Do not repeat its pose and framing.`
       : "",
     character ? `Character description:\n${character}` : "",
     parts.preset && style.length

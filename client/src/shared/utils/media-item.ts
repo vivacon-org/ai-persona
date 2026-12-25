@@ -12,6 +12,11 @@ export const UPLOAD_TYPES: Record<string, string> = {
   "video/quicktime": "mov",
 };
 
+/** What a file picker offers. Some systems know MOV only by its ending. */
+export const IMAGE_ACCEPT: string = "image/png,image/jpeg,image/webp";
+export const VIDEO_ACCEPT: string = "video/mp4,video/quicktime,.mov";
+export const MEDIA_ACCEPT: string = `${IMAGE_ACCEPT},${VIDEO_ACCEPT}`;
+
 export const isVideoFile: (key: string) => boolean = (key: string): boolean => /\.(mp4|mov)$/i.test(key);
 
 export const imageUrlOf: (item: MediaItem | undefined) => string | null = (

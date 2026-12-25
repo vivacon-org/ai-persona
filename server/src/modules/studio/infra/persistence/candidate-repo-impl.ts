@@ -1,5 +1,6 @@
 import type { MediaItem } from "@/modules/shared/domain/valueobject/media-item";
 import type { Database, SqlRow, SqlValue } from "@/modules/shared/infra/persistence/model/database";
+import { idList, IN_LIST } from "@/modules/shared/infra/persistence/sql-helpers";
 import type { Candidate } from "@/modules/studio/domain/entity/candidate";
 import type { CandidateRepo } from "@/modules/studio/domain/port/candidate-repo";
 import type { Brief, PromptKind } from "@/modules/studio/domain/valueobject/brief";
@@ -39,6 +40,15 @@ export class CandidateRepoImpl implements CandidateRepo {
       id,
     );
     return groupCandidates(rows)[0] ?? null;
+  }
+  async findMany(ids: readonly string[]): Promise<Candidate[]> {
+    if (!ids.length) return [];
+    const rows: SqlRow[] = await this.db.all(
+      `${IDEA_JOIN_SELECT} WHERE i.persona_id = ? AND i.id IN ${IN_LIST} ORDER BY i.id, s.media_index`,
+      this.personaId,
+      idList(ids),
+    );
+    return groupCandidates(rows);
   }
   async list(): Promise<Candidate[]> {
     const rows: SqlRow[] = await this.db.all(

@@ -1,13 +1,19 @@
 import type { Container, Platform } from "@/app/container";
 import { errorMessage } from "@/modules/shared/domain/util/error-message";
+import type { AutopilotRunner } from "./autopilot-runner";
 import type { BackgroundJobs } from "./background-jobs";
 import type { PersonaFetchRunners } from "./persona-fetch-runners";
 
 /**
  * The local background jobs, for every persona in turn: fetch due sources every 10 minutes, insights + analytics + inbox +
- * housekeeping hourly, publish scheduled posts every minute (only personas with a post due).
+ * housekeeping hourly, Autopilot hourly, publish scheduled posts every minute (only personas with a post due).
  */
-export function scheduleLocalJobs(platform: Platform, jobs: BackgroundJobs, runners: PersonaFetchRunners): void {
+export function scheduleLocalJobs(
+  platform: Platform,
+  jobs: BackgroundJobs,
+  runners: PersonaFetchRunners,
+  autopilot: AutopilotRunner,
+): void {
   const log: Platform["log"] = platform.log;
 
   /** Runs one step for each persona; a failing persona never stops the others. */
@@ -53,6 +59,16 @@ export function scheduleLocalJobs(platform: Platform, jobs: BackgroundJobs, runn
   };
   jobs.once("Hourly", 60_000, hourly);
   jobs.every("Hourly", 60 * 60_000, hourly);
+
+  // Hourly, on its own: a clip takes minutes, and the other hourly work must not wait for it.
+  const makePosts: () => Promise<void> = async () =>
+    eachPersona(await platform.personaIds(), "Autopilot", async (container) => {
+      await container.tuningService.refresh();
+      const runIds: string[] = await container.autopilotPlanService.plan();
+      if (runIds.length) void autopilot.start(container, runIds);
+    });
+  jobs.once("Autopilot", 90_000, makePosts);
+  jobs.every("Autopilot", 60 * 60_000, makePosts);
 
   // Every minute, one index lookup across personas; only personas with a post due (or stuck) build their container.
   jobs.every("Scheduler", 60_000, async () => {

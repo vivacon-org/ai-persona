@@ -12,13 +12,14 @@ import type { Platform } from "../../modules/publishing";
  * Run `npm run cf:types` after editing `server/wrangler.jsonc` to refresh `server/worker-configuration.d.ts`.
  */
 
-/** What a job does: one source, one insight, one publish, one analytics sync, one inbox sync, or one persona's hourly planning. */
+/** What a job does: one source, one insight, one publish, one analytics sync, one inbox sync, one step of an Autopilot post, or one persona's hourly planning. */
 export type QueueWork =
   | { sourceId: string }
   | { insightPubId: string }
   | { publishId: string }
   | { analyticsPlatform: Platform }
   | { inboxSync: true }
+  | { autopilotRunId: string }
   | { hourly: true };
 
 /**

@@ -12,8 +12,8 @@ import {
   NotificationBadge,
   Button,
 } from "@/shared/components";
-import { api } from "@/shared/api";
-import { errorMessage, prepareUpload, resultPreview } from "@/shared/utils";
+import { uploadMedia } from "@/shared/api";
+import { errorMessage, MEDIA_ACCEPT, resultPreview } from "@/shared/utils";
 import { useEffect, useMemo, useState, type JSX } from "react";
 import type { FlowResult } from "@/features/studio";
 
@@ -90,18 +90,8 @@ export function NewPostPicker({
     setUploading(true);
     try {
       const uploadedIds: string[] = [];
-      for (const item of localItems) {
-        const prepared: { file: File; width: number; height: number } = await prepareUpload(item.file);
-        const saved: FlowResult = await api<FlowResult>(
-          `/api/results/upload?w=${prepared.width}&h=${prepared.height}`,
-          {
-            method: "POST",
-            body: prepared.file,
-            headers: { "Content-Type": prepared.file.type || "image/jpeg" },
-          },
-        );
-        uploadedIds.push(saved.id);
-      }
+      for (const { file } of localItems)
+        uploadedIds.push((await uploadMedia<FlowResult>("/api/results/upload", file)).id);
       onCreate(uploadedIds);
     } catch (error) {
       notify(errorMessage(error), "error");
@@ -175,7 +165,7 @@ export function NewPostPicker({
       ) : (
         <div className={classes.modalScroll}>
           <FileDropZone
-            accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,.mov"
+            accept={MEDIA_ACCEPT}
             multiple
             disabled={uploading || localItems.length >= 10}
             onFiles={addFiles}

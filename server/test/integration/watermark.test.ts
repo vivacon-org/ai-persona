@@ -203,6 +203,7 @@ describe("watermark domain rules", () => {
       meta: { version: string };
       socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
       webhooks: ReturnType<typeof testConfig>["webhooks"];
+      media: ReturnType<typeof testConfig>["media"];
       gemini: {
         apiKey: string;
         baseUrl?: string;
@@ -489,6 +490,7 @@ it("records General and Custom image phases in the global logs", async ({ onTest
     meta: { version: string };
     socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
     webhooks: ReturnType<typeof testConfig>["webhooks"];
+    media: ReturnType<typeof testConfig>["media"];
     gemini: {
       apiKey: string;
       baseUrl?: string;
@@ -607,6 +609,7 @@ describe("watermark API routes", () => {
       meta: { version: string };
       socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
       webhooks: ReturnType<typeof testConfig>["webhooks"];
+      media: ReturnType<typeof testConfig>["media"];
       gemini: {
         apiKey: string;
         baseUrl?: string;
@@ -1238,6 +1241,7 @@ describe("General static-script classification, pause prompt, and auto-export", 
       meta: { version: string };
       socialOAuth: ReturnType<typeof testConfig>["socialOAuth"];
       webhooks: ReturnType<typeof testConfig>["webhooks"];
+      media: ReturnType<typeof testConfig>["media"];
       gemini: {
         apiKey: string;
         baseUrl?: string;

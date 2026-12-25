@@ -3,7 +3,13 @@ import { testContainer, testPlatform } from "../support/test-platform";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { GenerateImageInput, ImageGenerator, CharacterMedia, StylePreset } from "@/modules/character";
+import type {
+  GenerateImageInput,
+  GenerateVideoInput,
+  ImageGenerator,
+  CharacterMedia,
+  StylePreset,
+} from "@/modules/character";
 import type { Candidate, FlowResult } from "@/modules/studio";
 import { CandidateRepoImpl, CandidatesService, ResultRepoImpl } from "@/modules/studio";
 import { PostRepoImpl } from "@/modules/trends";
@@ -41,6 +47,7 @@ describe("persona library and image generation", () => {
   let rt: Runtime;
   let cookie: string = "";
   const generator: FakeImageGenerator = new FakeImageGenerator();
+  const clips: GenerateVideoInput[] = [];
   const jpeg: Uint8Array<ArrayBuffer> = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
   const send: (path: string, init?: RequestInit) => Response | Promise<Response> = (
     path: string,
@@ -60,7 +67,22 @@ describe("persona library and image generation", () => {
     rt = {
       ...(await localRuntime(config, ":memory:")),
       characterRefStore: null,
-      plugins: [fakePlugin("pictures", ["image-ai"], { imageAi: generator }, true)],
+      plugins: [
+        fakePlugin("pictures", ["image-ai"], { imageAi: generator }, true),
+        fakePlugin(
+          "clips",
+          ["video-ai"],
+          {
+            videoAi: {
+              generate: async (input) => {
+                clips.push(input);
+                return { bytes: new Uint8Array([7, 7]), mimeType: "video/mp4", width: 720, height: 1280 };
+              },
+            },
+          },
+          true,
+        ),
+      ],
     };
     cont = testContainer(config, rt);
     await cont.tuningService.load();
@@ -186,6 +208,51 @@ describe("persona library and image generation", () => {
     // "No preset" chosen in Step 2 wins over the prompt's preset.
     await json("/api/candidates/idea/generate-image", "POST", { presetId: null });
     expect(generator.inputs.at(-1)!.prompt).not.toContain('Style "');
+  });
+
+  it("Studio: the idea of a Reel becomes a first frame, then a clip that starts with it", async () => {
+    const candidates: CandidateRepoImpl = new CandidateRepoImpl(rt.database, "owner");
+    const photo: Candidate = (await candidates.find("idea"))!;
+    expect((await json("/api/candidates/idea/first-frame", "POST", {})).status).toBe(400); // the idea of a photo
+    await candidates.save({ ...photo, id: "reel", ideas: [{ ...photo.ideas[0]!, kind: "video" }] });
+
+    const made: Response = await json("/api/candidates/reel/first-frame", "POST", { direction: "hair up" });
+    expect(made.status).toBe(200);
+    const frame: FlowResult = (await made.json()) as FlowResult;
+    expect(frame).toMatchObject({ candidateId: "reel", status: "pending", width: 1080, height: 1920 });
+    expect(generator.inputs.at(-1)!.prompt).toContain("Extra direction: hair up");
+
+    const res: Response = await json("/api/candidates/reel/clip", "POST", { frameId: frame.id });
+    expect(res.status).toBe(200);
+    const clip: FlowResult = (await res.json()) as FlowResult;
+    expect(clip.file).toMatch(/^results\/.+\.mp4$/);
+    expect(clip).toMatchObject({ width: 720, height: 1280 });
+    expect(clips[0]!.firstFrame.mimeType).toBe("image/png");
+    expect([...clips[0]!.firstFrame.bytes]).toEqual([0x89, 0x50, 0x4e, 0x47, 9, 9]);
+    // Only a picture of the same idea can be the first frame.
+    expect((await json("/api/candidates/reel/clip", "POST", { frameId: clip.id })).status).toBe(404);
+    expect((await json("/api/candidates/idea/clip", "POST", { frameId: frame.id })).status).toBe(400);
+  });
+
+  it("the browser can save a generated PNG as JPEG, but not over a file that changed", async () => {
+    const results: FlowResult[] = (await (await send("/api/results")).json()) as FlowResult[];
+    const png: FlowResult | undefined = results.find(({ file }) => file.endsWith(".png"));
+    const old: string = png!.file;
+    const put = (query: string, type: string): Response | Promise<Response> =>
+      send(`/api/results/${png!.id}/media?file=${query}`, {
+        method: "PUT",
+        body: jpeg,
+        headers: { "Content-Type": type },
+      });
+    expect((await put(encodeURIComponent(old), "text/html")).status).toBe(400);
+    expect((await put(encodeURIComponent(old), "video/mp4")).status).toBe(400);
+    expect((await put(encodeURIComponent(old), "image/jpeg")).status).toBe(200);
+    const after: FlowResult[] = (await (await send("/api/results")).json()) as FlowResult[];
+    const file: string = after.find(({ id }) => id === png!.id)!.file;
+    expect(file).toMatch(/\.jpg$/);
+    expect([...(await rt.media.read(file))]).toEqual([...jpeg]);
+    await expect(rt.media.read(old)).rejects.toThrow();
+    expect((await put(encodeURIComponent(old), "image/jpeg")).status).toBe(409);
   });
 
   it("Studio: a chosen preset reaches the AI that writes the brief and is remembered on the idea", async () => {

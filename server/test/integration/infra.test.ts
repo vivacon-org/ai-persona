@@ -16,6 +16,7 @@ import { InstagramInsightsFeed } from "@/plugins/meta/instagram-insights-feed";
 import { InstagramPublisher } from "@/plugins/meta/instagram-publisher";
 import { MetaTrendFeed, parsePost } from "@/plugins/meta/meta-trend-feed";
 import {
+  type PublishRequest,
   AnalyticsRepo,
   MetricsRepoImpl,
   PublicationRepoImpl,
@@ -107,22 +108,37 @@ function fakeHttp(routes: [RegExp, JsonValue][], calls: string[] = []) {
   }) as object as typeof fetch;
 }
 
+/** Meta fetches the file by its address, so nobody reads it here. */
+const noBytes = (): Promise<Uint8Array> => Promise.reject(new Error("not read"));
+
 describe("Meta video publishing", () => {
-  const video: { readonly url: "https://media.example/clip.mp4"; readonly kind: "video" } = {
+  const video: PublishRequest["media"][number] = {
     url: "https://media.example/clip.mp4",
     kind: "video",
-  } as const;
-  const image: { readonly url: "https://media.example/photo.jpg"; readonly kind: "image" } = {
+    read: noBytes,
+  };
+  const image: PublishRequest["media"][number] = {
     url: "https://media.example/photo.jpg",
     kind: "image",
-  } as const;
+    read: noBytes,
+  };
   const post: {
-    media: { readonly url: "https://media.example/clip.mp4"; readonly kind: "video" }[];
+    media: PublishRequest["media"][number][];
     caption: string;
     altText: string;
     locationId: null;
     collaborators: never[];
-  } = { media: [video], caption: "Caption", altText: "Alt text", locationId: null, collaborators: [] };
+    aiLabel: boolean;
+    paidPartnership: boolean;
+  } = {
+    media: [video],
+    caption: "Caption",
+    altText: "Alt text",
+    locationId: null,
+    collaborators: [],
+    aiLabel: true,
+    paidPartnership: false,
+  };
 
   it.each([
     [PublicationFormat.REEL, "REELS"],
@@ -142,6 +158,12 @@ describe("Meta video publishing", () => {
     expect(await publisher.publish({ ...post, format })).toMatchObject({ ok: true, id: "published" });
     expect(calls[0]!.includes("caption=")).toBe(format !== PublicationFormat.STORY);
     expect(calls[0]).not.toContain("alt_text=");
+    expect(calls[0]).toContain("is_ai_generated=true");
+    expect(calls[0]).not.toContain("is_paid_partnership");
+    calls.length = 0;
+    await publisher.publish({ ...post, format, aiLabel: false, paidPartnership: true });
+    expect(calls[0]).not.toContain("is_ai_generated");
+    expect(calls[0]).toContain("is_paid_partnership=true");
   });
 
   it.each([
@@ -161,6 +183,7 @@ describe("Meta video publishing", () => {
       if (url.pathname.endsWith(`/${edge}`)) {
         expect(body.get("video_state")).toBe(format === PublicationFormat.REEL ? "PUBLISHED" : null);
         expect(body.get("video_id")).toBe("clip");
+        expect(body.get("is_ai_generated")).toBe("true");
         return Response.json({ success: true });
       }
       return Response.json({ permalink_url: "https://example.test/reel" });
@@ -256,13 +279,15 @@ describe("meta client", () => {
       const r: PlatformResult = await pub.publish({
         format: PublicationFormat.CAROUSEL,
         media: [
-          { url: "u1", kind: "image" },
-          { url: "u2", kind },
+          { url: "u1", kind: "image", read: noBytes },
+          { url: "u2", kind, read: noBytes },
         ],
         caption: "Hi",
         altText: "",
         locationId: null,
         collaborators: ["a"],
+        aiLabel: true,
+        paidPartnership: true,
       });
       expect(r).toEqual({ platform: "instagram", ok: true, id: "post1", permalink: "https://instagram.com/p/z" });
       const posts: string[] = calls.filter((c) => c.startsWith("POST"));
@@ -273,6 +298,9 @@ describe("meta client", () => {
       expect(posts[2]).toContain("children=c1%2Cc2");
       expect(posts[2]).toContain("collaborators=%5B%22a%22%5D");
       expect(posts[3]).toContain("creation_id=c3");
+      // Meta takes the labels on the carousel, not on its items.
+      expect(posts.map((c) => c.includes("is_ai_generated=true"))).toEqual([false, false, true, false]);
+      expect(posts.map((c) => c.includes("is_paid_partnership=true"))).toEqual([false, false, true, false]);
       // one readiness call per container still processing: c1 and c2, then only c1 again, then the carousel; never the removed ?ids=
       expect(calls.filter((c) => c.includes("status_code")).map((c) => c.split("?")[0])).toEqual([
         "GET c1",
@@ -682,6 +710,9 @@ describe("housekeeping: tables that grow are pruned", () => {
       altText: "",
       locationId: null,
       collaborators: [],
+      aiLabel: true,
+      paidPartnership: false,
+      offerId: null,
       platforms: ["instagram"],
       mode: "schedule",
       scheduledAt: t0 + 120_000,
@@ -842,6 +873,9 @@ describe("housekeeping: tables that grow are pruned", () => {
       altText: "Three outfits",
       locationId: "loc-1",
       collaborators: ["friend1"],
+      aiLabel: true,
+      paidPartnership: false,
+      offerId: null,
       platforms: ["facebook", "instagram"],
       mode: "schedule",
       format: PublicationFormat.CAROUSEL,

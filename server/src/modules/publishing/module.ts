@@ -4,6 +4,7 @@ import type { CharacterProvider } from "@/modules/shared/domain/port/character-p
 import type { Database } from "@/modules/shared/infra/persistence/model/database";
 import type { AiWriter, CandidateRepo, ResultRepo } from "@/modules/studio";
 import type { PostRepo } from "@/modules/trends";
+import type { OffersService } from "@/modules/offers";
 import type { InsightsFeed } from "./domain/port/insights-feed";
 import type { MetricsRepo } from "./domain/port/metrics-repo";
 import type { PublicationRepo } from "./domain/port/publication-repo";
@@ -36,6 +37,8 @@ export type PublishingModuleDeps = {
   postRepo: PostRepo;
   candidateRepo: CandidateRepo;
   resultRepo: ResultRepo;
+  /** What posts can promote. */
+  offersService: OffersService;
   clock: Clock;
   /** Defaults to a repo on `database`; pass one to share it with other modules. */
   publicationRepo?: PublicationRepo;
@@ -53,11 +56,12 @@ export function buildPublishingModule(deps: PublishingModuleDeps): PublishingMod
     postRepo,
     candidateRepo,
     resultRepo,
+    offersService,
     clock,
   }: PublishingModuleDeps = deps;
   const publicationRepo: PublicationRepo = deps.publicationRepo ?? new PublicationRepoImpl(database, deps.personaId);
   const metricsRepo: MetricsRepo = new MetricsRepoImpl(database, deps.personaId);
-  const postLookupService: PostLookup = new PostLookup(publicationRepo, resultRepo, publishers);
+  const postLookupService: PostLookup = new PostLookup(publicationRepo, resultRepo, publishers, offersService);
   const postsService: PostsService = new PostsService({
     publicationRepo,
     resultRepo,
@@ -68,6 +72,8 @@ export function buildPublishingModule(deps: PublishingModuleDeps): PublishingMod
     clock,
     postLookupService,
     publishers,
+    mediaStore,
+    offersService,
   });
   const publishingService: PublishingService = new PublishingService({
     publicationRepo,

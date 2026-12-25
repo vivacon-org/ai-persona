@@ -26,7 +26,7 @@ import {
 } from "@/shared/utils";
 import { ResultStatus } from "@/shared/enums";
 import { useEffect, useState, type JSX } from "react";
-import { api } from "@/shared/api";
+import { api, uploadMedia } from "@/shared/api";
 import type { CandidateView, FlowResult, Idea } from "@/features/studio/types";
 import { useBusy } from "@/shared/hooks";
 import { Compare } from "./compare";
@@ -37,6 +37,7 @@ import { ResultButtons } from "./result-buttons";
 import { joinPrompt, splitPrompt } from "@/features/studio/utils/prompt-parts";
 import { shapeOk } from "@/features/studio/utils/shape-ok";
 import { type Stage } from "@/features/studio/utils/stage";
+import { copyAndOpenFlow } from "@/features/studio/utils/copy-and-open-flow";
 import { FLOW_URL } from "@/features/studio/utils/flow-url";
 import { Steps } from "./steps";
 import type { Step } from "./steps";
@@ -245,16 +246,9 @@ export function StudioWindow({
     run(
       "upload",
       async () => {
-        // One request per file, raw bytes, in parallel: the server stores them without parsing a form.
-        const uploadOutcomes: PromiseSettledResult<void>[] = await Promise.allSettled(
-          Array.from(files).map(async (file) => {
-            const prepared: { file: File; width: number; height: number } = await prepareUpload(file); // JPEG for images; videos as they are; refuses over 25 MB
-            await api<FlowResult>(`/api/candidates/${candidate.id}/results?w=${prepared.width}&h=${prepared.height}`, {
-              method: "POST",
-              body: prepared.file,
-              headers: { "Content-Type": prepared.file.type || "image/jpeg" },
-            });
-          }),
+        // In parallel: each file is a request of its own.
+        const uploadOutcomes: PromiseSettledResult<FlowResult>[] = await Promise.allSettled(
+          Array.from(files).map((file) => uploadMedia<FlowResult>(`/api/candidates/${candidate.id}/results`, file)),
         );
         const failed: PromiseRejectedResult[] = uploadOutcomes.filter(
           (outcome): outcome is PromiseRejectedResult => outcome.status === "rejected",
@@ -301,13 +295,8 @@ export function StudioWindow({
       notify(isVideo ? tr(I18N_KEYS.VIDEO_PROMPT_COPIED) : tr(I18N_KEYS.PROMPT_COPIED));
       return;
     }
-    try {
-      await copy(text);
-      notify(tr(I18N_KEYS.PROMPT_COPIED_PASTE_GOOGLE));
-    } catch {
-      notify(tr(I18N_KEYS.OPENED_GOOGLE_FLOW_COPY));
-    }
-    window.open(FLOW_URL, "_blank", "noopener,noreferrer");
+    const copied: boolean = await copyAndOpenFlow(text);
+    notify(tr(copied ? I18N_KEYS.PROMPT_COPIED_PASTE_GOOGLE : I18N_KEYS.OPENED_GOOGLE_FLOW_COPY));
     if (promptParts.length === 1) advance(3); // with several parts, the next one is copied from here
   };
 
@@ -329,6 +318,24 @@ export function StudioWindow({
           if (made) await onChanged();
         }
         notify(made > 1 ? tr(I18N_KEYS.VALUE1_IMAGES_GENERATED, { value1: made }) : tr(I18N_KEYS.IMAGE_GENERATED));
+      },
+      notifyError,
+    );
+
+  /** The first frame is saved before the clip is made from it: it can be checked, and is not lost when the clip fails. */
+  const generateVideo: () => Promise<void> = () =>
+    run(
+      "video",
+      async () => {
+        const frame: FlowResult = await api<FlowResult>(`/api/candidates/${candidate.id}/first-frame`, {
+          json: { presetId, direction },
+        });
+        try {
+          await api<FlowResult>(`/api/candidates/${candidate.id}/clip`, { json: { frameId: frame.id } });
+        } finally {
+          await onChanged();
+        }
+        notify(tr(I18N_KEYS.VIDEO_IS_READY));
       },
       notifyError,
     );
@@ -632,8 +639,17 @@ export function StudioWindow({
                   />
                 </>
               )}
+              {isVideo && <FeatureNotice status={status} feature="video-ai" go={leaveTo} />}
               {busy === "generate" ? (
                 <Working hint={tr(I18N_KEYS.USUALLY_2_10_S)} steps={[[tr(I18N_KEYS.GENERATE_IMAGE), 30]]} />
+              ) : busy === "video" ? (
+                <Working
+                  hint={tr(I18N_KEYS.CLIP_TAKES_MINUTES)}
+                  steps={[
+                    [tr(I18N_KEYS.MAKING_FIRST_FRAME), 20],
+                    [tr(I18N_KEYS.STEP_MAKING_CLIP), 180],
+                  ]}
+                />
               ) : (
                 <div className={classes.row}>
                   {idea && (
@@ -643,6 +659,14 @@ export function StudioWindow({
                       onClick={() => void generateImages()}
                     >
                       {tr(I18N_KEYS.GENERATE_IMAGE)}
+                    </Button>
+                  )}
+                  {idea && isVideo && (
+                    <Button
+                      disabled={!!busy || !featureReady(status, "image-ai") || !featureReady(status, "video-ai")}
+                      onClick={() => void generateVideo()}
+                    >
+                      {tr(I18N_KEYS.GENERATE_VIDEO)}
                     </Button>
                   )}
                   <div className={classes.grow} />

@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import type { PersonaKeyInfo } from "@/modules/accounts";
 import type { WatermarkFeature } from "@/app/watermark-feature";
+import type { AutopilotReviewService } from "@/modules/autopilot";
 import type { InboxService } from "@/modules/inbox";
 import type { PostsService } from "@/modules/publishing";
 import { DAY } from "@/modules/shared/domain/port/clock";
@@ -39,6 +40,7 @@ export type SettingsRoutesDeps = {
   candidatesService: CandidatesService;
   postsService: PostsService;
   inboxService: InboxService;
+  autopilotReviewService: AutopilotReviewService;
   logService: LogService;
   trendStatsService: TrendStatsService;
 };

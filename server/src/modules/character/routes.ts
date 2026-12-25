@@ -1,8 +1,9 @@
 import type { Hono } from "hono";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
-import { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from "@/modules/shared/domain/valueobject/media-item";
+import { UPLOAD_TYPES } from "@/modules/shared/domain/valueobject/media-item";
 import type { JsonObject, JsonValue } from "@/modules/shared/domain/valueobject/json-value";
 import { parseBody } from "@/modules/shared/infra/http/request-body";
+import { uploadBytes, uploadSize, uploadType } from "@/modules/shared/infra/http/raw-upload";
 import {
   expectNullableString,
   expectOptionalNumber,
@@ -88,17 +89,12 @@ export function characterRoutes(app: Hono, container: CharacterRoutesDeps): void
 
   // One picture per request, as raw bytes (like Flow results): no form to parse on the Worker.
   app.post("/api/persona/media", async (ctx) => {
-    const type: string = (ctx.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
-    const ext: string | undefined = UPLOAD_TYPES[type];
+    const ext: string | undefined = UPLOAD_TYPES[uploadType(ctx)];
     if (!ext || ext === "mp4" || ext === "mov")
       throw new DomainError("The Persona gallery takes images only: PNG, JPG or WEBP");
-    if (Number(ctx.req.header("content-length")) > MAX_UPLOAD_BYTES)
-      return ctx.json({ error: "The file is over 25 MB" }, 413);
-    const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(await ctx.req.arrayBuffer());
-    const [width = 0, height = 0]: [number, number] = [Number(ctx.req.query("w")), Number(ctx.req.query("h"))];
     return ctx.json(
-      await container.characterLibraryService.addMedia(bytes, ext, {
-        ...(width > 0 && height > 0 ? { width, height } : {}),
+      await container.characterLibraryService.addMedia(await uploadBytes(ctx), ext, {
+        ...uploadSize(ctx),
         note: ctx.req.query("note") ?? "",
       }),
     );
