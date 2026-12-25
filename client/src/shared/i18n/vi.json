@@ -1248,5 +1248,8 @@
   "Add a picture or a video first.": "Hãy thêm ảnh hoặc video trước.",
   "No slide is finished yet.": "Chưa có mục nào hoàn thành.",
   "Connect a video AI in Settings → Connections first.": "Trước tiên hãy kết nối một AI tạo video trong Cài đặt → Kết nối.",
-  "{{value1}} does not take this kind of post or these files. Take it off this post.": "{{value1}} không nhận loại bài này hoặc các tệp này. Hãy bỏ mạng này khỏi bài."
+  "{{value1}} does not take this kind of post or these files. Take it off this post.": "{{value1}} không nhận loại bài này hoặc các tệp này. Hãy bỏ mạng này khỏi bài.",
+  "Google Flow (your Chrome)": "Google Flow (Chrome của bạn)",
+  "Makes pictures and videos in your own Google Flow tab with the Flow bridge extension. It uses your Flow credits. Google may limit or close an account that is automated.": "Tạo ảnh và video ngay trong tab Google Flow của bạn bằng tiện ích Flow bridge. Việc này dùng tín dụng Flow của bạn. Google có thể giới hạn hoặc đóng tài khoản được tự động hóa.",
+  "Flow bridge key": "Khóa Flow bridge"
 }

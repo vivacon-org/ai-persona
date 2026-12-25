@@ -1,6 +1,6 @@
 # AI Persona architecture
 
-The browser uses the standalone React client (`client/`) and Hono API (`server/`) locally (Node.js / Solare) and on Cloudflare Workers. Google Flow stays a manual step between prompt generation and media upload for now.
+The browser uses the standalone React client (`client/`) and Hono API (`server/`) locally (Node.js / Solare) and on Cloudflare Workers. Google Flow is used by hand (copy the prompt, upload the result), or on the user's own computer through the local [`flow-bridge/`](../flow-bridge/README.md), which the `flow` plugin orders from.
 
 ## Accounts and personas
 

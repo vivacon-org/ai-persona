@@ -1,1 +1,1 @@
-export const FLOW_URL: string = "https://labs.google/fx/tools/flow";
+export const FLOW_URL: string = "https://flow.google.com/";

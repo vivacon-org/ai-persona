@@ -13,6 +13,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
   - `worker/`: Cloudflare Worker entrypoint (`index.ts`, `runtime.ts`)
   - `modules/<name>/`: Clean Architecture modules (`accounts`, `trends`, `character`, `studio`, `publishing`, `offers`, `autopilot`, `inbox`, `settings`, `storage`, `shared`, `watermark`)
   - `plugins/<id>/`: one folder per third-party service (`docs/PLUGINS.md`)
+- **Flow bridge (`flow-bridge/`):** a third standalone app: a local API and a Chrome extension that work the user's own Google Flow tab. It is never deployed and has its own `npm run check` (not part of the root one; CI runs it in `flow-bridge.yml`). It must stop at a check for humans or a limit, never get past it.
 
 ## Architecture & Code Rules
 
@@ -54,6 +55,7 @@ Run from the repo root (see the table in `README.md`):
 - `npm run setup` — install both apps, the pre-commit hook (lint, format, types of the staged app) and `.env`
 - `npm run dev` — local dev: `http://localhost:5173` with hot reload, API on `:8787` restarting on change; migrations apply on start
 - `npm start` — build the client and serve it with the API on `http://localhost:8787`
+- `npm run flow` — `npm start` plus the Flow bridge (local only)
 - `npm run check` — full check: lint, format, typecheck and tests of `client/` and `server/`, then the Worker build and `test:worker` (local D1/KV/queue, no network)
 - `npm run cf:dev` / `npm run cf:deploy` — Cloudflare simulator / deploy (needs the owner's yes)
 - `npm run node:build` — `dist-node/` bundle for Solare or another Node.js VM

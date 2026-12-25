@@ -16,7 +16,7 @@ if (!staged.length) process.exit(0);
 
 const unstaged = new Set(names([]));
 const partial = staged.filter(
-  (path) => /^(?:client|server|scripts|\.github\/workflows)\//.test(path) && unstaged.has(path),
+  (path) => /^(?:client|server|flow-bridge|scripts|\.github\/workflows)\//.test(path) && unstaged.has(path),
 );
 if (partial.length) {
   console.error(`Pre-commit checks require a matching staged and working copy for:\n${partial.join("\n")}`);
@@ -26,7 +26,9 @@ if (partial.length) {
 const hasClient = staged.some((path) => path.startsWith("client/"));
 const hasServer = staged.some((path) => path.startsWith("server/"));
 
-if (!hasClient && !hasServer) process.exit(0);
+const hasFlowBridge = staged.some((path) => path.startsWith("flow-bridge/"));
+
+if (!hasClient && !hasServer && !hasFlowBridge) process.exit(0);
 
 const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
 const run = (cwd, args) => {
@@ -47,4 +49,8 @@ if (hasServer) {
   run(resolve(root, "server"), ["run", "lint"]);
   run(resolve(root, "server"), ["run", "format:check"]);
   run(resolve(root, "server"), ["run", "typecheck"]);
+}
+if (hasFlowBridge) {
+  run(resolve(root, "flow-bridge"), ["run", "format:check"]);
+  run(resolve(root, "flow-bridge"), ["run", "typecheck"]);
 }

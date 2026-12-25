@@ -446,6 +446,7 @@ export const FINALIZING_OUTPUT: TranslationKey = "Finalizing output";
 export const FINISH_SETTING_UP: TranslationKey = "Finish setting up";
 export const FIX_ERRORS_ABOVE_FIRST: TranslationKey = "Fix the errors above first";
 export const FLOW: TranslationKey = "Flow";
+export const FLOW_BRIDGE_KEY: TranslationKey = "Flow bridge key";
 export const FLOW_IMAGE: TranslationKey = "Flow image";
 export const FLOW_IMAGES: TranslationKey = "Flow images";
 export const FLOW_PROMPT: TranslationKey = "Flow prompt";
@@ -484,6 +485,7 @@ export const GOES_OUT_VALUE1: TranslationKey = "Goes out {{value1}}";
 export const GOOD_IMAGES_NOT_POST: TranslationKey = "Good images not in a post yet";
 export const GOOGLE_FLOW_GEMINI_TRANSLUCENT: TranslationKey =
   "Google Flow / Gemini translucent sparkle watermark in the bottom-right corner (video & image up to 4K).";
+export const GOOGLE_FLOW_YOUR_CHROME: TranslationKey = "Google Flow (your Chrome)";
 export const GOOGLE_GEMINI: TranslationKey = "Google Gemini";
 export const GO_ON_WITH_FILES: TranslationKey = "Go on with these files ({{value1}})";
 export const GO_ON_WITH_VALUE1: TranslationKey = "Go on with {{value1}}";
@@ -634,6 +636,8 @@ export const LOG_OUT_OTHERS_ASK: TranslationKey =
   "Every other browser and device has to log in again. This one stays logged in.";
 export const LOG_OUT_OTHER_DEVICES: TranslationKey = "Log out other devices";
 export const LOOK_FOR_GENERATED_IMAGES: TranslationKey = "Look for generated images";
+export const MAKES_PICTURES_VIDEOS_OWN: TranslationKey =
+  "Makes pictures and videos in your own Google Flow tab with the Flow bridge extension. It uses your Flow credits. Google may limit or close an account that is automated.";
 export const MAKE_ANOTHER_ONE: TranslationKey = "Make another one";
 export const MAKE_ANOTHER_POST_NOW: TranslationKey = "Make another post now";
 export const MAKE_BOTH: TranslationKey = "Photos and videos in turn";

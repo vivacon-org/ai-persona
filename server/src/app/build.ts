@@ -130,6 +130,7 @@ export function buildContainer(config: Config, runtime: Runtime, persona: Person
   const plugins: readonly Plugin[] = runtime.plugins ?? PLUGINS;
   const pluginConfig: PluginConfig = {
     metaGraphVersion: config.meta.version,
+    mediaBridgeUrl: config.mediaBridgeUrl,
     // The same model list and limits objects the settings change in place, so a plugin always reads the current ones.
     gemini: config.gemini,
     media: config.media,
