@@ -3,8 +3,6 @@ import type { MediaQuality } from "@/modules/shared/domain/valueobject/media-qua
 /** The operator settings a plugin may see. Never the app secret, and never another plugin's keys. */
 export type PluginConfig = {
   metaGraphVersion: string;
-  /** The operator's bridge to a media tool without an API of its own; null: not set up. */
-  mediaBridgeUrl: string | null;
   /** The persona's choice for generated pictures and clips. Updated in place: read it on each call. */
   media: { readonly quality: MediaQuality };
   gemini: {

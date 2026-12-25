@@ -41,9 +41,10 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 | **YouTube** _(optional)_               | Click **Connect** and choose your channel. Allow uploads too if you want to post Shorts.                                                                            | **Test** |
 | **TikTok** _(optional)_                | Click **Connect** and approve access (read-only).                                                                                        | **Test** |
 
-**Google Flow** can also make pictures and videos for the app, in your own Flow tab. This works only when the app runs on your computer
-(`npm run flow`), and Google may limit an account that is automated: use a separate Google Account.
-Setup: [flow-bridge/README.md](../flow-bridge/README.md).
+**Google Flow** can also make pictures and videos for the app, in your own Chrome. Under **Google Flow (your Chrome)**, download the
+extension, press **Connect your browser** and paste the code into it, then show it the steps once. It works while the Flow tab is open and
+uses your Flow credits, 30 jobs in 24 hours at most. Google may limit or close an account that looks automated: use a separate Google
+Account. Step by step: [flow-bridge/README.md](../flow-bridge/README.md).
 
 - Each service has an **On** switch. Turn off what you don't use: the app stops using it and keeps its keys, so turning it
   back on needs no new setup. **Disconnect and delete keys** removes its keys and linked account.

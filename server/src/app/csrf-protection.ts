@@ -1,8 +1,9 @@
 import type { Context, MiddlewareHandler } from "hono";
+import { BROWSER_WORKER_PATH } from "@/modules/browser";
 
 const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
-/** Called by providers' servers and proven by their signature; no cookie is read there. */
-const SIGNED_PATH = "/api/webhooks/";
+/** Called by providers' servers (proven by a signature) and by the user's extension (its key). No cookie is read there. */
+const PROVEN_PATHS: readonly string[] = ["/api/webhooks/", BROWSER_WORKER_PATH];
 
 /**
  * Refuses changes that another website makes a logged-in browser send, whatever the content type. Browsers say where a
@@ -12,7 +13,8 @@ const SIGNED_PATH = "/api/webhooks/";
 export function csrfProtection(appUrl: string | null): MiddlewareHandler {
   const appHost: string | null = appUrl ? hostOf(appUrl) : null;
   return async (ctx, next) => {
-    if (SAFE_METHODS.has(ctx.req.method) || ctx.req.path.startsWith(SIGNED_PATH) || sameSite(ctx, appHost))
+    const { method, path } = ctx.req;
+    if (SAFE_METHODS.has(method) || PROVEN_PATHS.some((proven) => path.startsWith(proven)) || sameSite(ctx, appHost))
       return next();
     return ctx.json({ error: "This request came from another website." }, 403);
   };

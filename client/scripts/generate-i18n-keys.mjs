@@ -9,6 +9,24 @@ const vietnamese = JSON.parse(await readFile(new URL("vi.json", catalogDirectory
 
 // Give names to symbols and distinguish labels that would generate the same name.
 const names = {
+  "This service has no API. The extension works in your own Chrome, in the tab where you are signed in, and only while that tab is open. The service may limit or close an account that looks automated, so use a separate one.":
+    "BROWSER_LINK_EXPLAINED",
+  "Download the extension and unzip it. Open chrome://extensions in Chrome, turn on Developer mode, press Load unpacked and choose the folder.":
+    "BROWSER_STEP_INSTALL",
+  "Press Connect your browser, copy the code and paste it into the extension.": "BROWSER_STEP_CODE",
+  "Open the service in Chrome, show the extension the steps once, and turn it on in that tab.": "BROWSER_STEP_TEACH",
+  "Paste this code into the extension. It is shown only once and works for this persona only.": "BROWSER_CODE_ONCE",
+  "The code in use stops working. Make a new one?": "BROWSER_CODE_REPLACE",
+  "No tab is ready: open the service in Chrome and turn on the extension": "BROWSER_NO_TAB",
+  "Paused: {{value1}}": "BROWSER_PAUSED",
+  "{{value1}} of {{value2}} jobs used in 24 hours": "BROWSER_JOBS_USED",
+  "Connect your browser for {{value1}} in Settings → Connections.": "SERVER_BROWSER_NOT_LINKED",
+  "{{value1}} is paused: {{value2}} Look at its tab, then press Resume in the extension.": "SERVER_BROWSER_PAUSED",
+  "No {{value1}} tab is ready for jobs. Open it in Chrome and turn on the extension in that tab.":
+    "SERVER_BROWSER_NO_TAB",
+  "The limit of {{value1}} jobs in 24 hours is reached for {{value2}}.": "SERVER_BROWSER_LIMIT",
+  "{{value1}} did not start in time. Look at its tab, then try again.": "SERVER_BROWSER_LATE",
+  "{{value1}} tab connected, {{value2}} of {{value3}} jobs used in 24 hours": "SERVER_BROWSER_READY",
   "Slide {{value1}}": "SLIDE_VALUE1",
   "Slide {{value1}} of {{value2}}": "SLIDE_OF",
   "Slide {{value1}}: {{value2}}": "SLIDE_PROBLEM",

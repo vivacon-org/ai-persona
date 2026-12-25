@@ -6,7 +6,6 @@
     "setup": "node scripts/setup.mjs",
     "dev": "node scripts/dev.mjs",
     "start": "node scripts/start.mjs",
-    "flow": "node scripts/flow.mjs",
     "check": "node scripts/cf-check.mjs",
     "cf:dev": "npm --prefix server run cf:dev",
     "cf:deploy": "npm --prefix server run cf:deploy",

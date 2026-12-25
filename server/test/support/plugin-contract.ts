@@ -12,7 +12,6 @@ export function emptyPluginContext(credentials: Record<string, string> = {}): Pl
     personaId: "contract",
     config: {
       metaGraphVersion: "v26.0",
-      mediaBridgeUrl: null,
       media: { quality: "standard" },
       gemini: { textModels: [], limits: {} },
     },
@@ -36,6 +35,7 @@ export function emptyPluginContext(credentials: Record<string, string> = {}): Pl
       markUsed: async () => undefined,
     },
     aiBinding: null,
+    browserJobs: null,
     clock: { now: () => 0 },
   };
 }
@@ -63,9 +63,10 @@ export async function expectPluginContract(plugin: Plugin): Promise<void> {
     expect(field.label.trim()).not.toBe("");
   }
   expect(new Set(manifest.credentials.map((field) => field.name)).size).toBe(manifest.credentials.length);
-  expect(manifest.credentials.length > 0 || manifest.oauth !== undefined, `${manifest.id}: needs keys or OAuth`).toBe(
-    true,
-  );
+  expect(
+    manifest.credentials.length > 0 || manifest.oauth !== undefined || manifest.browser === true,
+    `${manifest.id}: needs keys, OAuth or the user's browser`,
+  ).toBe(true);
   const provider = plugin.oauth?.(emptyPluginContext().config);
   expect(provider?.id, `${manifest.id}: the OAuth provider has the plugin's id`).toBe(
     manifest.oauth ? manifest.id : undefined,

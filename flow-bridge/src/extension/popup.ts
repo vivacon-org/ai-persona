@@ -1,3 +1,4 @@
+import { originsFor, parseCode } from "./connection.ts";
 import type { BackgroundReply, BackgroundRequest, TabReply, TabRequest } from "./messages.ts";
 import { RECIPE_SLOTS, SLOT_NAMES } from "./recipe.ts";
 import { loadConnection, loadRecipes, MORE_ORIGINS, saveConnection } from "./settings.ts";
@@ -14,8 +15,9 @@ const workButton = part("work", HTMLButtonElement);
 const slots = part("slots", HTMLDivElement);
 const allow = part("allow", HTMLButtonElement);
 const form = part("connection", HTMLFormElement);
-const url = part("url", HTMLInputElement);
-const key = part("key", HTMLInputElement);
+const code = part("code", HTMLInputElement);
+const access = part("access", HTMLButtonElement);
+const connected = part("connected", HTMLParagraphElement);
 
 const background = (request: BackgroundRequest): Promise<BackgroundReply> => chrome.runtime.sendMessage(request);
 
@@ -60,17 +62,41 @@ async function showAllow(): Promise<void> {
   allow.hidden = await chrome.permissions.contains({ origins: MORE_ORIGINS });
 }
 
+/** The browser asks the user before the extension may reach another address than this computer. */
+async function showConnection(): Promise<void> {
+  const connection = await loadConnection();
+  connected.hidden = !connection;
+  access.hidden = true;
+  if (!connection) return;
+  const { host } = new URL(connection.url);
+  const origins = originsFor(connection);
+  connected.textContent = `Jobs come from ${host}`;
+  access.textContent = `Allow the extension to reach ${host}`;
+  access.hidden = !origins.length || (await chrome.permissions.contains({ origins }));
+  access.onclick = () => void chrome.permissions.request({ origins }).then(showAll);
+}
+
+const showAll = (): Promise<unknown> => Promise.all([showConnection(), showStatus()]);
+
+async function connect(): Promise<void> {
+  const connection = parseCode(code.value);
+  // Saved first: Chrome may close this window when it asks.
+  await saveConnection(connection);
+  code.value = "";
+  const origins = originsFor(connection);
+  if (origins.length) await chrome.permissions.request({ origins });
+  await showAll();
+}
+
 allow.onclick = () => void chrome.permissions.request({ origins: MORE_ORIGINS }).then(showAllow);
 resume.onclick = () => void background({ type: "resume" }).then(showStatus);
 form.onsubmit = (event) => {
   event.preventDefault();
-  void loadConnection()
-    .then((saved) => saveConnection({ bridgeUrl: url.value, key: key.value.trim() || saved.key }))
-    .then(showStatus)
-    .catch((error: unknown) => (status.textContent = error instanceof Error ? error.message : String(error)));
+  void connect().catch(
+    (error: unknown) => (status.textContent = error instanceof Error ? error.message : String(error)),
+  );
 };
 
-void loadConnection().then(({ bridgeUrl }) => (url.value = bridgeUrl));
-void showStatus();
+void showAll();
 void showTab();
 void showAllow();
