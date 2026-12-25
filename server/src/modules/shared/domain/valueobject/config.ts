@@ -21,6 +21,8 @@ export type Config = {
     textModels: string[];
     limits: Record<string, { rpm: number; rpd: number }>;
   };
+  /** MEDIA_BRIDGE_URL: the operator's local bridge to a media tool without an API of its own; null: none. */
+  mediaBridgeUrl: string | null;
   /** The persona's choice for generated pictures and clips; each plugin maps it to its own models. */
   media: { quality: MediaQuality };
   /** The owner on the Mac: the local folder of reference images. */

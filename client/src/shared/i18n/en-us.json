@@ -1248,5 +1248,8 @@
   "Add a picture or a video first.": "Add a picture or a video first.",
   "No slide is finished yet.": "No slide is finished yet.",
   "Connect a video AI in Settings → Connections first.": "Connect a video AI in Settings → Connections first.",
-  "{{value1}} does not take this kind of post or these files. Take it off this post.": "{{value1}} does not take this kind of post or these files. Take it off this post."
+  "{{value1}} does not take this kind of post or these files. Take it off this post.": "{{value1}} does not take this kind of post or these files. Take it off this post.",
+  "Google Flow (your Chrome)": "Google Flow (your Chrome)",
+  "Makes pictures and videos in your own Google Flow tab with the Flow bridge extension. It uses your Flow credits. Google may limit or close an account that is automated.": "Makes pictures and videos in your own Google Flow tab with the Flow bridge extension. It uses your Flow credits. Google may limit or close an account that is automated.",
+  "Flow bridge key": "Flow bridge key"
 }

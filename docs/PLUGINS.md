@@ -12,6 +12,7 @@ the database.
 | `tiktok`     | OAuth (Login Kit) or access token     | analytics                                   |
 | `gemini`     | API key                               | text-ai, image-ai, video-ai (paid tier)     |
 | `cloudflare` | account ID + API token                | image-ai                                    |
+| `flow`       | key of the local Flow bridge          | image-ai, video-ai (the user's Flow tab)    |
 
 ## Parts of the app and who does the work
 
@@ -116,6 +117,17 @@ version and the Gemini gateway and models; never `APP_SECRET` or another plugin'
 - **`videoDownloader`** (optional, no capability) gets the video behind a public post link of the plugin's own network:
   `handles(link)`, `locate(link)` for the player and `download(link, maxBytes)` for the text AI. Studio and the post popup ask
   whichever plugin that is on handles the link. Only `meta` has one, for Instagram Reels.
+
+## Google Flow
+
+Google Flow has no API. The `flow` plugin orders from [`flow-bridge/`](../flow-bridge/README.md), a small server on the user's
+computer, and its Chrome extension makes the picture or video in the user's own signed-in Flow tab.
+
+- The address is the operator's `MEDIA_BRIDGE_URL`, never a customer's field: a server must not call addresses a customer types.
+- The user records the steps in Flow once per kind: post pictures, tall 9:16 pictures and videos. Format, length and model are the
+  ones chosen in that recording; the app's quality setting does not reach it. Pictures come back as JPEG.
+- It never gets past a check for humans, a limit or a refusal of Flow. When Flow asks for a person, all jobs stop until the
+  user presses Resume. Keep it that way: no stealth browser, no captcha tokens, no pool of accounts.
 
 ## Webhooks
 

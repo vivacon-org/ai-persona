@@ -10,7 +10,12 @@ export function emptyPluginContext(credentials: Record<string, string> = {}): Pl
   const settings: Map<string, string> = new Map();
   return {
     personaId: "contract",
-    config: { metaGraphVersion: "v26.0", media: { quality: "standard" }, gemini: { textModels: [], limits: {} } },
+    config: {
+      metaGraphVersion: "v26.0",
+      mediaBridgeUrl: null,
+      media: { quality: "standard" },
+      gemini: { textModels: [], limits: {} },
+    },
     credentials,
     linkedAccount: null,
     state: {

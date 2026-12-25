@@ -41,6 +41,10 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 | **YouTube** _(optional)_               | Click **Connect** and choose your channel. Allow uploads too if you want to post Shorts.                                                                            | **Test** |
 | **TikTok** _(optional)_                | Click **Connect** and approve access (read-only).                                                                                        | **Test** |
 
+**Google Flow** can also make pictures and videos for the app, in your own Flow tab. This works only when the app runs on your computer
+(`npm run flow`), and Google may limit an account that is automated: use a separate Google Account.
+Setup: [flow-bridge/README.md](../flow-bridge/README.md).
+
 - Each service has an **On** switch. Turn off what you don't use: the app stops using it and keeps its keys, so turning it
   back on needs no new setup. **Disconnect and delete keys** removes its keys and linked account.
 - Keys are stored encrypted; only their last 4 characters are ever shown. To replace one, paste a new value; to remove it,
@@ -75,6 +79,9 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 
 1. Pick a trending post as inspiration. Your text AI writes an idea, an image prompt and a caption draft (it never copies the
    face or identity of the person in the original post).
+   - **The style of the original is kept:** phone snapshot, studio or film photo, black and white, comic, anime, painting, 3D and so on.
+     To change it, say so in the note, such as "make it a phone photo". Of a drawing only the technique is kept: your persona gets her
+     own outfit and colors, not the costume or logo of a known character.
    - **Reels:** the AI watches the whole video with its sound and writes a shot list for your persona: for every shot the height
      and side of the camera, its distance in metres, what the picture cuts off, the background from left to right, the
      movements, timing and speech. Distances are estimates, and it can miss a cut: compare the list with the Reel before you

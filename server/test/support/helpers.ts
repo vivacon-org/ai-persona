@@ -166,6 +166,7 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   },
   webhooks: { meta: { verifyToken: "" } },
   gemini: { apiKey: "", textModels: ["m"], limits: {} },
+  mediaBridgeUrl: null,
   media: { quality: "standard" },
   imageGen: { refDir: "" },
   features: { watermarkGeneralTab: process.env.FEATURE_WATERMARK_GENERAL_TAB !== "false" },
