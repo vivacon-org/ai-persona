@@ -33,6 +33,7 @@ npm run dev
 | `npm run setup` | Once after cloning: installs `client/` and `server/`, the pre-commit hook, and creates `.env` from `.env.example`. |
 | `npm run dev` | Local development. Open `http://localhost:5173`: the page updates as you edit client code (no F5) and the API on `:8787` restarts when server code changes. |
 | `npm start` | Production-like local run: builds the client and serves everything on `http://localhost:8787`. No auto reload. |
+| `npm run flow` | `npm start` plus the [Flow bridge](flow-bridge/README.md): pictures and videos from your own Google Flow tab. |
 | `npm run check` | Everything CI checks: lint, format, types and tests of both apps, plus the local Worker suite. |
 | `npm run cf:dev` | The Cloudflare build in the local simulator (local D1, port 8788). |
 | `npm run cf:deploy` | Builds, applies migrations to the remote D1 and deploys the Worker. |
@@ -50,6 +51,7 @@ PROD:
 - [How to earn money with it](docs/STRATEGY.md)
 - [Architecture and rules](docs/ARCHITECTURE.md)
 - [Integration plugins](docs/PLUGINS.md)
+- [Google Flow as a provider: local API and Chrome extension](flow-bridge/README.md)
 - [Personas and plugins in pictures](docs/multi-tenant-and-plugins.html) (open in a browser)
 - [Agent & contributor rules](AGENTS.md)
 - [Deployment: Cloudflare and Node.js hosts](docs/CLOUDFLARE.md)

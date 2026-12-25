@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Flow bridge</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <h1>Flow bridge</h1>
+    <p id="status" role="status">Checking…</p>
+    <button id="resume" hidden>Resume</button>
+
+    <h2>This tab</h2>
+    <button id="work" disabled>Use this Flow tab for jobs</button>
+
+    <h2>Teach the steps</h2>
+    <p>
+      Make one by hand. Choose picture or video, the format and one result every time, also when they are already right:
+      the job before may have used others. Type any prompt, add a picture if the kind needs one, and start it.
+    </p>
+    <div id="slots"></div>
+
+    <button id="allow" hidden>Allow downloads from Google (only when a result cannot be read)</button>
+
+    <h2>Connection</h2>
+    <form id="connection">
+      <label>Bridge address <input id="url" type="url" required /></label>
+      <label>Key of the extension <input id="key" type="password" autocomplete="off" placeholder="unchanged" /></label>
+      <button>Save</button>
+    </form>
+    <script src="popup.js"></script>
+  </body>
+</html>

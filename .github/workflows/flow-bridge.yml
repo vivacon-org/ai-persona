@@ -1,0 +1,38 @@
+name: Flow bridge
+
+# The local bridge and its Chrome extension. Never deployed; the tests never open Google Flow.
+on:
+  push:
+    branches: [main]
+    paths: ["flow-bridge/**", ".github/workflows/flow-bridge.yml"]
+  pull_request:
+    paths: ["flow-bridge/**", ".github/workflows/flow-bridge.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-flow-bridge:
+    name: check-flow-bridge
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: flow-bridge
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: flow-bridge/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Check format, types, tests and the build
+        run: npm run check
