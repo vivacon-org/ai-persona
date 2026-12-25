@@ -65,7 +65,7 @@ export class YoutubeClientImpl implements YoutubeClient {
     const session: Response = await this.call(
       YOUTUBE_UPLOAD_URL,
       "POST",
-      { uploadType: "resumable", part: "snippet,status" },
+      { uploadType: "resumable", part: Object.keys(metadata).join(",") },
       JSON.stringify(metadata),
       { "X-Upload-Content-Type": video.type, "X-Upload-Content-Length": String(video.size) },
     );

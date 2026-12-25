@@ -10,11 +10,16 @@ import { codeParams, oauthJson, requestGrant } from "@/modules/shared/infra/clie
 import { GOOGLE_AUTHORIZE_URL, YOUTUBE_CHANNEL_URL, YOUTUBE_TOKEN_URL } from "./youtube-urls";
 
 const ENDPOINT: { url: string; clientParam: string } = { url: YOUTUBE_TOKEN_URL, clientParam: "client_id" };
-// Read-only: the app reads the channel's videos, comments and analytics, it never uploads.
-const SCOPE: string =
-  "https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly";
+/** Lets the app add videos to the channel, and nothing else: it cannot change or delete any. */
+export const YOUTUBE_UPLOAD_SCOPE: string = "https://www.googleapis.com/auth/youtube.upload";
+// The rest is read-only: the channel's videos, comments and analytics.
+const SCOPE: string = [
+  "https://www.googleapis.com/auth/youtube.readonly",
+  "https://www.googleapis.com/auth/yt-analytics.readonly",
+  YOUTUBE_UPLOAD_SCOPE,
+].join(" ");
 
-/** Sign in with Google and share one YouTube channel, read-only. */
+/** Sign in with Google and share one YouTube channel: read it, and upload videos to it. */
 export class YoutubeOAuthProvider implements OAuthProvider {
   readonly id: string = "youtube";
   readonly name: string = "YouTube";

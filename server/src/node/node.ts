@@ -6,6 +6,7 @@ import { makePlatform, type Platform } from "@/app/container";
 import { loadConfig, readEnvValues } from "@/modules/shared/infra/config/config-node";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import { LocalMediaStore } from "@/modules/shared/infra/storage/local-media-store";
+import { AutopilotRunner } from "./autopilot-runner";
 import { BackgroundJobs } from "./background-jobs";
 import { mountClientAssets } from "./client-assets";
 import { installShutdownHandlers } from "./graceful-shutdown";
@@ -24,6 +25,7 @@ const platform: Platform = await makePlatform(loadConfig(process.env, envValues)
 const log: Log = platform.log; // console + ~/ai-persona/logs/app-<day>.log + database (not shown to personas)
 const runners: PersonaFetchRunners = new PersonaFetchRunners();
 const jobs: BackgroundJobs = new BackgroundJobs(log);
+const autopilot: AutopilotRunner = new AutopilotRunner();
 
 // The button starts the fetch and returns at once; the page follows /api/trends/progress.
 const app: Hono = makeApp(platform, {
@@ -35,6 +37,9 @@ const app: Hono = makeApp(platform, {
     return { started: true };
   },
   fetchProgress: (container) => runners.for(container).progress(),
+  onAutopilot: async (container, runIds) => {
+    void autopilot.start(container, runIds);
+  },
 });
 mountPublicMedia(app, new LocalMediaStore(join(platform.config.dataDir, "media"), platform.config.publicMediaBaseUrl));
 mountClientAssets(app);
@@ -48,8 +53,10 @@ const server: ServerType = startHttpServer(app, platform.config.port, host, tls,
 // LOCAL_JOBS=off in .env: this server only answers the page (and its buttons). Use it when Cloudflare is the live copy,
 // so the two never both publish a scheduled post, fetch trends or spend Meta/Gemini quota on their own.
 if (!platform.config.localJobs)
-  log.warn("Background jobs are OFF (LOCAL_JOBS=off): no auto-fetch, no scheduled publishing, no insights or cleanup");
-else scheduleLocalJobs(platform, jobs, runners);
+  log.warn(
+    "Background jobs are OFF (LOCAL_JOBS=off): no auto-fetch, no scheduled publishing, no Autopilot, no insights or cleanup",
+  );
+else scheduleLocalJobs(platform, jobs, runners, autopilot);
 
 installShutdownHandlers({
   server,
@@ -57,6 +64,7 @@ installShutdownHandlers({
   stopJobs: () => jobs.stop(),
   pending: () => [
     jobs.idle(),
+    ...autopilot.inFlight(),
     ...runners.inFlight().map((fetching) =>
       fetching.then(
         () => undefined,

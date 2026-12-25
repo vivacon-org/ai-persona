@@ -4,6 +4,7 @@ import type { InboxIntent } from "@/modules/inbox/domain/valueobject/inbox-inten
 import type { InboxPlatform } from "@/modules/inbox/domain/valueobject/inbox-platform";
 import type { InboxStatus, InboxView } from "@/modules/inbox/domain/valueobject/inbox-status";
 import type { Database, SqlRow, SqlValue } from "@/modules/shared/infra/persistence/model/database";
+import { textOrNull } from "@/modules/shared/infra/persistence/sql-helpers";
 
 const COLUMNS: string =
   "id, platform, kind, external_id, parent_id, post_id, permalink, author, text, intent, status, draft, reply_text, reply_id, error, received_at, updated_at";
@@ -193,10 +194,6 @@ function toItem(row: SqlRow): InboxItem {
     receivedAt: Number(row.received_at),
     updatedAt: Number(row.updated_at),
   };
-}
-
-function textOrNull(value: SqlValue | undefined): string | null {
-  return typeof value === "string" ? value : null;
 }
 
 function intentOf(value: SqlValue | undefined): InboxIntent {

@@ -13,6 +13,7 @@ import {
 } from "@/modules/accounts";
 import { PublicationScheduleImpl, stalePublishingCutoff } from "@/modules/publishing";
 import { LogRepoImpl } from "@/modules/settings";
+import { buildPublicLinkPages } from "@/modules/offers";
 import { DAY, type Clock } from "@/modules/shared/domain/port/clock";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
@@ -285,6 +286,8 @@ export function buildPlatform(config: Config, runtime: Runtime) {
     accountService: accounts.accountService,
     personasService: accounts.personasService,
     personaKeyService: accounts.personaKeyService,
+    throttleService: accounts.throttleService,
+    publicLinkPageService: buildPublicLinkPages(runtime.database, clock),
     personaIds: (): Promise<string[]> => accounts.personaRepo.listIds(),
     personaContainer,
     invalidate,

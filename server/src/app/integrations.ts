@@ -1,6 +1,6 @@
 import type { FeatureChoices, PersonaKeys } from "@/modules/accounts";
 import type { InboxChannel } from "@/modules/inbox";
-import type { ImageGenerator } from "@/modules/character";
+import type { ImageGenerator, VideoGenerator } from "@/modules/character";
 import type { AnalyticsSource, InsightsFeed, Publisher } from "@/modules/publishing";
 import type { SettingsRepo } from "@/modules/shared/domain/port/settings-repo";
 import type { TextAi } from "@/modules/shared/domain/port/text-ai";
@@ -20,6 +20,7 @@ import type { ServiceView } from "./service-view";
 export type IntegrationAdapters = {
   textAi: TextAi;
   imageGenerator: ImageGenerator;
+  videoGenerator: VideoGenerator;
   trendFeed: TrendFeed;
   publishers: readonly Publisher[];
   insightsFeeds: readonly InsightsFeed[];
@@ -107,6 +108,10 @@ function chosenAdapters(providers: FeatureProviders): Omit<IntegrationAdapters, 
     imageGenerator: {
       ready: () => providers.available("image-ai"),
       generate: async (input) => (await providers.one("image-ai", "imageAi")).generate(input),
+    },
+    videoGenerator: {
+      ready: () => providers.available("video-ai"),
+      generate: async (input) => (await providers.one("video-ai", "videoAi")).generate(input),
     },
     trendFeed: {
       ready: () => providers.available("trends"),

@@ -12,7 +12,7 @@ const MINUTE = 60_000;
 const HOUR: number = 60 * MINUTE;
 
 export type ThrottleKind =
-  "login" | "login-network" | "two-factor" | "password" | "register" | "forgot" | "device-email";
+  "login" | "login-network" | "two-factor" | "password" | "register" | "forgot" | "device-email" | "link-count";
 
 export const THROTTLE_POLICIES: Readonly<Record<ThrottleKind, ThrottlePolicy>> = {
   /** Wrong passwords of one account. */
@@ -28,4 +28,9 @@ export const THROTTLE_POLICIES: Readonly<Record<ThrottleKind, ThrottlePolicy>> =
   "device-email": { maxAttempts: 10, lockMs: HOUR, maxLockMs: HOUR, forgetMs: HOUR },
   /** Reset emails asked for from one network. */
   forgot: { maxAttempts: 10, lockMs: 10 * MINUTE, maxLockMs: HOUR, forgetMs: HOUR },
+  /**
+   * Counted views and clicks of the public link pages from one network. Every count is a database write. High, because a
+   * mobile carrier puts thousands of people behind one address.
+   */
+  "link-count": { maxAttempts: 600, lockMs: 10 * MINUTE, maxLockMs: 10 * MINUTE, forgetMs: 10 * MINUTE },
 };

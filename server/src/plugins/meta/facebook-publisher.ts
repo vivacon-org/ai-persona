@@ -15,6 +15,7 @@ import type { MetaPayload } from "./model/meta-payload";
 export class FacebookPublisher implements Publisher {
   readonly platform: string = "facebook";
   readonly name: string = "Facebook";
+  readonly carouselVideos: boolean = false;
 
   constructor(
     private metaClient: MetaClient,
@@ -26,14 +27,24 @@ export class FacebookPublisher implements Publisher {
   }
 
   check(post: PostFacts): Issue[] {
-    const mixedCarousel: boolean =
-      post.format === PublicationFormat.CAROUSEL && post.media.some(({ file }) => isVideoFile(file));
+    // Meta's publishing API takes the AI label for Reels and video Stories only, and no paid partnership label.
+    const labelledByApi: boolean =
+      post.format === PublicationFormat.REEL ||
+      (post.format === PublicationFormat.STORY && post.media.some(({ file }) => isVideoFile(file)));
     return [
-      ...(mixedCarousel
+      ...(post.aiLabel && !labelledByApi
         ? [
             {
-              level: "error" as const,
-              text: "Facebook Page multi-photo posts accept photos only. Use Instagram for a carousel with video.",
+              level: "warn" as const,
+              text: "Facebook takes the AI label from this app only for Reels and video Stories. Add it to this post on Facebook after posting.",
+            },
+          ]
+        : []),
+      ...(post.paidPartnership
+        ? [
+            {
+              level: "warn" as const,
+              text: "Facebook does not take the paid partnership label from this app. Add it to this post on Facebook after posting.",
             },
           ]
         : []),
@@ -66,9 +77,9 @@ export class FacebookPublisher implements Publisher {
     if (!firstMedia) throw new MetaError("No media to publish.");
     switch (request.format) {
       case PublicationFormat.REEL:
-        return this.publishVideo("video_reels", firstMedia.url, pageToken, request.caption);
+        return this.publishVideo("video_reels", firstMedia.url, pageToken, request);
       case PublicationFormat.STORY:
-        if (firstMedia.kind === "video") return this.publishVideo("video_stories", firstMedia.url, pageToken);
+        if (firstMedia.kind === "video") return this.publishVideo("video_stories", firstMedia.url, pageToken, request);
         const photo: MetaPayload = await this.metaClient.post(
           photosPath,
           { url: firstMedia.url, published: "false" },
@@ -113,7 +124,7 @@ export class FacebookPublisher implements Publisher {
     edge: "video_reels" | "video_stories",
     mediaUrl: string,
     pageToken: string,
-    caption = "",
+    { caption, aiLabel }: PublishRequest,
   ): Promise<string> {
     const path: string = `${this.pageId}/${edge}`;
     const session: MetaPayload = await this.metaClient.post(path, { upload_phase: "start" }, pageToken);
@@ -125,6 +136,7 @@ export class FacebookPublisher implements Publisher {
       {
         upload_phase: "finish",
         video_id: videoId,
+        ...(aiLabel ? { is_ai_generated: "true" } : {}),
         ...(edge === "video_reels" ? { video_state: "PUBLISHED", description: caption } : {}),
       },
       pageToken,

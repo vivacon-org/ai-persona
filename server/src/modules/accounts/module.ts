@@ -31,6 +31,8 @@ export type AccountsModule = {
   accountService: AccountService;
   personasService: PersonasService;
   personaKeyService: PersonaKeyService;
+  /** For routes outside this module that a stranger can call to cost something. */
+  throttleService: ThrottleService;
   personaRepo: PersonaRepo;
   personaIntegrationRepo: PersonaIntegrationRepo;
   webhookAccountRepo: WebhookAccountRepo;
@@ -63,13 +65,19 @@ export function buildAccountsModule(deps: AccountsModuleDeps): AccountsModule {
     deps.log,
     deps.keyDefs,
   );
+  const throttleService: ThrottleService = new ThrottleService(
+    new ThrottleRepoImpl(deps.database),
+    authCrypto,
+    deps.clock,
+    deps.log,
+  );
   return {
     accountService: new AccountService({
       userRepo: new UserRepoImpl(deps.database),
       sessionRepo: new SessionRepoImpl(deps.database),
       passwordResetRepo: new PasswordResetRepoImpl(deps.database),
       loginChallengeRepo: new LoginChallengeRepoImpl(deps.database),
-      throttleService: new ThrottleService(new ThrottleRepoImpl(deps.database), authCrypto, deps.clock, deps.log),
+      throttleService,
       twoFactorService: new TwoFactorService(
         new TwoFactorRepoImpl(deps.database),
         new TotpCodes(),
@@ -85,6 +93,7 @@ export function buildAccountsModule(deps: AccountsModuleDeps): AccountsModule {
     }),
     personasService: new PersonasService(personaRepo, personaKeyService, authCrypto, deps.clock),
     personaKeyService,
+    throttleService,
     personaRepo,
     personaIntegrationRepo: new PersonaIntegrationRepoImpl(deps.database),
     webhookAccountRepo: new WebhookAccountRepoImpl(deps.database),

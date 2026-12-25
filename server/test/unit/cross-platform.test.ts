@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { WORKER_PATHS } from "@/worker/worker-paths";
 
 const WEB: string = join(import.meta.dirname, "../../..");
 
@@ -41,5 +42,7 @@ describe("cross-platform build and deploy scripts", () => {
     expect(raw).toContain('"directory": "../client/dist"');
     expect(raw).toContain('"FEATURE_WATERMARK_GENERAL_TAB": "false"');
     expect(existsSync(join(WEB, "server", "src", "worker", "index.ts"))).toBe(true);
+    // Any other path is answered with a client file, before the Worker sees it.
+    expect(raw).toContain(`"run_worker_first": [${WORKER_PATHS.map((path) => `"${path}*"`).join(", ")}]`);
   });
 });

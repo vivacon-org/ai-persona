@@ -1,7 +1,7 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0033_media_files.sql`.
+> Last synced with migration: `0037_autopilot_slides.sql`.
 
 Renders natively in the VS Code Markdown Preview and GitHub via Mermaid `erDiagram`.
 
@@ -33,6 +33,14 @@ erDiagram
     social_posts ||--o{ social_post_metrics : "records metrics"
     style_presets |o--o{ studio_idea_slides : "styles prompt"
     personas ||--o{ media_files : "stored files and their size"
+    personas ||--o{ offers : "earns with"
+    personas ||--o| link_pages : "public page with the offers"
+    offers ||--o{ offer_stats : "clicks per day"
+    offers ||--o{ offer_earnings : "paid per month"
+    offers |o--o{ studio_publications : "promoted by"
+    personas ||--o{ autopilot_runs : "posts made by Autopilot"
+    studio_ideas |o--o| autopilot_runs : "idea of the run"
+    studio_publications |o--o| autopilot_runs : "draft of the run"
     personas ||--o{ watermark_items : "media list (Node only)"
     watermark_items ||--o{ watermark_attempts : "every run"
 
@@ -119,7 +127,7 @@ erDiagram
 
     persona_feature_providers {
         TEXT persona_id PK "FK to personas.id"
-        TEXT feature PK "text-ai, image-ai, trends, publish, analytics, inbox (app/feature-catalog.ts)"
+        TEXT feature PK "text-ai, image-ai, video-ai, trends, publish, analytics, inbox (app/feature-catalog.ts)"
         TEXT plugin_id PK
         INTEGER used "1 = the chosen provider; 0 = left out; no rows = automatic"
         INTEGER updated_at
@@ -296,6 +304,73 @@ erDiagram
         INTEGER updated_at
         TEXT platform_extra "nullable JSON"
         INTEGER version "optimistic-lock token, bumped on every write"
+        INTEGER ai_label "1 (default): tell the network that it is AI-generated"
+        INTEGER paid_partnership "1: tell the network that somebody pays for it"
+        TEXT offer_id "nullable, offers.id (no FK: a deleted offer leaves it dangling)"
+    }
+
+    offers {
+        TEXT persona_id PK "FK to personas.id"
+        TEXT id PK
+        TEXT kind "affiliate | sponsored | own"
+        TEXT title
+        TEXT url "https only"
+        TEXT details "facts the caption AI may use"
+        TEXT code
+        INTEGER shown "1: on the public page"
+        INTEGER created_at
+        INTEGER updated_at
+    }
+
+    link_pages {
+        TEXT persona_id PK "FK to personas.id"
+        TEXT handle UK "address of the page: /p/<handle>"
+        TEXT title
+        TEXT bio
+        INTEGER published "0: the address answers 404"
+        INTEGER updated_at
+    }
+
+    offer_stats {
+        TEXT persona_id PK "FK to personas.id"
+        TEXT day PK "YYYY-MM-DD, UTC"
+        TEXT offer_id PK "'' counts views of the page"
+        INTEGER hits "no visitor data"
+    }
+
+    offer_earnings {
+        TEXT persona_id PK "FK to personas.id"
+        TEXT offer_id PK "offers.id"
+        TEXT month PK "YYYY-MM"
+        TEXT currency PK
+        INTEGER amount "hundredths; typed in by the user"
+    }
+
+    autopilot_runs {
+        TEXT persona_id PK "FK to personas.id"
+        TEXT id PK
+        INTEGER slot_at "when the post is meant to go out"
+        TEXT media "photo | video"
+        TEXT status "preparing | review | approved | rejected | failed"
+        TEXT step "next while preparing: trends, idea, image, watermark, check, video, video_check, post"
+        TEXT candidate_id "nullable, studio_ideas.id"
+        TEXT image_id "best picture so far, studio_idea_assets.id"
+        TEXT draft_id "picture waiting for its check"
+        TEXT video_id "clip made from image_id"
+        TEXT publication_id "nullable, studio_publications.id"
+        INTEGER tries "pictures made"
+        INTEGER failures "3 = failed"
+        INTEGER score "0 to 100 from the quality check"
+        TEXT problems "JSON string[]"
+        TEXT note "the user's wish for another try"
+        TEXT error
+        INTEGER lease_until "above 0 while a step runs"
+        INTEGER manual "1 = started with Make a post now"
+        TEXT watermark "none | removed | failed, NULL when the step did not run"
+        TEXT slides "JSON, one entry per picture or clip of the post: index, media, resultId, ownId, score, problems, watermark; [] until there is an idea"
+        INTEGER slide "place in slides that is worked on; image_id to problems are about it"
+        INTEGER created_at
+        INTEGER updated_at
     }
 
     studio_publication_assets {
@@ -455,6 +530,10 @@ erDiagram
 | `studio_idea_assets`        | `studio_idea_assets_file`                      | `(persona_id, file)`                                                      | What a stored file belongs to (Settings → Storage)                                           |
 | `media_files`               | `media_files_size`                             | `(persona_id, bytes DESC, file DESC)`                                     | Storage page, largest first; sum per persona                                                 |
 | `style_presets`             | `style_presets_created_at`                     | `(persona_id, created_at, id)`                                            | Preset order                                                                                 |
+| `link_pages`                | `link_pages_handle`                            | `(handle)` UNIQUE                                                         | The page of an address (all personas); one address, one persona                              |
+| `autopilot_runs`            | `autopilot_runs_slot`                          | `(persona_id, slot_at)` UNIQUE `WHERE status IN (open)`                   | One open post per planned time, also when two copies of the app plan at once                 |
+| `autopilot_runs`            | `autopilot_runs_status`                        | `(persona_id, status, slot_at, id)`                                       | Open and failed runs                                                                         |
+| `autopilot_runs`            | `autopilot_runs_created`                       | `(persona_id, created_at, id)`                                            | Posts started in the last day, last media kind                                               |
 | `watermark_items`           | `watermark_items_list`                         | `(persona_id, mode, position, id) WHERE removed_at IS NULL`               | The media list in its order                                                                  |
 | `watermark_attempts`        | `watermark_attempts_history`                   | `(persona_id, mode, started_at DESC, id DESC)`                            | History pages, pruning                                                                       |
 | `watermark_attempts`        | `watermark_attempts_item`                      | `(persona_id, item_id, started_at DESC, id DESC)`                         | Latest attempt of each item                                                                  |
@@ -467,6 +546,6 @@ erDiagram
 
 ## Retention & Query Rules
 
-- **Pruned hourly:** platform housekeeping (`server/src/app/platform.ts`) prunes `logs` (7 d, all personas), expired `sessions`, `password_resets`, `login_challenges` and `auth_throttles`, and `deleted_personas` (1 d, erasing what is left of each persona every hour until then); each persona's `housekeeping` (`server/src/app/build.ts`) prunes `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `inbox_items` (90 d: other people's comments), `watermark_attempts` of media no longer on the list (365 d) and then their `watermark_items`, `media_files` under `frames/` with their files (1 d), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
-- **Kept indefinitely:** `watermark_items` still on the list with their attempts, `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, `personas`, `users`, `user_two_factor` (one row per user), `user_recovery_codes` (10 per user), `persona_keys` (one row per key name), `persona_integrations` (one row per plugin at most), `persona_feature_providers` (one row per part and plugin at most), `webhook_accounts` (two rows per linked Page; deleted on Disconnect), `media_files` (one row per stored file, limited by `STORAGE_LIMIT_MB` per account), and `character_media` / `style_presets` (hand-made lists capped on write by `CHARACTER_LIMITS`: 24 media, 30 presets).
+- **Pruned hourly:** platform housekeeping (`server/src/app/platform.ts`) prunes `logs` (7 d, all personas), expired `sessions`, `password_resets`, `login_challenges` and `auth_throttles`, and `deleted_personas` (1 d, erasing what is left of each persona every hour until then); each persona's `housekeeping` (`server/src/app/build.ts`) prunes `api_calls` (2 d), `trend_source_stats` (8 d, keeping newest older baseline), `social_post_metrics` **only** where `source = 'analytics'` (90 d), `inbox_items` (90 d: other people's comments), `watermark_attempts` of media no longer on the list (365 d) and then their `watermark_items`, `media_files` under `frames/` with their files (1 d), `offer_stats` (400 d), `autopilot_runs` (90 d after their planned time), `trend_posts` / `trend_post_snapshots` (trimmed on write & pruned by age).
+- **Kept indefinitely:** `watermark_items` still on the list with their attempts, `trend_sources`, `studio_ideas`, `studio_idea_slides`, `studio_idea_assets` in use, `studio_publications`, `social_posts`, `social_post_metrics` where `source = 'insights_job'`, `hashtag_quota` (<= 30 / 7 d), `settings`, `personas`, `users`, `user_two_factor` (one row per user), `user_recovery_codes` (10 per user), `persona_keys` (one row per key name), `persona_integrations` (one row per plugin at most), `persona_feature_providers` (one row per part and plugin at most), `webhook_accounts` (two rows per linked Page; deleted on Disconnect), `media_files` (one row per stored file, limited by `STORAGE_LIMIT_MB` per account), `offers` (30 at most), `link_pages` (one per persona), `offer_earnings` (one row per offer, month and currency; deleted with the offer), and `character_media` / `style_presets` (hand-made lists capped on write by `CHARACTER_LIMITS`: 24 media, 30 presets).
 - **Single-query joins & explicit columns:** prefer `JOIN` + explicit column lists over `SELECT *` or N+1 queries.

@@ -106,7 +106,6 @@ describe("api", () => {
       needImages: 0,
       toReview: 0,
       ready: 0,
-      drafts: 0,
       failed: 0,
       scheduled: 0,
     });

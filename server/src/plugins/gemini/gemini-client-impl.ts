@@ -1,6 +1,7 @@
 import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
 import type { GeminiClient } from "./gemini-client";
 import { GeminiVideoFiles, videoPart } from "./gemini-video-files";
+import { toBase64 } from "@/modules/shared/domain/util/base64";
 import type { GeminiFile } from "./model/gemini-file";
 import type { GeminiResponse } from "./model/gemini-response";
 import type { QuotaLimiter } from "@/modules/shared/infra/client/model/quota-limiter";
@@ -81,7 +82,7 @@ export class GeminiClientImpl implements GeminiClient {
     const videoFiles: GeminiVideoFiles = new GeminiVideoFiles(this.apiKey, this.http);
     const file: GeminiFile | null = video ? await videoFiles.upload(video) : null;
     const media: Record<string, unknown>[] = [
-      ...images.map((bytes) => ({ inline_data: { mime_type: sniff(bytes), data: base64(bytes) } })),
+      ...images.map((bytes) => ({ inline_data: { mime_type: sniff(bytes), data: toBase64(bytes) } })),
       ...(file ? [videoPart(file)] : []),
     ];
     let last: Error | null = null;
@@ -158,14 +159,6 @@ function retrySeconds(json: GeminiResponse): number | null {
   }
   const match: RegExpMatchArray | null = String(json.error?.message ?? "").match(/retry in ([\d.]+)s/i);
   return match ? Number(match[1]) : null;
-}
-
-/** Works on Node and Cloudflare Workers (no Buffer there). */
-export function base64(bytes: Uint8Array): string {
-  let binaryString: string = "";
-  for (let i: number = 0; i < bytes.length; i += 0x8000)
-    binaryString += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binaryString);
 }
 
 function sniff(bytes: Uint8Array): string {

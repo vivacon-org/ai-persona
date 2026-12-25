@@ -2,6 +2,7 @@ import { buildContainer, type Container } from "@/app/build";
 import type { Platform } from "@/app/platform";
 import type { Runtime } from "@/app/runtime";
 import { buildAccountsModule, type AccountsModule } from "@/modules/accounts";
+import { buildPublicLinkPages } from "@/modules/offers";
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import { keysFromConfig, MemoryMailer, ownerScope } from "./helpers";
 import { pluginKeyDefs } from "@/plugins/registry";
@@ -38,6 +39,8 @@ export function platformAround(
     accountService: accounts.accountService,
     personasService: accounts.personasService,
     personaKeyService: accounts.personaKeyService,
+    throttleService: accounts.throttleService,
+    publicLinkPageService: buildPublicLinkPages(runtime.database, { now: () => Date.now() }),
     personaIds: async () => [container.personaId],
     personaContainer: async () => container,
     invalidate: () => undefined,

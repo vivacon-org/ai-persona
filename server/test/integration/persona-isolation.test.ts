@@ -208,7 +208,7 @@ describe("personas: accounts and isolation", () => {
     const first: Response = await get("/api/integrations", alice.cookie);
     expect(first.status, await first.clone().text()).toBe(200);
     const ids: string[] = (await list(alice.cookie)).map((view) => view.id);
-    expect(ids).toEqual(["meta", "youtube", "tiktok", "gemini", "cloudflare"]);
+    expect(ids).toEqual(["meta", "youtube", "tiktok", "cloudflare", "gemini"]);
     expect((await list(alice.cookie)).find((view) => view.id === "tiktok")?.keys.map((key) => key.name)).toEqual([
       "TIKTOK_ACCESS_TOKEN",
     ]);

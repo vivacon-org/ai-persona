@@ -18,6 +18,12 @@ export type Publication = {
   altText: string;
   locationId: string | null;
   collaborators: string[];
+  /** Tell the network that the picture or video is AI-generated. */
+  aiLabel: boolean;
+  /** Tell the network that somebody pays for this post. */
+  paidPartnership: boolean;
+  /** What this post promotes (Earn). */
+  offerId: string | null;
   platforms: Platform[];
   mode: PublishMode;
   format?: PublicationFormat | undefined;

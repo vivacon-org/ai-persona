@@ -1,4 +1,5 @@
 import type { Database, SqlRow, SqlValue } from "@/modules/shared/infra/persistence/model/database";
+import { idList, IN_LIST } from "@/modules/shared/infra/persistence/sql-helpers";
 import type { Platform } from "@/modules/publishing/domain/valueobject/platform";
 import type {
   AnalyticsCounts,
@@ -107,15 +108,14 @@ export class AnalyticsRepo {
   async history(platform: Platform, ids: string[], since: number): Promise<Map<string, AnalyticsReading[]>> {
     const history: Map<string, AnalyticsReading[]> = new Map();
     if (!ids.length) return history;
-    const placeholders: string = ids.map(() => "?").join(",");
     const rows: SqlRow[] = await this.database.all(
       `SELECT post_id, at, reach, likes, comments, saved, shares, views, reactions FROM social_post_metrics
-       WHERE persona_id = ? AND platform = ? AND post_id IN (${placeholders})
+       WHERE persona_id = ? AND platform = ? AND post_id IN ${IN_LIST}
          AND ((source = 'analytics' AND at >= ?) OR (source = 'insights_job' AND error IS NULL))
        ORDER BY at, post_id, source`,
       this.personaId,
       platform,
-      ...ids,
+      idList(ids),
       since,
     );
     for (const row of rows) {

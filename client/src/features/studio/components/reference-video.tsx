@@ -3,6 +3,7 @@ import type { Brief } from "@/features/studio/types";
 import { Button, FileDropZone } from "@/shared/components";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import { joinClasses } from "@/shared/styles/join-classes";
+import { VIDEO_ACCEPT } from "@/shared/utils";
 import type { JSX } from "react";
 
 /** Lets the user give a Reel's video (a public link or a file) when Instagram does not share it. */
@@ -60,7 +61,7 @@ export function ReferenceVideo({
         placeholder={tr(I18N_KEYS.PASTE_SHORT_LINK)}
         onChange={(event) => onLink(event.target.value)}
       />
-      <FileDropZone accept="video/mp4,video/quicktime" onFiles={(files) => onFile(files[0] ?? null)}>
+      <FileDropZone accept={VIDEO_ACCEPT} onFiles={(files) => onFile(files[0] ?? null)}>
         {tr(I18N_KEYS.DROP_REEL_VIDEO)}
       </FileDropZone>
       <p className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.SCREEN_RECORDING_HINT)}</p>

@@ -2,7 +2,17 @@ import type { TranslationKey } from "@/shared/i18n";
 import type { Status } from "./status";
 
 export type Tab =
-  "today" | "dashboard" | "trends" | "persona" | "candidates" | "watermark" | "publish" | "inbox" | "setup";
+  | "today"
+  | "autopilot"
+  | "dashboard"
+  | "trends"
+  | "persona"
+  | "candidates"
+  | "watermark"
+  | "publish"
+  | "inbox"
+  | "earn"
+  | "setup";
 
 export type ToastAction = {
   label: TranslationKey;
@@ -17,11 +27,12 @@ export type Counts = {
   needImages: number;
   toReview: number;
   ready: number;
-  drafts: number;
   failed: number;
   scheduled: number;
   /** Comments waiting for an answer. */
   inbox: number;
+  /** Finished posts that wait for a yes. */
+  toApprove: number;
 };
 
 export type TabProps = {

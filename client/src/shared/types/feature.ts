@@ -1,5 +1,5 @@
 /** The parts of the app that need a connected provider (server: app/feature-catalog.ts). */
-export type FeatureId = "text-ai" | "image-ai" | "trends" | "publish" | "analytics" | "inbox";
+export type FeatureId = "text-ai" | "image-ai" | "video-ai" | "trends" | "publish" | "analytics" | "inbox";
 
 export type FeatureProvider = {
   id: string;
@@ -18,6 +18,8 @@ export type Feature = {
   id: FeatureId;
   /** one: a single provider does the work; many: every used provider does. */
   mode: "one" | "many";
+  /** Not part of setting up: the rest of the app works without it. */
+  optional: boolean;
   state: "ready" | "not_connected" | "choice_unavailable";
   /** False while the app decides by itself. */
   chosen: boolean;

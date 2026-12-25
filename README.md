@@ -1,6 +1,6 @@
 # AI Persona
 
-Automated AI persona workflow: **find trends → generate prompts & media → remove watermarks → schedule publication & see insights.**
+Automated AI persona workflow: **find trends → generate prompts & media → check quality → approve → publish on schedule → earn & see insights.**
 
 Built with a standalone React + Vite client (`client/`) and Hono API (`server/`) targeting both local Node.js and Cloudflare Workers (D1, KV/R2, Queues, AI Gateway).
 
@@ -8,10 +8,12 @@ Built with a standalone React + Vite client (`client/`) and Hono API (`server/`)
 
 1. **Trends** — Track Instagram sources and automatically fetch and rank high-performing posts on a schedule.
 2. **Studio** — Generate persona-ready prompts and drafts via Gemini, attach or generate media.
-3. **Watermark** — Strip watermarks from generated images and videos before publishing.
-4. **Publish** — Schedule or immediately publish Photos, Reels, Stories, Carousels to Instagram and a Facebook Page.
-5. **Inbox** — Answer Instagram, Facebook and YouTube comments in one list, with AI drafts you approve before they are sent.
-6. **Analytics & Insights** — Follow Instagram, Facebook, YouTube and TikTok in one dashboard; posts made with the app are measured after 1 hour, 1 day, 3 days and 7 days.
+3. **Calendar** — Add your pictures and videos, approve them, and each post gets its own day. **Make a post now** makes one with a click, and **Autopilot** makes posts for the empty days: it lets an AI check them and waits for your yes.
+4. **Watermark** — Strip watermarks from generated images and videos before publishing.
+5. **Publish** — Schedule or immediately publish Photos, Reels, Stories, Carousels to Instagram and a Facebook Page, and vertical videos to YouTube, with the networks' AI and ad labels.
+6. **Inbox** — Answer Instagram, Facebook and YouTube comments in one list, with AI drafts you approve before they are sent.
+7. **Earn** — Keep affiliate links, sponsors and own products, show them on a public link page, promote them in posts, and note what they pay.
+8. **Analytics & Insights** — Follow Instagram, Facebook, YouTube and TikTok in one dashboard; posts made with the app are measured after 1 hour, 1 day, 3 days and 7 days.
 
 Anyone can sign up. One account can run up to 10 **personas**: separate workspaces, each with its own character, social accounts, posts and data. Outside services are **plugins**, connected per persona.
 
@@ -45,6 +47,7 @@ PROD:
 ## Documentation
 
 - [User guide](docs/USER-GUIDE.md)
+- [How to earn money with it](docs/STRATEGY.md)
 - [Architecture and rules](docs/ARCHITECTURE.md)
 - [Integration plugins](docs/PLUGINS.md)
 - [Personas and plugins in pictures](docs/multi-tenant-and-plugins.html) (open in a browser)

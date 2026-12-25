@@ -13,6 +13,12 @@ export type Publication = {
   altText: string;
   locationId: string | null;
   collaborators: string[];
+  /** Tell the networks that the media is AI-generated. */
+  aiLabel: boolean;
+  /** Tell the networks that a brand paid for the post. */
+  paidPartnership: boolean;
+  /** The offer the post promotes. */
+  offerId: string | null;
   platforms: Platform[];
   mode: PublishMode;
   format?: PublicationFormat;

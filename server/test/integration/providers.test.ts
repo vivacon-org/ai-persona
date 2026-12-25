@@ -106,6 +106,7 @@ describe("providers the core has never heard of", () => {
     expect(views.map((view) => [view.id, view.state])).toEqual([
       ["text-ai", "not_connected"],
       ["image-ai", "not_connected"],
+      ["video-ai", "not_connected"],
       ["trends", "not_connected"],
       ["publish", "not_connected"],
       ["analytics", "not_connected"],

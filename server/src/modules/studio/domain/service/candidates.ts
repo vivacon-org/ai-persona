@@ -4,6 +4,7 @@ import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import { QuotaExhausted } from "@/modules/shared/domain/valueobject/quota-exhausted";
 import {
   MAX_UPLOAD_BYTES,
+  contentTypeOf,
   imageUrlOf,
   isVideoFile,
   UPLOAD_TYPES,
@@ -23,6 +24,7 @@ import type { CharacterProvider } from "@/modules/shared/domain/port/character-p
 import { PostStatus, type PostRepo, type Post } from "@/modules/trends";
 import type { PublicationUsage } from "@/modules/studio/domain/port/publication-usage";
 import type { ResultRepo } from "@/modules/studio/domain/port/result-repo";
+import { clipSeconds, firstFramePrompt, motionPrompt } from "./clip-prompt";
 import { flowPrompt } from "./prompt";
 import { cleanDraft } from "@/modules/studio/domain/valueobject/post-draft";
 import type { VideoDownloader } from "@/modules/studio/domain/port/video-downloader";
@@ -33,8 +35,10 @@ import { errorMessage } from "@/modules/shared/domain/util/error-message";
 import {
   presetNote,
   type GeneratedImage,
+  type GeneratedVideo,
   type CharacterLibraryService,
   type CharacterRenderService,
+  type ReferenceImage,
   type StylePreset,
 } from "@/modules/character";
 
@@ -58,6 +62,18 @@ export type CandidatesServiceDeps = {
   /** Left out: Reels that the network does not share are read from their cover, unless the user adds the video. */
   videoDownloader?: VideoDownloader | null;
   log?: Log;
+};
+
+type MediaSize = { width?: number; height?: number };
+
+type PictureOptions = {
+  /** Left out: the preset the prompt was written with. Null: none. */
+  presetId?: string | null;
+  direction?: string;
+  /** Another picture of the post than the one shown now. */
+  mediaIndex?: number;
+  /** A finished picture of the same carousel: outfit, place and light are taken from it. */
+  sameShootAs?: string | null;
 };
 
 export class CandidatesService {
@@ -163,7 +179,15 @@ export class CandidatesService {
   async writePrompt(
     id: string,
     note = "",
-    opts: { videoKey?: string; videoUrl?: string; presetId?: string | null } = {},
+    opts: {
+      videoKey?: string;
+      videoUrl?: string;
+      presetId?: string | null;
+      /** A Reel only gives the idea: its video is not read, so the new script is an original and not a remake. */
+      coverOnly?: boolean;
+      /** Another picture or video of the post than the one shown now. */
+      mediaIndex?: number;
+    } = {},
   ): Promise<Candidate> {
     let candidate: Candidate = await this.require(id);
     if (
@@ -181,7 +205,7 @@ export class CandidatesService {
       opts.presetId && this.characterLibraryService
         ? await this.characterLibraryService.findPreset(opts.presetId)
         : null;
-    const index: number = candidate.mediaIndex;
+    const index: number = opts.mediaIndex ?? candidate.mediaIndex;
     const kind: PromptKind = promptKindOf(candidate.media[index]); // a Reel gets a video prompt
     const post: Post | null = await this.postRepo.find(candidate.postId);
     try {
@@ -239,7 +263,7 @@ export class CandidatesService {
     candidate: Candidate,
     index: number,
     kind: PromptKind,
-    { videoKey, videoUrl }: { videoKey?: string; videoUrl?: string },
+    { videoKey, videoUrl, coverOnly }: { videoKey?: string; videoUrl?: string; coverOnly?: boolean },
   ): Promise<{ reference: BriefReference; candidate: Candidate }> {
     if (videoKey) {
       const bytes: Uint8Array | null = await this.mediaStore.read(videoKey).catch(() => null);
@@ -251,7 +275,7 @@ export class CandidatesService {
       return { reference: { type: "video", video }, candidate };
     }
     let current: Candidate = candidate;
-    if (kind === "video") {
+    if (kind === "video" && !coverOnly) {
       const found = await this.videoOf(candidate, index);
       const video: Uint8Array | null = found.video ?? (await this.downloadOriginal(found.candidate));
       if (video) return { reference: { type: "video", video }, candidate: found.candidate };
@@ -326,7 +350,7 @@ export class CandidatesService {
     if (!post || !fresh) {
       throw new DomainError(
         "The Instagram image link expired and Meta no longer lists this post. Open the original post instead.",
-        "unavailable",
+        "not_found",
       );
     }
     const updated: {
@@ -359,7 +383,31 @@ export class CandidatesService {
     return updated;
   }
 
-  async discard(id: string): Promise<void> {
+  /** The ideas written so far, one per picture or video of the post. */
+  async ideas(id: string): Promise<(Idea | null)[]> {
+    return (await this.require(id)).ideas;
+  }
+
+  /** The same for several candidates at once, by candidate. */
+  async ideasOf(ids: readonly string[]): Promise<Map<string, (Idea | null)[]>> {
+    return new Map((await this.candidateRepo.findMany(ids)).map(({ id, ideas }) => [id, ideas]));
+  }
+
+  /** The file of one result, the prompt it was made from, and which picture of the post its idea belongs to. */
+  async resultOfIdea(id: string, resultId: string): Promise<{ file: string; prompt: string; mediaIndex: number }> {
+    const candidate: Candidate = await this.require(id);
+    const result: FlowResult | null = await this.resultRepo.find(resultId);
+    const mediaIndex: number = result?.mediaIndex ?? candidate.mediaIndex;
+    const idea: Idea | null | undefined = candidate.ideas[mediaIndex];
+    if (!result || result.candidateId !== candidate.id || !idea) throw new DomainError("Image not found", "not_found");
+    const { file } = result;
+    // The idea of a Reel has two: one for its first frame, and one for the clip.
+    const promptOf = isVideoFile(file) ? motionPrompt : firstFramePrompt;
+    return { file, prompt: idea.kind === "video" ? promptOf(idea.brief) : idea.prompt, mediaIndex };
+  }
+
+  /** The trend post goes back to Trends, or with skipTrend is not suggested again. */
+  async discard(id: string, { skipTrend = false }: { skipTrend?: boolean } = {}): Promise<void> {
     const candidate: Candidate = await this.require(id);
     if (this.publicationUsage) {
       const [results, usedIds] = await Promise.all([
@@ -372,59 +420,50 @@ export class CandidatesService {
     }
     await this.candidateRepo.save({ ...candidate, status: "discarded" });
     const post: Post | null = await this.postRepo.find(candidate.postId);
-    if (post && post.status === "picked") await this.postRepo.save({ ...post, status: "new" });
+    if (post && post.status === PostStatus.PICKED)
+      await this.postRepo.save({ ...post, status: skipTrend ? PostStatus.SKIPPED : PostStatus.NEW });
   }
 
   /** Saves an image or video uploaded directly from Posts (no Studio idea required). */
-  async addDirectResult(
-    bytes: Uint8Array,
-    ext: string,
-    size: { width?: number; height?: number } = {},
-  ): Promise<FlowResult> {
-    if (!["png", "jpg", "jpeg", "webp", "mp4", "mov"].includes(ext))
-      throw new DomainError("Use PNG, JPG or WEBP images, or MP4 or MOV videos");
-    if (bytes.length > MAX_UPLOAD_BYTES)
-      throw new DomainError(`The file is ${(bytes.length / 1024 / 1024).toFixed(1)} MB: 25 MB at most`);
-    const id: `${string}-${string}-${string}-${string}-${string}` = newId();
-    const file: string = await this.mediaStore.put(`results/${id}.${ext === "jpeg" ? "jpg" : ext}`, bytes);
-    const result: FlowResult = {
-      id,
-      candidateId: null,
-      mediaIndex: null,
-      file,
-      status: ResultStatus.GOOD,
-      createdAt: this.clock.now(),
-      width: size.width ?? null,
-      height: size.height ?? null,
-      bytes: bytes.length,
-    };
-    await this.resultRepo.save(result);
-    return result;
+  async addDirectResult(bytes: Uint8Array, ext: string, size: MediaSize = {}): Promise<FlowResult> {
+    return this.store(bytes, ext, size, { candidateId: null, mediaIndex: null, status: ResultStatus.GOOD });
   }
 
-  /** Saves an image made in Flow. */
+  /** Saves an image made in Flow. mediaIndex: the picture of the post it belongs to, when it is not the one shown now. */
   async addResult(
     candidateId: string,
     bytes: Uint8Array,
     ext: string,
-    size: { width?: number; height?: number } = {},
+    { mediaIndex, ...size }: MediaSize & { mediaIndex?: number } = {},
   ): Promise<FlowResult> {
     const candidate: Candidate = await this.require(candidateId);
+    if (mediaIndex !== undefined && !candidate.media[mediaIndex]) throw new DomainError("No image with that number");
+    return this.store(bytes, ext, size, {
+      candidateId: candidate.id,
+      mediaIndex: mediaIndex ?? candidate.mediaIndex,
+      status: ResultStatus.PENDING,
+    });
+  }
+
+  private async store(
+    bytes: Uint8Array,
+    ext: string,
+    { width, height }: MediaSize,
+    owner: Pick<FlowResult, "candidateId" | "mediaIndex" | "status">,
+  ): Promise<FlowResult> {
     if (!["png", "jpg", "jpeg", "webp", "mp4", "mov"].includes(ext))
       throw new DomainError("Use PNG, JPG or WEBP images, or MP4 or MOV videos");
     if (bytes.length > MAX_UPLOAD_BYTES)
       throw new DomainError(`The file is ${(bytes.length / 1024 / 1024).toFixed(1)} MB: 25 MB at most`);
-    const id: `${string}-${string}-${string}-${string}-${string}` = newId();
+    const id: string = newId();
     const file: string = await this.mediaStore.put(`results/${id}.${ext === "jpeg" ? "jpg" : ext}`, bytes);
     const result: FlowResult = {
+      ...owner,
       id,
-      candidateId: candidate.id,
-      mediaIndex: candidate.mediaIndex,
       file,
-      status: ResultStatus.PENDING,
       createdAt: this.clock.now(),
-      width: size.width ?? null,
-      height: size.height ?? null,
+      width: width ?? null,
+      height: height ?? null,
       bytes: bytes.length,
     };
     await this.resultRepo.save(result);
@@ -508,29 +547,79 @@ export class CandidatesService {
    */
   async generateImage(
     id: string,
-    opts: { prompt?: string; width?: number; height?: number; presetId?: string | null; direction?: string } = {},
+    { prompt, ...options }: PictureOptions & MediaSize & { prompt?: string } = {},
+  ): Promise<FlowResult> {
+    const candidate: Candidate = await this.require(id);
+    const index: number = options.mediaIndex ?? candidate.mediaIndex;
+    const scene: string = (prompt ?? candidate.ideas[index]?.prompt ?? "").trim();
+    if (!scene) throw new DomainError("Write the prompt in Step 1 first");
+    return this.renderPicture(candidate, index, scene, options);
+  }
+
+  /** The picture a Reel's clip starts from: her, in the first moment of the script. Cheap to look at and make again. */
+  async generateFirstFrame(id: string, options: PictureOptions = {}): Promise<FlowResult> {
+    const candidate: Candidate = await this.require(id);
+    const index: number = options.mediaIndex ?? candidate.mediaIndex;
+    const { brief }: Idea = videoIdeaOf(candidate, index);
+    return this.renderPicture(candidate, index, firstFramePrompt(brief), { ...options, width: 1080, height: 1920 });
+  }
+
+  private async renderPicture(
+    candidate: Candidate,
+    index: number,
+    scene: string,
+    { presetId, direction, sameShootAs, width, height }: PictureOptions & MediaSize,
   ): Promise<FlowResult> {
     if (!this.characterRenderService)
       throw new DomainError("Connect an image AI in Settings → Connections first.", "unavailable");
-    const candidate: Candidate = await this.require(id);
-    const idea: Idea | null | undefined = candidate.ideas[candidate.mediaIndex];
-    const scene: string = (opts.prompt ?? idea?.prompt ?? "").trim();
-    if (!scene) throw new DomainError("Write the prompt in Step 1 first");
     await this.mediaStore.requireRoom?.();
     const generated: GeneratedImage = await this.characterRenderService.render({
       scene,
-      // Not chosen here: the preset the prompt was written with.
-      presetId: opts.presetId === undefined ? (idea?.presetId ?? null) : opts.presetId,
-      ...(opts.direction !== undefined ? { direction: opts.direction } : {}),
-      ...(opts.width !== undefined ? { width: opts.width } : {}),
-      ...(opts.height !== undefined ? { height: opts.height } : {}),
+      presetId: presetId === undefined ? (candidate.ideas[index]?.presetId ?? null) : presetId,
+      ...(direction !== undefined ? { direction } : {}),
+      ...(width !== undefined ? { width } : {}),
+      ...(height !== undefined ? { height } : {}),
+      ...(sameShootAs ? { sameShoot: await this.asReference(candidate, sameShootAs) } : {}),
     });
-    const ext: string =
-      generated.mimeType === "image/jpeg" ? "jpg" : generated.mimeType === "image/webp" ? "webp" : "png";
-    return this.addResult(candidate.id, generated.bytes, ext, {
-      width: generated.width,
-      height: generated.height,
+    return this.addGenerated(candidate.id, index, generated);
+  }
+
+  /** Brings a first frame to life: one take of the script, with sound. */
+  async generateClip(id: string, frameId: string): Promise<FlowResult> {
+    if (!this.characterRenderService)
+      throw new DomainError("Connect a video AI in Settings → Connections first.", "unavailable");
+    const candidate: Candidate = await this.require(id);
+    const frame: FlowResult | null = await this.resultRepo.find(frameId);
+    const index: number = frame?.mediaIndex ?? candidate.mediaIndex;
+    const { brief }: Idea = videoIdeaOf(candidate, index);
+    const firstFrame: ReferenceImage = await this.asReference(candidate, frameId);
+    await this.mediaStore.requireRoom?.();
+    const clip: GeneratedVideo = await this.characterRenderService.animate({
+      prompt: motionPrompt(brief),
+      firstFrame,
+      seconds: clipSeconds(brief),
     });
+    return this.addGenerated(candidate.id, index, clip);
+  }
+
+  private addGenerated(
+    candidateId: string,
+    mediaIndex: number,
+    { bytes, mimeType, width, height }: GeneratedImage | GeneratedVideo,
+  ): Promise<FlowResult> {
+    return this.addResult(candidateId, bytes, UPLOAD_TYPES[mimeType] ?? "png", { width, height, mediaIndex });
+  }
+
+  /** A picture of this idea, for an AI that makes the next one from it. */
+  private async asReference(candidate: Candidate, resultId: string): Promise<ReferenceImage> {
+    const result: FlowResult | null = await this.resultRepo.find(resultId);
+    if (!result || result.candidateId !== candidate.id || isVideoFile(result.file))
+      throw new DomainError("Image not found", "not_found");
+    return {
+      bytes: await this.mediaStore.read(result.file),
+      mimeType: contentTypeOf(result.file),
+      name: result.file.split("/").pop() ?? result.id,
+    };
   }
 
   private async require(id: string) {
@@ -540,4 +629,10 @@ export class CandidatesService {
   }
 }
 
-// ---------- Publishing ----------
+/** The script of one Reel of the post. */
+function videoIdeaOf(candidate: Candidate, index: number): Idea {
+  const idea: Idea | null | undefined = candidate.ideas[index];
+  if (!idea) throw new DomainError("Write the prompt in Step 1 first");
+  if (idea.kind !== "video") throw new DomainError("Only the idea of a Reel can become a video");
+  return idea;
+}

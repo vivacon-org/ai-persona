@@ -3,6 +3,7 @@ import type { CandidatesService } from "@/modules/studio";
 import { jsonBody, parseBody } from "@/modules/shared/infra/http/request-body";
 import { stripUndefined } from "@/modules/shared/domain/util/utils";
 import {
+  expectBoolean,
   expectEnum,
   expectNullableString,
   expectOptionalEnum,
@@ -33,6 +34,9 @@ function parsePublicationPatch(data: JsonObject): PublicationPatch {
     altText: expectStringOrUndefined(data, "altText"),
     locationId: expectNullableString(data, "locationId"),
     collaborators: expectOptionalStringArray(data, "collaborators"),
+    aiLabel: data.aiLabel === undefined ? undefined : expectBoolean(data, "aiLabel"),
+    paidPartnership: data.paidPartnership === undefined ? undefined : expectBoolean(data, "paidPartnership"),
+    offerId: expectNullableString(data, "offerId"),
     platforms: expectOptionalStringArray(data, "platforms"),
     mode: expectOptionalEnum(data, "mode", PUBLISH_MODES),
     format: expectOptionalNullableEnum(data, "format", FORMATS),

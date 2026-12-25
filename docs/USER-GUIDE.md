@@ -1,7 +1,8 @@
 # Getting started with AI Persona
 
 AI Persona helps you run an AI-generated Instagram and Facebook persona: it watches trends, writes ideas and captions,
-makes images of your persona, and publishes or schedules the posts.
+makes images of your persona, and publishes or schedules the posts. In the **Calendar** you add your own pictures and videos and
+approve them; each gets its own day. **Autopilot** can fill the empty days by itself. How to earn money with it is in [STRATEGY.md](STRATEGY.md).
 
 Your account is private: your persona, media, posts, analytics and keys are visible only to you. Third-party services
 (Gemini, Cloudflare, Meta, YouTube, TikTok) run on **your own accounts**, so their usage and limits are yours.
@@ -14,7 +15,7 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 | A **Facebook Page** linked to that Instagram account                                     | Meta only allows publishing through a Page (no API posts to a personal profile) | Facebook → Pages → Create; then Instagram → Settings → Accounts Center → link the Page        |
 | A **Google Gemini API key**                                                              | Writes ideas, prompts and captions                                              | [Google AI Studio](https://aistudio.google.com/apikey) → Create API key (free tier available) |
 | _Optional:_ a **Cloudflare account** (account ID + API token with Workers AI permission) | Generates images of your persona                                                | Cloudflare dashboard → Workers AI; My Profile → API Tokens                                    |
-| _Optional:_ a **YouTube channel** or **TikTok account**                                  | Analytics for those platforms                                                   | —                                                                                             |
+| _Optional:_ a **YouTube channel** or **TikTok account**                                  | Analytics; YouTube also takes Shorts                                                 | —                                                                                             |
 
 ## 2. Create your account
 
@@ -37,7 +38,7 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 | **Meta** (Instagram + Facebook Page)   | Click **Connect**, log in with Facebook and share your Page and Instagram account. Manage several Pages? Pick one in **Account to use**. | **Test** |
 | **Google Gemini**                      | Paste your API key and click **Save**.                                                                                                   | **Test** |
 | **Cloudflare Workers AI** _(optional)_ | Paste your account ID and API token.                                                                                                     | **Test** |
-| **YouTube** _(optional)_               | Click **Connect** and choose your channel (read-only access).                                                                            | **Test** |
+| **YouTube** _(optional)_               | Click **Connect** and choose your channel. Allow uploads too if you want to post Shorts.                                                                            | **Test** |
 | **TikTok** _(optional)_                | Click **Connect** and approve access (read-only).                                                                                        | **Test** |
 
 - Each service has an **On** switch. Turn off what you don't use: the app stops using it and keeps its keys, so turning it
@@ -97,7 +98,79 @@ Your account is private: your persona, media, posts, analytics and keys are visi
   Facebook Page; the app checks each format's rules before posting.
 - If one platform fails, a retry only posts to the ones that did not succeed.
 
-## 8. Answer comments (Inbox tab)
+- **YouTube** takes vertical videos only (they become Shorts). A channel you linked earlier has to be connected again once, to
+  allow uploads.
+- **Labels:** every post tells the network that it is **AI-generated**; keep that on, because Instagram stops recommending
+  realistic AI posts without it. Turn on **Paid partnership** when a brand pays you. Facebook takes the AI label from the app
+  only for Reels and video Stories, and never the paid label: the editor reminds you to add it on Facebook.
+- Also turn on, by hand and once, the "AI-generated profile" label in Instagram and the matching label of your Facebook Page. No
+  app can do that for you.
+
+## 8. Plan your week (Calendar tab)
+
+The calendar shows two weeks: what went out, what goes out, and which days have **no post** yet.
+
+### Your own pictures and videos
+
+1. **On weekdays, add what you made.** Drop pictures and videos (for example from Google Flow) into **Waiting for your yes**. Each
+   file becomes one post. The text AI looks at it and writes the caption and the hashtags. Nothing goes out yet.
+2. **At the weekend, look at them.** **Edit** or **Discard** what you do not like, then press **Approve** or **Approve all**.
+3. **The app chooses the day.** Every approved post gets the next day that has no post, at your posting time. When all of the next
+   7 days have one, further posts use your other posting times, or the week after.
+4. Click a post in the calendar to see it. **Cancel schedule** there makes it wait for your yes again.
+
+- **Posting times** are at the bottom of the page (19:00 when you change nothing). **Use my best hours** takes the hours whose
+  posts reached the most people; it needs 3 published posts with insights.
+- **The app must be running when a post is due.** On Cloudflare it always is. With `npm start` your computer has to be on, and
+  Meta must be able to fetch your files from the internet (`PUBLIC_MEDIA_BASE_URL`); the page says so when automatic posting is
+  off. Posts your computer missed go out together when you start the app again.
+
+### Make a post now: one click
+
+Press **Make a post now** at the top. The page shows where the post is: Trends → Idea → Picture (then Video for a clip) →
+Watermark → Quality check → Caption → **Ready for your yes**. Then press **Approve**, **Edit**, **Make another one** or
+**Reject**. It works while Autopilot is off, makes one post at a time, and never publishes without your yes.
+
+- It needs a text AI, a network, and accounts or hashtags in Trends.
+- **Without an image AI it stops at Picture, and you make the picture for free.** A free Gemini key makes no pictures and no videos.
+  Press **Copy the prompt and open Google Flow**, make it there with your saved character, and drop it on the page. The app
+  takes off the mark, checks it and writes the caption. The same works for a video: choose **Video** before you start.
+- **Watermark** removes marks the app knows, such as the star of Google Flow, on your computer and without AI. The step is there
+  only with `npm start`, for the owner's persona, and needs FFmpeg. On Cloudflare it is left out.
+- **A trend with several pictures becomes a carousel**, with a picture for each picture and a video for each video, 5 slides at
+  most. The page says which slide it is at. All slides show the same outfit, place and light.
+  - Slides you make yourself: each missing slide has its own prompt and its own place for the file. Add one or several, then
+    press **Go on with these files**. A picture works in place of a video too.
+  - **Leave out the missing slides** makes the post from the slides that are done.
+  - **Make another one** asks whether to make the whole carousel again or only one slide.
+  - Instagram takes pictures and videos mixed and cuts all slides to the shape of the first one. A Facebook Page takes pictures
+    only, so a carousel with a video is not posted there.
+- When the AI has no quota left, the post waits and goes on within an hour while the app runs, or when you press **Retry**. **Stop** gives up
+  this idea.
+
+### Autopilot: posts for the days that are still empty
+
+Tick **Autopilot** under the posting times. It picks a new trend, writes an original idea, makes the picture or video, lets an AI
+check it, writes the caption and shows you the post. It works on the next two days and leaves days alone that have a post.
+
+1. It needs a text AI, an image AI, a network, and accounts or hashtags in Trends. Videos also need a **video AI** (Gemini with
+   billing turned on; the free Gemini key makes no pictures and no videos). Pin 2 to 4 good pictures of your persona: they decide
+   how much she looks like herself.
+2. Choose photos, videos or both, a style and your wishes. One or two good posts a day are enough.
+3. Its posts wait for your yes too, with a score and what the check found. **Approve**, **Edit**, **Make another one** with a
+   wish, or **Reject**. A rejected trend is not suggested again.
+
+- **Nothing goes out without your yes.** A post you did not approve in time moves to the next free time.
+- You can choose to post what passes the check without asking (75 of 100 or more). The check is an AI and misses mistakes such
+  as a sixth finger, so approve by hand until you trust the results.
+- A weak picture is made again, 3 times at most. A video is made only from a picture that passed, once per post.
+- A trend with several pictures becomes a carousel of 5 slides at most, and each slide costs as much as a photo or a video. With
+  **Photos** chosen, it has pictures only.
+- **What it costs** (your own keys, prices of December 2026): a photo with Gemini about $0.05 to $0.15, a video about $0.35 to
+  $0.85, or $0.55 to $1.45 with **Pictures and videos: Best** in Settings. Pictures from Cloudflare in standard quality cost
+  less than a cent, and a small number a day is free.
+
+## 9. Answer comments (Inbox tab)
 
 - Comments from Instagram, your Facebook Page and YouTube, and Instagram mentions, are in one list. They arrive within
   seconds when the server has Meta's instant comments turned on, otherwise every hour; **Refresh** checks now.
@@ -106,16 +179,34 @@ Your account is private: your persona, media, posts, analytics and keys are visi
 - Write a reply, or press **Draft with AI** for a suggestion in your persona's voice. Nothing is posted until you press
   **Send reply**.
 - **Mark as done** closes a comment without answering. **Hide comment** hides it on Instagram or Facebook.
-- YouTube linked with **Connect** is read-only: open the comment on YouTube to answer. TikTok does not share comment texts.
+- The app cannot answer YouTube comments: open the comment on YouTube to answer. TikTok does not share comment texts.
 - Comments are deleted from the app after 90 days.
 
-## 9. Follow results (Today and Dashboard)
+## 10. Earn money (Earn tab)
+
+**This tab does not pay you. Shops and brands do.** It keeps their links, puts them where followers can click, and shows which
+ones work:
+
+1. Join the partner (affiliate) programme of a shop, or agree on a deal with a brand. They give you a link that is only yours.
+2. **Offers:** save that link here. Your own product works too.
+3. **Link page:** publish the page with your offers and put its address in your Instagram and YouTube profile, because links
+   in an Instagram caption cannot be clicked. The page says that your persona is AI-generated and which links are ads.
+4. **In a post:** choose the offer in the editor under **Promotes**. The AI then writes a caption that starts with #ad.
+   Autopilot can do it in every 3rd, 5th or 10th post.
+5. A follower opens the link page, clicks and buys. The shop pays you, to the account you gave the shop.
+6. **Earnings:** type in what each offer paid per month. Networks and shops do not report it to the app. Next to the views and
+   clicks you see which offer is worth another post.
+
+- With few followers there are few clicks, so expect nothing in the first weeks. See [STRATEGY.md](STRATEGY.md).
+- Your persona is not a real person: she must not say that she tried or felt a product.
+
+## 11. Follow results (Today and Dashboard)
 
 - **Today** shows your numbers, what is waiting at each step, and what is left to connect.
 - **Dashboard** shows reach and engagement for each network you connected. Post insights are collected
   1 hour, 1 day, 3 days and 7 days after posting.
 
-## 10. More than one persona or account
+## 12. More than one persona or account
 
 Do you run several Instagram accounts, or several characters? Make a persona for each one.
 
@@ -135,7 +226,7 @@ Do you run several Instagram accounts, or several characters? Make a persona for
   the name to confirm. To delete the persona that is open, open another one first. The very first persona of a
   self-hosted server cannot be deleted.
 
-## 11. Storage and deleting your account
+## 13. Storage and deleting your account
 
 - **Settings → Storage** shows how much of your space is used (250 MB unless the operator of your server set another
   limit; all your personas share it) and your pictures and videos, largest first. Choose files and click **Delete files**.

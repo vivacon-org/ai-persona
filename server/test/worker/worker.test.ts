@@ -15,6 +15,7 @@ import type { Candidate } from "@/modules/studio";
 import { buildAccountsModule, LogMailer } from "@/modules/accounts";
 import { AppLogger } from "@/modules/shared/infra/logging/app-logger";
 import type { Platform, PublishMode, PublicationFormat, PlatformResult } from "@/modules/publishing/index";
+import { WORKER_PATHS } from "@/worker/worker-paths";
 
 // The real Worker bundle (npm run test:worker builds it like a deploy) in workerd, with local D1, KV and a queue.
 // This checks what the Node tests cannot: D1's SQL, KV, the cron and queue handlers, and the migration files on D1.
@@ -81,7 +82,7 @@ beforeAll(async () => {
             directory: join(WEB, "client/dist"),
             notFoundHandling: "single-page-application",
             hasUserWorker: true,
-            runWorkerFirst: ["/api/*", "/media/*", "/pub/*"],
+            runWorkerFirst: WORKER_PATHS.map((path) => path + "*"),
           },
           env: {
             DB: { type: "d1", id: "test-db" },
@@ -273,6 +274,9 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
       altText: "",
       locationId: null,
       collaborators: [],
+      aiLabel: true,
+      paidPartnership: false,
+      offerId: null,
       platforms: ["instagram"],
       mode: "manual",
       scheduledAt: null,
@@ -294,6 +298,9 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
       altText: string;
       locationId: string | null;
       collaborators: string[];
+      aiLabel: boolean;
+      paidPartnership: boolean;
+      offerId: string | null;
       platforms: Platform[];
       mode: PublishMode;
       format?: PublicationFormat;
@@ -537,6 +544,46 @@ describe("Cloudflare Worker (workerd, local D1/KV/queue)", () => {
     ).queue("ai-persona-fetch", [{ id: "m-inbox", timestamp: new Date(), attempts: 1, body: { inboxSync: true } }]);
     expect(r.explicitAcks).toContain("m-inbox");
     expect((await logs()).some((l) => l.level === "warn" && l.msg.startsWith("Inbox instagram:"))).toBe(true);
+  });
+
+  it("queue: Autopilot works on one step per message; without a trend the post waits with the reason", async () => {
+    const settings = {
+      enabled: true,
+      approval: "ask",
+      media: "photos",
+      times: ["09:00", "21:00"],
+      timeZone: "Asia/Ho_Chi_Minh",
+    };
+    await db.prepare("DELETE FROM autopilot_runs").run();
+    const image: MiniflareResponse = await call("/api/keys/CLOUDFLARE_API_TOKEN", {
+      method: "PUT",
+      body: JSON.stringify({ value: "test-image-key" }),
+    });
+    expect(image.status).toBe(200);
+    await call("/api/keys/CLOUDFLARE_ACCOUNT_ID", { method: "PUT", body: JSON.stringify({ value: "a".repeat(32) }) });
+    const res: MiniflareResponse = await call("/api/autopilot/settings", {
+      method: "PUT",
+      body: JSON.stringify(settings),
+    });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const { runs } = (await res.json()) as { runs: { id: string; status: string }[] };
+    expect(runs.length).toBeGreaterThan(0);
+    // The page got its answer before any work: the queue does it (it has no consumer here, so the test hands it over).
+    expect(runs.every((run) => run.status === "preparing")).toBe(true);
+    expect(outbound).toEqual([]);
+    await db.prepare("UPDATE trend_posts SET status = 'skipped'").run();
+    const id: string = runs[0]!.id;
+    const done = await (
+      await mf.getWorker()
+    ).queue("ai-persona-fetch", [{ id: "m-auto", timestamp: new Date(), attempts: 1, body: { autopilotRunId: id } }]);
+    expect(done.explicitAcks).toContain("m-auto");
+    const row = await db
+      .prepare("SELECT status, failures, error, lease_until FROM autopilot_runs WHERE id = ?")
+      .bind(id)
+      .first();
+    expect(row).toMatchObject({ status: "preparing", failures: 0, lease_until: 0 });
+    expect(row?.error).toContain("No new photo in Trends");
+    await call("/api/autopilot/settings", { method: "PUT", body: JSON.stringify({ ...settings, enabled: false }) });
   });
 
   it("hourly cron runs and logs its summary to D1", async () => {

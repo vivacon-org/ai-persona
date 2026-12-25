@@ -20,6 +20,9 @@ import { PersonaChanged } from "./persona-changed";
 import { Login, ResetPassword } from "./login";
 import { TodayTab } from "@/features/today";
 
+const AutopilotTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
+  import("@/features/autopilot").then((m) => ({ default: m.AutopilotTab })),
+);
 const TrendsTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
   import("@/features/trends").then((m) => ({ default: m.TrendsTab })),
 );
@@ -37,6 +40,9 @@ const PublishTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Eleme
 );
 const InboxTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
   import("@/features/inbox").then((m) => ({ default: m.InboxTab })),
+);
+const EarnTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
+  import("@/features/earn").then((m) => ({ default: m.EarnTab })),
 );
 const WatermarkTab: React.LazyExoticComponent<(props: TabProps) => React.JSX.Element> = lazy(() =>
   import("@watermark-tab").then((m) => ({ default: m.WatermarkTab })),
@@ -213,6 +219,13 @@ function Shell({ personas, refused }: { personas: Persona[]; refused: boolean })
         <div hidden={activeTab !== "today"}>
           <TodayTab {...props("today")} />
         </div>
+        {visited.has("autopilot") && (
+          <div hidden={activeTab !== "autopilot"}>
+            <Suspense fallback={<StatusMessage tone="loading" />}>
+              <AutopilotTab {...props("autopilot")} />
+            </Suspense>
+          </div>
+        )}
         {visited.has("trends") && (
           <div hidden={activeTab !== "trends"}>
             <Suspense fallback={<StatusMessage tone="loading" />}>
@@ -263,6 +276,13 @@ function Shell({ personas, refused }: { personas: Persona[]; refused: boolean })
           <div hidden={activeTab !== "inbox"}>
             <Suspense fallback={<StatusMessage tone="loading" />}>
               <InboxTab {...props("inbox")} />
+            </Suspense>
+          </div>
+        )}
+        {visited.has("earn") && (
+          <div hidden={activeTab !== "earn"}>
+            <Suspense fallback={<StatusMessage tone="loading" />}>
+              <EarnTab {...props("earn")} />
             </Suspense>
           </div>
         )}

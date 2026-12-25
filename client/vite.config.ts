@@ -79,6 +79,6 @@ export default defineConfig(({ mode }) => {
             },
           },
         },
-    server: { port: 5173, proxy: { "/api": api, "/media": api, "/pub": api } },
+    server: { port: 5173, proxy: { "/api": api, "/media": api, "/pub": api, "/p/": api } },
   };
 });

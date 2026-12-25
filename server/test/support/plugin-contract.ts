@@ -10,7 +10,7 @@ export function emptyPluginContext(credentials: Record<string, string> = {}): Pl
   const settings: Map<string, string> = new Map();
   return {
     personaId: "contract",
-    config: { metaGraphVersion: "v26.0", gemini: { textModels: [], limits: {} } },
+    config: { metaGraphVersion: "v26.0", media: { quality: "standard" }, gemini: { textModels: [], limits: {} } },
     credentials,
     linkedAccount: null,
     state: {
@@ -43,6 +43,7 @@ const CAPABILITY_ADAPTERS: Record<PluginCapability, readonly (keyof PluginAdapte
   inbox: ["inbox"],
   "text-ai": ["textAi"],
   "image-ai": ["imageAi"],
+  "video-ai": ["videoAi"],
 };
 
 /** What every plugin must do: a valid manifest, a build without I/O, and a Test that fails readably without keys. */

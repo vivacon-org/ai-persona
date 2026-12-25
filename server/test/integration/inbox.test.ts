@@ -9,6 +9,7 @@ import { localRuntime } from "@/app/container";
 import { buildPlatform, type Platform } from "@/app/platform";
 import type { Runtime } from "@/app/runtime";
 import { buildInboxModule, triage, type InboxChannel, type InboxItem, type InboxMessage } from "@/modules/inbox";
+import { buildOffersModule, OfferKind, type OffersService } from "@/modules/offers";
 import type { SocialOAuth } from "@/modules/settings/infra/client/social-oauth";
 import { SettingsRepoImpl } from "@/modules/settings/infra/persistence/settings-repo-impl";
 import { MetaClientImpl } from "@/plugins/meta/meta-client-impl";
@@ -222,7 +223,8 @@ describe("inbox: replies", () => {
     at: Date.now(),
     answered: false,
   };
-  async function setup(channel: Partial<InboxChannel>, answer: () => Promise<unknown> = async () => ({})) {
+  let offersService: OffersService;
+  async function setup(channel: Partial<InboxChannel>, answer: TextAi["json"] = async () => ({}) as never) {
     const config: Config = testConfig(mkdtempSync(join(tmpdir(), "aip-inbox-")));
     const { database } = await localRuntime(config, ":memory:");
     const fake: InboxChannel = {
@@ -238,12 +240,19 @@ describe("inbox: replies", () => {
       fill: async () => null,
       ...channel,
     };
+    ({ offersService } = buildOffersModule({
+      database,
+      personaId: "owner",
+      offerUsage: { publishedPosts: async () => new Map() },
+      clock: { now: () => Date.now() },
+    }));
     const { inboxService } = buildInboxModule({
       database,
       personaId: "owner",
       channels: [fake],
       textAi: { listModels: async () => [], json: answer } as unknown as TextAi,
       characterProvider: { profile: async () => "Celine", look: async () => "", characterName: async () => "Celine" },
+      offersService,
       clock: { now: () => Date.now() },
     });
     return inboxService;
@@ -313,10 +322,29 @@ describe("inbox: replies", () => {
 
   it("drafts with the AI without sending anything", async () => {
     const reply = vi.fn<InboxChannel["reply"]>();
-    const inboxService = await setup({ reply }, async () => ({ reply: "It's Lisbon ☀️" }));
+    const inboxService = await setup({ reply }, async () => ({ reply: "It's Lisbon ☀️" }) as never);
     await inboxService.sync(silent);
     expect(await inboxService.draft("instagram:c1")).toMatchObject({ draft: "It's Lisbon ☀️", status: "open" });
     expect(reply).not.toHaveBeenCalled();
+  });
+
+  it("tells the AI about offers only while visitors can open them", async () => {
+    const texts: string[] = [];
+    const inboxService = await setup({}, async (request) => {
+      texts.push(request.text);
+      return { reply: "It is on the page in my bio (ad)" } as never;
+    });
+    await inboxService.sync(silent);
+    const lamp = { kind: OfferKind.AFFILIATE, url: "https://shop.example.com/lamp", code: "", shown: true };
+    await offersService.create({ ...lamp, title: "Desk lamp", details: "Warm light" });
+    await offersService.create({ ...lamp, title: "Secret thing", details: "", shown: false });
+    await inboxService.draft("instagram:c1");
+    await offersService.savePage({ handle: "celine", title: "Celine", bio: "", published: true });
+    await inboxService.draft("instagram:c1");
+    expect(texts[0]).not.toContain("Desk lamp");
+    expect(texts[1]).toContain("- Desk lamp (Warm light) [affiliate or paid]");
+    expect(texts[1]).not.toContain("Secret thing");
+    expect(texts[1]).not.toContain("https://shop.example.com");
   });
 
   it("fills in a mention that came as an id only, and one network failing does not lose it", async () => {

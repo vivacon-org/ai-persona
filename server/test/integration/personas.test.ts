@@ -139,6 +139,28 @@ describe("personas: one login, several isolated workspaces", () => {
     expect(await database.get("SELECT COUNT(*) AS n FROM personas")).toMatchObject({ n: 2 });
   });
 
+  it("migration 0037 gives every post Autopilot works on its slide", () => {
+    const db: DatabaseSync = new DatabaseSync(":memory:");
+    const files: string[] = loadMigrations();
+    for (const sql of files.slice(0, 36)) db.exec(sql);
+    db.exec(`INSERT INTO personas (id, name, created_at) VALUES ('t_a', 'A', 1);
+      INSERT INTO autopilot_runs (persona_id, id, slot_at, media, status, step, candidate_id, image_id, video_id, score, problems, tries, failures, note, lease_until, created_at, updated_at)
+      VALUES ('t_a', 'new', 1, 'photo', 'preparing', 'idea', NULL, NULL, NULL, NULL, '[]', 0, 0, '', 0, 1, 1),
+        ('t_a', 'open', 2, 'photo', 'preparing', 'image', 'c1', NULL, NULL, NULL, '[]', 0, 0, '', 0, 1, 1),
+        ('t_a', 'ready', 3, 'video', 'review', 'post', 'c2', 'frame', 'clip', 80, '["soft sound"]', 0, 0, '', 0, 1, 1);`);
+    for (const sql of files.slice(36)) db.exec(sql);
+    const rows = db.prepare("SELECT id, slides, problems FROM autopilot_runs ORDER BY id").all();
+    expect(rows.map(({ id, slides, problems }) => [id, JSON.parse(String(slides)), problems])).toEqual([
+      ["new", [], "[]"],
+      ["open", [{ index: 0, media: "photo" }], "[]"],
+      [
+        "ready",
+        [{ index: 0, media: "video", resultId: "clip", score: 80, problems: ["soft sound"], watermark: null }],
+        "[]",
+      ],
+    ]);
+  });
+
   it("still opens an API key that was saved before migration 0030", async () => {
     await runtime.database.run("INSERT INTO personas (id, name, created_at) VALUES ('t_saved_before', 'Old', 1)");
     await runtime.database.run(
@@ -288,12 +310,19 @@ describe("personas: one login, several isolated workspaces", () => {
       return rows.map((row) => String(row.name)).filter((name) => !ACCOUNT_TABLES.includes(name));
     }
 
+    /** Unique over all personas, so every filled row needs its own. */
+    const UNIQUE_COLUMNS: string[] = ["handle"];
+
     /** One row in every table and one file in every folder, whatever the columns are. */
     async function fill(personaId: string): Promise<void> {
       for (const table of await personaTables()) {
         const columns = await runtime.database.all("SELECT name, type FROM pragma_table_info(?)", table);
         const values = columns.map(({ name, type }) =>
-          name === "persona_id" ? personaId : type === "TEXT" ? `fill-${String(name)}` : 1,
+          name === "persona_id" || UNIQUE_COLUMNS.includes(String(name))
+            ? personaId
+            : type === "TEXT"
+              ? `fill-${String(name)}`
+              : 1,
         );
         await runtime.database.run(
           `INSERT INTO ${table} (${columns.map(({ name }) => `"${String(name)}"`).join(", ")})

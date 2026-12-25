@@ -1,3 +1,4 @@
+import { type AutopilotReviewService, RunStatus } from "@/modules/autopilot";
 import type { InboxService } from "@/modules/inbox";
 import type { PostsService } from "@/modules/publishing";
 import type { CandidatesService } from "@/modules/studio";
@@ -7,11 +8,12 @@ export type PipelineCounts = {
   needImages: number;
   toReview: number;
   ready: number;
-  drafts: number;
   failed: number;
   scheduled: number;
   /** Comments waiting for an answer. */
   inbox: number;
+  /** Finished posts that wait for a yes. What Autopilot still works on is counted nowhere. */
+  toApprove: number;
 };
 
 /** Cross-module pipeline counts for the sidebar and setup screen (joins Studio + Publishing). */
@@ -19,13 +21,17 @@ export async function computeCounts(container: {
   candidatesService: CandidatesService;
   postsService: PostsService;
   inboxService: InboxService;
+  autopilotReviewService: AutopilotReviewService;
 }): Promise<PipelineCounts> {
-  const [candidates, results, publications, inbox] = await Promise.all([
+  const [allCandidates, results, publications, inbox, runs] = await Promise.all([
     container.candidatesService.list(),
     container.candidatesService.listResults(),
     container.postsService.list(),
     container.inboxService.openCount(),
+    container.autopilotReviewService.unapproved(),
   ]);
+  const own: Set<string | null> = new Set(runs.map((run) => run.candidateId));
+  const candidates = allCandidates.filter((candidate) => !own.has(candidate.id));
   const hasResults: Set<string> = new Set(
     results.map((result) => result.candidateId).filter((id): id is string => Boolean(id)),
   );
@@ -60,9 +66,12 @@ export async function computeCounts(container: {
     needImages,
     toReview,
     ready: results.filter((result) => result.status === "good" && !inPost.has(result.id)).length,
-    drafts: publications.filter((publication) => publication.status === "draft").length,
     failed: publications.filter((publication) => publication.status === "failed").length,
     scheduled: publications.filter((publication) => publication.status === "scheduled").length,
     inbox,
+    toApprove: publications.filter(
+      ({ id, status }) =>
+        status === "draft" && !runs.some((run) => run.status === RunStatus.PREPARING && run.publicationId === id),
+    ).length,
   };
 }

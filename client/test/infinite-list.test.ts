@@ -111,6 +111,7 @@ it("retries a failed Trends request only on demand and stops after three empty p
           {
             id: "trends",
             mode: "one",
+            optional: false,
             state: "ready",
             chosen: false,
             providers: [{ id: "meta", name: "Meta", enabled: true, connected: true, used: true }],

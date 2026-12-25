@@ -1,10 +1,8 @@
 import { type ImageFacts, type Issue, type PostFacts, PublicationFormat } from "@/modules/publishing";
 import { isVideoFile } from "@/modules/shared/domain/valueobject/media-item";
 
-const AI_LABEL: RegExp = /\b(ai|aiart|aigenerated|aiinfluencer|aimodel|madewithai|virtualinfluencer)\b/;
-
 /** What Meta's publishing API rejects, or what would hurt the account. The same for Instagram and Facebook. */
-export function metaPostIssues({ format, caption, hashtags, media }: PostFacts): Issue[] {
+export function metaPostIssues({ format, aiLabel, media }: PostFacts): Issue[] {
   const out: Issue[] = [];
   const ratios: number[] = [];
   media.forEach((image: ImageFacts, index: number) => {
@@ -29,11 +27,11 @@ export function metaPostIssues({ format, caption, hashtags, media }: PostFacts):
       level: "warn",
       text: "Carousel images have different shapes; Instagram crops them all to the first image's shape.",
     });
-  const text: string = (caption + " " + hashtags.join(" ")).toLowerCase().replace(/#/g, " ");
-  if (!AI_LABEL.test(text))
+  // A hashtag does not count: only the label itself keeps a realistic AI post in the recommendations.
+  if (!aiLabel)
     out.push({
       level: "warn",
-      text: "No AI disclosure. Meta asks to label realistic AI images: add e.g. #aigenerated, or turn on the AI label in the Instagram app.",
+      text: "The AI label is off. Instagram stops recommending realistic AI posts without it, and can stop recommending the whole account.",
     });
   return out;
 }

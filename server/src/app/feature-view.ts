@@ -5,6 +5,8 @@ import type { FeatureMode } from "./feature-catalog";
 export type FeatureView = {
   id: PluginCapability;
   mode: FeatureMode;
+  /** Not part of setting up: the rest of the app works without it. */
+  optional: boolean;
   /**
    * ready: works now. not_connected: no provider for it is connected. choice_unavailable: one is connected, but not
    * the one the customer chose (the app never switches provider on its own).

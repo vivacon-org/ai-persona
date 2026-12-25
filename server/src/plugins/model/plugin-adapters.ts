@@ -1,5 +1,5 @@
 import type { InboxChannel } from "@/modules/inbox";
-import type { ImageGenerator } from "@/modules/character";
+import type { ImageGenerator, VideoGenerator } from "@/modules/character";
 import type { AnalyticsSource, InsightsFeed, Publisher } from "@/modules/publishing";
 import type { TextAi } from "@/modules/shared/domain/port/text-ai";
 import type { TrendFeed } from "@/modules/trends";
@@ -14,6 +14,8 @@ export type PluginAdapters = {
   textAi?: TextAi;
   /** "image-ai" */
   imageAi?: ImageGenerator;
+  /** "video-ai" */
+  videoAi?: VideoGenerator;
   /** "trends" */
   trends?: TrendFeed;
   /** Any social plugin: downloads public videos by their link. Needs no account, only the plugin turned on. */

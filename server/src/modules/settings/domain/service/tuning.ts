@@ -69,6 +69,17 @@ const TUNING: TuningDef[] = [
     help: "RPD of the second model.",
   },
   {
+    key: "mediaQuality",
+    label: "Pictures and videos",
+    group: "ai",
+    kind: "choice",
+    choices: [
+      { value: "standard", label: "Standard" },
+      { value: "best", label: "Best (costs more)" },
+    ],
+    help: "Best uses the strongest models of the image and video AI you connected. The provider bills your own key.",
+  },
+  {
     key: "accountEveryHours",
     label: "Check accounts",
     group: "trends",
@@ -127,6 +138,7 @@ function fromConfig(config: Config): TuningValues {
     model2,
     model2Rpm: String(model2 ? limitOf(model2).rpm : 5),
     model2Rpd: String(model2 ? limitOf(model2).rpd : 100),
+    mediaQuality: config.media.quality,
     accountEveryHours: String(config.trends.accountEveryHours),
     hashtagEveryHours: String(config.trends.hashtagEveryHours),
     accountPage: String(config.trends.accountPage),
@@ -238,6 +250,7 @@ export class TuningService {
       config.gemini.limits[values.model1] = { rpm: Number(values.model1Rpm), rpd: Number(values.model1Rpd) };
     if (values.model2)
       config.gemini.limits[values.model2] = { rpm: Number(values.model2Rpm), rpd: Number(values.model2Rpd) };
+    config.media.quality = values.mediaQuality === "best" ? "best" : "standard"; // same object: the plugins read it
     Object.assign(config.trends, {
       accountEveryHours: Number(values.accountEveryHours),
       hashtagEveryHours: Number(values.hashtagEveryHours),

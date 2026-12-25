@@ -4,7 +4,7 @@ import { getCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
 import { requestId } from "hono/request-id";
 import { matchedRoutes, routePath } from "hono/route";
-import { accountRoutes, SESSION_COOKIE, sessionOf, type SessionInfo } from "@/modules/accounts";
+import { accountRoutes, clientNetwork, SESSION_COOKIE, sessionOf, type SessionInfo } from "@/modules/accounts";
 import type { Log } from "@/modules/shared/domain/port/logger";
 import { AuthError } from "@/modules/shared/domain/valueobject/auth-error";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
@@ -27,7 +27,9 @@ import { settingsRoutes } from "@/modules/settings/routes";
 import { socialRoutes } from "@/modules/settings/social-routes";
 import { featureRoutes } from "./feature-routes";
 import { integrationRoutes } from "./integration-routes";
+import { autopilotRoutes } from "@/modules/autopilot";
 import { inboxRoutes } from "@/modules/inbox";
+import { offerRoutes, publicLinkRoutes } from "@/modules/offers";
 import { characterRoutes } from "@/modules/character/routes";
 import { storageRoutes } from "@/modules/storage";
 import { studioRoutes } from "@/modules/studio/routes";
@@ -52,6 +54,8 @@ export type AppOptions = {
   /** Starts a trend fetch of one persona in the background (Node: in process; Cloudflare: a queue). */
   onFetch?: (persona: Container, ids: string[]) => Promise<FetchStarted>;
   fetchProgress?: (persona: Container) => FetchProgress | null;
+  /** Works on Autopilot runs of one persona in the background, like onFetch. Left out: before the request is answered. */
+  onAutopilot?: (persona: Container, runIds: string[]) => Promise<void>;
   /** Told the matched route pattern of each request (e.g. /api/candidates/:id/results), for request timing logs. */
   onRoute?: (route: string, request?: Request) => void;
 };
@@ -110,7 +114,8 @@ function routeNotifier(onRoute: (route: string, request?: Request) => void): Mid
 
 /**
  * The HTTP app the web client talks to. The same app runs on Node and on Cloudflare Workers.
- * Without a session only /api/health, /api/auth/* and /api/webhooks/* (signed by the provider) answer. Every other /api and /media request is handed to the
+ * Without a session only /api/health, /api/auth/*, /api/webhooks/* (signed by the provider) and the public link pages
+ * (/p/* and the counting of their visits, /api/links/*) answer. Every other /api and /media request is handed to the
  * app of the session's persona (makePersonaApp), which can only reach that persona's data.
  */
 export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
@@ -158,6 +163,19 @@ export function makeApp(platform: Platform, options: AppOptions = {}): Hono {
   });
 
   webhookRoutes(app, platform);
+  publicLinkRoutes(app, {
+    publicLinkPageService: platform.publicLinkPageService,
+    sessionCookie: SESSION_COOKIE,
+    // A visitor over the limit still sees the page and its links; only the counting stops.
+    mayCount: (context) =>
+      platform.throttleService.attempt("link-count", clientNetwork(platform.clientIp(context))).then(
+        () => true,
+        (error) => {
+          if (error instanceof AuthError) return false;
+          throw error;
+        },
+      ),
+  });
 
   const personaApps: WeakMap<Container, Hono> = new WeakMap();
   const toPersona: (context: Context) => Promise<Response> = async (context) => {
@@ -198,6 +216,11 @@ export function makePersonaApp(container: Container, options: AppOptions = {}): 
   settingsRoutes(app, container);
   characterRoutes(app, container);
   inboxRoutes(app, container);
+  offerRoutes(app, container);
+  autopilotRoutes(app, container, async (runIds) => {
+    if (options.onAutopilot) return options.onAutopilot(container, runIds);
+    for (const runId of runIds) await container.autopilotMakerService.finish(runId, container.log);
+  });
   storageRoutes(app, container);
   const { onFetch, fetchProgress } = options;
   trendRoutes(app, container, {

@@ -1484,6 +1484,31 @@ tr.off {
   }
 }
 
+/* The fields of a form, one under the other. */
+.form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 640px;
+  label {
+    margin: 0;
+  }
+  input:not([type="checkbox"]),
+  select {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    font-weight: 400;
+  }
+  textarea {
+    margin-top: 6px;
+    font-weight: 400;
+  }
+  p {
+    margin: 0;
+  }
+}
+
 /* Trend card: how hot it is, on the picture. */
 .media-badges {
   position: relative;

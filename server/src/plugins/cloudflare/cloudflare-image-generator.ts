@@ -1,23 +1,15 @@
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
 import type { ImageGenerator } from "@/modules/character/domain/port/image-generator";
 import type { GenerateImageInput, GeneratedImage } from "@/modules/character/domain/valueobject/image-gen";
+import { fromBase64 } from "@/modules/shared/domain/util/base64";
 import type {
   CloudflareAiBinding,
   CloudflareAiRestConfig,
 } from "@/modules/shared/infra/client/model/cloudflare-ai-binding";
 
 export const DEFAULT_CF_IMAGE_MODEL: "@cf/black-forest-labs/flux-2-klein-4b" = "@cf/black-forest-labs/flux-2-klein-4b";
-
-function decodeBase64(b64: string): Uint8Array<ArrayBuffer> {
-  const clean: string = b64.includes(",") ? (b64.split(",").pop() ?? "") : b64;
-  // Native decoding where the runtime has it: a 2 MB image in a JS loop costs real CPU time on a Worker.
-  const native: Uint8ArrayConstructor & { fromBase64?: (text: string) => Uint8Array<ArrayBuffer> } = Uint8Array;
-  if (typeof native.fromBase64 === "function") return native.fromBase64(clean);
-  const bin: string = atob(clean);
-  const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(bin.length);
-  for (let i: number = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
-}
+/** Slower and dearer, and much better at real skin, light and keeping several reference pictures together. */
+export const BEST_CF_IMAGE_MODEL: "@cf/black-forest-labs/flux-2-dev" = "@cf/black-forest-labs/flux-2-dev";
 
 function sniffMimeType(bytes: Uint8Array): string {
   if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg";
@@ -29,7 +21,8 @@ function sniffMimeType(bytes: Uint8Array): string {
 export class CloudflareImageGenerator implements ImageGenerator {
   constructor(
     private target: { binding: CloudflareAiBinding } | { rest: CloudflareAiRestConfig },
-    private model: string = DEFAULT_CF_IMAGE_MODEL,
+    /** Asked on each call: the quality setting can change while this object lives. */
+    private model: () => string = () => DEFAULT_CF_IMAGE_MODEL,
   ) {}
 
   /** Lists one model: proves the account ID and the token (with Workers AI permission) without generating anything. */
@@ -50,6 +43,7 @@ export class CloudflareImageGenerator implements ImageGenerator {
   }
 
   async generate(input: GenerateImageInput): Promise<GeneratedImage> {
+    const model: string = this.model();
     const form: FormData = new FormData();
     form.append("prompt", input.prompt);
     form.append("width", String(input.width));
@@ -65,13 +59,13 @@ export class CloudflareImageGenerator implements ImageGenerator {
       const serialized: Response = new Response(form);
       const contentType: string = serialized.headers.get("content-type") ?? "";
       if (!serialized.body || !contentType) throw new DomainError("Could not encode Cloudflare AI form request");
-      const out: { image?: string } = await this.target.binding.run(this.model, {
+      const out: { image?: string } = await this.target.binding.run(model, {
         multipart: { body: serialized.body, contentType },
       });
       base64 = out.image;
     } else {
       const { accountId, apiToken }: CloudflareAiRestConfig = this.target.rest;
-      const url: string = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${this.model}`;
+      const url: string = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`;
       const res: Response = await fetch(url, {
         method: "POST",
         headers: { Authorization: `Bearer ${apiToken}` },
@@ -92,7 +86,7 @@ export class CloudflareImageGenerator implements ImageGenerator {
     }
 
     if (!base64) throw new DomainError("Cloudflare AI returned no image");
-    const bytes: Uint8Array<ArrayBuffer> = decodeBase64(base64);
+    const bytes: Uint8Array<ArrayBuffer> = fromBase64(base64);
     return {
       bytes,
       mimeType: sniffMimeType(bytes),

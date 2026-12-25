@@ -12,6 +12,7 @@ import type { Log } from "@/modules/shared/domain/port/logger";
 import type { CharacterProvider } from "@/modules/shared/domain/port/character-provider";
 import { errorMessage } from "@/modules/shared/domain/util/error-message";
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import { offerReplyNote, type OffersService } from "@/modules/offers";
 import { triage } from "./triage";
 
 const CUT_OFF: string = "The reply was cut off. Check the post before sending it again.";
@@ -22,6 +23,7 @@ export type InboxServiceDeps = {
   channels: readonly InboxChannel[];
   replyWriter: ReplyWriter;
   characterProvider: CharacterProvider;
+  offersService: OffersService;
   clock: Clock;
 };
 
@@ -111,6 +113,7 @@ export class InboxService {
       platform: item.platform,
       author: item.author,
       comment: item.text,
+      offers: offerReplyNote(await this.deps.offersService.publicOffers()),
     });
     await this.deps.inboxRepo.setDraft(id, draft.trim().slice(0, INBOX_LIMITS.reply), this.deps.clock.now());
     return this.require(id);
