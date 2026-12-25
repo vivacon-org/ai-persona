@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { packExtension } from "./extension.mjs";
 
 // Shared helpers for the root commands (package.json at the repo root).
 export const root = resolve(import.meta.dirname, "..");
@@ -26,8 +27,9 @@ export function node(cwd, script, args, env = {}) {
   return spawn(process.execPath, [resolve(cwd, script), ...args], { cwd, stdio: "inherit", env: { ...process.env, ...env } });
 }
 
-/** Builds client/dist. CF_BUILD=1 hides the Watermark tab (Cloudflare has no FFmpeg). */
+/** Builds client/dist, with the Chrome extension to download. CF_BUILD=1 hides the Watermark tab (Cloudflare has no FFmpeg). */
 export function buildClient({ cloudflare = false } = {}) {
+  packExtension();
   const res = spawnSync(process.execPath, [resolve(clientDir, "node_modules/vite/bin/vite.js"), "build", "--config", "vite.config.ts"], {
     cwd: clientDir,
     stdio: "inherit",

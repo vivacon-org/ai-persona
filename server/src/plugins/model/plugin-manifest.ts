@@ -14,5 +14,7 @@ export type PluginManifest = {
   /** Values the customer can paste; empty for a plugin that only links through OAuth. */
   credentials: readonly CredentialField[];
   oauth?: PluginOAuth;
+  /** The service has no API: the user's own browser does the work, through the extension (PluginContext.browserJobs). */
+  browser?: boolean;
   capabilities: readonly PluginCapability[];
 };

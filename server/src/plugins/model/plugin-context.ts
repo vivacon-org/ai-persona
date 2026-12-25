@@ -1,3 +1,4 @@
+import type { BrowserJobs } from "@/modules/browser";
 import type { Clock } from "@/modules/shared/domain/port/clock";
 import type { CloudflareAiBinding } from "@/modules/shared/infra/client/model/cloudflare-ai-binding";
 import type { QuotaLimiter } from "@/modules/shared/infra/client/model/quota-limiter";
@@ -23,5 +24,7 @@ export type PluginContext = {
   hashtagCache: HashtagCache;
   /** The server's own Workers AI: only for the operator, null for everyone else. */
   aiBinding: CloudflareAiBinding | null;
+  /** Orders work from the user's own browser; null for a plugin without `browser` in its manifest, or a disabled one. */
+  browserJobs: BrowserJobs | null;
   clock: Clock;
 };

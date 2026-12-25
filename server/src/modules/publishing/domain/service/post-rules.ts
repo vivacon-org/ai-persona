@@ -17,9 +17,14 @@ export function fullCaptionOf(publication: Pick<Publication, "caption" | "hashta
     .join("\n\n");
 }
 
-/** Keeps earlier results of platforms that worked; replaces the others. */
+/** Keeps earlier results of platforms that worked or may have worked; replaces the others. */
 export function mergeResults(old: PlatformResult[], add: PlatformResult[]): PlatformResult[] {
-  return [...old.filter((result) => result.ok && !add.some((added) => added.platform === result.platform)), ...add];
+  return [
+    ...old.filter(
+      (result) => (result.ok || result.unconfirmed) && !add.some((added) => added.platform === result.platform),
+    ),
+    ...add,
+  ];
 }
 
 /** Whether the network takes this kind of post with these files. */

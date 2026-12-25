@@ -24,6 +24,7 @@ import type { PublicationRepo } from "@/modules/publishing/domain/port/publicati
 import type { Publisher } from "@/modules/publishing/domain/port/publisher";
 import type { Issue } from "@/modules/publishing/domain/valueobject/issue";
 import type { Platform } from "@/modules/publishing/domain/valueobject/platform";
+import type { PlatformResult } from "@/modules/publishing/domain/valueobject/platform-result";
 import {
   needsDisclosure,
   offerCaptionNote,
@@ -135,6 +136,7 @@ export class PostsService {
     const updated: Publication = {
       ...publication,
       ...stripUndefined({ ...restPatch, ...(hashtags ? { hashtags: [...new Set(hashtags)] } : {}) }),
+      ...(patch.platforms ? choosePlatforms(publication, patch.platforms) : {}),
       ...(format !== undefined ? { format } : {}),
       collaborators:
         patch.collaborators?.map((account) => normalizeName("account", account)).filter(Boolean) ??
@@ -253,4 +255,12 @@ export class PostsService {
       if (!result || result.status !== ResultStatus.GOOD) throw new DomainError("Only approved images can be posted");
     }
   }
+}
+
+/** A network that has the post, or may have it, stays on it. One that failed can be taken off, and its failure is forgotten. */
+function choosePlatforms(publication: Publication, chosen: Platform[]): Pick<Publication, "platforms" | "results"> {
+  const results: PlatformResult[] = publication.results.filter(
+    (result) => result.ok || result.unconfirmed || chosen.includes(result.platform),
+  );
+  return { platforms: [...new Set([...chosen, ...results.map((result) => result.platform)])], results };
 }

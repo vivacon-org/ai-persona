@@ -1,4 +1,5 @@
 import { DomainError } from "@/modules/shared/domain/valueobject/domain-error";
+import { UnansweredError } from "@/modules/shared/domain/valueobject/unanswered-error";
 import { isVideoFile } from "@/modules/shared/domain/valueobject/media-item";
 import { PublicationStatus } from "@/modules/publishing/domain/valueobject/publication-status";
 import type { PublishMode } from "@/modules/publishing/domain/valueobject/publish-mode";
@@ -18,7 +19,9 @@ import { stalePublishingCutoff } from "@/modules/publishing/domain/valueobject/s
 import type { Issue, Platform } from "@/modules/publishing/index";
 import { errorMessage } from "@/modules/shared/domain/util/error-message";
 
-/** Sends posts: now, scheduled (publishDue every minute), or by hand (markPosted). Retries never post twice. */
+const STOPPED: string = "Stopped while publishing. Check the networks before you retry.";
+const NOT_REACHED: string = "Not posted: the app stopped before this network.";
+
 export type PublishingServiceDeps = {
   publicationRepo: PublicationRepo;
   resultRepo: ResultRepo;
@@ -28,6 +31,10 @@ export type PublishingServiceDeps = {
   postLookupService: PostLookup;
 };
 
+/**
+ * Sends posts: now, scheduled (publishDue every minute), or by hand (markPosted). Retries never post twice: networks that
+ * worked are skipped, and one that may have worked blocks the post until the user has looked (settle).
+ */
 export class PublishingService {
   private readonly publicationRepo: PublicationRepo;
   private readonly resultRepo: ResultRepo;
@@ -85,6 +92,21 @@ export class PublishingService {
     });
   }
 
+  /** The user looked at the network after an answer got lost: the post is online there, or it is not and can be sent again. */
+  async settle(id: string, platform: Platform, online: boolean): Promise<Publication> {
+    const publication: Publication = await this.postLookupService.requireEditable(id);
+    if (!publication.results.some((result) => result.platform === platform && result.unconfirmed))
+      throw new DomainError("There is nothing to say about this network.", "conflict");
+    const results: PlatformResult[] = publication.results.map((result) => {
+      if (result.platform !== platform) return result;
+      return online ? { platform, ok: true } : { platform, ok: false, error: "Not posted" };
+    });
+    return this.saveTransition(publication, {
+      ...finished(publication, results, publication.updatedAt), // it went online when it was sent, not now
+      updatedAt: this.clock.now(),
+    });
+  }
+
   async unschedule(id: string): Promise<Publication> {
     const publication: Publication = await this.postLookupService.require(id);
     if (publication.status !== PublicationStatus.SCHEDULED) throw new DomainError("Not scheduled", "conflict");
@@ -102,7 +124,19 @@ export class PublishingService {
     // A post left in "publishing" (process stopped half way) would be stuck forever: give it back to the user.
     for (const publication of await this.publicationRepo.findStalePublishing(stalePublishingCutoff(now))) {
       log.warn(`Post ${publication.id} was stuck in publishing`, { publication: publication.id });
-      await this.markFailed(publication, "Stopped while publishing. Check the networks before you retry.", now);
+      // Results are saved network by network, so the first one without a result was being posted to.
+      const open: Platform[] = publication.platforms.filter(
+        (platform) => !publication.results.some((result) => result.platform === platform),
+      );
+      const results: PlatformResult[] = open.map((platform, index) =>
+        index === 0
+          ? { platform, ok: false, error: STOPPED, unconfirmed: true }
+          : { platform, ok: false, error: NOT_REACHED },
+      );
+      await this.publicationRepo.saveIfUnchanged(
+        publication,
+        finished(publication, [...publication.results, ...results], now),
+      );
     }
     return this.publicationRepo.dueScheduledIds(now);
   }
@@ -135,44 +169,34 @@ export class PublishingService {
       (issue) => issue.level === "error",
     );
     if (errors.length) throw new DomainError(errors.map((issue) => issue.text).join(" "));
+    // From here on a network without a result has not been posted to in this try (see dueIds).
+    let results: PlatformResult[] = publication.results.filter(
+      (result) => result.ok && publication.platforms.includes(result.platform),
+    );
     let inProgress: Publication = await this.saveTransition(publication, {
       ...publication,
       mode,
+      results,
       status: PublicationStatus.PUBLISHING,
       updatedAt: this.clock.now(),
     });
-    const done: Set<Platform> = new Set(
-      publication.results.filter((result) => result.ok).map((result) => result.platform),
-    );
-    const results: PlatformResult[] = publication.results.filter(
-      (result) => result.ok && publication.platforms.includes(result.platform),
-    );
-    for (const platform of publication.platforms.filter((platformName) => !done.has(platformName))) {
-      const publisher: Publisher | undefined = this.publishers.find((candidate) => candidate.platform === platform);
-      if (!publisher) {
-        results.push({ platform, ok: false, error: "Not configured" });
-        continue;
-      }
-      results.push(
-        await publisher.publish(request).catch((err: Error) => ({ platform, ok: false, error: err.message })),
-      );
-      inProgress = await this.saveTransition(inProgress, {
-        ...inProgress,
-        results: [...results],
-        updatedAt: this.clock.now(),
-      });
+    for (const platform of publication.platforms) {
+      if (results.some((result) => result.platform === platform)) continue;
+      results = [...results, await this.send(platform, request)];
+      inProgress = await this.saveTransition(inProgress, { ...inProgress, results, updatedAt: this.clock.now() });
     }
-    const now: number = this.clock.now();
-    const allSucceeded: boolean = publication.platforms.every((platform) =>
-      results.some((result) => result.platform === platform && result.ok),
-    );
-    return this.saveTransition(inProgress, {
-      ...inProgress,
-      results,
-      status: allSucceeded ? PublicationStatus.PUBLISHED : PublicationStatus.FAILED,
-      publishedAt: allSucceeded ? now : null,
-      updatedAt: now,
-    });
+    return this.saveTransition(inProgress, finished(inProgress, results, this.clock.now()));
+  }
+
+  private async send(platform: Platform, request: PublishRequest): Promise<PlatformResult> {
+    const publisher: Publisher | undefined = this.publishers.find((candidate) => candidate.platform === platform);
+    if (!publisher) return { platform, ok: false, error: "Not configured" };
+    try {
+      return await publisher.publish(request);
+    } catch (error) {
+      const failed: PlatformResult = { platform, ok: false, error: errorMessage(error) };
+      return error instanceof UnansweredError ? { ...failed, unconfirmed: true } : failed;
+    }
   }
 
   /** Saves next if the post is unchanged since previous was read; returns it as stored (with its new version). */
@@ -191,7 +215,10 @@ export class PublishingService {
       results: mergeResults(
         publication.results,
         publication.platforms
-          .filter((platform) => !publication.results.some((result) => result.platform === platform && result.ok))
+          .filter(
+            (platform) =>
+              !publication.results.some((result) => result.platform === platform && (result.ok || result.unconfirmed)),
+          )
           .map((platform) => ({ platform, ok: false, error })),
       ),
     });
@@ -225,4 +252,18 @@ export class PublishingService {
       paidPartnership: publication.paidPartnership,
     };
   }
+}
+
+/** Published when every chosen network has the post, else failed. */
+function finished(publication: Publication, results: PlatformResult[], at: number): Publication {
+  const done: boolean = publication.platforms.every((platform) =>
+    results.some((result) => result.platform === platform && result.ok),
+  );
+  return {
+    ...publication,
+    results,
+    status: done ? PublicationStatus.PUBLISHED : PublicationStatus.FAILED,
+    publishedAt: done ? at : null,
+    updatedAt: at,
+  };
 }

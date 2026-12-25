@@ -14,6 +14,7 @@ export type Growth = {
   beforeAt: number | null;
 };
 
+export type { BrowserLink } from "./browser-link";
 export type { Integration } from "./integration";
 export type { SocialConnection } from "./social-connection";
 export type { TwoFactorSetup, TwoFactorStatus } from "./two-factor";

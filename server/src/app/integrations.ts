@@ -84,6 +84,7 @@ function buildEntry(plugin: Plugin, input: IntegrationsInput): PluginEntry {
   const instance = plugin.create({
     ...input.context,
     aiBinding: enabled ? input.context.aiBinding : null,
+    browserJobs: enabled && plugin.manifest.browser ? input.context.browserJobs : null,
     state: pluginState(input.settingsRepo, id),
     credentials,
     linkedAccount:

@@ -12,7 +12,7 @@ the database.
 | `tiktok`     | OAuth (Login Kit) or access token     | analytics                                   |
 | `gemini`     | API key                               | text-ai, image-ai, video-ai (paid tier)     |
 | `cloudflare` | account ID + API token                | image-ai                                    |
-| `flow`       | key of the local Flow bridge          | image-ai, video-ai (the user's Flow tab)    |
+| `flow`       | the user's own browser (extension)    | image-ai, video-ai (the user's Flow tab)    |
 
 ## Parts of the app and who does the work
 
@@ -78,7 +78,7 @@ flowchart LR
 
 ```ts
 export interface Plugin {
-  readonly manifest: PluginManifest; // id, name, category, description, docsUrl, credentials, oauth, capabilities
+  readonly manifest: PluginManifest; // id, name, category, description, docsUrl, credentials, oauth, browser, capabilities
   readonly webhook?: PluginWebhook; // the provider pushes events to POST /api/webhooks/<id>
   oauth?(config: PluginConfig): OAuthProvider; // how an account is linked with "Connect"
   create(context: PluginContext): PluginInstance; // no I/O: called on every container build
@@ -108,6 +108,10 @@ version and the Gemini gateway and models; never `APP_SECRET` or another plugin'
   (`TIKTOK_CLIENT_KEY`, `YOUTUBE_OAUTH_CLIENT_ID`, `META_APP_ID`, …) still work. The consent page opens in a window of its
   own, which reports back and closes (`client/src/shared/utils/connection-window.ts`); with popups blocked it uses the tab.
 - **Adapters** implement the core's ports, never expose a provider's client. Fill in one per capability in the manifest.
+- **Lost answers:** `publish()` of a `Publisher` throws only when nothing was posted. Wrap every call before the post is public in
+  `hiddenStep()`. When the answer to the call that makes it public is lost (timeout, server error, unreadable), ask the network what
+  happened, and throw `UnansweredError` when it cannot tell: the user is asked before it can be sent again. Clients throw
+  `UnansweredError` for changes only, never for reads.
 - **`formats`** of a `Publisher` (optional) lists the formats a network takes, when it does not take all. A post for it in another
   format is refused before posting, and Autopilot leaves the network out. When none of the networks the user chose takes a post, it
   waits for them with the reason. YouTube takes `reel` only. **`carouselVideos: false`**
@@ -120,10 +124,12 @@ version and the Gemini gateway and models; never `APP_SECRET` or another plugin'
 
 ## Google Flow
 
-Google Flow has no API. The `flow` plugin orders from [`flow-bridge/`](../flow-bridge/README.md), a small server on the user's
-computer, and its Chrome extension makes the picture or video in the user's own signed-in Flow tab.
+Google Flow has no API. The `flow` plugin has `browser: true` in its manifest, so it gets `context.browserJobs` (`modules/browser`), and the
+Chrome extension in [`flow-bridge/`](../flow-bridge/README.md) makes the picture or video in the user's own signed-in Flow tab.
 
-- The address is the operator's `MEDIA_BRIDGE_URL`, never a customer's field: a server must not call addresses a customer types.
+- The extension calls the app, never the other way round, so this works for the online copy without a tunnel. Its key opens only
+  `/api/browser/worker/*`, for one persona.
+- With no tab at work, an order fails as "unavailable": Autopilot waits and does not count it as a failure.
 - The user records the steps in Flow once per kind: post pictures, tall 9:16 pictures and videos. Format, length and model are the
   ones chosen in that recording; the app's quality setting does not reach it. Pictures come back as JPEG.
 - It never gets past a check for humans, a limit or a refusal of Flow. When Flow asks for a person, all jobs stop until the

@@ -23,10 +23,14 @@
     <button id="allow" hidden>Allow downloads from Google (only when a result cannot be read)</button>
 
     <h2>Connection</h2>
+    <p id="connected" hidden></p>
+    <button id="access" hidden></button>
     <form id="connection">
-      <label>Bridge address <input id="url" type="url" required /></label>
-      <label>Key of the extension <input id="key" type="password" autocomplete="off" placeholder="unchanged" /></label>
-      <button>Save</button>
+      <label>
+        Connection code from the app
+        <input id="code" type="password" autocomplete="off" required />
+      </label>
+      <button>Connect</button>
     </form>
     <script src="popup.js"></script>
   </body>

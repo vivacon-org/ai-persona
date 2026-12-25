@@ -166,7 +166,6 @@ export const testConfig: (root: string) => Config = (root: string): Config => ({
   },
   webhooks: { meta: { verifyToken: "" } },
   gemini: { apiKey: "", textModels: ["m"], limits: {} },
-  mediaBridgeUrl: null,
   media: { quality: "standard" },
   imageGen: { refDir: "" },
   features: { watermarkGeneralTab: process.env.FEATURE_WATERMARK_GENERAL_TAB !== "false" },
@@ -220,6 +219,7 @@ export function ownerScope(
 
 /** Collects the emails the app sends (password reset links). */
 export class MemoryMailer implements Mailer {
+  readonly delivers: boolean = true;
   sent: MailMessage[] = [];
   async send(message: MailMessage): Promise<void> {
     this.sent.push(message);

@@ -1,4 +1,5 @@
 import type { PersonaKeyInfo } from "@/modules/accounts";
+import type { BrowserStatus } from "@/modules/browser";
 import type { SocialConnection } from "@/modules/settings";
 import type { PluginCapability } from "@/plugins/model/plugin-capability";
 import type { PluginCategory } from "@/plugins/model/plugin-category";
@@ -18,6 +19,8 @@ export type IntegrationView = {
   connection: SocialConnection | null;
   /** What linking does, shown under the Connect button. */
   connectHint: string | null;
+  /** How the user's own browser is, for a plugin that works in it; null for the others. */
+  browser: BrowserStatus | null;
   /** The operator only: the webhook address to register with the provider, and whether the server is set up for it. */
   webhook: { callbackUrl: string; ready: boolean } | null;
 };

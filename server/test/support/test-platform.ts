@@ -49,6 +49,7 @@ export function platformAround(
     onPersonaDeleted: async () => undefined,
     pendingPosts: async () => ({ scheduled: 0, publishing: 0 }),
     receiveWebhook: async () => undefined,
+    browserWorker: async () => null,
     personasWithDuePublications: async () => [],
     housekeeping: async () => undefined,
     healthCheck: async () => {

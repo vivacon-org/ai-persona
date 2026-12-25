@@ -38,7 +38,7 @@ export function tr(key: TranslationKey, values?: Interpolation): string {
   return i18n.t(key, { ...values });
 }
 
-/** Server messages that carry a name or number: the pattern finds it, the key says it in the user's language. */
+/** Server messages that carry names or numbers: the pattern finds them (value1, value2, …), the key says it in the user's language. */
 const NAMED_MESSAGES: readonly (readonly [RegExp, TranslationKey])[] = [
   [/^Too many tries\. Wait (\d+) s\.$/, I18N_KEYS.TOO_MANY_TRIES_WAIT],
   [/^Too long: max (\d+) characters$/, I18N_KEYS.SERVER_TEXT_TOO_LONG],
@@ -56,13 +56,23 @@ const NAMED_MESSAGES: readonly (readonly [RegExp, TranslationKey])[] = [
   ],
   [/^(.+) is not connected\. Connect it in Settings → Connections\.$/, I18N_KEYS.NETWORK_NOT_CONNECTED],
   [/^(.+) does not take this kind of post or these files\. Take it off this post\.$/, I18N_KEYS.NETWORK_REFUSES_POST],
+  [/^Say first whether this post is already online on (.+)\.$/, I18N_KEYS.SERVER_SAY_IF_ONLINE],
+  [/^Connect your browser for (.+) in Settings → Connections\.$/, I18N_KEYS.SERVER_BROWSER_NOT_LINKED],
+  [/^(.+) is paused: (.+) Look at its tab, then press Resume in the extension\.$/, I18N_KEYS.SERVER_BROWSER_PAUSED],
+  [
+    /^No (.+) tab is ready for jobs\. Open it in Chrome and turn on the extension in that tab\.$/,
+    I18N_KEYS.SERVER_BROWSER_NO_TAB,
+  ],
+  [/^The limit of (\d+) jobs in 24 hours is reached for (.+)\.$/, I18N_KEYS.SERVER_BROWSER_LIMIT],
+  [/^(.+) did not start in time\. Look at its tab, then try again\.$/, I18N_KEYS.SERVER_BROWSER_LATE],
+  [/^(.+) tab connected, (\d+) of (\d+) jobs used in 24 hours$/, I18N_KEYS.SERVER_BROWSER_READY],
 ];
 
 export function translateExternalText(message: string, values?: Interpolation): string {
   if (i18n.exists(message)) return i18n.t(message, { ...values, defaultValue: message });
   for (const [pattern, key] of NAMED_MESSAGES) {
-    const name: string | undefined = pattern.exec(message)?.[1];
-    if (name) return tr(key, { value1: name });
+    const found: string[] | undefined = pattern.exec(message)?.slice(1);
+    if (found) return tr(key, Object.fromEntries(found.map((value, index) => [`value${index + 1}`, value])));
   }
   return message;
 }

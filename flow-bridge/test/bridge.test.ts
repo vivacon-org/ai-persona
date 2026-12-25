@@ -89,6 +89,8 @@ describe("the bridge", () => {
     const job = await order();
     expect((await app.request("/v1/status")).status).toBe(401);
     expect((await send("GET", "status", "fb_wrong")).status).toBe(401);
+    expect((await send("GET", "worker/status", keys.extension)).status).toBe(200);
+    expect((await send("GET", "worker/status", keys.caller)).status).toBe(403);
     expect((await send("POST", "worker/claim", keys.caller)).status).toBe(403);
     expect((await send("POST", "jobs", keys.extension, VIDEO)).status).toBe(403);
     expect((await send("GET", `jobs/${job.id}`, keys.other)).status).toBe(404);

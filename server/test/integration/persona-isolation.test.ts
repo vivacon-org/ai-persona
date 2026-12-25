@@ -7,7 +7,9 @@ import { makeApp } from "@/app/app";
 import { buildPlatform, type Platform } from "@/app/platform";
 import { localRuntime } from "@/app/container";
 import type { Runtime } from "@/app/runtime";
+import { PublicationRepoImpl, type Publication } from "@/modules/publishing";
 import type { JsonObject } from "@/modules/shared/domain/valueobject/json-value";
+import type { LogSink } from "@/modules/shared/infra/logging/model/log-sink";
 import { PersonaMediaStore } from "@/modules/shared/infra/storage/persona-media-store";
 import { MemoryMailer, MemoryStore, readJson, testConfig } from "../support/helpers";
 
@@ -70,6 +72,51 @@ describe("personas: accounts and isolation", () => {
     ).toBeLessThan(500);
     const after: { id: string }[] = await readJson(await get("/api/sources", alice.cookie));
     expect(after.map((source) => source.id)).toContain("account:alices_pick");
+  });
+
+  it("never lets a request or a background job reach another persona's post", async () => {
+    const hers = await platform.personaContainer(alice.personaId);
+    const his = await platform.personaContainer(bob.personaId);
+    const now: number = Date.now();
+    const post: Publication = {
+      id: "alices-post",
+      resultIds: ["alices-picture"],
+      caption: "Hers",
+      hashtags: [],
+      altText: "",
+      locationId: null,
+      collaborators: [],
+      aiLabel: true,
+      paidPartnership: false,
+      offerId: null,
+      platforms: ["instagram"],
+      mode: "schedule",
+      scheduledAt: now - 1000,
+      status: "scheduled",
+      results: [{ platform: "instagram", ok: false, error: "lost", unconfirmed: true }],
+      publishedAt: null,
+      createdAt: now,
+      updatedAt: now,
+      version: 0,
+    };
+    const repo = new PublicationRepoImpl(runtime.database, alice.personaId);
+    await repo.save(post);
+    const before: Publication | null = await repo.find(post.id);
+    // What the every-minute timer and the queue do for a persona, with the ID of somebody else's post.
+    expect(await his.publishingService.dueIds()).toEqual([]);
+    expect(await his.publishingService.publishOne(post.id)).toBe(false);
+    expect(await hers.publishingService.dueIds()).toEqual([post.id]);
+    const path: string = `/api/publications/${post.id}`;
+    const asked: Response[] = await Promise.all([
+      json(`${path}/settle`, { platform: "instagram", online: true }, bob.cookie),
+      json(`${path}/submit`, { mode: "now" }, bob.cookie),
+      json(`${path}/unschedule`, {}, bob.cookie),
+      json(`${path}/posted`, {}, bob.cookie),
+      json(path, { caption: "His" }, bob.cookie, "PATCH"),
+    ]);
+    expect(asked.map((answer) => answer.status)).toEqual([404, 404, 404, 404, 404]);
+    expect(await repo.find(post.id)).toEqual(before);
+    await repo.remove(post.id);
   });
 
   it("keeps each persona's files in its own folder of the media store", async () => {
@@ -164,6 +211,31 @@ describe("personas: accounts and isolation", () => {
     expect((await json("/api/auth/login", { email: "bob@example.com", password: "bob new password" })).status).toBe(
       200,
     );
+  });
+
+  it("never writes a reset link to the log of a public server: without a mail provider it says so", async () => {
+    const lines: string[] = [];
+    const sink = { write: (entry: object): void => void lines.push(JSON.stringify(entry)) } as LogSink;
+    const forgot = async (appUrl: string | null, origin: string): Promise<Response> => {
+      const config = { ...testConfig(mkdtempSync(join(tmpdir(), "aip-mail-"))), appUrl };
+      const { mailer: _none, ...withoutMail } = runtime;
+      const server = makeApp(buildPlatform(config, { ...withoutMail, logSinks: [sink] }));
+      return server.request(`${origin}/api/auth/forgot`, {
+        method: "POST",
+        body: JSON.stringify({ email: "alice@example.com" }),
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+    const online: string = "https://app.example";
+    // The second one names this computer as the host, which a stranger can do too.
+    for (const origin of [online, "http://localhost"]) {
+      const refused: Response = await forgot(online, origin);
+      expect(refused.status).toBe(503);
+      expect((await readJson<{ error: string }>(refused)).error).toContain("cannot send emails");
+    }
+    expect(lines.join()).not.toContain("reset-password");
+    expect((await forgot(null, "http://localhost")).status).toBe(200);
+    expect(lines.join()).toContain("http://localhost/#reset-password/");
   });
 
   it("locks an account for a minute after 5 wrong passwords", async () => {

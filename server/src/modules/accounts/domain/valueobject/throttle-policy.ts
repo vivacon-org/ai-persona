@@ -12,7 +12,15 @@ const MINUTE = 60_000;
 const HOUR: number = 60 * MINUTE;
 
 export type ThrottleKind =
-  "login" | "login-network" | "two-factor" | "password" | "register" | "forgot" | "device-email" | "link-count";
+  | "login"
+  | "login-network"
+  | "two-factor"
+  | "password"
+  | "register"
+  | "forgot"
+  | "device-email"
+  | "link-count"
+  | "browser-key";
 
 export const THROTTLE_POLICIES: Readonly<Record<ThrottleKind, ThrottlePolicy>> = {
   /** Wrong passwords of one account. */
@@ -33,4 +41,6 @@ export const THROTTLE_POLICIES: Readonly<Record<ThrottleKind, ThrottlePolicy>> =
    * mobile carrier puts thousands of people behind one address.
    */
   "link-count": { maxAttempts: 600, lockMs: 10 * MINUTE, maxLockMs: 10 * MINUTE, forgetMs: 10 * MINUTE },
+  /** Wrong keys of the browser extension from one network. A right key always works, also while this is locked. */
+  "browser-key": { maxAttempts: 50, lockMs: MINUTE, maxLockMs: 15 * MINUTE, forgetMs: 15 * MINUTE },
 };

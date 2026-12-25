@@ -2,21 +2,24 @@ import type { BridgeStatus, WorkerJob } from "../protocol.ts";
 import type { BackgroundReply, BackgroundRequest } from "./messages.ts";
 import { loadConnection } from "./settings.ts";
 
-async function bridge(path: string, init: RequestInit = {}): Promise<Response> {
-  const { bridgeUrl, key } = await loadConnection();
-  if (!key) throw new Error("Paste the extension's key first.");
+/** Asks the app, or the local bridge, that gives the jobs. */
+async function host(path: string, init: RequestInit = {}): Promise<Response> {
+  const connection = await loadConnection();
+  if (!connection) throw new Error("Not connected. Paste the connection code from the app.");
+  const { url, key } = connection;
   const headers = new Headers(init.headers);
   headers.set("authorization", `Bearer ${key}`);
-  const response = await fetch(`${bridgeUrl}/v1/${path}`, { ...init, headers }).catch(() => {
-    throw new Error("The bridge does not answer. Start it with: npm start");
+  // Without cookies: the key says which persona it is, not whoever is logged in to the app in this browser.
+  const response = await fetch(`${url}/worker/${path}`, { ...init, headers, credentials: "omit" }).catch(() => {
+    throw new Error(`${new URL(url).host} does not answer. Is it running, and is the extension allowed to reach it?`);
   });
   if (response.ok) return response;
   const { error } = (await response.json().catch(() => ({}))) as { error?: string };
-  throw new Error(error ?? `The bridge answered HTTP ${response.status}`);
+  throw new Error(error ?? `${new URL(url).host} answered HTTP ${response.status}`);
 }
 
 const post = (path: string, value: unknown = {}): Promise<Response> =>
-  bridge(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value) });
+  host(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(value) });
 
 /** Instagram takes JPEG only, and here is a browser that can make one. */
 async function asJpeg(file: Blob): Promise<Blob> {
@@ -34,7 +37,7 @@ async function asJpeg(file: Blob): Promise<Blob> {
 async function sendOutput(jobId: string, result: Blob, width: number, height: number): Promise<void> {
   const file = await asJpeg(result);
   const type = file.type.split(";")[0] ?? "";
-  await bridge(`worker/jobs/${jobId}/output?width=${width}&height=${height}`, {
+  await host(`jobs/${jobId}/output?width=${width}&height=${height}`, {
     method: "POST",
     headers: { "content-type": type },
     body: file,
@@ -59,12 +62,12 @@ async function answer(request: BackgroundRequest): Promise<BackgroundReply> {
     case "claim":
       return {
         ok: true,
-        job: ((await (await post("worker/claim", { worker: request.worker })).json()) as { job: WorkerJob | null }).job,
+        job: ((await (await post("claim", { worker: request.worker })).json()) as { job: WorkerJob | null }).job,
       };
     case "status":
-      return { ok: true, status: (await (await bridge("status")).json()) as BridgeStatus };
+      return { ok: true, status: (await (await host("status")).json()) as BridgeStatus };
     case "resume":
-      return { ok: true, status: (await (await post("worker/resume")).json()) as BridgeStatus };
+      return { ok: true, status: (await (await post("resume")).json()) as BridgeStatus };
     case "probe":
       return { ok: true, bytes: (await download(request.url)).size };
     case "output-url":
@@ -76,10 +79,10 @@ async function answer(request: BackgroundRequest): Promise<BackgroundReply> {
       return { ok: true };
     }
     case "fail":
-      await post(`worker/jobs/${request.jobId}/fail`, { message: request.message });
+      await post(`jobs/${request.jobId}/fail`, { message: request.message });
       return { ok: true };
     case "pause":
-      await post("worker/pause", { reason: request.reason });
+      await post("pause", { reason: request.reason });
       return { ok: true };
   }
 }
