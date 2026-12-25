@@ -12,6 +12,7 @@ import {
   expectOptionalPosInt,
   expectOptionalString,
   expectOptionalStringArray,
+  expectString,
   expectStringArray,
   expectStringOrUndefined,
 } from "@/modules/shared/infra/http/request-validators";
@@ -98,6 +99,14 @@ export function postRoutes(app: Hono, container: PostRoutesDeps): void {
     }));
     return ctx.json(await container.publishingService.markPosted(ctx.req.param("id"), payload.permalink));
   });
+  app.post(
+    "/api/publications/:id/settle",
+    jsonBody((data) => ({ platform: expectString(data, "platform"), online: expectBoolean(data, "online") })),
+    async (ctx) => {
+      const payload: { platform: string; online: boolean } = ctx.req.valid("json");
+      return ctx.json(await container.publishingService.settle(ctx.req.param("id"), payload.platform, payload.online));
+    },
+  );
   app.post("/api/publications/:id/unschedule", async (ctx) =>
     ctx.json(await container.publishingService.unschedule(ctx.req.param("id"))),
   );

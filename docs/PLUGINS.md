@@ -108,6 +108,10 @@ version and the Gemini gateway and models; never `APP_SECRET` or another plugin'
   (`TIKTOK_CLIENT_KEY`, `YOUTUBE_OAUTH_CLIENT_ID`, `META_APP_ID`, …) still work. The consent page opens in a window of its
   own, which reports back and closes (`client/src/shared/utils/connection-window.ts`); with popups blocked it uses the tab.
 - **Adapters** implement the core's ports, never expose a provider's client. Fill in one per capability in the manifest.
+- **Lost answers:** `publish()` of a `Publisher` throws only when nothing was posted. Wrap every call before the post is public in
+  `hiddenStep()`. When the answer to the call that makes it public is lost (timeout, server error, unreadable), ask the network what
+  happened, and throw `UnansweredError` when it cannot tell: the user is asked before it can be sent again. Clients throw
+  `UnansweredError` for changes only, never for reads.
 - **`formats`** of a `Publisher` (optional) lists the formats a network takes, when it does not take all. A post for it in another
   format is refused before posting, and Autopilot leaves the network out. When none of the networks the user chose takes a post, it
   waits for them with the reason. YouTube takes `reel` only. **`carouselVideos: false`**

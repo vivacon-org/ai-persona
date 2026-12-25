@@ -9,6 +9,18 @@ const vietnamese = JSON.parse(await readFile(new URL("vi.json", catalogDirectory
 
 // Give names to symbols and distinguish labels that would generate the same name.
 const names = {
+  "The post may already be online on {{value1}}. Look there, then choose:": "POST_MAY_BE_ONLINE",
+  "It is online": "IT_IS_ONLINE",
+  "It is not online": "IT_IS_NOT_ONLINE",
+  "No clear answer came back. Check there before you try again.": "SERVER_NO_CLEAR_ANSWER",
+  "Could not be reached. Nothing was posted, so you can try again.": "SERVER_NOT_REACHED_SAFE",
+  "Not posted: the app stopped before this network.": "SERVER_STOPPED_BEFORE",
+  "Not posted": "SERVER_NOT_POSTED",
+  "There is nothing to say about this network.": "SERVER_NOTHING_TO_SETTLE",
+  "Say first whether this post is already online on {{value1}}.": "SERVER_SAY_IF_ONLINE",
+  "Instagram could not publish the media. Nothing was posted, so you can try again.": "SERVER_INSTAGRAM_NOT_POSTED",
+  "YouTube did not get the whole video. Nothing was posted, so you can try again.": "SERVER_YOUTUBE_NOT_POSTED",
+  "This server cannot send emails. Ask whoever runs it to reset your password.": "SERVER_CANNOT_EMAIL",
   "This service has no API. The extension works in your own Chrome, in the tab where you are signed in, and only while that tab is open. The service may limit or close an account that looks automated, so use a separate one.":
     "BROWSER_LINK_EXPLAINED",
   "Download the extension and unzip it. Open chrome://extensions in Chrome, turn on Developer mode, press Load unpacked and choose the folder.":

@@ -1270,5 +1270,17 @@
   "No {{value1}} tab is ready for jobs. Open it in Chrome and turn on the extension in that tab.": "No {{value1}} tab is ready for jobs. Open it in Chrome and turn on the extension in that tab.",
   "The limit of {{value1}} jobs in 24 hours is reached for {{value2}}.": "The limit of {{value1}} jobs in 24 hours is reached for {{value2}}.",
   "{{value1}} did not start in time. Look at its tab, then try again.": "{{value1}} did not start in time. Look at its tab, then try again.",
-  "{{value1}} tab connected, {{value2}} of {{value3}} jobs used in 24 hours": "{{value1}} tab connected, {{value2}} of {{value3}} jobs used in 24 hours"
+  "{{value1}} tab connected, {{value2}} of {{value3}} jobs used in 24 hours": "{{value1}} tab connected, {{value2}} of {{value3}} jobs used in 24 hours",
+  "The post may already be online on {{value1}}. Look there, then choose:": "The post may already be online on {{value1}}. Look there, then choose:",
+  "It is online": "It is online",
+  "It is not online": "It is not online",
+  "No clear answer came back. Check there before you try again.": "No clear answer came back. Check there before you try again.",
+  "Could not be reached. Nothing was posted, so you can try again.": "Could not be reached. Nothing was posted, so you can try again.",
+  "Not posted: the app stopped before this network.": "Not posted: the app stopped before this network.",
+  "Not posted": "Not posted",
+  "There is nothing to say about this network.": "There is nothing to say about this network.",
+  "Say first whether this post is already online on {{value1}}.": "Say first whether this post is already online on {{value1}}.",
+  "Instagram could not publish the media. Nothing was posted, so you can try again.": "Instagram could not publish the media. Nothing was posted, so you can try again.",
+  "YouTube did not get the whole video. Nothing was posted, so you can try again.": "YouTube did not get the whole video. Nothing was posted, so you can try again.",
+  "This server cannot send emails. Ask whoever runs it to reset your password.": "This server cannot send emails. Ask whoever runs it to reset your password."
 }

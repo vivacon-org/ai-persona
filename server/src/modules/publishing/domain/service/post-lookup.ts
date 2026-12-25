@@ -5,6 +5,7 @@ import type { PublicationRepo } from "@/modules/publishing/domain/port/publicati
 import type { ResultRepo, FlowResult } from "@/modules/studio";
 import type { Publisher } from "@/modules/publishing/domain/port/publisher";
 import type { Issue } from "@/modules/publishing/domain/valueobject/issue";
+import type { PlatformResult } from "@/modules/publishing/domain/valueobject/platform-result";
 import { isDisclosed, needsDisclosure, type Offer, type OffersService } from "@/modules/offers";
 import { checkPost } from "./post-rules";
 
@@ -65,14 +66,17 @@ export class PostLookup {
     return issues;
   }
 
-  /** Networks this post still has to go to that no connected account can reach. */
+  /** Networks this post still has to go to that no connected account can reach, or where it may be online already. */
   private async connectionIssues(publication: Publication): Promise<Issue[]> {
     const issues: Issue[] = [];
     for (const platform of publication.platforms) {
-      if (publication.results.some((result) => result.platform === platform && result.ok)) continue;
+      const result: PlatformResult | undefined = publication.results.find((one) => one.platform === platform);
+      if (result?.ok) continue;
       const publisher: Publisher | undefined = this.publishers.find((candidate) => candidate.platform === platform);
-      if (publisher && (await publisher.ready())) continue;
       const name: string = publisher?.name ?? platform.charAt(0).toUpperCase() + platform.slice(1);
+      if (result?.unconfirmed)
+        issues.push({ level: "error", text: `Say first whether this post is already online on ${name}.` });
+      if (publisher && (await publisher.ready())) continue;
       issues.push({
         level: "error",
         text: `${name} is not connected. Connect it in Settings → Connections, or take it off this post.`,

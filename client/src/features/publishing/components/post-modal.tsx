@@ -10,9 +10,11 @@ import { useEffect, useState, type JSX } from "react";
 import { api, openPersona, personaToName } from "@/shared/api";
 import type { Offer, OffersView } from "@/features/earn";
 import type { FlowResult } from "@/features/studio";
+import { failureText } from "@/features/publishing/utils/failure-text";
 import { fullCaption } from "@/features/publishing/utils/full-caption";
-import { type Check, type Publication, type PublishMode } from "@/features/publishing/types";
+import { type Check, type Platform, type Publication, type PublishMode } from "@/features/publishing/types";
 import { useBusy } from "@/shared/hooks";
+import { UnconfirmedNetworks } from "./unconfirmed-networks";
 
 const EDITABLE: readonly [
   "resultIds",
@@ -150,6 +152,21 @@ export function PostModal({
       },
     );
   };
+  /** The user looked: the post is online there, or it is not and can be sent again. */
+  const settle: (platform: Platform, online: boolean) => void = (platform, online) =>
+    void run(
+      "settle",
+      async () => {
+        if (isDirty) await save();
+        const settled: Publication = await api<Publication>(`/api/publications/${publication.id}/settle`, {
+          json: { platform, online },
+        });
+        if (settled.status !== PublicationStatus.PUBLISHED) return applySavedPublication(settled);
+        notify(tr(I18N_KEYS.POSTED));
+        onClose(true);
+      },
+      notifyError,
+    );
   const leaveTo: TabProps["go"] = (tab) => {
     handleClose();
     go(tab);
@@ -539,13 +556,15 @@ export function PostModal({
           )}
           {publication.status === PublicationStatus.FAILED && (
             <div className={classes.error}>
-              {tr(I18N_KEYS.LAST_TRY_FAILED)}{" "}
-              {publication.results
-                .filter((result) => !result.ok)
-                .map((result) => `${networkName(status, result.platform)}: ${result.error}`)
-                .join("; ")}
+              {tr(I18N_KEYS.LAST_TRY_FAILED)} {failureText(publication, status)}
             </div>
           )}
+          <UnconfirmedNetworks
+            publication={publication}
+            nameOf={(platform) => networkName(status, platform)}
+            busy={!!busy}
+            onAnswer={settle}
+          />
           <label>
             {tr(I18N_KEYS.CHECKS_BEFORE_POSTING)}{" "}
             {isDirty && (

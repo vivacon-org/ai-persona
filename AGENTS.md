@@ -46,7 +46,7 @@ Start with `docs/ARCHITECTURE.md` (what the app does, diagrams, roadmap), then `
 - **Sorting & Retention:** every sort has a final tie-breaker (`id`). Any new table that grows over time needs a prune in `housekeeping` (`RETENTION_DAYS` in `server/src/app/build.ts`) or a trim on write.
 - **Workers & Runtime:** one `Runtime` (`server/src/app/runtime.ts`) per entry point; never branch on platform elsewhere. Don't pass global `fetch` as a value (wrap it). Keep one source per queue message; don't add work to the every-minute cron.
 - **Logging:** use `c.log` / the `Log` port, never `console.*` in app code (`domain/`, `routes.ts`, `app.ts`). Local logs write to `server/logs/`.
-- **Publishing & Tabs:** auto-publishing checks format rules in `server/src/modules/publishing/domain/service/post-rules.ts`; retries never re-post to already-succeeded platforms; insights collect at 1 h, 1 d, 3 d, 7 d. UI tabs stay mounted and reload when `active` turns `true`.
+- **Publishing & Tabs:** auto-publishing checks format rules in `server/src/modules/publishing/domain/service/post-rules.ts`; retries never re-post to already-succeeded platforms, and never to one whose answer got lost until the user has looked (`UnansweredError`, `hiddenStep`, `docs/PLUGINS.md`); insights collect at 1 h, 1 d, 3 d, 7 d. UI tabs stay mounted and reload when `active` turns `true`.
 
 ## Commands
 

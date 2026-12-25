@@ -219,6 +219,7 @@ export function ownerScope(
 
 /** Collects the emails the app sends (password reset links). */
 export class MemoryMailer implements Mailer {
+  readonly delivers: boolean = true;
   sent: MailMessage[] = [];
   async send(message: MailMessage): Promise<void> {
     this.sent.push(message);

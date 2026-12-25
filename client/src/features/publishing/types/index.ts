@@ -8,6 +8,8 @@ export type PlatformResult = {
   id?: string;
   permalink?: string;
   error?: string;
+  /** No clear answer came back: the post may be online, and the user has to say whether it is. */
+  unconfirmed?: true;
 };
 
 export type Publication = {

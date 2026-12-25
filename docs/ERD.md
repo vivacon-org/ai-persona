@@ -1,7 +1,7 @@
 # Database ERD
 
 > Keep this file in sync whenever a new migration is added under `server/migrations/` (see `AGENTS.md`).
-> Last synced with migration: `0038_browser_jobs.sql`.
+> Last synced with migration: `0039_unconfirmed_posts.sql`.
 
 Renders natively in the VS Code Markdown Preview and GitHub via Mermaid `erDiagram`.
 
@@ -417,6 +417,7 @@ erDiagram
         TEXT external_post_id
         TEXT permalink
         TEXT error
+        INTEGER unconfirmed "1 = no clear answer came back, the post may be online"
         TEXT extra "nullable JSON"
     }
 

@@ -3,6 +3,7 @@ import type { MailMessage } from "@/modules/accounts/domain/valueobject/mail-mes
 
 /** Sends email through the Resend HTTP API (RESEND_API_KEY and MAIL_FROM: the operator's account, not a persona's). */
 export class ResendMailer implements Mailer {
+  readonly delivers: boolean = true;
   constructor(
     private apiKey: string,
     private from: string,

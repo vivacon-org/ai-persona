@@ -52,7 +52,7 @@ How the app protects accounts and data, and what to keep in mind when changing i
 - `APP_SECRET`: long and random (`openssl rand -base64 32`), and never changed: passwords, API keys and two-factor secrets depend on it.
 - `CLIENT_IP_HEADER` (Node only): behind a proxy, the header in which _your_ proxy writes the client's address (`cf-connecting-ip`, `x-forwarded-for`). Without it all visitors count as one network, or are not limited at all when the proxy runs on the same machine. Leave it empty without a proxy, because then anybody can send that header. Cloudflare Workers needs no setting.
 - `ALLOW_SIGNUP=false` when only existing accounts should use the server.
-- `RESEND_API_KEY` and `MAIL_FROM`: without them, security emails and reset links only go to the server log.
+- `RESEND_API_KEY` and `MAIL_FROM`: without them, security emails only go to the server log. Reset links are never written to the log of a public server, because whoever reads it could take over an account: the login page then says that this server cannot send emails. On `localhost` the link is logged.
 
 ## Known limits
 

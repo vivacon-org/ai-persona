@@ -56,6 +56,7 @@ const NAMED_MESSAGES: readonly (readonly [RegExp, TranslationKey])[] = [
   ],
   [/^(.+) is not connected\. Connect it in Settings → Connections\.$/, I18N_KEYS.NETWORK_NOT_CONNECTED],
   [/^(.+) does not take this kind of post or these files\. Take it off this post\.$/, I18N_KEYS.NETWORK_REFUSES_POST],
+  [/^Say first whether this post is already online on (.+)\.$/, I18N_KEYS.SERVER_SAY_IF_ONLINE],
   [/^Connect your browser for (.+) in Settings → Connections\.$/, I18N_KEYS.SERVER_BROWSER_NOT_LINKED],
   [/^(.+) is paused: (.+) Look at its tab, then press Resume in the extension\.$/, I18N_KEYS.SERVER_BROWSER_PAUSED],
   [
