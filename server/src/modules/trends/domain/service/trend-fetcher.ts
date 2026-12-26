@@ -18,6 +18,8 @@ import { errorMessage } from "@/modules/shared/domain/util/error-message";
 /** The Refresh button skips sources read less than this long ago. */
 const REFRESH_GAP: number = 15 * 60_000;
 const FETCH_PARALLEL = 4;
+/** Keep unpicked trend posts long enough for the 90-day filter in Trends. */
+const TREND_RETENTION_DAYS = 90;
 
 /** Reads posts from the trend provider: which sources are due, paging, saving posts and their counts over time. */
 export type TrendFetcherDeps = {
@@ -74,23 +76,22 @@ export class TrendFetcher {
   private moreTurn: number = 0;
 
   /**
-   * The next page from the provider. With a source: that source. Without: a few sources that have more, taking turns,
-   * so each "load more" stays quick (a few seconds).
+   * The next page from the provider. With source filter(s): those sources. Without: a few sources that have more,
+   * taking turns, so each "load more" stays quick (a few seconds).
    */
-  async loadMore(sourceId?: string): Promise<{ newPosts: number; hasMore: boolean }> {
-    const kind: string | null = sourceId?.startsWith("kind:") ? sourceId.slice(5) : null; // "All accounts" / "All hashtags"
-    const fits: (source: Source) => boolean = (source: Source) =>
-      !sourceId || (kind ? source.kind === kind : source.id === sourceId);
-    const all: Source[] = (await this.sourceRepo.list()).filter(
-      (source) => source.active && source.nextCursor && (!kind || source.kind === kind),
+  async loadMore(sourceFilter?: string | readonly string[]): Promise<{ newPosts: number; hasMore: boolean }> {
+    const filters: string[] = (typeof sourceFilter === "string" ? [sourceFilter] : [...(sourceFilter ?? [])]).filter(
+      Boolean,
     );
-    let pick: Source[];
-    if (sourceId && !kind) pick = all.filter((source) => source.id === sourceId);
-    else {
-      const start: number = this.moreTurn % Math.max(1, all.length);
-      pick = [...all.slice(start), ...all.slice(0, start)].slice(0, FETCH_PARALLEL);
-      this.moreTurn += pick.length;
-    }
+    const selected: Set<string> = new Set(filters);
+    const fits: (source: Source) => boolean = (source: Source) =>
+      !selected.size || selected.has(source.id) || selected.has(`kind:${source.kind}`);
+    const all: Source[] = (await this.sourceRepo.list()).filter(
+      (source) => source.active && source.nextCursor && fits(source),
+    );
+    const start: number = this.moreTurn % Math.max(1, all.length);
+    const pick: Source[] = [...all.slice(start), ...all.slice(0, start)].slice(0, FETCH_PARALLEL);
+    this.moreTurn += pick.length;
     const results: { posts: number; newPosts: number; error: string | null }[] = await Promise.all(
       pick.map((source) => this.fetchSource(source.id, true)),
     );
@@ -161,7 +162,9 @@ export class TrendFetcher {
       if (!more && this.sourceStatsRepo && typeof followers === "number")
         await this.sourceStatsRepo.add(source.id, this.clock.now(), followers);
       const fetchedAt: number = this.clock.now();
-      const recentPosts: FetchedPost[] = page.posts.filter((post) => post.postedAt >= fetchedAt - 30 * DAY);
+      const recentPosts: FetchedPost[] = page.posts.filter(
+        (post) => post.postedAt >= fetchedAt - TREND_RETENTION_DAYS * DAY,
+      );
       posts = recentPosts.length;
       newPosts = await this.recordFetchedPage(recentPosts, source.id, fetchedAt);
       await this.sourceRepo.save({
@@ -223,7 +226,7 @@ export class TrendFetcher {
   }
 
   prune(): Promise<number> {
-    return this.postRepo.prune(this.clock.now() - 30 * DAY);
+    return this.postRepo.prune(this.clock.now() - TREND_RETENTION_DAYS * DAY);
   }
 
   private recordFetchedPage(fetchedPosts: FetchedPost[], sourceId: string, fetchedAt: number): Promise<number> {

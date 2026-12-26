@@ -1,9 +1,9 @@
 import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
-import type { ComponentPropsWithoutRef, JSX } from "react";
+import type { ComponentPropsWithRef, JSX } from "react";
 
-type ButtonVariant = "default" | "primary" | "danger" | "danger-quiet" | "quiet" | "link" | "close";
-type ButtonProps = ComponentPropsWithoutRef<"button"> & { variant?: ButtonVariant };
+type ButtonVariant = "default" | "primary" | "danger" | "danger-quiet" | "quiet" | "link";
+type ButtonProps = ComponentPropsWithRef<"button"> & { variant?: ButtonVariant };
 
 export function Button({ variant = "default", className, type = "button", ...props }: ButtonProps): JSX.Element {
   const style: string =
@@ -15,7 +15,7 @@ export function Button({ variant = "default", className, type = "button", ...pro
   return <button {...props} type={type} className={joinClasses(style, className) || undefined} />;
 }
 
-type ButtonLinkProps = ComponentPropsWithoutRef<"a"> & { href: string; primary?: boolean };
+type ButtonLinkProps = ComponentPropsWithRef<"a"> & { href: string; primary?: boolean };
 
 export function ButtonLink({ className, primary, ...props }: ButtonLinkProps): JSX.Element {
   return <a {...props} className={joinClasses(classes.button, primary && classes.primary, className)} />;

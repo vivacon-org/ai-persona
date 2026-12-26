@@ -146,12 +146,6 @@ ol.steps {
   margin-bottom: 14px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
-  > button:not(.danger):not(.close) {
-    width: 34px;
-    padding: 0;
-    border-radius: 50%;
-    font-size: 18px;
-  }
   ol.steps {
     flex: 1 1 360px;
     max-width: 520px;
@@ -518,12 +512,8 @@ ol.steps {
       inset: 0;
     }
     .empty-media {
-      display: grid;
-      place-items: center;
       border: 1px dashed var(--line-strong);
       border-radius: inherit;
-      color: var(--muted);
-      font-size: 14px;
     }
   }
 
@@ -546,6 +536,10 @@ ol.steps {
       background: var(--media-label-overlay);
       padding: 2px 6px;
       line-height: 14px;
+      &.primary-label {
+        background: var(--accent);
+        color: var(--accent-contrast);
+      }
     }
   }
 }

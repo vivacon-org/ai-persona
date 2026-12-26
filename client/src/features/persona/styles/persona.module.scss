@@ -206,10 +206,6 @@
   position: absolute;
   top: 6px;
   right: 6px;
-  button {
-    background: var(--surface);
-    box-shadow: var(--shadow-sm);
-  }
 }
 
 @include viewport.mobile {

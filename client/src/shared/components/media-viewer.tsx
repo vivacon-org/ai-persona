@@ -1,6 +1,8 @@
 import classes from "@/shared/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
+import { IconButton } from "./icon-button";
+import { Icon } from "./icons";
 import { MediaThumbnail } from "./media-thumbnail";
 import { postPreviews } from "@/shared/utils";
 import type { MediaItem } from "@/shared/types";
@@ -26,20 +28,24 @@ export function MediaViewer({
       <MediaThumbnail items={postPreviews(media, permalink, postId)} index={index} fixedSize />
       {media.length > 1 && (
         <>
-          <button
-            className={joinClasses(classes.nav, classes.prev)}
+          <IconButton
+            size="sm"
+            overlay
+            className={joinClasses(classes.mediaNav, classes.prev)}
             aria-label={tr(I18N_KEYS.PREVIOUS_MEDIA_ON_CARD)}
             onClick={() => onIndex((index - 1 + media.length) % media.length)}
           >
-            ‹
-          </button>
-          <button
-            className={joinClasses(classes.nav, classes.next)}
+            <Icon name="chevron-left" size={16} />
+          </IconButton>
+          <IconButton
+            size="sm"
+            overlay
+            className={joinClasses(classes.mediaNav, classes.next)}
             aria-label={tr(I18N_KEYS.NEXT_MEDIA_ON_CARD)}
             onClick={() => onIndex((index + 1) % media.length)}
           >
-            ›
-          </button>
+            <Icon name="chevron-right" size={16} />
+          </IconButton>
           <div className={classes.counter}>
             {index + 1}/{media.length}
           </div>

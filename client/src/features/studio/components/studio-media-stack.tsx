@@ -9,27 +9,33 @@ function MediaLayer({
   items,
   label,
   index = 0,
+  primary = false,
 }: {
   items: readonly PreviewMedia[];
   label: string;
   index?: number;
+  primary?: boolean;
 }): JSX.Element {
-  const cover: PreviewMedia | undefined = items[index] ?? items[0];
+  const cover = items[index] ?? items[0];
   return (
     <div className={classes.mediaLayer} role="group" aria-label={label}>
       <div className={classes.mediaFace}>
         {cover ? (
           <MediaPoster key={cover.url ?? cover.thumbnailUrl} item={cover} />
         ) : (
-          <span className={classes.emptyMedia}>{tr(I18N_KEYS.EMPTY)}</span>
+          <span className={classes.emptyMedia} aria-hidden="true" />
         )}
         <div className={classes.layerHeader}>
-          <span>{label}</span>
-          {items.length > 1 && (
-            <span>
-              <Icon name="media-stack" size={14} />
-              {items.length}
-            </span>
+          <span className={primary ? classes.primaryLabel : undefined}>{label}</span>
+          {!cover ? (
+            <span>{tr(I18N_KEYS.EMPTY)}</span>
+          ) : (
+            items.length > 1 && (
+              <span>
+                <Icon name="media-stack" size={14} />
+                {items.length}
+              </span>
+            )
           )}
         </div>
       </div>
@@ -46,10 +52,13 @@ export function StudioMediaStack({
   current: readonly PreviewMedia[];
   followingIndex?: number;
 }): JSX.Element {
+  const followingLayer = (
+    <MediaLayer key="following" items={following} index={followingIndex} label={tr(I18N_KEYS.FOLLOWING_MEDIA)} />
+  );
+  const currentLayer = <MediaLayer key="current" items={current} label={tr(I18N_KEYS.CURRENT_MEDIA)} primary />;
   return (
     <div className={joinClasses(classes.media, classes.postMediaStack)}>
-      <MediaLayer items={following} index={followingIndex} label={tr(I18N_KEYS.FOLLOWING_MEDIA)} />
-      <MediaLayer items={current} label={tr(I18N_KEYS.CURRENT_MEDIA)} />
+      {current.length > 0 ? [followingLayer, currentLayer] : [currentLayer, followingLayer]}
     </div>
   );
 }

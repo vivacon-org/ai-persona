@@ -5,7 +5,6 @@ import {
   Button,
   FeatureNotice,
   InfiniteList,
-  LinkButton,
   PageHeader,
   RefreshBar,
   RefreshButton,
@@ -350,13 +349,21 @@ function PlatformPosts({
       {syncError && !error && (
         <StatusMessage tone="error">
           {platformError(platform, name, syncError)}{" "}
-          {go && <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>}
+          {go && (
+            <Button variant="link" onClick={() => go("setup")}>
+              {tr(I18N_KEYS.OPEN_SETTINGS)}
+            </Button>
+          )}
         </StatusMessage>
       )}
       {!quiet && data && !posts.length && !hasNextPage && !syncing && !syncError && !error && (
         <StatusMessage>
           {connected ? tr(I18N_KEYS.DASHBOARD_EMPTY) : tr(I18N_KEYS.NETWORK_NOT_CONNECTED, { value1: name })}{" "}
-          {go && <LinkButton onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</LinkButton>}
+          {go && (
+            <Button variant="link" onClick={() => go("setup")}>
+              {tr(I18N_KEYS.OPEN_SETTINGS)}
+            </Button>
+          )}
         </StatusMessage>
       )}
       <InfiniteList

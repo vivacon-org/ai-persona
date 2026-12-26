@@ -58,8 +58,8 @@
   .app .modal {
     .row,
     .bar {
-      > button,
-      > .button {
+      > button:not(.icon-button),
+      > .button:not(.icon-button) {
         min-height: 44px;
         max-width: 100%;
         white-space: normal;

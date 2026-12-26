@@ -2,7 +2,7 @@ import classes from "@/features/watermark/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State } from "@/shared/types";
-import { ButtonLink, ComparisonGrid, Modal, ModalHeader, Button } from "@/shared/components";
+import { ButtonLink, CloseButton, ComparisonGrid, Modal, Button } from "@/shared/components";
 import { useEffect, useRef, useState, type JSX, type RefObject } from "react";
 import type { WatermarkItemView } from "@/features/watermark/types";
 
@@ -26,17 +26,8 @@ export function PreviewModal({ endpoint, item, onClose }: Props): JSX.Element {
 
   const heading: string = `${tr(I18N_KEYS.BEFORE_AFTER)} ${outName}`;
   return (
-    <Modal title={heading} onClose={onClose} wide>
-      <ModalHeader
-        heading={heading}
-        onClose={onClose}
-        closeLabel={tr(I18N_KEYS.CLOSE_PREVIEW)}
-        actions={
-          <ButtonLink primary href={downloadUrl} download={outName}>
-            {tr(I18N_KEYS.DOWNLOAD)}
-          </ButtonLink>
-        }
-      />
+    <Modal title={heading} onClose={onClose} className={classes.mediaModal}>
+      <CloseButton className={classes.mediaModalClose} onClick={onClose} label={tr(I18N_KEYS.CLOSE_PREVIEW)} />
       {item.media.kind === "video" ? (
         <VideoCompare beforeUrl={beforeUrl} afterUrl={afterUrl} />
       ) : (
@@ -55,6 +46,12 @@ export function PreviewModal({ endpoint, item, onClose }: Props): JSX.Element {
           </figure>
         </ComparisonGrid>
       )}
+      <footer className={classes.row}>
+        <span className={classes.grow} />
+        <ButtonLink primary href={downloadUrl} download={outName}>
+          {tr(I18N_KEYS.DOWNLOAD)}
+        </ButtonLink>
+      </footer>
     </Modal>
   );
 }

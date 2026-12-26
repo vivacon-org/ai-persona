@@ -2,9 +2,7 @@
 declare const styles: {
   badge: string;
   big: string;
-  close: string;
   current: string;
-  danger: string;
   discarded: string;
   done: string;
   "empty-media": string;
@@ -28,6 +26,8 @@ declare const styles: {
   now: string;
   "post-media-stack": string;
   postMediaStack: string;
+  "primary-label": string;
+  primaryLabel: string;
   "reference-thumb": string;
   referenceThumb: string;
   result: string;

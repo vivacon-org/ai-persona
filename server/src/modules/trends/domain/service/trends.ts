@@ -22,7 +22,7 @@ export class TrendsService {
   async list(query: TrendQuery = {}): Promise<RankedPost[]> {
     const now: number = this.clock.now();
     const maxAge: number = (query.maxAgeDays ?? 14) * DAY;
-    const since: number = now - 45 * DAY;
+    const since: number = now - Math.max(45 * DAY, maxAge);
     const posts: Post[] = (await this.postRepo.listSince(since)).filter((post) => now - post.postedAt <= maxAge);
     // Rank inside each source using all its recent posts, then filter what is shown.
     const snaps: Map<string, Snapshot[]> = await this.postRepo.snapshotsSince(since);
@@ -38,10 +38,17 @@ export class TrendsService {
       .sort(
         (a, b) => weight(b) - weight(a) || b.perHour - a.perHour || b.postedAt - a.postedAt || a.id.localeCompare(b.id),
       );
-    if (query.sourceId === "kind:account" || query.sourceId === "kind:hashtag") {
-      const kind: string = query.sourceId.slice(5);
-      ranked = ranked.filter((post) => kindOf.get(post.sourceId) === kind);
-    } else if (query.sourceId) ranked = ranked.filter((post) => post.sourceId === query.sourceId);
+    const sourceFilters: readonly string[] = query.sourceIds?.length
+      ? query.sourceIds
+      : query.sourceId
+        ? [query.sourceId]
+        : [];
+    if (sourceFilters.length) {
+      const selected: Set<string> = new Set(sourceFilters);
+      ranked = ranked.filter(
+        (post) => selected.has(post.sourceId) || selected.has(`kind:${kindOf.get(post.sourceId) ?? ""}`),
+      );
+    }
     if (query.type === "video") ranked = ranked.filter((post) => post.mediaType === "VIDEO");
     if (query.type === "carousel") ranked = ranked.filter((post) => post.mediaType === "CAROUSEL_ALBUM");
     if (query.type === "image") ranked = ranked.filter((post) => post.mediaType === "IMAGE");

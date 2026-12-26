@@ -7,14 +7,17 @@ import { errorMessage, featureReady, ago, compact, typing, HOT } from "@/shared/
 import { api } from "@/shared/api";
 import type { RankedPost, Source } from "@/features/trends/types";
 import {
+  Chip,
   FeatureNotice,
-  LinkButton,
+  FilterGroup,
+  IconButtonLink,
   MediaViewer,
+  MultiSelectDropdown,
+  NativeSelect,
   PageHeader,
   Card,
   Badge,
   Button,
-  NativeSelect,
   RefreshBar,
   RefreshButton,
   InfiniteList,
@@ -37,8 +40,8 @@ type FetchProgress = {
 export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JSX.Element {
   const [posts, setPosts]: State<RankedPost[] | null> = useState<RankedPost[] | null>(null);
   const [sources, setSources]: State<Source[]> = useState<Source[]>([]);
-  const [filter, setFilter]: State<{ source: string; type: string; days: string }> = useState({
-    source: "",
+  const [filter, setFilter] = useState<{ accounts: string[]; type: string; days: string }>({
+    accounts: [],
     type: "",
     days: "7",
   });
@@ -53,7 +56,9 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
     "idle" | "loading" | "paused" | "failed"
   >("idle");
   const [emptyLoads, setEmptyLoads]: State<number> = useState(0);
-  const viewUrl: string = `/api/trends/view?${new URLSearchParams(filter)}`;
+  const viewParams = new URLSearchParams({ type: filter.type, days: filter.days });
+  for (const accountId of filter.accounts) viewParams.append("source", accountId);
+  const viewUrl: string = `/api/trends/view?${viewParams}`;
   const [loadedUrl, setLoadedUrl]: State<string> = useState("");
   const generation: RefObject<number> = useRef(0);
   const load: () => Promise<void> = async () => {
@@ -71,11 +76,9 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
     }
   };
 
-  const hasMore: boolean = filter.source.startsWith("kind:")
-    ? sources.some((source) => source.active && source.nextCursor && source.kind === filter.source.slice(5))
-    : filter.source
-      ? !!sources.find((source) => source.id === filter.source)?.nextCursor
-      : sources.some((source) => source.active && source.nextCursor);
+  const accountSources = sources.filter((source) => source.active && source.kind === "account");
+  const matchesSelected = (source: Source): boolean => !filter.accounts.length || filter.accounts.includes(source.id);
+  const hasMore: boolean = sources.some((source) => source.active && source.nextCursor && matchesSelected(source));
 
   // Next page from the network. Cards already on screen keep their place; new ones are added below.
   const loadMore: () => Promise<void> = async () => {
@@ -84,7 +87,7 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
     try {
       const response: { newPosts: number; hasMore: boolean } = await api<{ newPosts: number; hasMore: boolean }>(
         "/api/trends/more",
-        { json: { source: filter.source } },
+        { json: { sources: filter.accounts } },
       );
       if (version !== generation.current) return;
       const { trends: fresh, sources: nextSources }: { sources: Source[]; trends: RankedPost[] } = await api<{
@@ -122,9 +125,11 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
       .then(async ({ sources: loadedSources, trends }) => {
         if (cancelled) return;
         setSources(loadedSources);
-        const specific: boolean | "" = filter.source && !filter.source.startsWith("kind:");
-        if (specific && !loadedSources.some((source) => source.id === filter.source && source.active)) {
-          setFilter((currentFilter) => ({ ...currentFilter, source: "" }));
+        const validAccounts = filter.accounts.filter((id) =>
+          loadedSources.some((source) => source.id === id && source.active && source.kind === "account"),
+        );
+        if (validAccounts.length !== filter.accounts.length) {
+          setFilter((currentFilter) => ({ ...currentFilter, accounts: validAccounts }));
         } else {
           setPosts(trends);
           setLoadedUrl(viewUrl);
@@ -386,25 +391,24 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
           onClick={() => void fetchNow()}
         />
       </PageHeader>
-      <div className={joinClasses(classes.bar, classes.filters)}>
-        <NativeSelect
-          aria-label={tr(I18N_KEYS.SOURCE)}
-          value={filter.source}
-          onChange={(source) => setFilter({ ...filter, source })}
-          options={[
-            { value: "", label: tr(I18N_KEYS.ALL_SOURCES) },
-            { value: "kind:account", label: tr(I18N_KEYS.ALL_ACCOUNTS) },
-            { value: "kind:hashtag", label: tr(I18N_KEYS.ALL_HASHTAGS) },
-            ...sources.map((source) => ({
+      <div className={classes.filterRows}>
+        {accountSources.length > 0 && (
+          <MultiSelectDropdown
+            label={tr(I18N_KEYS.FOLLOWING_ACCOUNTS)}
+            placeholder={tr(I18N_KEYS.FILTER_ACCOUNTS)}
+            emptyText={tr(I18N_KEYS.NO_MATCHING_ACCOUNTS)}
+            values={filter.accounts}
+            onChange={(accounts) => setFilter((current) => ({ ...current, accounts }))}
+            options={accountSources.map((source) => ({
               value: source.id,
-              label: (source.kind === "account" ? "@" : "#") + source.name,
-            })),
-          ]}
-        />
-        <NativeSelect
-          aria-label={tr(I18N_KEYS.MEDIA_TYPE)}
+              label: `@${source.name}`,
+            }))}
+          />
+        )}
+        <FilterGroup
+          label={tr(I18N_KEYS.MEDIA_TYPE)}
           value={filter.type}
-          onChange={(type) => setFilter({ ...filter, type })}
+          onChange={(type) => setFilter((current) => ({ ...current, type }))}
           options={[
             { value: "", label: tr(I18N_KEYS.ALL_TYPES) },
             { value: "carousel", label: tr(I18N_KEYS.CAROUSELS) },
@@ -415,18 +419,43 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
         <NativeSelect
           aria-label={tr(I18N_KEYS.DATE_RANGE)}
           value={filter.days}
-          onChange={(days) => setFilter({ ...filter, days })}
+          onChange={(days) => setFilter((current) => ({ ...current, days }))}
           options={[
             { value: "2", label: tr(I18N_KEYS.LAST_2_DAYS) },
             { value: "7", label: tr(I18N_KEYS.LAST_7_DAYS) },
             { value: "14", label: tr(I18N_KEYS.LAST_14_DAYS) },
             { value: "30", label: tr(I18N_KEYS.LAST_30_DAYS) },
+            { value: "60", label: tr(I18N_KEYS.LAST_60_DAYS) },
+            { value: "90", label: tr(I18N_KEYS.LAST_90_DAYS) },
           ]}
         />
         <span className={joinClasses(classes.small, classes.muted, classes.keys)} title={tr(I18N_KEYS.KEYBOARD)}>
           {tr(I18N_KEYS.KEYS_J_K_MOVE)}
         </span>
       </div>
+      {filter.accounts.length > 0 && (
+        <div className={classes.chips} role="list" aria-label={tr(I18N_KEYS.SELECTED_ACCOUNTS)}>
+          {filter.accounts.map((accountId) => {
+            const account = accountSources.find((source) => source.id === accountId);
+            const name = account ? `@${account.name}` : accountId.replace(/^account:/, "@");
+            return (
+              <Chip
+                key={accountId}
+                role="listitem"
+                removeLabel={tr(I18N_KEYS.REMOVE_VALUE1, { value1: name })}
+                onRemove={() =>
+                  setFilter((current) => ({
+                    ...current,
+                    accounts: current.accounts.filter((id) => id !== accountId),
+                  }))
+                }
+              >
+                {name}
+              </Chip>
+            );
+          })}
+        </div>
+      )}
       <FeatureNotice status={status} feature="trends" go={go} />
       <RefreshBar refreshing={refreshing} done={progress?.done ?? 0} total={progress?.total ?? 0}>
         {progress && (
@@ -482,7 +511,10 @@ export function TrendsTab({ notify, go, active, refresh, status }: TabProps): JS
       )}
       <p className={joinClasses(classes.muted, classes.small)}>
         {tr(I18N_KEYS.PICKED_POSTS_GO_TO)}{" "}
-        <LinkButton onClick={() => go("candidates")}>{tr(I18N_KEYS.STUDIO)}</LinkButton>.
+        <Button variant="link" onClick={() => go("candidates")}>
+          {tr(I18N_KEYS.STUDIO)}
+        </Button>
+        .
       </p>
     </section>
   );
@@ -579,8 +611,7 @@ function TrendCard({
           <Button disabled={!!busy} onClick={onSkip}>
             {tr(I18N_KEYS.SKIP)}
           </Button>
-          <a
-            className={joinClasses(classes.button, classes.icon)}
+          <IconButtonLink
             href={post.permalink}
             target="_blank"
             rel="noreferrer"
@@ -588,7 +619,7 @@ function TrendCard({
             title={tr(I18N_KEYS.OPEN_ORIGINAL_POST_O)}
           >
             ↗
-          </a>
+          </IconButtonLink>
         </div>
       </div>
     </Card>

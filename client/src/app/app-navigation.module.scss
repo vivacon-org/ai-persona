@@ -38,8 +38,7 @@
     }
   }
 
-  .nav-items > button,
-  button.sidebar-toggle {
+  .nav-items > button {
     background: none;
     justify-content: flex-start;
     gap: 11px;
@@ -73,21 +72,9 @@
     position: absolute;
     top: 58px;
     right: -13px;
-    justify-content: center;
-    width: 24px;
-    min-height: 24px;
-    padding: 0;
-    border: 1px solid var(--line-strong);
-    border-radius: 50%;
+    --icon-button-size: 24px;
+    border-color: var(--line-strong);
     background: var(--surface);
-
-    svg {
-      flex: none;
-    }
-
-    &:hover {
-      background: var(--surface-2);
-    }
   }
 
   .nav-spacer {
@@ -385,7 +372,7 @@
       display: inline;
     }
 
-    .app-dropdown-options li {
+    .dropdown-menu li {
       min-height: 44px;
     }
 

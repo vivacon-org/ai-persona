@@ -1,0 +1,57 @@
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--icon-button-size, 36px);
+  height: var(--icon-button-size, 36px);
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--color-transparent);
+  background: var(--color-transparent);
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+
+  > svg {
+    display: block;
+    flex: none;
+  }
+
+  &:hover:not(:disabled),
+  &[aria-expanded="true"] {
+    background: var(--surface-2);
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+}
+
+.icon-button-sm {
+  --icon-button-size: 28px;
+  font-size: 14px;
+}
+
+.icon-button-lg {
+  --icon-button-size: 40px;
+  font-size: 22px;
+}
+
+.icon-button-overlay {
+  background: var(--media-overlay);
+  backdrop-filter: blur(8px);
+  color: var(--media-text);
+  border-color: rgb(255 255 255 / 0.16);
+  box-shadow: var(--shadow);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-white) 18%, var(--media-overlay));
+    color: var(--color-white);
+    border-color: rgb(255 255 255 / 0.32);
+  }
+}

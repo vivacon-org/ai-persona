@@ -31,20 +31,27 @@ function tile(references: number, results: number): ReturnType<typeof createElem
   return createElement(StudioTile, { c, stage: Stage.PROMPT, onOpen: () => {}, onDiscard: () => {} });
 }
 
-it("keeps the empty current card in front of the selected reference", () => {
+it("swaps an empty current card underneath the selected reference with Empty in the header", () => {
   render(tile(2, 0));
-  const back: HTMLElement = screen.getByRole("group", { name: "Following media" });
-  const front: HTMLElement = screen.getByRole("group", { name: "Current media" });
+  const back = screen.getByRole("group", { name: "Current media" });
+  const front = screen.getByRole("group", { name: "Following media" });
   expect(back.nextElementSibling).toBe(front);
-  expect(back.querySelector("img")?.getAttribute("src")).toBe("/two.jpg");
-  expect(within(back).getByText("2")).toBeTruthy();
-  expect(within(front).getByText("Empty")).toBeTruthy();
+  expect(front.querySelector("img")?.getAttribute("src")).toBe("/two.jpg");
+  expect(within(front).getByText("2")).toBeTruthy();
+  const label = within(back).getByText("Current media");
+  const empty = within(back).getByText("Empty");
+  expect(empty.parentElement).toBe(label.parentElement);
+  expect(label.className).toContain("primary-label");
+  expect(within(front).getByText("Following media").className).not.toContain("primary-label");
 });
 
-it("indicates multiple media independently for each layer", () => {
-  const view: ReturnType<typeof render> = render(tile(1, 2));
-  expect(within(screen.getByRole("group", { name: "Following media" })).queryByText("2")).toBeNull();
-  expect(within(screen.getByRole("group", { name: "Current media" })).getByText("2")).toBeTruthy();
+it("keeps a non-empty current card in front of the following card and shows counts independently", () => {
+  const view = render(tile(1, 2));
+  const back = screen.getByRole("group", { name: "Following media" });
+  const front = screen.getByRole("group", { name: "Current media" });
+  expect(back.nextElementSibling).toBe(front);
+  expect(within(back).queryByText("2")).toBeNull();
+  expect(within(front).getByText("2")).toBeTruthy();
   view.rerender(tile(2, 2));
   expect(within(screen.getByRole("group", { name: "Following media" })).getByText("2")).toBeTruthy();
 });

@@ -16,16 +16,18 @@ export function FilterGroup<Value extends string>({
   options,
   value,
   onChange,
+  className,
 }: {
   label: string;
   options: readonly FilterOption<Value>[];
   value: Value | null;
   onChange: (value: Value) => void;
+  className?: string;
 }): JSX.Element {
   return (
-    <div className={joinClasses(classes.chips, classes.filters)} role="group" aria-label={label}>
+    <div className={joinClasses(classes.chips, classes.filters, className)} role="group" aria-label={label}>
       {options.map((option) => {
-        const selected: boolean = option.value === value;
+        const selected = option.value === value;
         return (
           <Button
             key={option.value}

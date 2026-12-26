@@ -55,7 +55,6 @@ declare const styles: {
   "wm-q-item": string;
   "wm-q-kind": string;
   "wm-q-name": string;
-  "wm-q-remove": string;
   "wm-q-thumb": string;
   "wm-queue": string;
   "wm-quota-group": string;
@@ -113,7 +112,6 @@ declare const styles: {
   wmQItem: string;
   wmQKind: string;
   wmQName: string;
-  wmQRemove: string;
   wmQThumb: string;
   wmQueue: string;
   wmQueuePanel: string;
