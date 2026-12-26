@@ -3,6 +3,7 @@ import { api } from "@/shared/api";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, PreviewMedia } from "@/shared/types";
 import { useEffect, useState, type JSX } from "react";
+import { ButtonLink } from "./button";
 
 /** One picture or video, large. A video that came with a cover only, or whose link expired, is looked up once. */
 export function PopupMedia({ item }: { item: PreviewMedia }): JSX.Element {
@@ -56,9 +57,9 @@ export function PopupMedia({ item }: { item: PreviewMedia }): JSX.Element {
       {lookup === "running" && <p role="status">{tr(I18N_KEYS.LOADING_THE_VIDEO)}</p>}
       {lookup === "failed" && !!postId && <p role="status">{tr(I18N_KEYS.VIDEO_NOT_SHOWN_HERE)}</p>}
       {originalUrl && (type === "VIDEO" || imageFailed || !photo) && (
-        <a className={classes.button} href={originalUrl} target="_blank" rel="noreferrer">
+        <ButtonLink href={originalUrl} target="_blank" rel="noreferrer">
           {tr(I18N_KEYS.OPEN_ORIGINAL)}
-        </a>
+        </ButtonLink>
       )}
     </div>
   );

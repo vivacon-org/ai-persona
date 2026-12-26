@@ -1,10 +1,11 @@
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { jsonBody, parseBody } from "@/modules/shared/infra/http/request-body";
 import {
   expectBoolean,
   expectEnum,
   expectOptionalBoolean,
   expectOptionalString,
+  expectOptionalStringArray,
 } from "@/modules/shared/infra/http/request-validators";
 import type { Source } from "./domain/entity/source";
 import type { SourcesService } from "./domain/service/sources";
@@ -56,12 +57,20 @@ export function trendRoutes(
   });
 
   // Trends
+  const sourceFiltersOf = (ctx: Context): string[] =>
+    (ctx.req.queries("source") ?? [])
+      .flatMap((value) => value.split(","))
+      .map((value) => value.trim())
+      .filter(Boolean);
+
   app.post("/api/trends/clear", async (ctx) => ctx.json(await container.trendFetchService.clear()));
   app.post("/api/trends/more", async (ctx) => {
-    const payload: { source: string | undefined } = await parseBody(ctx, (data) => ({
+    const payload = await parseBody(ctx, (data) => ({
       source: expectOptionalString(data, "source") || undefined,
+      sources: expectOptionalStringArray(data, "sources"),
     }));
-    return ctx.json(await container.trendFetchService.loadMore(payload.source));
+    const filter = payload.sources?.length ? payload.sources : payload.source;
+    return ctx.json(await container.trendFetchService.loadMore(filter));
   });
   app.get("/api/trends/progress", (ctx) => ctx.json(opts.fetchProgress?.() ?? { running: false }));
   // Refresh reads only sources not read in the last 15 min; {all: true} (Start fresh) reads every active source.
@@ -78,21 +87,23 @@ export function trendRoutes(
   });
   app.get("/api/trends", async (ctx) => {
     const query: Record<string, string | undefined> = ctx.req.query();
+    const sourceIds = sourceFiltersOf(ctx);
     return ctx.json(
       await container.trendsService.list({
         ...(query.days ? { maxAgeDays: Number(query.days) } : {}),
-        ...(query.source ? { sourceId: query.source } : {}),
+        ...(sourceIds.length ? { sourceIds } : {}),
         ...(query.type ? { type: query.type as "image" | "carousel" | "video" } : {}),
       }),
     );
   });
   app.get("/api/trends/view", async (ctx) => {
     const query: Record<string, string | undefined> = ctx.req.query();
+    const sourceIds = sourceFiltersOf(ctx);
     const [sources, trends] = await Promise.all([
       container.sourcesService.list(),
       container.trendsService.list({
         ...(query.days ? { maxAgeDays: Number(query.days) } : {}),
-        ...(query.source ? { sourceId: query.source } : {}),
+        ...(sourceIds.length ? { sourceIds } : {}),
         ...(query.type ? { type: query.type as "image" | "carousel" | "video" } : {}),
       }),
     ]);

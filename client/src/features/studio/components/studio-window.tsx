@@ -7,9 +7,12 @@ import {
   InfiniteList,
   CloseButton,
   FeatureNotice,
+  Icon,
+  IconButton,
   MediaPoster,
   MediaThumbnail,
   Modal,
+  StatusMessage,
   Working,
   Button,
   ButtonLink,
@@ -389,23 +392,23 @@ export function StudioWindow({
   return (
     <Modal title={tr(I18N_KEYS.POST_IDEA)} onClose={onClose} wide>
       <header className={joinClasses(classes.bar, classes.studioHead)}>
-        <Button
+        <IconButton
           disabled={!onPrev}
           onClick={onPrev ?? undefined}
           aria-label={tr(I18N_KEYS.PREVIOUS_POST_IDEA)}
           title={tr(I18N_KEYS.PREVIOUS_K)}
         >
-          ‹
-        </Button>
+          <Icon name="chevron-left" size={18} />
+        </IconButton>
         <span className={joinClasses(classes.small, classes.muted)}>{position}</span>
-        <Button
+        <IconButton
           disabled={!onNext}
           onClick={onNext ?? undefined}
           aria-label={tr(I18N_KEYS.NEXT_POST_IDEA)}
           title={tr(I18N_KEYS.NEXT_J)}
         >
-          ›
-        </Button>
+          <Icon name="chevron-right" size={18} />
+        </IconButton>
         <Steps stage={stage} current={step} latest={latest} onStep={setStep} />
         <div className={classes.grow} />
         <span className={joinClasses(classes.small, classes.muted, classes.keys)}>
@@ -466,7 +469,7 @@ export function StudioWindow({
           </div>
         </aside>
         <div className={joinClasses(classes.studioStep, classes.col, classes.grow)}>
-          {candidate.error && !working && <div className={classes.error}>{candidate.error}</div>}
+          {candidate.error && !working && <StatusMessage tone="error">{candidate.error}</StatusMessage>}
 
           {step === 1 && (
             <>

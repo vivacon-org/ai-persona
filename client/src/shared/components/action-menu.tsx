@@ -2,6 +2,7 @@ import classes from "@/shared/styles/classes";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject, type JSX } from "react";
 import type { State } from "@/shared/types";
 import { Button } from "./button";
+import { IconButton } from "./icon-button";
 import { Icon } from "./icons";
 
 export type MenuAction = {
@@ -68,10 +69,8 @@ export function ActionMenu({
 
   return (
     <div className={classes.actionMenu} ref={root} onKeyDown={handleKey}>
-      <button
-        type="button"
+      <IconButton
         ref={trigger}
-        className={classes.actionMenuTrigger}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -80,7 +79,7 @@ export function ActionMenu({
         onClick={() => setOpen(!open)}
       >
         <Icon name="more" />
-      </button>
+      </IconButton>
       {open && (
         <div id={id} className={classes.actionMenuItems} role="menu" aria-label={label}>
           {actions.map((action) => (

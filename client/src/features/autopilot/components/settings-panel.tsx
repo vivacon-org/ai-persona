@@ -4,7 +4,7 @@ import { browserZone } from "@/features/autopilot/utils/browser-zone";
 import { usePersonaLibrary, type StylePreset } from "@/features/persona";
 import { bestHoursOf, type MetricsRow, type Publication } from "@/features/publishing";
 import { api } from "@/shared/api";
-import { Button, NativeSelect, Panel, StatusMessage } from "@/shared/components";
+import { Button, CloseButton, NativeSelect, Panel, StatusMessage } from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import { joinClasses } from "@/shared/styles/join-classes";
@@ -95,12 +95,11 @@ export function SettingsPanel({
                   onChange={(event) => setTime(index, event.target.value)}
                 />
                 {input.times.length > 1 && (
-                  <Button
-                    aria-label={tr(I18N_KEYS.REMOVE_TIME_VALUE1, { value1: index + 1 })}
+                  <CloseButton
+                    size="sm"
+                    label={tr(I18N_KEYS.REMOVE_TIME_VALUE1, { value1: index + 1 })}
                     onClick={() => patch({ times: input.times.filter((_, position) => position !== index) })}
-                  >
-                    ×
-                  </Button>
+                  />
                 )}
               </span>
             ))}

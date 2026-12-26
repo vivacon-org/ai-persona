@@ -5,7 +5,7 @@ import type { Notify, State, TabProps } from "@/shared/types";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject, type JSX } from "react";
 import { api, requestBlob } from "@/shared/api";
 import { useBusy } from "@/shared/hooks";
-import { Button, CloseButton, FeatureNotice, NativeSelect, Panel, Spinner } from "@/shared/components";
+import { Button, ButtonLink, CloseButton, FeatureNotice, NativeSelect, Panel, Spinner } from "@/shared/components";
 import { useElapsed } from "@/shared/hooks";
 import { featureReady } from "@/shared/utils";
 import type { PersonaLibrary, PersonaMedia } from "../types";
@@ -157,6 +157,8 @@ export function ImaginePanel({
                 </a>
                 <span className={classes.personaShotRemove}>
                   <CloseButton
+                    size="sm"
+                    overlay
                     label={tr(I18N_KEYS.REMOVE_THIS_PICTURE)}
                     disabled={busy === "keep:" + shot.id}
                     onClick={() => discard(shot.id)}
@@ -167,9 +169,9 @@ export function ImaginePanel({
                 <Button disabled={!!busy || shot.saved} onClick={() => void keep(shot)}>
                   {shot.saved ? tr(I18N_KEYS.IN_THE_GALLERY) : tr(I18N_KEYS.ADD_TO_GALLERY)}
                 </Button>
-                <a className={classes.button} href={shot.url} download={`persona-${shot.id}.png`}>
+                <ButtonLink href={shot.url} download={`persona-${shot.id}.png`}>
                   {tr(I18N_KEYS.DOWNLOAD)}
-                </a>
+                </ButtonLink>
               </figcaption>
             </figure>
           ))}

@@ -1,7 +1,7 @@
 import classes from "@/features/studio/styles/classes";
 import type { Brief, BriefPart } from "@/features/studio/types";
 import { joinPrompt, splitPrompt } from "@/features/studio/utils/prompt-parts";
-import { Button } from "@/shared/components";
+import { Button, Notice } from "@/shared/components";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { JSX } from "react";
 
@@ -26,11 +26,11 @@ export function PromptParts({
   return (
     <>
       {several && (
-        <div className={classes.notice} role="status">
+        <Notice>
           <p>{tr(I18N_KEYS.VIDEO_NEEDS_PARTS, { value1: seconds, value2: texts.length })}</p>
           <p className={classes.small}>{tr(I18N_KEYS.JOIN_PARTS_HINT)}</p>
           {brief.music && <p className={classes.small}>{tr(I18N_KEYS.MUSIC_FOR_VIDEO, { value1: brief.music })}</p>}
-        </div>
+        </Notice>
       )}
       {texts.map((text, index) => {
         const part: BriefPart | undefined = parts[index];

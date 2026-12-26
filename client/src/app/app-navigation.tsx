@@ -1,7 +1,7 @@
 import classes from "./classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { useState, type JSX } from "react";
-import { Button, Icon, NotificationBadge } from "@/shared/components";
+import { Button, Icon, IconButton, NotificationBadge } from "@/shared/components";
 import { I18N_KEYS, tr, type TranslationKey } from "@/shared/i18n";
 import type { Counts, Notify, Persona, Service, State, Status, Tab } from "@/shared/types";
 import { shortName } from "@/shared/utils";
@@ -93,7 +93,8 @@ export function AppNavigation({
           <b>{tr(I18N_KEYS.AI_PERSONA)}</b>
           {personas.length === 1 && <span>{personas[0]?.name}</span>}
         </div>
-        <Button
+        <IconButton
+          size="sm"
           className={classes.sidebarToggle}
           aria-expanded={!collapsed}
           aria-label={toggleLabel}
@@ -101,7 +102,7 @@ export function AppNavigation({
           onClick={() => setCollapsed((current) => !current)}
         >
           <Icon name="sidebar-collapse" size={16} />
-        </Button>
+        </IconButton>
       </div>
       <PersonaSelect personas={personas} notify={notify} />
       <div className={classes.navItems}>

@@ -6,6 +6,7 @@ import {
   InfiniteList,
   Badge,
   Button,
+  CloseButton,
   MediaThumbnail,
   Modal,
   ModalHeader,
@@ -253,20 +254,16 @@ export function MediaQueue({
                   </Button>
                 )}
 
-                <Button
-                  type="button"
-                  variant="close"
-                  className={classes.wmQRemove}
-                  aria-label={tr(I18N_KEYS.REMOVE_VALUE1, { value1: item.media.name })}
+                <CloseButton
+                  size="sm"
+                  label={tr(I18N_KEYS.REMOVE_VALUE1, { value1: item.media.name })}
                   title={isRunning ? tr(I18N_KEYS.STOP_PROCESSING_BEFORE_REMOVING) : tr(I18N_KEYS.REMOVE_FROM_LIST)}
                   disabled={isRunning}
                   onClick={(event) => {
                     event.stopPropagation();
                     setConfirmItem(item);
                   }}
-                >
-                  ✕
-                </Button>
+                />
               </div>
             );
           }}

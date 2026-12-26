@@ -1,7 +1,7 @@
 import classes from "@/features/autopilot/styles/classes";
 import { dayDate, dayKey, daysFrom, twoWeeks } from "@/features/autopilot/utils/calendar-days";
 import type { CalendarItem } from "@/features/autopilot/utils/calendar-items";
-import { Button, MediaPoster, Panel } from "@/shared/components";
+import { Button, Icon, IconButton, MediaPoster, Panel } from "@/shared/components";
 import { I18N_KEYS, locale, tr, type TranslationKey } from "@/shared/i18n";
 import { joinClasses } from "@/shared/styles/join-classes";
 import type { State } from "@/shared/types";
@@ -75,15 +75,15 @@ export function PostCalendar({
       title={tr(I18N_KEYS.DAYS_WITH_POST_VALUE1, { value1: covered })}
       extra={
         <div className={classes.calendarNav}>
-          <Button aria-label={tr(I18N_KEYS.EARLIER_WEEKS)} onClick={() => setWeeks(weeks - 2)}>
-            ‹
-          </Button>
+          <IconButton aria-label={tr(I18N_KEYS.EARLIER_WEEKS)} onClick={() => setWeeks(weeks - 2)}>
+            <Icon name="chevron-left" size={18} />
+          </IconButton>
           <Button disabled={weeks === 0} onClick={() => setWeeks(0)}>
             {tr(I18N_KEYS.THIS_WEEK)}
           </Button>
-          <Button aria-label={tr(I18N_KEYS.LATER_WEEKS)} onClick={() => setWeeks(weeks + 2)}>
-            ›
-          </Button>
+          <IconButton aria-label={tr(I18N_KEYS.LATER_WEEKS)} onClick={() => setWeeks(weeks + 2)}>
+            <Icon name="chevron-right" size={18} />
+          </IconButton>
         </div>
       }
     >

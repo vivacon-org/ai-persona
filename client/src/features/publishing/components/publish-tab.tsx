@@ -11,7 +11,6 @@ import type { MetricsRow, Publication } from "@/features/publishing/types";
 import { networkName, publicationPreviews } from "@/shared/utils";
 import {
   InfiniteList,
-  LinkButton,
   PageHeader,
   Button,
   FeatureNotice,
@@ -179,7 +178,9 @@ export function PublishTab({ notify, status, go, active, refresh }: TabProps): J
           {view === PublicationStatus.DRAFT ? (
             <>
               {tr(I18N_KEYS.NO_DRAFTS_START_ONE)}{" "}
-              <LinkButton onClick={() => go("candidates")}>{tr(I18N_KEYS.STUDIO)}</LinkButton>{" "}
+              <Button variant="link" onClick={() => go("candidates")}>
+                {tr(I18N_KEYS.STUDIO)}
+              </Button>{" "}
               {tr(I18N_KEYS.STEP_3_NEW_POST)}
             </>
           ) : view === PublicationStatus.SCHEDULED ? (

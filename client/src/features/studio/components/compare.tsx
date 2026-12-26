@@ -6,7 +6,7 @@ import { ResultStatus } from "@/shared/enums";
 import { useEffect, type JSX } from "react";
 import { typing } from "@/shared/utils";
 import type { CandidateView, FlowResult } from "@/features/studio/types";
-import { ComparisonGrid, IgImage, Modal, ModalHeader, ResultMedia } from "@/shared/components";
+import { CloseButton, ComparisonGrid, IgImage, Modal, ResultMedia } from "@/shared/components";
 import { ResultButtons } from "./result-buttons";
 import { shapeOk } from "@/features/studio/utils/shape-ok";
 
@@ -53,13 +53,8 @@ export function Compare({
   if (!result) return null;
   const referenceMedia: MediaItem | undefined = candidate.media[result.mediaIndex ?? candidate.mediaIndex];
   return (
-    <Modal title={tr(I18N_KEYS.COMPARE)} onClose={onClose} wide>
-      <ModalHeader
-        heading={`${tr(I18N_KEYS.IMAGE)} ${currentIndex + 1} ${tr(I18N_KEYS.OF)} ${candidate.results.length}`}
-        onClose={onClose}
-      >
-        <span className={joinClasses(classes.small, classes.muted)}>{tr(I18N_KEYS.KEYS_G_GOOD_D)}</span>
-      </ModalHeader>
+    <Modal title={tr(I18N_KEYS.COMPARE)} onClose={onClose} className={classes.mediaModal}>
+      <CloseButton className={classes.mediaModalClose} onClick={onClose} />
       <ComparisonGrid>
         <figure>
           <IgImage item={referenceMedia} title={tr(I18N_KEYS.REFERENCE_TREND_POST)} />

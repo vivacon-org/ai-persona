@@ -1,7 +1,7 @@
 import classes from "@/features/watermark/styles/classes";
 import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, locale, tr, translateExternalText } from "@/shared/i18n";
-import { InfiniteList, Badge, Modal, ModalHeader, NotificationBadge, Button } from "@/shared/components";
+import { InfiniteList, Badge, Modal, ModalHeader, NotificationBadge, Button, StatusMessage } from "@/shared/components";
 import type { State } from "@/shared/types";
 import { useEffect, useState, type JSX } from "react";
 import { api } from "@/shared/api";
@@ -115,9 +115,9 @@ export function ManageScriptsModal({ endpoint, initialScripts, onScriptsUpdated,
       </p>
 
       {error && (
-        <p className={classes.error} style={{ margin: "0 0 12px" }}>
+        <StatusMessage tone="error" style={{ margin: "0 0 12px" }}>
           {error}
-        </p>
+        </StatusMessage>
       )}
 
       <div className={classes.modalScroll}>

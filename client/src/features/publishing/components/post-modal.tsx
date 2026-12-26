@@ -3,7 +3,19 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
 import { translatePostCheck } from "@/features/publishing/utils/translate-post-check";
 import type { Network, Notify, State, Status, TabProps } from "@/shared/types";
-import { FeatureNotice, MediaThumbnail, Modal, ModalHeader, Working, Button, NativeSelect } from "@/shared/components";
+import {
+  Chip,
+  CloseButton,
+  FeatureNotice,
+  IconButton,
+  MediaThumbnail,
+  Modal,
+  ModalHeader,
+  StatusMessage,
+  Working,
+  Button,
+  NativeSelect,
+} from "@/shared/components";
 import { featureOf, featureReady, isVideoFile, networkName, publicationPreviews } from "@/shared/utils";
 import { PublicationFormat, PublicationStatus } from "@/shared/enums";
 import { useEffect, useState, type JSX } from "react";
@@ -238,20 +250,23 @@ export function PostModal({
                 <MediaThumbnail items={media} index={media.findIndex((item) => item.id === resultId)} />
                 {!isLocked && (
                   <div className={classes.col}>
-                    <Button disabled={index === 0} onClick={() => moveMedia(index, -1)}>
+                    <IconButton size="sm" disabled={index === 0} onClick={() => moveMedia(index, -1)}>
                       ↑
-                    </Button>
-                    <Button disabled={index === publication.resultIds.length - 1} onClick={() => moveMedia(index, 1)}>
+                    </IconButton>
+                    <IconButton
+                      size="sm"
+                      disabled={index === publication.resultIds.length - 1}
+                      onClick={() => moveMedia(index, 1)}
+                    >
                       ↓
-                    </Button>
-                    <Button
+                    </IconButton>
+                    <CloseButton
+                      size="sm"
                       disabled={publication.resultIds.length === 1}
                       onClick={() =>
                         patchPublication({ resultIds: publication.resultIds.filter((itemId) => itemId !== resultId) })
                       }
-                    >
-                      ✕
-                    </Button>
+                    />
                   </div>
                 )}
               </div>
@@ -378,21 +393,20 @@ export function PostModal({
           </label>
           <div className={classes.chips}>
             {publication.hashtags.map((tag) => (
-              <span key={tag} className={classes.chip}>
-                #{tag}
-                {!isLocked && (
-                  <Button
-                    type="button"
-                    className={classes.chipX}
-                    aria-label={tr(I18N_KEYS.REMOVE_HASHTAG_VALUE1, { value1: tag })}
-                    onClick={() =>
-                      patchPublication({ hashtags: publication.hashtags.filter((existingTag) => existingTag !== tag) })
+              <Chip
+                key={tag}
+                {...(!isLocked
+                  ? {
+                      removeLabel: tr(I18N_KEYS.REMOVE_HASHTAG_VALUE1, { value1: tag }),
+                      onRemove: () =>
+                        patchPublication({
+                          hashtags: publication.hashtags.filter((existingTag) => existingTag !== tag),
+                        }),
                     }
-                  >
-                    ×
-                  </Button>
-                )}
-              </span>
+                  : {})}
+              >
+                #{tag}
+              </Chip>
             ))}
             {!isLocked && (
               <input
@@ -555,9 +569,9 @@ export function PostModal({
             </div>
           )}
           {publication.status === PublicationStatus.FAILED && (
-            <div className={classes.error}>
+            <StatusMessage tone="error">
               {tr(I18N_KEYS.LAST_TRY_FAILED)} {failureText(publication, status)}
-            </div>
+            </StatusMessage>
           )}
           <UnconfirmedNetworks
             publication={publication}

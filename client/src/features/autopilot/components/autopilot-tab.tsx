@@ -7,7 +7,7 @@ import { ensureJpegs } from "@/features/autopilot/utils/ensure-jpeg";
 import { slotLabel } from "@/features/autopilot/utils/slot-label";
 import { PostModal, type Publication } from "@/features/publishing";
 import { api } from "@/shared/api";
-import { Button, FeatureNotice, PageHeader, Panel, StatusMessage } from "@/shared/components";
+import { Button, FeatureNotice, Notice, PageHeader, Panel, StatusMessage } from "@/shared/components";
 import { useBusy } from "@/shared/hooks";
 import { PublicationStatus } from "@/shared/enums";
 import { I18N_KEYS, tr, translateExternalText } from "@/shared/i18n";
@@ -138,10 +138,9 @@ export function AutopilotTab({ active, notify, go, status, refresh }: TabProps):
         <FeatureNotice key={feature} status={status} feature={feature} go={go} />
       ))}
       {status && !status.autoPublish && (
-        <div className={classes.notice} role="status">
+        <Notice action={<Button onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</Button>}>
           <span>{tr(I18N_KEYS.AUTOPILOT_NEEDS_PUBLISHING)}</span>
-          <Button onClick={() => go("setup")}>{tr(I18N_KEYS.OPEN_SETTINGS)}</Button>
-        </div>
+        </Notice>
       )}
       <MakePostNow run={asked ?? null} status={status} go={go} notify={notify} onChanged={reload} />
       <PostCalendar

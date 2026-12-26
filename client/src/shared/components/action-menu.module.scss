@@ -4,24 +4,6 @@
   flex: none;
 }
 
-.action-menu-trigger {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  min-height: 0;
-  padding: 0;
-  background: transparent;
-  border-color: transparent;
-  color: var(--muted);
-
-  &:hover,
-  &[aria-expanded="true"] {
-    background: var(--surface-2);
-    color: var(--text);
-  }
-}
-
 .action-menu-items {
   position: absolute;
   z-index: 3;

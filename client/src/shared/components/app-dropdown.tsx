@@ -134,7 +134,7 @@ export function AppDropdown<Value extends string>({
           <Icon name="chevron-down" size={14} />
         </span>
       </button>
-      <ul id={id} className={classes.appDropdownOptions} role="listbox" aria-label={label} hidden={!open}>
+      <ul id={id} className={classes.dropdownMenu} role="listbox" aria-label={label} hidden={!open}>
         {options.map((option, index) => (
           <li
             key={option.value}

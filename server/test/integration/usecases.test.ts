@@ -165,8 +165,8 @@ describe("trends", () => {
     expect(list[0]!.perHour).toBe(400);
   });
 
-  it("ignores posts older than 30 days", async () => {
-    t.feed.accounts.set("tina", [fetched("old", { postedAt: t.clock.now() - 40 * 24 * HOUR })]);
+  it("ignores posts older than 90 days", async () => {
+    t.feed.accounts.set("tina", [fetched("old", { postedAt: t.clock.now() - 100 * 24 * HOUR })]);
     expect((await t.trendFetch.fetchAll()).posts).toBe(0);
   });
 
@@ -298,6 +298,26 @@ describe("load more", () => {
     // A normal fetch starts again from page 1, so load more works again.
     await t.trendFetch.fetchAll();
     expect((await t.trendFetch.loadMore()).hasMore).toBe(true);
+  });
+
+  it("filters multiple sources and supports 60-day and 90-day trend windows", async () => {
+    const t: Awaited<ReturnType<typeof setup>> = await setup();
+    const day = 86_400_000;
+    await t.sources.add("account", "anna");
+    await t.sources.add("account", "bella");
+    await t.sources.add("account", "clara");
+    t.feed.accounts.set("anna", [
+      fetched("anna-5d", { postedAt: t.clock.now() - 5 * day }),
+      fetched("anna-75d", { postedAt: t.clock.now() - 75 * day }),
+    ]);
+    t.feed.accounts.set("bella", [fetched("bella-50d", { postedAt: t.clock.now() - 50 * day })]);
+    t.feed.accounts.set("clara", [fetched("clara-3d", { postedAt: t.clock.now() - 3 * day })]);
+
+    await t.trendFetch.fetchAll();
+    const multi = await t.trends.list({ sourceIds: ["account:anna", "account:bella"], maxAgeDays: 90 });
+    expect(multi.map((p) => p.id).sort()).toEqual(["anna-5d", "anna-75d", "bella-50d"]);
+    const sixty = await t.trends.list({ sourceIds: ["account:anna", "account:bella"], maxAgeDays: 60 });
+    expect(sixty.map((p) => p.id).sort()).toEqual(["anna-5d", "bella-50d"]);
   });
 });
 

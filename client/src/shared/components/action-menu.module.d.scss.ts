@@ -2,10 +2,8 @@
 declare const styles: {
   "action-menu": string;
   "action-menu-items": string;
-  "action-menu-trigger": string;
   actionMenu: string;
   actionMenuItems: string;
-  actionMenuTrigger: string;
 };
 
 export default styles;

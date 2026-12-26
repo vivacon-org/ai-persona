@@ -3,6 +3,10 @@ import { joinClasses } from "@/shared/styles/join-classes";
 import { I18N_KEYS, tr } from "@/shared/i18n";
 import type { State, MediaSelection, PreviewMedia } from "@/shared/types";
 import { useLayoutEffect, useRef, useState, type JSX, type RefObject } from "react";
+import { Button } from "./button";
+import { CloseButton } from "./close-button";
+import { IconButton } from "./icon-button";
+import { Icon } from "./icons";
 import { PopupMedia } from "./popup-media";
 
 export function MediaPopup({
@@ -31,7 +35,7 @@ export function MediaPopup({
     <dialog
       ref={dialog}
       className={joinClasses(classes.mediaPopup, selection.fixedSize ? classes.fixedFrame : "")}
-      aria-label={tr(I18N_KEYS.MEDIA_PREVIEW)}
+      aria-label={item.label || tr(I18N_KEYS.MEDIA_PREVIEW)}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -49,47 +53,53 @@ export function MediaPopup({
       }}
     >
       <div className={classes.mediaPopupContent}>
-        <header className={classes.bar}>
-          <span className={classes.grow} aria-live="polite">
-            {item.label}
-            {items.length > 1 && " " + tr(I18N_KEYS.VALUE1_OF_VALUE2, { value1: index + 1, value2: items.length })}
-          </span>
+        <div className={classes.mediaPopupStage}>
+          {items.length > 1 && (
+            <span className={joinClasses(classes.counter, classes.mediaPopupCounter)} aria-live="polite">
+              {index + 1}/{items.length}
+            </span>
+          )}
+          <CloseButton
+            buttonRef={closeButton}
+            overlay
+            className={classes.mediaPopupClose}
+            onClick={onClose}
+            label={tr(I18N_KEYS.CLOSE_MEDIA_PREVIEW)}
+          />
+          {items.length > 1 && (
+            <IconButton
+              size="lg"
+              overlay
+              className={joinClasses(classes.mediaNav, classes.prev)}
+              onClick={() => move(-1)}
+              aria-label={tr(I18N_KEYS.PREVIOUS_MEDIA)}
+            >
+              <Icon name="chevron-left" size={22} />
+            </IconButton>
+          )}
+          <PopupMedia key={index} item={item} />
+          {items.length > 1 && (
+            <IconButton
+              size="lg"
+              overlay
+              className={joinClasses(classes.mediaNav, classes.next)}
+              onClick={() => move(1)}
+              aria-label={tr(I18N_KEYS.NEXT_MEDIA)}
+            >
+              <Icon name="chevron-right" size={22} />
+            </IconButton>
+          )}
           {action && (
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              className={classes.mediaPopupAction}
               onClick={() => {
                 onClose();
                 action.onChoose(index);
               }}
             >
               {action.label}
-            </button>
-          )}
-          <button ref={closeButton} type="button" onClick={onClose} aria-label={tr(I18N_KEYS.CLOSE_MEDIA_PREVIEW)}>
-            ×
-          </button>
-        </header>
-        <div className={classes.mediaPopupStage}>
-          {items.length > 1 && (
-            <button
-              type="button"
-              className={classes.mediaPopupPrev}
-              onClick={() => move(-1)}
-              aria-label={tr(I18N_KEYS.PREVIOUS_MEDIA)}
-            >
-              ‹
-            </button>
-          )}
-          <PopupMedia key={index} item={item} />
-          {items.length > 1 && (
-            <button
-              type="button"
-              className={classes.mediaPopupNext}
-              onClick={() => move(1)}
-              aria-label={tr(I18N_KEYS.NEXT_MEDIA)}
-            >
-              ›
-            </button>
+            </Button>
           )}
         </div>
       </div>
