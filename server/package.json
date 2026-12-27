@@ -27,14 +27,14 @@
     "precommit": "npm run lint && npm run format:check && npm run typecheck && npm test"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.13",
+    "@hono/node-server": "^2.2.0",
     "acme-client": "^5.4.0",
     "ffmpeg-static": "^5.3.0",
     "ffprobe-static": "^3.1.0",
-    "hono": "^5.0.4"
+    "hono": "^5.0.5"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261217.1",
+    "@cloudflare/workers-types": "^5.20261223.1",
     "@types/ffmpeg-static": "^5.1.0",
     "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
@@ -44,6 +44,6 @@
     "typescript": "^7.1.2",
     "typescript-ast": "npm:typescript@^5.9.3",
     "vitest": "^5.1.2",
-    "wrangler": "^4.176.2"
+    "wrangler": "^4.177.0"
   }
 }
