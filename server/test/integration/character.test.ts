@@ -10,7 +10,7 @@ import type {
   CharacterMedia,
   StylePreset,
 } from "@/modules/character";
-import type { Candidate, FlowResult } from "@/modules/studio";
+import type { Brief, Candidate, FlowResult } from "@/modules/studio";
 import { CandidateRepoImpl, CandidatesService, ResultRepoImpl } from "@/modules/studio";
 import { PostRepoImpl } from "@/modules/trends";
 import { makeApp } from "@/app/app";
@@ -204,6 +204,16 @@ describe("persona library and image generation", () => {
     expect(input.prompt).toContain('Style "Action"');
     expect(input.prompt).toContain("Extra direction: hair up");
     expect(input.prompt).not.toContain("phone photo."); // the Studio prompt brings its own photo instructions
+
+    // Without a chosen size, a remake has the shape of its reference.
+    const candidates: CandidateRepoImpl = new CandidateRepoImpl(rt.database, "owner");
+    const saved: Candidate = (await candidates.find("idea"))!;
+    const remake: Brief = { ...brief, remake: true, size: { width: 1080, height: 720 } };
+    await candidates.save({ ...saved, id: "wide", ideas: [{ ...saved.ideas[0]!, brief: remake }] });
+    await json("/api/candidates/wide/generate-image", "POST", {});
+    expect(generator.inputs.at(-1)).toMatchObject({ width: 1080, height: 720 });
+    await json("/api/candidates/wide/generate-image", "POST", { width: 1024, height: 1024 });
+    expect(generator.inputs.at(-1)).toMatchObject({ width: 1024, height: 1024 });
 
     // "No preset" chosen in Step 2 wins over the prompt's preset.
     await json("/api/candidates/idea/generate-image", "POST", { presetId: null });

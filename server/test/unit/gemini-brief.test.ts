@@ -75,9 +75,40 @@ const bytes: Uint8Array = new Uint8Array([1]);
 const keysOf = (request: TextAiRequest | undefined): string[] => Object.keys(request?.schema.properties ?? {});
 
 describe("the brief: photo, Reel or only its cover", () => {
-  it("a photo brief asks for the photo fields only", async () => {
+  it("a photo is remade: the same clothes, place and light, in its own shape, and no taste of ours", async () => {
+    const png: Uint8Array = new Uint8Array(32);
+    png.set([0x89, 0x50, 0x4e, 0x47]);
+    new DataView(png.buffer).setUint32(16, 1440);
+    new DataView(png.buffer).setUint32(20, 1440);
+    const { client, asked } = fakeClient({ ...base, look: "warm, low contrast" });
+    const { brief } = await new TextAiWriter(client).brief({ type: "image", bytes: png }, "", "");
+    const [request] = asked;
+    expect(keysOf(request)).toContain("look");
+    expect(request!.system).toContain("the same clothes, pose, place, objects, light, colors and framing");
+    expect(request!.system).toContain("every garment and accessory exactly as in the reference");
+    expect(request!.system).toContain("Never describe the face, identity");
+    expect(request!.system).not.toMatch(/new and original|alluring|Malta|recent posts/);
+    expect(request!.temperature).toBe(0.3);
+    expect(brief).toMatchObject({ remake: true, look: "warm, low contrast", size: { width: 1080, height: 1080 } });
+  });
+
+  it("a Reel and its cover are remade in the same clothes too", async () => {
+    for (const reference of [
+      { type: "video", video: bytes },
+      { type: "cover", bytes },
+    ] as const) {
+      const { client, asked } = fakeClient(script);
+      const { brief } = await new TextAiWriter(client).brief(reference, "", "");
+      expect(asked[0]!.system).toContain("every garment and accessory exactly as in the reference");
+      expect(asked[0]!.system).not.toContain("alluring");
+      expect(brief.remake).toBe(true);
+    }
+  });
+
+  it("an original takes only the idea of a photo", async () => {
     const { client, asked } = fakeClient(base);
-    const { brief } = await new TextAiWriter(client).brief({ type: "image", bytes }, "", "");
+    const { brief } = await new TextAiWriter(client).brief({ type: "image", bytes }, "", "", "original");
+    expect(brief).not.toHaveProperty("remake");
     expect(keysOf(asked[0])).toContain("moment");
     expect(keysOf(asked[0])).not.toContain("action");
     expect(asked[0]!.system).toContain("a new and original photo");

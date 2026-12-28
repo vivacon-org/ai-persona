@@ -78,15 +78,22 @@ Account. Step by step: [flow-bridge/README.md](../flow-bridge/README.md).
 
 ## 6. Create posts (Studio tab)
 
-1. Pick a trending post as inspiration. Your text AI writes an idea, an image prompt and a caption draft (it never copies the
-   face or identity of the person in the original post).
+1. Pick a trending post. Your text AI looks at it and writes the prompt for **the same picture or video with your persona in it**, and a
+   caption draft. Only the person changes: it never copies the face or identity of the person in the original post.
+   - **The same means:** the same clothes and accessories, pose, place, objects, light, colors, framing and shape (as far as Instagram
+     takes it: 4:5 to 1.91:1). Logos and text are left out. To change something, say so in the note ("make it a beach") or choose a
+     style preset: a preset brings its own clothes, place and light.
+   - **The AI works from words, not from the original file.** So the result comes very close, but small details such as a pattern or an
+     object in the background can differ. Compare it with the reference in step 3, and correct the prompt or make another one.
+   - Prompts written before this change stay as they are: press **Rewrite prompt**.
    - **The style of the original is kept:** phone snapshot, studio or film photo, black and white, comic, anime, painting, 3D and so on.
-     To change it, say so in the note, such as "make it a phone photo". Of a drawing only the technique is kept: your persona gets her
-     own outfit and colors, not the costume or logo of a known character.
+     To change it, say so in the note, such as "make it a phone photo". Only the costume or logo of a known character (film, game, comic)
+     is replaced by an original design.
    - **Reels:** the AI watches the whole video with its sound and writes a shot list for your persona: for every shot the height
      and side of the camera, its distance in metres, what the picture cuts off, the background from left to right, the
      movements, timing and speech. Distances are estimates, and it can miss a cut: compare the list with the Reel before you
      use it.
+   - **Generate video in the app** makes the Reel's first take only, up to its first cut. For the whole Reel use the prompt parts in Flow.
    - **Longer than 10 seconds:** the script comes in numbered parts, because one Flow clip is 10 seconds at most (12 parts at
      most). Make each part in Flow, join them in Flow or a video editor, add the music once, then upload the joined video.
    - **Instagram often does not share the video of a Reel.** The app then reads it from the public post when you write the

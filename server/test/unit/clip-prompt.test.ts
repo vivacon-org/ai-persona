@@ -46,6 +46,17 @@ describe("prompts of a generated clip", () => {
     expect(clipSeconds(withShots({ ...take, end: 14 }))).toBe(10);
   });
 
+  it("the first frame of a remake keeps the clothes and the look of the reference, with no phone wording of ours", () => {
+    const script: Brief = { ...withShots(take), look: "saturated colors, studio light", writtenFrom: "video" };
+    const frame: string = firstFramePrompt(script);
+    expect(frame).toContain("exact remake");
+    expect(frame).toContain("Outfit: linen pajamas. Exactly these clothes");
+    expect(frame).toContain("Picture: saturated colors, studio light.");
+    expect(frame).not.toMatch(/freckles|studio lighting|oversaturated|not a professional shoot/);
+    expect(motionPrompt(script)).toContain("exact remake");
+    expect(firstFramePrompt({ ...script, writtenFrom: "cover" })).toContain("freckles"); // an original idea
+  });
+
   it("the first frame shows the start: the action has not happened yet, and there is no text in it", () => {
     const frame: string = firstFramePrompt(withShots(take));
     expect(frame).toContain("Pose: at the window.");

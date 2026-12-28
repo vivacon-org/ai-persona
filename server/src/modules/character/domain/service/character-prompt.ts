@@ -52,7 +52,9 @@ export function buildRenderPrompt(parts: {
     parts.sameShoot
       ? `The ${references > 0 ? "last " : ""}attached image (input_image_${references}) is another picture of the same series, taken minutes before: the same woman, and exactly the same clothes, hairstyle, place and light. Do not repeat its pose and framing.`
       : "",
-    character ? `Character description:\n${character}` : "",
+    character
+      ? `Character description${parts.snapshot ? "" : " (only who she is: clothes, place and light come from the scene)"}:\n${character}`
+      : "",
     parts.preset && style.length
       ? `Style "${parts.preset.name}" (it wins over conflicting details in the scene):\n${style.join("\n")}`
       : "",

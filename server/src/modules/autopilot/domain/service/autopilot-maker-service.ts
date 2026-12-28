@@ -136,7 +136,7 @@ export class AutopilotMakerService {
         required(job.run.candidateId),
         ideaNote(current, { place: slide, count: slides.length, earlier }, [settings.note, note]),
         // Never a remake of someone's Reel: networks do not pay for those, and it is not ours to copy.
-        { coverOnly: true, presetId: settings.presetId, mediaIndex: current.index },
+        { original: true, presetId: settings.presetId, mediaIndex: current.index },
       );
     } catch (error) {
       if (isServiceProblem(error)) throw error;

@@ -55,6 +55,9 @@ import {
   type StylePreset,
 } from "@/features/persona";
 
+/** The server then takes the shape of the reference. */
+const ORIGINAL_SIZE: string = "original";
+
 /** One post idea in a large window: reference on the left, the chosen step on the right. */
 export function StudioWindow({
   c: candidate,
@@ -101,7 +104,7 @@ export function StudioWindow({
   const [review, setReview]: State<string | null> = useState<string | null>(null);
   const [editing, setEditing]: State<{ publication: Publication; results: FlowResult[]; bestHours: number[] } | null> =
     useState<{ publication: Publication; results: FlowResult[]; bestHours: number[] } | null>(null);
-  const [imageSize, setImageSize]: State<string> = useState("1080x1350");
+  const [imageSize, setImageSize]: State<string> = useState(ORIGINAL_SIZE);
   const [imageCount, setImageCount]: State<number> = useState(1);
   const [direction, setDirection]: State<string> = useState("");
   // The Persona tab: her style presets, how many reference images are pinned, and whether an image model is connected.
@@ -307,13 +310,13 @@ export function StudioWindow({
     run(
       "generate",
       async () => {
-        const { width, height }: { width: number; height: number } = parseImageSize(imageSize);
+        const size: { width?: number; height?: number } = imageSize === ORIGINAL_SIZE ? {} : parseImageSize(imageSize);
         // One image per request, one after the other: each is saved as soon as it is made.
         let made: number = 0;
         try {
           for (let i: number = 0; i < imageCount; i++) {
             await api<FlowResult>(`/api/candidates/${candidate.id}/generate-image`, {
-              json: { prompt: promptParts[0], width, height, presetId, direction }, // of several parts, the first
+              json: { prompt: promptParts[0], ...size, presetId, direction }, // of several parts, the first
             });
             made++;
           }
@@ -554,7 +557,7 @@ export function StudioWindow({
               {presets.length > 0 && !working && (
                 <div className={classes.col}>
                   <span className={joinClasses(classes.small, classes.muted)}>
-                    {tr(I18N_KEYS.STYLE_PRESET_PROMPT_KEEPS)}
+                    {tr(I18N_KEYS.WITHOUT_STYLE_PRESET_RESULT)}
                   </span>
                   <PresetPicker presets={presets} value={presetId} onChange={setPresetId} />
                 </div>
@@ -593,7 +596,7 @@ export function StudioWindow({
                   disabled={busy === "generate"}
                   value={imageSize}
                   onChange={setImageSize}
-                  options={IMAGE_SIZES}
+                  options={[{ value: ORIGINAL_SIZE, label: tr(I18N_KEYS.SAME_SHAPE_ORIGINAL) }, ...IMAGE_SIZES]}
                 />
                 <NativeSelect<number>
                   aria-label={tr(I18N_KEYS.NUMBER_OF_IMAGES)}
