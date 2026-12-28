@@ -1072,6 +1072,7 @@ export const RPM_SECOND_MODEL: TranslationKey = "RPM of the second model.";
 export const RUN: TranslationKey = "run";
 export const S: TranslationKey = "s.";
 export const SAME_AS_HASHTAGS: TranslationKey = "Same as hashtags";
+export const SAME_SHAPE_ORIGINAL: TranslationKey = "Same shape as the original";
 export const SAVE: TranslationKey = "Save";
 export const SAVED: TranslationKey = "Saved";
 export const SAVED_MY_CODES: TranslationKey = "I saved them";
@@ -1270,8 +1271,6 @@ export const STYLE_FROM_TREND: TranslationKey = "From the trend";
 export const STYLE_OF_POSTS: TranslationKey = "Style";
 export const STYLE_PRESET: TranslationKey = "Style preset";
 export const STYLE_PRESETS: TranslationKey = "Style presets";
-export const STYLE_PRESET_PROMPT_KEEPS: TranslationKey =
-  "Style preset: the prompt keeps the idea of the reference and follows this style.";
 export const SUPPORTS: TranslationKey = "Supports";
 export const S_CAROUSEL: TranslationKey = "s (carousel)";
 export const S_EVERYTHING_NOW_FETCH: TranslationKey =
@@ -1439,6 +1438,8 @@ export const WHO_SHE_WHAT_SHE: TranslationKey =
 export const WISHES_EXAMPLE: TranslationKey =
   "E.g. she runs a small plant shop in Da Lat; no alcohol; captions in Vietnamese";
 export const WISHES_FOR_POSTS: TranslationKey = "Wishes for every post (optional)";
+export const WITHOUT_STYLE_PRESET_RESULT: TranslationKey =
+  "Without a style preset, the result is the same as the original, clothes included. A preset gives it other clothes, another place and other light.";
 export const WORKFLOW: TranslationKey = "Workflow";
 export const WORKING: TranslationKey = "Working…";
 export const WRITES_CAPTIONS_IDEAS_ANALYZES: TranslationKey =

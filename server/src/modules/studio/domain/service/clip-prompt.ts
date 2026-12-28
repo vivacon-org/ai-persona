@@ -2,9 +2,13 @@ import type { Brief } from "@/modules/studio/domain/valueobject/brief";
 import type { VideoShot } from "@/modules/studio/domain/valueobject/video-shot";
 import {
   avoidInVideo,
+  designLine,
   finishOf,
+  isRemake,
+  line,
   onlyPart,
-  ORIGINAL_DESIGN,
+  remakeLine,
+  SAME_CLOTHES,
   styleLine,
   trimTrailingPunctuation,
   videoKind,
@@ -32,27 +36,26 @@ export function clipSeconds(brief: Brief): number {
   return Math.min(PART_SECONDS.max, Math.max(MIN_SECONDS, Math.round(openingTake(brief).at(-1)?.end ?? 0)));
 }
 
-const line = (label: string, text: string | undefined): string =>
-  text?.trim() ? `${label}: ${trimTrailingPunctuation(text)}.` : "";
+const styleLines = (brief: Brief): string[] => [styleLine(brief), designLine(brief), remakeLine(brief, "video")];
 
-const styleLines = (brief: Brief): string[] => [styleLine(brief), brief.medium === "art" ? ORIGINAL_DESIGN : ""];
-
-/** A phone clip has the full list of what makes it look real, also when its colors are described. */
-function plain({ look: _look, ...brief }: Brief): Brief {
-  return brief;
+/** An original phone clip has the full list of what makes it look real, also when its colors are described. A remake has only its own look. */
+function plain(brief: Brief): Brief {
+  if (isRemake(brief)) return brief;
+  const { look: _look, ...rest }: Brief = brief;
+  return rest;
 }
 
 export function firstFramePrompt(brief: Brief): string {
   const shot: VideoShot | undefined = openingTake(brief)[0];
   return [
     `One sharp still: the very first frame of ${videoKind(brief)} posted as an Instagram Reel. ` +
-      (brief.medium ? "" : "An everyday moment, not a professional shoot. ") +
+      (brief.medium || isRemake(brief) ? "" : "An everyday moment, not a professional shoot. ") +
       "The picture fills the whole frame: no collage, no borders, no phone or app around it.",
     ...styleLines(brief),
     line("Who is filming", brief.shot),
     line("Pose", shot?.pose ?? brief.pose),
     line("About to happen, not yet visible", shot?.action),
-    line("Outfit", shot?.outfit ?? brief.outfit),
+    line("Outfit", shot?.outfit ?? brief.outfit) + (isRemake(brief) ? ` ${SAME_CLOTHES}` : ""),
     line("Place, from near to far", shot?.background ?? brief.setting),
     line("Light", brief.lighting),
     line("Picture", brief.look),

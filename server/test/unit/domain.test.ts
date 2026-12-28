@@ -8,6 +8,7 @@ import { InstagramPublisher } from "@/plugins/meta/instagram-publisher";
 import { MetaClientImpl } from "@/plugins/meta/meta-client-impl";
 import { median, perHour, rank } from "@/modules/trends";
 import { type Brief, firstFramePrompt, motionPrompt } from "@/modules/studio";
+import { remakeSize, shapeWords } from "@/modules/studio/domain/service/picture-shape";
 import { flowPrompt } from "@/modules/studio/domain/service/prompt";
 import type { BriefPart } from "@/modules/studio/domain/valueobject/brief-part";
 import type { VideoShot } from "@/modules/studio/domain/valueobject/video-shot";
@@ -139,13 +140,52 @@ describe("names and prompts", () => {
     expect(p).not.toContain("studio lighting"); // it may be exactly what the reference has
   });
 
+  it("a remade photo shows only what the reference shows, in its own shape", () => {
+    const remake: Brief = {
+      ...brief,
+      remake: true,
+      outfit: "red ribbed tank top, blue straight jeans",
+      look: "cool colors, hard contrast",
+      size: { width: 1080, height: 1080 },
+    };
+    const p: string = flowPrompt(remake, "Celine");
+    expect(p).toMatch(/^Celine \(my saved character\) in a real, unedited phone photo, square 1:1\./);
+    expect(p).toContain("exact remake of an existing picture. The only change is the person");
+    expect(p).toContain(
+      "Outfit: red ribbed tank top, blue straight jeans. Exactly these clothes, colors and accessories",
+    );
+    expect(p).toContain("Picture: cool colors, hard contrast.");
+    expect(p).not.toMatch(/freckles|lived-in|Phone-camera|not perfectly centered|Caught in the middle|studio lighting/);
+    const drawn: string = flowPrompt({ ...remake, medium: "art", style: "flat colors" }, "Celine");
+    expect(drawn).toContain("an artwork, not a photo");
+    expect(drawn).toContain("exact remake");
+    expect(drawn).toContain("not a known character, costume or emblem");
+  });
+
+  it("the shape of a remake is the one of its reference, as far as Instagram takes it", () => {
+    const png = (width: number, height: number): Uint8Array => {
+      const bytes: Uint8Array = new Uint8Array(32);
+      bytes.set([0x89, 0x50, 0x4e, 0x47]);
+      new DataView(bytes.buffer).setUint32(16, width);
+      new DataView(bytes.buffer).setUint32(20, height);
+      return bytes;
+    };
+    expect(remakeSize(png(1440, 1800))).toEqual({ width: 1080, height: 1350 });
+    expect(remakeSize(png(1000, 2000))).toEqual({ width: 1080, height: 1350 }); // too tall for the feed
+    expect(remakeSize(png(1500, 1000))).toEqual({ width: 1080, height: 720 });
+    expect(remakeSize(new Uint8Array([1]))).toBeNull();
+    expect(shapeWords()).toBe("vertical 4:5");
+    expect(shapeWords({ width: 1080, height: 720 })).toBe("horizontal 1.50:1");
+  });
+
   it("an animated Reel stays animated in the script, the first frame and the clip", () => {
     const animated: Brief = { ...brief, medium: "art", style: "soft 3D animation", writtenFrom: "video" };
     for (const p of [flowPrompt(animated, "Celine", "video"), firstFramePrompt(animated), motionPrompt(animated)]) {
       expect(p).toContain("an animated vertical 9:16 video, not a real-life recording");
       expect(p).toContain("Art style: soft 3D animation.");
       expect(p).toContain("not a known character, costume or emblem");
-      expect(p).not.toMatch(/iPhone|freckles|exact remake|Realism|Real fabric/);
+      expect(p).toContain("exact remake");
+      expect(p).not.toMatch(/iPhone|freckles|Realism|Real fabric/);
     }
   });
 

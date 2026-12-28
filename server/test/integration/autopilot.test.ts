@@ -306,6 +306,7 @@ describe("Autopilot", () => {
     // Only the cover was looked at: the script is new, not a remake of the Reel.
     expect(ai.requests[0]?.video).toBeUndefined();
     expect(ai.requests[0]?.system).toContain("only the cover picture");
+    expect(ai.requests[0]?.system).toContain("Write the script of a new short vertical video"); // not a remake
     expect(pictures.map(({ width, height }) => [width, height])).toEqual([
       [1080, 1920],
       [1080, 1920],

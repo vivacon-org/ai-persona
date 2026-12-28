@@ -1,12 +1,14 @@
 import type { BriefPart } from "@/modules/studio/domain/valueobject/brief-part";
 import type { VideoShot } from "@/modules/studio/domain/valueobject/video-shot";
 import type { Brief, PromptKind } from "@/modules/studio/domain/valueobject/brief";
+import { shapeWords } from "./picture-shape";
 
 /**
  * Prompt to paste into Google Flow, where the character is already saved.
  * Written to look like a real phone photo or clip, not a production: words like "photorealistic", "cinematic",
  * "85mm", "bokeh" or "perfect" push image and video models toward the glossy AI look, so they are not used.
- * That is for references that are phone pictures themselves. Any other look (a studio photo, a comic, an animation) is kept.
+ * That is for original ideas in the look of a phone picture. Any other look (a studio photo, a comic, an animation) is kept, and
+ * a remake adds nothing at all to what the reference shows.
  * kind "video" (the reference is a Reel): a short vertical clip for Flow's video model that follows the
  * timeline, shots, speech and sound of the reference, played by the persona. A longer video gets one prompt per part.
  */
@@ -44,23 +46,49 @@ export function videoKind({ medium }: Brief): string {
   return medium === "photo" ? "a real vertical 9:16 video" : "a real, unedited vertical 9:16 iPhone video";
 }
 
-export const ORIGINAL_DESIGN: string =
+const ORIGINAL_DESIGN: string =
   "She and everything around her are original designs, not a known character, costume or emblem.";
+const REMAKE_DESIGN: string = "She is my own character, not a known character, costume or emblem.";
+/** What a drawn picture needs besides its style; "" for everything photographed or filmed. */
+export function designLine(brief: Brief): string {
+  if (brief.medium !== "art") return "";
+  return isRemake(brief) ? REMAKE_DESIGN : ORIGINAL_DESIGN;
+}
+
+export const line = (label: string, text: string | undefined): string =>
+  text?.trim() ? `${label}: ${trimTrailingPunctuation(text)}.` : "";
+
+/** The same picture or video again, with only the person replaced. Older briefs say so only by the video they followed. */
+export const isRemake = ({ remake, writtenFrom }: Brief): boolean => remake ?? writtenFrom === "video";
+
+const REMAKE_KEEPS: Record<PromptKind, string> = {
+  image: "the clothes, accessories, pose, place, objects, light, colors and framing",
+  video: "the camera, place, light, clothes, movements, timing and cuts",
+};
+/** Without this the AI "improves" the scene; "" for an original idea. */
+export function remakeLine(brief: Brief, kind: PromptKind): string {
+  if (!isRemake(brief)) return "";
+  return (
+    `This is an exact remake of an existing ${kind === "video" ? "video" : "picture"}. The only change is the person: everything else, ` +
+    `${REMAKE_KEEPS[kind]}, is as written here. Do not improve, simplify or restyle it.`
+  );
+}
+
+export const SAME_CLOTHES: string =
+  "Exactly these clothes, colors and accessories: nothing added, changed or left out.";
+const ART_PERSON: string =
+  "Who she is: an adult woman with the face shape, hair and body of my saved character, remade in this style. Pictures of her only show who she is: do not copy their photo look.";
 const ART_AVOID: string = "photo look, real skin texture, a mix of styles, known characters, emblems, speech bubbles";
 
 /** A look of its own is kept as it is: none of the phone wording, which would turn it into a snapshot. */
 function styledImagePrompt(brief: Brief, characterName: string | null): string {
   const art: boolean = brief.medium === "art";
-  const line = (label: string, text: string | undefined): string =>
-    text ? `${label}: ${trimTrailingPunctuation(text)}.` : "";
   return [
     art
       ? `${whoIs(characterName)} as the only main character of an artwork, vertical 4:5. Not a photo.`
       : `${whoIs(characterName)} in a real photo, vertical 4:5.`,
     styleLine(brief),
-    art
-      ? "Who she is: an adult woman with the face shape, hair and body of my saved character, remade in this style. Pictures of her only show who she is: do not copy their photo look."
-      : "",
+    art ? ART_PERSON : "",
     line("Moment", brief.moment),
     line("Pose", brief.pose),
     line("Outfit", brief.outfit),
@@ -68,9 +96,40 @@ function styledImagePrompt(brief: Brief, characterName: string | null): string {
     line("Light", brief.lighting),
     `${line("Framing", brief.camera)} One single picture that fills the whole frame.`,
     line("Mood", brief.mood),
-    art ? ORIGINAL_DESIGN : "Realism: real skin with pores, real fabric, natural proportions.",
+    ...pictureEnd(brief),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function pictureEnd(brief: Brief): string[] {
+  const art: boolean = brief.medium === "art";
+  return [
+    art ? designLine(brief) : "Realism: real skin with pores, real fabric, natural proportions.",
     `Avoid: ${art ? ART_AVOID : "waxy or plastic skin, a drawn or 3D look"}, several panels, extra fingers, text, logos, watermarks.`,
     "IMPORTANT: never add a watermark in the image.",
+  ];
+}
+
+/** The reference again with the persona in it: only what was seen, in its own shape, with no taste of ours. */
+function remakeImagePrompt(brief: Brief, characterName: string | null): string {
+  const art: boolean = brief.medium === "art";
+  const what: string = art ? "an artwork, not a photo" : brief.medium ? "a real photo" : "a real, unedited phone photo";
+  return [
+    `${whoIs(characterName)} in ${what}, ${shapeWords(brief.size)}.`,
+    remakeLine(brief, "image"),
+    art ? ART_PERSON : "Her face, hair and body come only from my saved character.",
+    styleLine(brief),
+    line("Who took it", brief.shot),
+    line("Moment", brief.moment),
+    line("Pose", brief.pose),
+    `${line("Outfit", brief.outfit)} ${SAME_CLOTHES}`,
+    line("Place", brief.setting),
+    line("Light", brief.lighting),
+    line("Picture", brief.look),
+    `${line("Framing", brief.camera)} One single picture that fills the whole frame.`,
+    line("Mood", brief.mood),
+    ...pictureEnd(brief),
   ]
     .filter(Boolean)
     .join("\n");
@@ -88,6 +147,7 @@ export function avoidInVideo({ medium, look }: Brief): string {
 }
 
 function imagePrompt(brief: Brief, characterName: string | null): string {
+  if (isRemake(brief)) return remakeImagePrompt(brief, characterName);
   if (styleLine(brief)) return styledImagePrompt(brief, characterName);
   return [
     `${whoIs(characterName)} in a real, unedited iPhone photo posted on Instagram, vertical 4:5. An everyday snapshot, not a professional shoot.`,
@@ -157,20 +217,20 @@ const clock = (seconds: number): string => {
 
 /** One line per field, only when it says something new: a line that is not repeated has not changed. */
 function shotLines(shot: VideoShot, before: VideoShot | undefined): string[] {
-  const line = (
+  const changed = (
     label: string,
     key: "cameraAngle" | "cameraDistance" | "frameTop" | "frameBottom" | "composition" | "background" | "outfit",
-  ): string => (shot[key] && shot[key] !== before?.[key] ? `${label}: ${trimTrailingPunctuation(shot[key])}.` : "");
+  ): string => (shot[key] === before?.[key] ? "" : line(label, shot[key]));
   return [
     `[${clock(shot.start)}-${clock(shot.end)}] ${!before ? "First shot" : shot.cut ? "CUT to a new shot" : "Same take, no cut"}`,
-    line("Camera height and angle", "cameraAngle"),
-    line("Camera distance", "cameraDistance"),
-    line("Upper edge of the picture", "frameTop"),
-    line("Lower edge of the picture, lowest visible part of her", "frameBottom"),
-    line("Place in the frame", "composition"),
+    changed("Camera height and angle", "cameraAngle"),
+    changed("Camera distance", "cameraDistance"),
+    changed("Upper edge of the picture", "frameTop"),
+    changed("Lower edge of the picture, lowest visible part of her", "frameBottom"),
+    changed("Place in the frame", "composition"),
     `Camera movement: ${trimTrailingPunctuation(shot.cameraMove)}.`,
-    line("Background", "background"),
-    before ? line("Outfit changes to", "outfit") : "",
+    changed("Background", "background"),
+    before ? changed("Outfit changes to", "outfit") : "",
     !before || shot.cut ? `Starting pose: ${trimTrailingPunctuation(shot.pose)}.` : "",
     shot.action ? `Action: ${trimTrailingPunctuation(shot.action)}.` : "",
     shot.dialogue ? `Speech, with matching lip movement: ${trimTrailingPunctuation(shot.dialogue)}.` : "",
@@ -190,15 +250,13 @@ function partPrompt(brief: Brief, part: BriefPart, characterName: string | null,
     `${whoIs(characterName)} in ${videoKind(brief)} posted as an Instagram Reel, about ${part.seconds} seconds. ` +
       "Her face, hair and body come only from my saved character.",
     styleLine(brief),
-    brief.medium === "art" ? ORIGINAL_DESIGN : "",
-    brief.writtenFrom === "video" && brief.medium !== "art"
-      ? "This is an exact remake of an existing video. The only change is the person: everything else, the camera, place, light, clothes, " +
-        "movements, timing and cuts, is as written here. Do not improve, simplify or restyle it."
-      : "",
+    designLine(brief),
+    remakeLine(brief, "video"),
     partOf ? `${partOf}: her hair, outfit, the place and the light look the same as in the other parts.` : "",
     brief.concept ? `Idea${partOf ? " of the whole video" : ""}: ${trimTrailingPunctuation(brief.concept)}.` : "",
     brief.shot ? `Who is filming: ${trimTrailingPunctuation(brief.shot)}.` : "",
-    `Outfit: ${trimTrailingPunctuation(shots[0]?.outfit ?? brief.outfit)}. ${brief.medium === "art" ? "It moves and folds naturally" : "Real fabric that moves and folds naturally"}.`,
+    `Outfit: ${trimTrailingPunctuation(shots[0]?.outfit ?? brief.outfit)}. ${brief.medium === "art" ? "It moves and folds naturally" : "Real fabric that moves and folds naturally"}.` +
+      (isRemake(brief) ? ` ${SAME_CLOTHES}` : ""),
     `Light: ${trimTrailingPunctuation(brief.lighting)}.`,
     brief.look ? `Picture: ${trimTrailingPunctuation(brief.look)}.` : "",
     `Mood: ${trimTrailingPunctuation(brief.mood)}.`,

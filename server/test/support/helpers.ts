@@ -1,6 +1,7 @@
 import type { Config } from "@/modules/shared/domain/valueobject/config";
 import type { AccountProfile, FeedPage, FetchedPost, TrendFeed } from "@/modules/trends";
 import type { AiWriter } from "@/modules/studio";
+import type { BriefGoal } from "@/modules/studio/domain/valueobject/brief-goal";
 import type { BriefReference } from "@/modules/studio/domain/valueobject/brief-reference";
 import type { MediaFolderStore } from "@/modules/shared/domain/port/media-folder-store";
 import type { CharacterProvider } from "@/modules/shared/domain/port/character-provider";
@@ -104,10 +105,17 @@ export class FakeAi implements AiWriter {
   calls: string[] = [];
   kinds: string[] = [];
   references: BriefReference[] = [];
-  async brief(reference: BriefReference, note: string, _persona = ""): Promise<{ brief: Brief; draft: PostDraft }> {
+  goals: BriefGoal[] = [];
+  async brief(
+    reference: BriefReference,
+    note: string,
+    _persona = "",
+    goal: BriefGoal = "remake",
+  ): Promise<{ brief: Brief; draft: PostDraft }> {
     this.calls.push("brief:" + note);
     this.kinds.push(reference.type);
     this.references.push(reference);
+    this.goals.push(goal);
     const n: number = this.calls.filter((c) => c.startsWith("brief:")).length;
     return {
       brief,

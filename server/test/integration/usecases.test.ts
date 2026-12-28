@@ -779,7 +779,7 @@ describe("publishing", () => {
 });
 
 describe("variety and growth", () => {
-  it("tells Gemini which outfits and settings were used lately", async () => {
+  it("tells the AI which outfits were used lately when it makes an original, never for a remake", async () => {
     const t: Awaited<ReturnType<typeof setup>> = await setup();
     await t.sources.add("account", "tina");
     t.feed.accounts.set("tina", [fetched("1"), fetched("2")]);
@@ -787,8 +787,11 @@ describe("variety and growth", () => {
     const a: Candidate = await t.candidates.pickFromPost("1");
     await t.candidates.writePrompt(a.id, "");
     const b: Candidate = await t.candidates.pickFromPost("2");
-    await t.candidates.writePrompt(b.id, "");
+    await t.candidates.writePrompt(b.id, "", { original: true });
     expect(t.ai.calls.at(-1)).toContain("Recent posts already used these");
+    await t.candidates.writePrompt(b.id, "");
+    expect(t.ai.calls.at(-1)).not.toContain("Recent posts");
+    expect(t.ai.goals).toEqual(["remake", "original", "remake"]);
   });
 
   it("saves followers of watched accounts and shows growth", async () => {
@@ -926,7 +929,7 @@ describe("variety and growth", () => {
       await expect(t.candidates.videoAddress("set")).rejects.toThrow("cannot be shown");
     });
 
-    it("keeps its own look: only a cover is steered away from recent posts", async () => {
+    it("is remade also from its cover; an original reads the cover only and is steered away from recent posts", async () => {
       const { t, c } = await pick("https://cdn/reel1.mp4");
       t.feed.accounts.set("tina", [
         fetched("reel1", { mediaType: "VIDEO", media: [reel("https://cdn/reel1.mp4")] }),
@@ -936,9 +939,12 @@ describe("variety and growth", () => {
       await t.trendFetch.fetchAll();
       await t.candidates.writePrompt(c.id);
       await t.candidates.writePrompt((await t.candidates.pickFromPost("reel2")).id);
-      await t.candidates.writePrompt((await t.candidates.pickFromPost("reel3")).id);
-      expect(t.ai.calls[1]).not.toContain("clearly different");
-      expect(t.ai.calls[2]).toContain("clearly different outfit, setting and action");
+      const cover: Candidate = await t.candidates.pickFromPost("reel3");
+      await t.candidates.writePrompt(cover.id);
+      for (const call of t.ai.calls) expect(call).not.toContain("clearly different");
+      await t.candidates.writePrompt(c.id, "", { original: true });
+      expect(t.ai.calls[3]).toContain("clearly different outfit, setting and action");
+      expect(t.ai.kinds).toEqual(["video", "video", "cover", "cover"]);
     });
   });
 

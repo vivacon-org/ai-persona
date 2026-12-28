@@ -13,6 +13,7 @@ import {
 import { ResultStatus } from "@/modules/studio/domain/valueobject/result-status";
 import type { FlowResult } from "@/modules/studio/domain/entity/flow-result";
 import { promptKindOf } from "@/modules/studio/domain/valueobject/brief";
+import type { BriefGoal } from "@/modules/studio/domain/valueobject/brief-goal";
 import type { BriefReference } from "@/modules/studio/domain/valueobject/brief-reference";
 import type { AiWriter } from "@/modules/studio/domain/port/ai-writer";
 import type { CandidateRepo } from "@/modules/studio/domain/port/candidate-repo";
@@ -183,8 +184,8 @@ export class CandidatesService {
       videoKey?: string;
       videoUrl?: string;
       presetId?: string | null;
-      /** A Reel only gives the idea: its video is not read, so the new script is an original and not a remake. */
-      coverOnly?: boolean;
+      /** The post only gives the idea: the video of a Reel is not read, and the result differs from it. Left out: a remake. */
+      original?: boolean;
       /** Another picture or video of the post than the one shown now. */
       mediaIndex?: number;
     } = {},
@@ -211,8 +212,9 @@ export class CandidatesService {
     try {
       const found = await this.referenceOf(candidate, index, kind, opts);
       candidate = found.candidate;
-      // A followed video keeps its own look; anything else is steered away from the last posts.
-      const recent: string[] = found.reference.type === "video" ? [] : await this.recentLooks(candidate.id);
+      // A remake shows what the reference shows; an original is steered away from the last posts.
+      const goal: BriefGoal = opts.original ? "original" : "remake";
+      const recent: string[] = goal === "original" ? await this.recentLooks(candidate.id) : [];
       const written: { brief: Brief; draft: PostDraft } = await this.aiWriter.brief(
         found.reference,
         [
@@ -226,6 +228,7 @@ export class CandidatesService {
           .filter(Boolean)
           .join("\n"),
         await this.characterProvider.profile(),
+        goal,
       );
       const { draft } = written;
       const brief: Brief = {
@@ -263,7 +266,7 @@ export class CandidatesService {
     candidate: Candidate,
     index: number,
     kind: PromptKind,
-    { videoKey, videoUrl, coverOnly }: { videoKey?: string; videoUrl?: string; coverOnly?: boolean },
+    { videoKey, videoUrl, original }: { videoKey?: string; videoUrl?: string; original?: boolean },
   ): Promise<{ reference: BriefReference; candidate: Candidate }> {
     if (videoKey) {
       const bytes: Uint8Array | null = await this.mediaStore.read(videoKey).catch(() => null);
@@ -275,7 +278,7 @@ export class CandidatesService {
       return { reference: { type: "video", video }, candidate };
     }
     let current: Candidate = candidate;
-    if (kind === "video" && !coverOnly) {
+    if (kind === "video" && !original) {
       const found = await this.videoOf(candidate, index);
       const video: Uint8Array | null = found.video ?? (await this.downloadOriginal(found.candidate));
       if (video) return { reference: { type: "video", video }, candidate: found.candidate };
@@ -553,7 +556,7 @@ export class CandidatesService {
     const index: number = options.mediaIndex ?? candidate.mediaIndex;
     const scene: string = (prompt ?? candidate.ideas[index]?.prompt ?? "").trim();
     if (!scene) throw new DomainError("Write the prompt in Step 1 first");
-    return this.renderPicture(candidate, index, scene, options);
+    return this.renderPicture(candidate, index, scene, { ...sizeOfOriginal(candidate.ideas[index]), ...options });
   }
 
   /** The picture a Reel's clip starts from: her, in the first moment of the script. Cheap to look at and make again. */
@@ -627,6 +630,12 @@ export class CandidatesService {
     if (!candidate) throw new DomainError("Candidate not found", "not_found");
     return candidate;
   }
+}
+
+/** A remake has the shape of its reference, unless another size is asked for. */
+function sizeOfOriginal(idea: Idea | null | undefined): MediaSize {
+  if (!idea?.brief.remake) return {};
+  return idea.kind === "video" ? { width: 1080, height: 1920 } : (idea.brief.size ?? {});
 }
 
 /** The script of one Reel of the post. */
