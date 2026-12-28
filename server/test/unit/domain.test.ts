@@ -162,6 +162,25 @@ describe("names and prompts", () => {
     expect(drawn).toContain("not a known character, costume or emblem");
   });
 
+  it("a remade photo keeps the people next to her, with faces of their own", () => {
+    const alone: Brief = { ...brief, remake: true };
+    const two: Brief = { ...alone, others: "One woman on her right, black zip-up jacket, holding a fish of her own." };
+    const p: string = flowPrompt(two, "Celine");
+    expect(p).toMatch(
+      /^Celine \(my saved character\) together with the other people described below in a real, unedited phone photo/,
+    );
+    expect(p).toContain(
+      "The only change is one person, who is now my saved character: everything else, the other people,",
+    );
+    expect(p).toContain("Her outfit: o.");
+    expect(p).toContain(
+      "Other people with her: One woman on her right, black zip-up jacket, holding a fish of her own.",
+    );
+    expect(p).toContain("Show every one of them");
+    expect(p).toContain("never her face twice");
+    expect(flowPrompt(alone, "Celine")).not.toMatch(/other people|Her outfit/i);
+  });
+
   it("the shape of a remake is the one of its reference, as far as Instagram takes it", () => {
     const png = (width: number, height: number): Uint8Array => {
       const bytes: Uint8Array = new Uint8Array(32);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Brief, clipSeconds, firstFramePrompt, motionPrompt } from "@/modules/studio";
+import { type Brief, clipSeconds, firstFramePrompt, flowPrompt, motionPrompt } from "@/modules/studio";
 import type { VideoShot } from "@/modules/studio/domain/valueobject/video-shot";
 import { brief } from "../support/helpers";
 
@@ -55,6 +55,17 @@ describe("prompts of a generated clip", () => {
     expect(frame).not.toMatch(/freckles|studio lighting|oversaturated|not a professional shoot/);
     expect(motionPrompt(script)).toContain("exact remake");
     expect(firstFramePrompt({ ...script, writtenFrom: "cover" })).toContain("freckles"); // an original idea
+  });
+
+  it("a remake keeps the people next to her, in the script, the first frame and the clip", () => {
+    const script: Brief = { ...withShots(take), remake: true, others: "One man behind her, seen from 1.0 to 3.0" };
+    for (const p of [flowPrompt(script, "Celine", "video"), firstFramePrompt(script), motionPrompt(script)]) {
+      expect(p).toContain("Other people with her: One man behind her, seen from 1.0 to 3.0.");
+      expect(p).toContain("the other people, the camera, place");
+    }
+    expect(firstFramePrompt(script)).toContain("only those who are there at second 0");
+    expect(motionPrompt(script)).not.toContain("new people");
+    expect(motionPrompt(withShots(take))).toContain("new people or objects");
   });
 
   it("the first frame shows the start: the action has not happened yet, and there is no text in it", () => {

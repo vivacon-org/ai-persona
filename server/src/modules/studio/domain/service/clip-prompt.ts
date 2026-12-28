@@ -7,6 +7,7 @@ import {
   isRemake,
   line,
   onlyPart,
+  othersLine,
   remakeLine,
   SAME_CLOTHES,
   styleLine,
@@ -56,6 +57,7 @@ export function firstFramePrompt(brief: Brief): string {
     line("Pose", shot?.pose ?? brief.pose),
     line("About to happen, not yet visible", shot?.action),
     line("Outfit", shot?.outfit ?? brief.outfit) + (isRemake(brief) ? ` ${SAME_CLOTHES}` : ""),
+    othersLine(brief, "firstFrame"),
     line("Place, from near to far", shot?.background ?? brief.setting),
     line("Light", brief.lighting),
     line("Picture", brief.look),
@@ -82,6 +84,7 @@ export function motionPrompt(brief: Brief): string {
     ...styleLines(brief),
     line("Idea", brief.concept),
     line("Who is filming", brief.shot),
+    othersLine(brief, "video"),
     ...shots.map((shot, index) => {
       const end: number = index === shots.length - 1 ? seconds : Math.min(seconds, shot.end);
       return [
@@ -97,7 +100,7 @@ export function motionPrompt(brief: Brief): string {
     brief.music ? line("Music, quiet and in the background", brief.music) : "No music.",
     line("Mood", brief.mood),
     `Natural weight and speed of movement, hair and fabric moving with her, ${brief.medium === "art" ? "the same art style" : "real skin texture"}, the same face and hands in every frame.`,
-    `Avoid: ${avoidInVideo(plain(brief))}, slow motion, morphing or warping, flickering, extra fingers, new people or objects, captions, subtitles, text overlays, stickers, logos, watermarks.`,
+    `Avoid: ${avoidInVideo(plain(brief))}, slow motion, morphing or warping, flickering, extra fingers, ${brief.others ? "people or objects not described here" : "new people or objects"}, captions, subtitles, text overlays, stickers, logos, watermarks.`,
   ]
     .filter(Boolean)
     .join("\n");
