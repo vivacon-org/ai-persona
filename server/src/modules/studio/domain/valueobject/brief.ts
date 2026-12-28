@@ -16,6 +16,7 @@ export type Brief = {
   style?: string; // the technique alone: light, colors and finish, or line work, shading and palette
   remake?: boolean; // the same picture or video again, only with another person (older briefs do not say)
   size?: ImageSize; // of a remade picture: the shape of the reference
+  others?: string; // of a remake: everybody else in it, who stays; left out when she is alone (older briefs do not say)
   // Video prompts only (the reference is a Reel):
   action?: string; // what she does from start to end of the clip
   cameraMove?: string; // how the phone moves while filming

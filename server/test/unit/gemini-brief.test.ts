@@ -105,6 +105,34 @@ describe("the brief: photo, Reel or only its cover", () => {
     }
   });
 
+  it("a remake asks for everybody else in the reference, and an original does not", async () => {
+    const others: string = "One woman on her right, holding a fish of her own";
+    const references = [
+      { type: "image", bytes },
+      { type: "video", video: bytes },
+      { type: "cover", bytes },
+    ] as const;
+    for (const reference of references) {
+      const { client, asked } = fakeClient({ ...script, others });
+      const { brief } = await new TextAiWriter(client).brief(reference, "", "");
+      expect(keysOf(asked[0])).toContain("others");
+      expect(asked[0]!.system).toContain("- others: every other person");
+      expect(asked[0]!.system).toContain("never leave anybody out");
+      expect(brief.others).toBe(others);
+    }
+    for (const nobody of ["none", "None.", "Nobody else", "no other people", ""]) {
+      const { client } = fakeClient({ ...base, others: nobody });
+      const { brief } = await new TextAiWriter(client).brief({ type: "image", bytes }, "", "");
+      expect(brief).not.toHaveProperty("others");
+    }
+    for (const reference of [references[0], references[2]]) {
+      const { client, asked } = fakeClient(script);
+      await new TextAiWriter(client).brief(reference, "", "", "original");
+      expect(keysOf(asked[0])).not.toContain("others");
+      expect(asked[0]!.system).not.toContain("- others: ");
+    }
+  });
+
   it("an original takes only the idea of a photo", async () => {
     const { client, asked } = fakeClient(base);
     const { brief } = await new TextAiWriter(client).brief({ type: "image", bytes }, "", "", "original");

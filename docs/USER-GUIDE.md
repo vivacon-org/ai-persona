@@ -83,6 +83,8 @@ Account. Step by step: [flow-bridge/README.md](../flow-bridge/README.md).
    - **The same means:** the same clothes and accessories, pose, place, objects, light, colors, framing and shape (as far as Instagram
      takes it: 4:5 to 1.91:1). Logos and text are left out. To change something, say so in the note ("make it a beach") or choose a
      style preset: a preset brings its own clothes, place and light.
+   - **Several people in the original:** your persona takes the place of one of them, and the others stay, with new faces. To choose
+     whose place she takes, say so in the note, such as "she is the one on the right".
    - **The AI works from words, not from the original file.** So the result comes very close, but small details such as a pattern or an
      object in the background can differ. Compare it with the reference in step 3, and correct the prompt or make another one.
    - Prompts written before this change stay as they are: press **Rewrite prompt**.

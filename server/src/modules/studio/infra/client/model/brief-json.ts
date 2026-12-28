@@ -15,6 +15,7 @@ export type BriefJson = DraftJson & {
   concept?: string;
   music?: string;
   look?: string;
+  others?: string;
   cuts?: string[];
   shots?: VideoShotJson[];
 };

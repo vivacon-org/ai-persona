@@ -61,6 +61,23 @@ export const line = (label: string, text: string | undefined): string =>
 /** The same picture or video again, with only the person replaced. Older briefs say so only by the video they followed. */
 export const isRemake = ({ remake, writtenFrom }: Brief): boolean => remake ?? writtenFrom === "video";
 
+const OTHERS_SHOWN = {
+  picture: "Show every one of them",
+  video: "Show each of them when and where it says so",
+  firstFrame: "Show only those who are there at second 0",
+} as const;
+/** Everybody else in a remake. With faces of their own: an image AI likes to give the saved face to all of them. */
+export function othersLine({ others }: Brief, shown: keyof typeof OTHERS_SHOWN): string {
+  const text: string = line("Other people with her", others);
+  return (
+    text &&
+    `${text} ${OTHERS_SHOWN[shown]}, as other adults with a face, hair and body of their own: never her face twice.`
+  );
+}
+/** Said in the first line too: an image AI that reads of one person there draws one. */
+const together = ({ others }: Brief): string =>
+  others?.trim() ? " together with the other people described below" : "";
+
 const REMAKE_KEEPS: Record<PromptKind, string> = {
   image: "the clothes, accessories, pose, place, objects, light, colors and framing",
   video: "the camera, place, light, clothes, movements, timing and cuts",
@@ -68,8 +85,11 @@ const REMAKE_KEEPS: Record<PromptKind, string> = {
 /** Without this the AI "improves" the scene; "" for an original idea. */
 export function remakeLine(brief: Brief, kind: PromptKind): string {
   if (!isRemake(brief)) return "";
+  const change: string = brief.others?.trim()
+    ? "one person, who is now my saved character: everything else, the other people,"
+    : "the person: everything else,";
   return (
-    `This is an exact remake of an existing ${kind === "video" ? "video" : "picture"}. The only change is the person: everything else, ` +
+    `This is an exact remake of an existing ${kind === "video" ? "video" : "picture"}. The only change is ${change} ` +
     `${REMAKE_KEEPS[kind]}, is as written here. Do not improve, simplify or restyle it.`
   );
 }
@@ -115,15 +135,17 @@ function pictureEnd(brief: Brief): string[] {
 function remakeImagePrompt(brief: Brief, characterName: string | null): string {
   const art: boolean = brief.medium === "art";
   const what: string = art ? "an artwork, not a photo" : brief.medium ? "a real photo" : "a real, unedited phone photo";
+  const others: string = othersLine(brief, "picture");
   return [
-    `${whoIs(characterName)} in ${what}, ${shapeWords(brief.size)}.`,
+    `${whoIs(characterName)}${together(brief)} in ${what}, ${shapeWords(brief.size)}.`,
     remakeLine(brief, "image"),
     art ? ART_PERSON : "Her face, hair and body come only from my saved character.",
     styleLine(brief),
     line("Who took it", brief.shot),
     line("Moment", brief.moment),
-    line("Pose", brief.pose),
-    `${line("Outfit", brief.outfit)} ${SAME_CLOTHES}`,
+    line(others ? "Her pose" : "Pose", brief.pose),
+    `${line(others ? "Her outfit" : "Outfit", brief.outfit)} ${SAME_CLOTHES}`,
+    others,
     line("Place", brief.setting),
     line("Light", brief.lighting),
     line("Picture", brief.look),
@@ -247,7 +269,7 @@ function partPrompt(brief: Brief, part: BriefPart, characterName: string | null,
   const { shots }: BriefPart = part;
   const oneTake: boolean = !shots.slice(1).some((shot) => shot.cut);
   return [
-    `${whoIs(characterName)} in ${videoKind(brief)} posted as an Instagram Reel, about ${part.seconds} seconds. ` +
+    `${whoIs(characterName)}${together(brief)} in ${videoKind(brief)} posted as an Instagram Reel, about ${part.seconds} seconds. ` +
       "Her face, hair and body come only from my saved character.",
     styleLine(brief),
     designLine(brief),
@@ -257,6 +279,7 @@ function partPrompt(brief: Brief, part: BriefPart, characterName: string | null,
     brief.shot ? `Who is filming: ${trimTrailingPunctuation(brief.shot)}.` : "",
     `Outfit: ${trimTrailingPunctuation(shots[0]?.outfit ?? brief.outfit)}. ${brief.medium === "art" ? "It moves and folds naturally" : "Real fabric that moves and folds naturally"}.` +
       (isRemake(brief) ? ` ${SAME_CLOTHES}` : ""),
+    othersLine(brief, "video"),
     `Light: ${trimTrailingPunctuation(brief.lighting)}.`,
     brief.look ? `Picture: ${trimTrailingPunctuation(brief.look)}.` : "",
     `Mood: ${trimTrailingPunctuation(brief.mood)}.`,
